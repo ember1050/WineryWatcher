@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest'
+import {
+  initialBatches,
+  initialFermentationPlans,
+  initialInventoryLots,
+  initialVessels,
+  initialWorkOrders,
+} from './data'
+import { deriveNotifications } from './notifications'
+import type { WorkOrder } from './types'
+
+describe('deriveNotifications', () => {
+  const base = {
+    batches: initialBatches,
+    vessels: initialVessels,
+    plans: initialFermentationPlans,
+    lots: initialInventoryLots,
+    now: Date.now(),
+    currentUser: 'Emma Pinnell',
+  }
+
+  it('reports the demo winery conditions that need attention', () => {
+    const kinds = deriveNotifications({ ...base, workOrders: initialWorkOrders }).map(
+      (notification) => notification.kind,
+    )
+    expect(kinds).toEqual(
+      expect.arrayContaining(['behind-plan', 'temperature', 'overdue', 'low-stock']),
+    )
+    expect(kinds.indexOf('behind-plan')).toBeLessThan(kinds.indexOf('low-stock'))
+  })
+
+  it('reports work assigned by someone else, not self-assigned work', () => {
+    const order: WorkOrder = {
+      ...initialWorkOrders[0],
+      id: 'wo-assigned',
+      assignee: 'Emma Pinnell',
+      scheduledAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+      status: 'open',
+      createdBy: 'Luca Moretti',
+    }
+    const assigned = (createdBy: string) =>
+      deriveNotifications({ ...base, workOrders: [{ ...order, createdBy }] }).filter(
+        (notification) => notification.kind === 'assigned',
+      )
+    expect(assigned('Luca Moretti')).toHaveLength(1)
+    expect(assigned('Emma Pinnell')).toHaveLength(0)
+  })
+})

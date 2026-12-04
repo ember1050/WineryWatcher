@@ -5181,3 +5181,11 @@ button {
     order: 1;
   }
 }
+
+/* The bell sits in its own wrapper, so the rule hiding the first header
+   button on small screens must not reach it. */
+@media (max-width: 760px) {
+  .header-actions .notification-wrap > .icon-button {
+    display: flex;
+  }
+}

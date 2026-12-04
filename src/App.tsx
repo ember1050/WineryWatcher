@@ -62,6 +62,8 @@ import {
   planProgress,
 } from './fermentation'
 import { MeasurementChart } from './MeasurementChart'
+import { NotificationBell } from './NotificationBell'
+import { deriveNotifications, type AppNotification } from './notifications'
 import type {
   AnalysisDefinition,
   Batch,
@@ -233,6 +235,9 @@ function App() {
     'winerywatcher.v3.fermentation-plans',
     initialFermentationPlans,
   )
+  const [readNotificationIds, setReadNotificationIds] = usePersistentState<
+    string[]
+  >('winerywatcher.v3.notifications-read', [])
   const [now, setNow] = useState(() => Date.now())
   const [applyPlanBatchId, setApplyPlanBatchId] = useState<string | null>(null)
   const [templateEditor, setTemplateEditor] = useState<{
@@ -288,6 +293,15 @@ function App() {
     ? planForBatch(fermentationPlans, selectedBatch.id)
     : undefined
   const applyPlanBatch = batches.find((batch) => batch.id === applyPlanBatchId)
+  const notifications = deriveNotifications({
+    batches,
+    vessels,
+    workOrders,
+    plans: fermentationPlans,
+    lots: inventoryLots,
+    now,
+    currentUser: currentActor(),
+  })
   const people = Array.from(
     new Set([currentActor(), ...workOrders.map((order) => order.assignee)]),
   ).sort()
@@ -494,6 +508,26 @@ function App() {
     setTemplateEditor(null)
     showNotice(`${template.name} saved. Running plans keep their own copy.`)
     return null
+  }
+
+  const openNotification = (notification: AppNotification) => {
+    setReadNotificationIds((current) => [
+      ...current.filter(
+        (id) =>
+          id !== notification.id &&
+          notifications.some((item) => item.id === id),
+      ),
+      notification.id,
+    ])
+    const target = notification.target
+    if (target.type === 'batch') {
+      setSelectedBatchId(target.batchId)
+    } else if (target.type === 'lot') {
+      changeView('treatments')
+      setSelectedLotId(target.lotId)
+    } else {
+      changeView('work-orders')
+    }
   }
 
   const handleRack = (input: RackBatchInput): string | null => {
@@ -913,6 +947,7 @@ function App() {
     setLineage(initialLineage)
     setPlanTemplates(initialPlanTemplates)
     setFermentationPlans(initialFermentationPlans)
+    setReadNotificationIds([])
     setSelectedBatchId(null)
     setSelectedCellarId(initialCellars[0].id)
     showNotice('Local data reset to the WineryWatcher demo.')
@@ -1064,14 +1099,14 @@ function App() {
             <button aria-label="Search" className="icon-button" type="button">
               <Icon name="search" />
             </button>
-            <button
-              aria-label="Notifications"
-              className="icon-button notification-button"
-              type="button"
-            >
-              <Icon name="bell" />
-              <span />
-            </button>
+            <NotificationBell
+              notifications={notifications}
+              onMarkAllRead={() =>
+                setReadNotificationIds(notifications.map((item) => item.id))
+              }
+              onSelect={openNotification}
+              readIds={readNotificationIds}
+            />
             <button className="profile-button" type="button">
               EP
             </button>
