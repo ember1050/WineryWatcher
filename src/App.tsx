@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
@@ -8,23 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import {
-  initialCellarLayout,
-  initialCategories,
-  initialCellars,
-  initialBatches,
-  initialAnalysisDefinitions,
-  initialFermentationPlans,
-  initialInventoryMovements,
-  initialInventoryLots,
-  initialLineage,
-  initialPlanTemplates,
-  initialTreatmentApplications,
-  initialTreatmentProducts,
-  initialVarieties,
-  initialVessels,
-  initialWorkOrders,
-} from './data'
+import { initialCellarLayout } from './data'
 import {
   applyTreatment,
   blendBatches,
@@ -37,14 +23,17 @@ import {
   formatVolume,
   getVesselState,
   initialsFor,
+  isAssignedTo,
   nextBatchNumber,
   nextWorkOrderCode,
   quantityFromDosage,
   rackBatch,
   recordObservation,
+  setActorName,
   splitBatch,
   startBatch,
   workOrderStatus,
+  type CurrentUser,
 } from './domain'
 import { BatchReport } from './BatchReport'
 import { downloadCsv, downloadJson } from './export'
@@ -92,9 +81,16 @@ import type {
   WorkOrderStatus,
   WorkOrderType,
 } from './types'
-import { Icon, ModalFrame, type IconName } from './ui'
+import { FullScreenMessage, Icon, ModalFrame, type IconName } from './ui'
+import { JOIN_TOKEN_KEY, roleLabels, type Member, type WineryRole } from './cloud/api'
+import type { SyncStatus } from './cloud/useCloudWinery'
+import { useLocalWinery } from './useLocalWinery'
+import { AccountMenu, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
 import { usePersistentState } from './usePersistentState'
-import { AccountMenu, SearchDialog } from './WorkspaceDialogs'
+import {
+  sampleWineryState,
+  type WineryData,
+} from './wineryData'
 import './App.css'
 
 type ViewId =
@@ -176,71 +172,113 @@ const headings: Record<ViewId, { eyebrow: string; title: string; copy: string }>
   },
 }
 
-function App() {
+export type WorkspaceMember = Pick<Member, 'userId' | 'displayName' | 'role' | 'email'>
+
+export interface WorkspaceAccount {
+  userId: string
+  email: string
+  displayName: string
+  role: WineryRole
+  members: WorkspaceMember[]
+}
+
+const syncLabels: Record<SyncStatus, string> = {
+  loading: 'Loading…',
+  saved: 'All changes saved',
+  saving: 'Saving…',
+  offline: 'Offline · will retry',
+  error: 'Not saved',
+}
+
+export interface WorkspaceProps {
+  data: WineryData
+  mode: 'demo' | 'cloud'
+  wineryName: string
+  winerySubtitle: string
+  /** Prefix for this winery's per-device settings in local storage. */
+  storagePrefix: string
+  account?: WorkspaceAccount
+  syncStatus?: SyncStatus
+  externalNotice?: { id: number; message: string } | null
+  membersPanel?: ReactNode
+  onSignIn?: () => void
+  onSignOut?: () => void
+  onSwitchWinery?: () => void
+  onSendFeedback?: (message: string, context: Record<string, unknown>) => Promise<void>
+}
+
+export interface Permissions {
+  /** Change settings, tanks, and the cellar map. */
+  manage: boolean
+  /** Record cellar work. */
+  edit: boolean
+}
+
+export function Workspace({
+  account,
+  data,
+  externalNotice,
+  membersPanel,
+  mode,
+  onSendFeedback,
+  onSignIn,
+  onSignOut,
+  onSwitchWinery,
+  storagePrefix,
+  syncStatus,
+  wineryName,
+  winerySubtitle,
+}: WorkspaceProps) {
   const [activeView, setActiveView] = useState<ViewId>('cellar')
-  const [vessels, setVessels] = usePersistentState(
-    'winerywatcher.v3.vessels',
-    initialVessels,
-  )
-  const [batches, setBatches] = usePersistentState(
-    'winerywatcher.v3.batches',
-    initialBatches,
-  )
-  const [cellarLayout, setCellarLayout] = usePersistentState<
-    Record<string, CellarLayoutPosition>
-  >('winerywatcher.v3.layout', { ...initialCellarLayout })
-  const [cellars, setCellars] = usePersistentState(
-    'winerywatcher.v3.cellars',
-    initialCellars,
-  )
-  const [categories, setCategories] = usePersistentState(
-    'winerywatcher.v3.categories',
-    initialCategories,
-  )
-  const [varieties, setVarieties] = usePersistentState(
-    'winerywatcher.v3.varieties',
-    initialVarieties,
-  )
-  const [analysisDefinitions, setAnalysisDefinitions] = usePersistentState(
-    'winerywatcher.v3.analysis-definitions',
-    initialAnalysisDefinitions,
-  )
-  const [workOrders, setWorkOrders] = usePersistentState(
-    'winerywatcher.v3.work-orders',
-    initialWorkOrders,
-  )
-  const [inventoryLots, setInventoryLots] = usePersistentState(
-    'winerywatcher.v3.inventory-lots',
-    initialInventoryLots,
-  )
-  const [treatmentProducts, setTreatmentProducts] = usePersistentState(
-    'winerywatcher.v3.treatment-products',
-    initialTreatmentProducts,
-  )
-  const [treatmentApplications, setTreatmentApplications] =
-    usePersistentState(
-      'winerywatcher.v3.treatment-applications',
-      initialTreatmentApplications,
-    )
-  const [inventoryMovements, setInventoryMovements] = usePersistentState(
-    'winerywatcher.v3.inventory-movements',
-    initialInventoryMovements,
-  )
-  const [lineage, setLineage] = usePersistentState(
-    'winerywatcher.v3.lineage',
-    initialLineage,
-  )
-  const [planTemplates, setPlanTemplates] = usePersistentState(
-    'winerywatcher.v3.plan-templates',
-    initialPlanTemplates,
-  )
-  const [fermentationPlans, setFermentationPlans] = usePersistentState(
-    'winerywatcher.v3.fermentation-plans',
-    initialFermentationPlans,
-  )
+  const { state, set } = data
+  const {
+    analysisDefinitions,
+    batches,
+    categories,
+    cellarLayout,
+    cellars,
+    fermentationPlans,
+    inventoryLots,
+    inventoryMovements,
+    lineage,
+    planTemplates,
+    treatmentApplications,
+    treatmentProducts,
+    varieties,
+    vessels,
+    workOrders,
+  } = state
+  const {
+    analysisDefinitions: setAnalysisDefinitions,
+    batches: setBatches,
+    categories: setCategories,
+    cellarLayout: setCellarLayout,
+    cellars: setCellars,
+    fermentationPlans: setFermentationPlans,
+    inventoryLots: setInventoryLots,
+    inventoryMovements: setInventoryMovements,
+    lineage: setLineage,
+    planTemplates: setPlanTemplates,
+    treatmentApplications: setTreatmentApplications,
+    treatmentProducts: setTreatmentProducts,
+    varieties: setVarieties,
+    vessels: setVessels,
+    workOrders: setWorkOrders,
+  } = set
   const [readNotificationIds, setReadNotificationIds] = usePersistentState<
     string[]
-  >('winerywatcher.v3.notifications-read', [])
+  >(`${storagePrefix}.notifications-read`, [])
+  const can: Permissions = {
+    manage: mode === 'demo' || account?.role === 'owner',
+    edit: mode === 'demo' || (account !== undefined && account.role !== 'viewer'),
+  }
+  const currentUser: CurrentUser = account
+    ? { name: account.displayName, userId: account.userId }
+    : { name: currentActor() }
+  const assignableMembers = account?.members.filter((member) => member.role !== 'viewer')
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
+  const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
   const [applyPlanBatchId, setApplyPlanBatchId] = useState<string | null>(null)
   const [templateEditor, setTemplateEditor] = useState<{
@@ -266,15 +304,14 @@ function App() {
     vesselId?: string
     cellarId?: string
   } | null>(null)
-  const [selectedCellarId, setSelectedCellarId] = useState(
-    initialCellars[0].id,
-  )
+  const [chosenCellarId, setSelectedCellarId] = useState(cellars[0]?.id ?? '')
+  const selectedCellarId = cellars.some((cellar) => cellar.id === chosenCellarId)
+    ? chosenCellarId
+    : (cellars[0]?.id ?? '')
   const [newWorkOrderBatchId, setNewWorkOrderBatchId] = useState<
     string | null | undefined
   >(undefined)
   const [notice, setNotice] = useState<string | null>(null)
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -308,16 +345,28 @@ function App() {
     plans: fermentationPlans,
     lots: inventoryLots,
     now,
-    currentUser: { name: currentActor() },
+    currentUser,
   })
-  const people = Array.from(
-    new Set([currentActor(), ...workOrders.map((order) => order.assignee)]),
-  ).sort()
+  const people = assignableMembers
+    ? assignableMembers.map((member) => member.displayName)
+    : Array.from(
+        new Set([currentActor(), ...workOrders.map((order) => order.assignee)]),
+      ).sort()
 
   const showNotice = (message: string) => {
     setNotice(message)
     window.setTimeout(() => setNotice(null), 3200)
   }
+
+  // Sync problems from a shared winery show in the same toast for a while.
+  const [hiddenExternalNoticeId, setHiddenExternalNoticeId] = useState<number | null>(null)
+  const externalMessage =
+    externalNotice && externalNotice.id !== hiddenExternalNoticeId ? externalNotice.message : null
+  useEffect(() => {
+    if (!externalNotice) return
+    const timer = window.setTimeout(() => setHiddenExternalNoticeId(externalNotice.id), 8000)
+    return () => window.clearTimeout(timer)
+  }, [externalNotice])
 
   useEffect(() => {
     const openSearch = (event: KeyboardEvent) => {
@@ -333,6 +382,10 @@ function App() {
   const openVessel = (vessel: Vessel) => {
     if (vessel.batchId) {
       setSelectedBatchId(vessel.batchId)
+      return
+    }
+    if (!can.edit) {
+      showNotice(`${vessel.name} is empty.`)
       return
     }
     setStartVesselId(vessel.id)
@@ -443,6 +496,7 @@ function App() {
     startedAt: string
     startDensity: number
     assignee: string
+    assigneeUserId?: string
   }): string | null => {
     if (!applyPlanBatch) return 'The selected batch no longer exists.'
     const template = planTemplates.find((item) => item.id === input.templateId)
@@ -458,6 +512,7 @@ function App() {
         startedAt: input.startedAt,
         startDensity: input.startDensity,
         assignee: input.assignee,
+        assigneeUserId: input.assigneeUserId,
         actor: currentActor(),
       })
       setFermentationPlans((current) => [result.plan, ...current])
@@ -951,24 +1006,10 @@ function App() {
     ) {
       return
     }
-    setVessels(initialVessels)
-    setBatches(initialBatches)
-    setCellarLayout({ ...initialCellarLayout })
-    setCellars(initialCellars)
-    setCategories(initialCategories)
-    setVarieties(initialVarieties)
-    setAnalysisDefinitions(initialAnalysisDefinitions)
-    setWorkOrders(initialWorkOrders)
-    setInventoryLots(initialInventoryLots)
-    setTreatmentProducts(initialTreatmentProducts)
-    setTreatmentApplications(initialTreatmentApplications)
-    setInventoryMovements(initialInventoryMovements)
-    setLineage(initialLineage)
-    setPlanTemplates(initialPlanTemplates)
-    setFermentationPlans(initialFermentationPlans)
+    data.replaceAll(sampleWineryState())
     setReadNotificationIds([])
     setSelectedBatchId(null)
-    setSelectedCellarId(initialCellars[0].id)
+    setSelectedCellarId(sampleWineryState().cellars[0].id)
     showNotice('Local data reset to the WineryWatcher demo.')
   }
 
@@ -978,7 +1019,14 @@ function App() {
         title: selectedBatch.number,
         copy: `${selectedBatch.variety} · ${selectedBatch.designation}`,
       }
-    : headings[activeView]
+    : {
+        ...headings[activeView],
+        eyebrow: wineryName.toUpperCase(),
+        copy:
+          activeView === 'cellar'
+            ? `${cellars.find((cellar) => cellar.id === selectedCellarId)?.name ?? 'Cellar'} · Cellar operations`
+            : headings[activeView].copy,
+      }
 
   return (
     <div className="app-shell">
@@ -1033,10 +1081,10 @@ function App() {
             <span>Settings</span>
           </button>
           <div className="winery-card">
-            <div className="winery-avatar">JR</div>
+            <div className="winery-avatar">{initialsFor(wineryName)}</div>
             <div>
-              <strong>Juniper Ridge</strong>
-              <span>Willamette Valley</span>
+              <strong>{wineryName}</strong>
+              <span>{winerySubtitle}</span>
             </div>
           </div>
         </div>
@@ -1084,8 +1132,10 @@ function App() {
             >
               <Icon name="download" size={16} />
             </button>
+            {can.edit && (
             <button
               aria-label="Create a new record"
+              className="context-create"
               onClick={() => {
                 if (selectedBatch) {
                   setBatchDialog({
@@ -1100,10 +1150,14 @@ function App() {
                   activeView === 'cellar' ||
                   activeView === 'vessels'
                 ) {
-                  setVesselEditor({
-                    mode: 'create',
-                    cellarId: selectedCellarId,
-                  })
+                  if (can.manage) {
+                    setVesselEditor({
+                      mode: 'create',
+                      cellarId: selectedCellarId,
+                    })
+                  } else {
+                    showNotice('Choose an empty tank to start a new batch.')
+                  }
                 } else {
                   showNotice('Choose an empty tank to start a new batch.')
                 }
@@ -1113,6 +1167,7 @@ function App() {
             >
               <Icon name="plus" size={16} />
             </button>
+            )}
           </div>
           <div className="header-actions">
             <button
@@ -1138,35 +1193,63 @@ function App() {
                 aria-label="Account"
                 className="profile-button"
                 onClick={() => setAccountMenuOpen((open) => !open)}
-                title={currentActor()}
+                title={currentUser.name}
                 type="button"
               >
-                {initialsFor(currentActor())}
+                {initialsFor(currentUser.name)}
               </button>
               {accountMenuOpen && (
                 <AccountMenu
-                  displayName={currentActor()}
-                  mode="demo"
+                  displayName={currentUser.name}
+                  email={account?.email}
+                  mode={mode}
                   onClose={() => setAccountMenuOpen(false)}
-                  wineryName="Juniper Ridge"
+                  onFeedback={onSendFeedback ? () => setFeedbackOpen(true) : undefined}
+                  onSignIn={onSignIn}
+                  onSignOut={onSignOut}
+                  onSwitchWinery={onSwitchWinery}
+                  roleLabel={account ? roleLabels[account.role] : undefined}
+                  wineryName={wineryName}
                 />
               )}
             </div>
           </div>
         </header>
 
-        <p className="demo-banner" role="note">
-          <strong>Demo</strong>
-          <span>
-            Data is saved only in this browser. Don't enter real winery
-            records.
-          </span>
-        </p>
+        {mode === 'demo' ? (
+          <p className="demo-banner" role="note">
+            <strong>Demo</strong>
+            <span>
+              Data is saved only in this browser. Don't enter real winery
+              records.
+            </span>
+            {onSignIn && (
+              <button className="banner-action" onClick={onSignIn} type="button">
+                Sign in
+              </button>
+            )}
+          </p>
+        ) : (
+          <p className="demo-banner" role="note">
+            <strong>Beta</strong>
+            <span>
+              {account?.role === 'viewer'
+                ? 'You can view this winery. Ask an owner if you need to record work.'
+                : 'Shared with your winery team. Changes sync to everyone automatically.'}
+            </span>
+            {syncStatus && (
+              <span className={`sync-pill ${syncStatus}`} role="status">
+                {syncLabels[syncStatus]}
+              </span>
+            )}
+          </p>
+        )}
 
         <div className="page-content">
           {selectedBatch ? (
             <BatchWorkspace
               analysisDefinitions={analysisDefinitions}
+              can={can}
               batch={selectedBatch}
               batches={batches}
               lineage={lineage}
@@ -1198,6 +1281,7 @@ function App() {
                   batches={batches}
                   cellars={cellars}
                   layoutPositions={cellarLayout}
+                  can={can}
                   now={now}
                   onAddVessel={(cellarId) =>
                     setVesselEditor({ mode: 'create', cellarId })
@@ -1245,6 +1329,7 @@ function App() {
                   {tanksMode === 'register' ? (
                     <VesselsView
                       batches={batches}
+                      can={can}
                       onAddVessel={() =>
                         setVesselEditor({
                           mode: 'create',
@@ -1276,6 +1361,8 @@ function App() {
               )}
               {activeView === 'work-orders' && (
                 <WorkOrdersView
+                  can={can}
+                  currentUser={currentUser}
                   now={now}
                   onCreate={() => setNewWorkOrderBatchId(null)}
                   onToggle={toggleWorkOrder}
@@ -1285,6 +1372,7 @@ function App() {
               {activeView === 'treatments' && (
                 <TreatmentsView
                   applications={treatmentApplications}
+                  can={can}
                   batches={batches}
                   lots={inventoryLots}
                   movements={inventoryMovements}
@@ -1295,6 +1383,9 @@ function App() {
               {activeView === 'settings' && (
                 <SettingsView
                   analysisDefinitions={analysisDefinitions}
+                  can={can}
+                  membersPanel={membersPanel}
+                  mode={mode}
                   categories={categories}
                   cellars={cellars}
                   onAddAnalysisDefinition={(definition) => {
@@ -1354,7 +1445,7 @@ function App() {
                   onEditPlanTemplate={(templateId) =>
                     setTemplateEditor({ templateId })
                   }
-                  onReset={resetDemoData}
+                  onReset={mode === 'demo' ? resetDemoData : undefined}
                   onTogglePlanTemplate={(id) =>
                     setPlanTemplates((current) =>
                       current.map((item) =>
@@ -1522,6 +1613,8 @@ function App() {
               ? batches.find((item) => item.id === newWorkOrderBatchId)
               : undefined
           }
+          currentUserId={account?.userId}
+          members={assignableMembers}
           onClose={() => setNewWorkOrderBatchId(undefined)}
           onSubmit={handleCreateWorkOrder}
           orders={workOrders}
@@ -1534,6 +1627,11 @@ function App() {
             planForBatch(fermentationPlans, applyPlanBatch.id)?.assignee ??
             currentActor()
           }
+          defaultAssigneeUserId={
+            planForBatch(fermentationPlans, applyPlanBatch.id)?.assigneeUserId ??
+            account?.userId
+          }
+          members={assignableMembers}
           onClose={() => setApplyPlanBatchId(null)}
           onSubmit={handleApplyPlan}
           people={people}
@@ -1565,7 +1663,7 @@ function App() {
           plan={planForBatch(fermentationPlans, reportBatch.id)}
           products={treatmentProducts}
           vessel={vessels.find((vessel) => vessel.id === reportBatch.vesselId)}
-          wineryName="Juniper Ridge"
+          wineryName={wineryName}
           workOrders={workOrders}
         />
       )}
@@ -1586,12 +1684,26 @@ function App() {
           workOrders={workOrders}
         />
       )}
-      {notice && (
-        <div className="toast" role="status">
+      {feedbackOpen && onSendFeedback && (
+        <FeedbackDialog
+          onClose={() => setFeedbackOpen(false)}
+          onSend={async (message) => {
+            await onSendFeedback(message, {
+              view: selectedBatch ? 'batch' : activeView,
+              userAgent: navigator.userAgent,
+              screen: `${window.innerWidth}x${window.innerHeight}`,
+            })
+            setFeedbackOpen(false)
+            showNotice('Thanks — your feedback was sent.')
+          }}
+        />
+      )}
+      {(notice || externalMessage) && (
+        <div className={`toast${notice ? '' : ' toast-warning'}`} role="status">
           <span>
-            <Icon name="check" size={16} strokeWidth={2.2} />
+            <Icon name={notice ? 'check' : 'alert'} size={16} strokeWidth={2.2} />
           </span>
-          {notice}
+          {notice ?? externalMessage}
         </div>
       )}
     </div>
@@ -1600,6 +1712,7 @@ function App() {
 
 function CellarView({
   batches,
+  can,
   cellars,
   layoutPositions,
   now,
@@ -1614,6 +1727,7 @@ function CellarView({
   vessels,
 }: {
   batches: Batch[]
+  can: Permissions
   cellars: Cellar[]
   layoutPositions: Record<string, CellarLayoutPosition>
   now: number
@@ -1921,6 +2035,7 @@ function CellarView({
               </div>
             </div>
             <div className="cellar-toolbar">
+              {can.manage && (
               <div className="cellar-layout-actions">
                 <button
                   className="layout-reset-button"
@@ -1962,6 +2077,7 @@ function CellarView({
                   </>
                 )}
               </div>
+              )}
               <button
                 className={`details-toggle ${showDetails ? 'active' : ''}`}
                 onClick={() => setShowDetails((current) => !current)}
@@ -2299,12 +2415,14 @@ function MapVessel({
 
 function VesselsView({
   batches,
+  can,
   onAddVessel,
   onEditVessel,
   onOpenVessel,
   vessels,
 }: {
   batches: Batch[]
+  can: Permissions
   onAddVessel: () => void
   onEditVessel: (vesselId: string) => void
   onOpenVessel: (vessel: Vessel) => void
@@ -2336,10 +2454,12 @@ function VesselsView({
               value={query}
             />
           </label>
-          <button className="secondary-button" onClick={onAddVessel} type="button">
-            <Icon name="plus" size={17} />
-            Add tank
-          </button>
+          {can.manage && (
+            <button className="secondary-button" onClick={onAddVessel} type="button">
+              <Icon name="plus" size={17} />
+              Add tank
+            </button>
+          )}
         </div>
       </div>
       <div className="data-table-wrap">
@@ -2383,17 +2503,19 @@ function VesselsView({
                   <td>{formatDate(vessel.lastSanitizedAt)}</td>
                   <td>
                     <div className="row-actions">
-                      <button
-                        aria-label={`Edit ${vessel.name}`}
-                        className="row-button"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onEditVessel(vessel.id)
-                        }}
-                        type="button"
-                      >
-                        <Icon name="settings" size={16} />
-                      </button>
+                      {can.manage && (
+                        <button
+                          aria-label={`Edit ${vessel.name}`}
+                          className="row-button"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onEditVessel(vessel.id)
+                          }}
+                          type="button"
+                        >
+                          <Icon name="settings" size={16} />
+                        </button>
+                      )}
                       <button
                         aria-label={`Open ${vessel.name}`}
                         className="row-button"
@@ -2536,6 +2658,7 @@ function BatchesView({
 function BatchWorkspace({
   analysisDefinitions,
   batch,
+  can,
   batches,
   lineage,
   lots,
@@ -2555,6 +2678,7 @@ function BatchWorkspace({
   analysisDefinitions: AnalysisDefinition[]
   batch: Batch
   batches: Batch[]
+  can: Permissions
   lineage: BatchLineage[]
   lots: InventoryLot[]
   now: number
@@ -2697,11 +2821,13 @@ function BatchWorkspace({
       </section>
 
       <section className="action-strip" aria-label="Batch commands">
-        <button onClick={() => onOpenDialog('details')} type="button">
-          <Icon name="settings" size={16} />
-          Details
-        </button>
-        {batch.status === 'active' && (
+        {can.edit && (
+          <button onClick={() => onOpenDialog('details')} type="button">
+            <Icon name="settings" size={16} />
+            Details
+          </button>
+        )}
+        {can.edit && batch.status === 'active' && (
           <>
             <button onClick={() => onOpenDialog('blend')} type="button">
               <Icon name="batches" size={16} />
@@ -2819,8 +2945,8 @@ function BatchWorkspace({
             <FermentationPanel
               batch={batch}
               now={now}
-              onApply={onApplyPlan}
-              onStop={onStopPlan}
+              onApply={can.edit ? onApplyPlan : undefined}
+              onStop={can.edit ? onStopPlan : undefined}
               plan={plan}
               products={products}
               workOrders={workOrders}
@@ -2832,7 +2958,7 @@ function BatchWorkspace({
                 <p>LATEST RESULTS</p>
                 <h2>Analysis</h2>
               </div>
-              {batch.status === 'active' && (
+              {can.edit && batch.status === 'active' && (
                 <button
                   aria-label="Record analysis"
                   className="small-add-button"
@@ -2932,18 +3058,25 @@ function BatchWorkspace({
 }
 
 function WorkOrdersView({
+  can,
+  currentUser,
   now,
   onCreate,
   onToggle,
-  orders,
+  orders: allOrders,
 }: {
+  can: Permissions
+  currentUser: CurrentUser
   now: number
   onCreate: () => void
   onToggle: (orderId: string) => void
   orders: WorkOrder[]
 }) {
   const [filter, setFilter] = useState<'all' | WorkOrderStatus>('all')
+  const [mineOnly, setMineOnly] = useState(false)
   const statusOf = (order: WorkOrder) => workOrderStatus(order, now)
+  const mine = allOrders.filter((order) => isAssignedTo(order, currentUser))
+  const orders = mineOnly ? mine : allOrders
   const filtered =
     filter === 'all' ? orders : orders.filter((order) => statusOf(order) === filter)
 
@@ -2972,6 +3105,15 @@ function WorkOrdersView({
             </span>
           </button>
         ))}
+        <button
+          aria-pressed={mineOnly}
+          className={`mine-filter ${mineOnly ? 'active' : ''}`}
+          onClick={() => setMineOnly((value) => !value)}
+          type="button"
+        >
+          Assigned to me
+          <span>{mine.filter((order) => order.status !== 'done').length}</span>
+        </button>
       </div>
       <section className="panel work-orders-panel">
         <div className="panel-heading list-heading">
@@ -2979,12 +3121,19 @@ function WorkOrdersView({
             <p>ASSIGNED WORK</p>
             <h2>{filtered.length} work orders</h2>
           </div>
-          <button className="primary-button" onClick={onCreate} type="button">
-            <Icon name="plus" size={17} />
-            New work order
-          </button>
+          {can.edit && (
+            <button className="primary-button" onClick={onCreate} type="button">
+              <Icon name="plus" size={17} />
+              New work order
+            </button>
+          )}
         </div>
         <div className="work-order-list">
+          {filtered.length === 0 && (
+            <p className="empty-list">
+              {mineOnly ? 'Nothing is assigned to you here.' : 'No work orders match this filter.'}
+            </p>
+          )}
           {filtered.map((order) => (
             <article key={order.id}>
               <span className={`order-type-icon ${statusOf(order)}`}>
@@ -3024,22 +3173,24 @@ function WorkOrdersView({
                 <small>Scheduled</small>
                 <strong>{formatDateTime(order.scheduledAt)}</strong>
               </div>
-              <button
-                aria-label={
-                  order.status === 'done'
-                    ? `Reopen ${order.name}`
-                    : `Complete ${order.name}`
-                }
-                className="work-order-toggle"
-                onClick={() => onToggle(order.id)}
-                type="button"
-              >
-                <Icon
-                  name={order.status === 'done' ? 'activity' : 'check'}
-                  size={16}
-                />
-                {order.status === 'done' ? 'Reopen' : 'Done'}
-              </button>
+              {can.edit && (
+                <button
+                  aria-label={
+                    order.status === 'done'
+                      ? `Reopen ${order.name}`
+                      : `Complete ${order.name}`
+                  }
+                  className="work-order-toggle"
+                  onClick={() => onToggle(order.id)}
+                  type="button"
+                >
+                  <Icon
+                    name={order.status === 'done' ? 'activity' : 'check'}
+                    size={16}
+                  />
+                  {order.status === 'done' ? 'Reopen' : 'Done'}
+                </button>
+              )}
             </article>
           ))}
         </div>
@@ -3051,6 +3202,7 @@ function WorkOrdersView({
 function TreatmentsView({
   applications,
   batches,
+  can,
   lots,
   movements,
   onOpenLot,
@@ -3058,6 +3210,7 @@ function TreatmentsView({
 }: {
   applications: TreatmentApplication[]
   batches: Batch[]
+  can: Permissions
   lots: InventoryLot[]
   movements: InventoryMovement[]
   onOpenLot: (lotId: string) => void
@@ -3101,10 +3254,12 @@ function TreatmentsView({
             <p>PRODUCT LOTS</p>
             <h2>Inventory and traceability</h2>
           </div>
-          <button className="primary-button" onClick={onReceiveLot} type="button">
-            <Icon name="plus" size={17} />
-            Receive lot
-          </button>
+          {can.edit && (
+            <button className="primary-button" onClick={onReceiveLot} type="button">
+              <Icon name="plus" size={17} />
+              Receive lot
+            </button>
+          )}
         </div>
         <div className="table-scroll">
           <table className="inventory-table">
@@ -3197,8 +3352,11 @@ function TreatmentsView({
 
 function SettingsView({
   analysisDefinitions,
+  can,
   categories,
   cellars,
+  membersPanel,
+  mode,
   onAddAnalysisDefinition,
   onAddCategory,
   onAddCellar,
@@ -3217,8 +3375,11 @@ function SettingsView({
   varieties,
 }: {
   analysisDefinitions: AnalysisDefinition[]
+  can: Permissions
   categories: CategoryDefinition[]
   cellars: Cellar[]
+  membersPanel?: ReactNode
+  mode: 'demo' | 'cloud'
   onAddAnalysisDefinition: (definition: AnalysisDefinition) => void
   onAddCategory: (category: CategoryDefinition) => void
   onAddCellar: (cellar: Cellar) => void
@@ -3226,7 +3387,7 @@ function SettingsView({
   onAddVariety: (variety: VarietyDefinition) => void
   onBackup: () => void
   onEditPlanTemplate: (templateId?: string) => void
-  onReset: () => void
+  onReset?: () => void
   onToggleAnalysisDefinition: (id: string) => void
   onToggleCategory: (id: string) => void
   onTogglePlanTemplate: (id: string) => void
@@ -3278,7 +3439,14 @@ function SettingsView({
 
   return (
     <div className="admin-stack">
+      {membersPanel}
+      {!can.manage && (
+        <p className="admin-readonly-note" role="note">
+          Only owners can change these settings.
+        </p>
+      )}
       {error && <p className="form-error admin-error">{error}</p>}
+      <fieldset className="admin-fieldset" disabled={!can.manage}>
 
       <AdminSection
         copy="Create the physical cellar destinations used by tanks and maps."
@@ -3632,18 +3800,26 @@ function SettingsView({
         </div>
       </AdminSection>
 
+      </fieldset>
+
       <AdminSection
-        copy="All operational records are saved in this browser until cloud sync is configured."
-        title="Local data"
+        copy={
+          mode === 'demo'
+            ? 'All records in the demo are saved in this browser only.'
+            : 'Records are stored in the shared winery. Download a copy any time.'
+        }
+        title={mode === 'demo' ? 'Local data' : 'Your data'}
       >
         <div className="data-actions">
           <button className="secondary-button" onClick={onBackup} type="button">
             <Icon name="download" size={16} />
             Download JSON backup
           </button>
-          <button className="danger-button" onClick={onReset} type="button">
-            Reset demo data
-          </button>
+          {onReset && (
+            <button className="danger-button" onClick={onReset} type="button">
+              Reset demo data
+            </button>
+          )}
         </div>
       </AdminSection>
     </div>
@@ -5295,11 +5471,16 @@ function BatchOperationModal({
 
 function WorkOrderModal({
   batch,
+  currentUserId,
+  members,
   onClose,
   onSubmit,
   orders,
 }: {
   batch?: Batch
+  currentUserId?: string
+  /** Shared wineries assign to members; the demo uses free text. */
+  members?: WorkspaceMember[]
   onClose: () => void
   onSubmit: (
     draft: Omit<WorkOrder, 'id' | 'code' | 'status'>,
@@ -5310,6 +5491,13 @@ function WorkOrderModal({
   const [name, setName] = useState(batch ? `Work on ${batch.number}` : '')
   const [target, setTarget] = useState(batch?.number ?? '')
   const [assignee, setAssignee] = useState(currentActor())
+  const [assigneeUserId, setAssigneeUserId] = useState(
+    () =>
+      members?.find((member) => member.userId === currentUserId)?.userId ??
+      members?.[0]?.userId ??
+      '',
+  )
+  const assignedMember = members?.find((member) => member.userId === assigneeUserId)
   const [scheduledAt, setScheduledAt] = useState(localDateTimeValue())
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -5329,8 +5517,9 @@ function WorkOrderModal({
               name,
               target,
               batchId: batch?.id,
-              assignee,
-              assigneeInitials: initialsFor(assignee),
+              assignee: assignedMember?.displayName ?? assignee,
+              assigneeUserId: assignedMember?.userId,
+              assigneeInitials: initialsFor(assignedMember?.displayName ?? assignee),
               scheduledAt: new Date(scheduledAt).toISOString(),
               comment: comment.trim() || undefined,
             }),
@@ -5374,11 +5563,26 @@ function WorkOrderModal({
           </label>
           <label>
             <span>Assigned to</span>
-            <input
-              onChange={(event) => setAssignee(event.target.value)}
-              required
-              value={assignee}
-            />
+            {members ? (
+              <select
+                onChange={(event) => setAssigneeUserId(event.target.value)}
+                required
+                value={assigneeUserId}
+              >
+                {members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.displayName}
+                    {member.userId === currentUserId ? ' (you)' : ''}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                onChange={(event) => setAssignee(event.target.value)}
+                required
+                value={assignee}
+              />
+            )}
           </label>
           <label>
             <span>Scheduled</span>
@@ -5949,4 +6153,59 @@ function LotDetailModal({
   )
 }
 
-export default App
+const MODE_KEY = 'winerywatcher.mode'
+const DEMO_ACTOR = 'Emma Pinnell'
+const cloudConfigured = Boolean(
+  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+)
+const CloudApp = lazy(() => import('./cloud/CloudApp'))
+
+type AppMode = 'demo' | 'cloud'
+
+/** An invite link (#join=<token>) opens the shared-winery sign-in. */
+function initialMode(): AppMode {
+  const match = window.location.hash.match(/^#join=([0-9a-f]{48})$/i)
+  if (match) {
+    sessionStorage.setItem(JOIN_TOKEN_KEY, match[1].toLowerCase())
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    if (cloudConfigured) {
+      localStorage.setItem(MODE_KEY, 'cloud')
+      return 'cloud'
+    }
+  }
+  return cloudConfigured && localStorage.getItem(MODE_KEY) === 'cloud' ? 'cloud' : 'demo'
+}
+
+function DemoApp({ onSignIn }: { onSignIn?: () => void }) {
+  const data = useLocalWinery()
+  useEffect(() => {
+    setActorName(DEMO_ACTOR)
+  }, [])
+  return (
+    <Workspace
+      data={data}
+      mode="demo"
+      onSignIn={onSignIn}
+      storagePrefix="winerywatcher.v3"
+      wineryName="Juniper Ridge"
+      winerySubtitle="Willamette Valley"
+    />
+  )
+}
+
+export default function App() {
+  const [mode, setMode] = useState<AppMode>(initialMode)
+  const choose = (next: AppMode) => {
+    localStorage.setItem(MODE_KEY, next)
+    setMode(next)
+  }
+
+  if (mode === 'cloud') {
+    return (
+      <Suspense fallback={<FullScreenMessage title="Opening WineryWatcher…" />}>
+        <CloudApp onExitToDemo={() => choose('demo')} />
+      </Suspense>
+    )
+  }
+  return <DemoApp onSignIn={cloudConfigured ? () => choose('cloud') : undefined} />
+}

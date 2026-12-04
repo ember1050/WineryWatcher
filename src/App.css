@@ -2676,8 +2676,11 @@ button {
 }
 
 .context-tools button:last-child {
-  background: var(--gold-400);
   border-right: 0;
+}
+
+.context-tools .context-create {
+  background: var(--gold-400);
   color: #1f2718;
 }
 
@@ -2686,7 +2689,7 @@ button {
   color: white;
 }
 
-.context-tools button:last-child:hover {
+.context-tools .context-create:hover {
   background: var(--gold-300);
   color: #1f2718;
 }
@@ -4245,7 +4248,8 @@ button {
     font-size: 14px;
   }
 
-  .context-tools button:not(:last-child) {
+  .context-tools button:not(.context-create),
+  .context-tools:not(:has(.context-create)) {
     display: none;
   }
 
@@ -5248,4 +5252,103 @@ button {
 
 .map-vessel.behind-plan .map-barrel-rack {
   box-shadow: 0 0 0 2px var(--wine-500);
+}
+
+/* Shared wineries: sync state, permissions, and personal filters */
+.sync-pill {
+  align-items: center;
+  border-radius: 999px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: 9px;
+  font-weight: 800;
+  gap: 5px;
+  margin-left: auto;
+  padding: 2px 9px;
+}
+
+.sync-pill::before {
+  background: currentColor;
+  border-radius: 50%;
+  content: '';
+  height: 6px;
+  width: 6px;
+}
+
+.sync-pill.saved {
+  background: var(--sage-100);
+  color: var(--forest-700);
+}
+
+.sync-pill.saving,
+.sync-pill.loading {
+  background: var(--gold-50);
+  color: var(--gold-800);
+}
+
+.sync-pill.offline,
+.sync-pill.error {
+  background: var(--wine-100);
+  color: var(--wine-800);
+}
+
+.banner-action {
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  color: inherit;
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 3px 8px;
+}
+
+.admin-fieldset {
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.admin-fieldset:disabled button,
+.admin-fieldset:disabled input,
+.admin-fieldset:disabled select {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.admin-readonly-note {
+  background: var(--gold-50);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--ink-650);
+  font-size: 10px;
+  margin: 0;
+  padding: 8px 12px;
+}
+
+.empty-list {
+  color: var(--ink-450);
+  font-size: 10px;
+  margin: 0;
+  padding: 18px 22px;
+}
+
+.work-order-filters .mine-filter {
+  margin-left: auto;
+}
+
+.toast.toast-warning {
+  border-color: rgba(214, 120, 120, 0.45);
+  max-width: min(560px, calc(100vw - 32px));
+}
+
+.toast.toast-warning > span {
+  background: var(--wine-800);
+  flex: 0 0 auto;
 }

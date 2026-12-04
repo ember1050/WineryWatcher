@@ -172,6 +172,12 @@
   padding: 7px 9px;
 }
 
+.feedback-note {
+  color: #a7afa6;
+  font-size: 9px;
+  margin: 0;
+}
+
 @media (max-width: 760px) {
   .account-menu {
     left: 8px;

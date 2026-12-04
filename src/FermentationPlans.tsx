@@ -76,8 +76,9 @@ export function FermentationPanel({
 }: {
   batch: Batch
   now: number
-  onApply: () => void
-  onStop: (planId: string) => void
+  /** Omitted when the member can only view records. */
+  onApply?: () => void
+  onStop?: (planId: string) => void
   plan?: FermentationPlan
   products: TreatmentProduct[]
   workOrders: WorkOrder[]
@@ -100,7 +101,7 @@ export function FermentationPanel({
               : 'Stage targets, planned additions, and a behind-plan check'}
           </span>
         </div>
-        {canApply && (
+        {canApply && onApply && (
           <button className="secondary-button plan-apply-button" onClick={onApply} type="button">
             <Icon name="calendar" size={15} />
             {plan ? 'New plan' : 'Apply plan'}
@@ -193,9 +194,11 @@ export function FermentationPanel({
                 Density readings move the plan forward. Work orders are created
                 when a stage is reached.
               </span>
-              <button className="secondary-button" onClick={() => onStop(plan.id)} type="button">
-                Stop plan
-              </button>
+              {onStop && (
+                <button className="secondary-button" onClick={() => onStop(plan.id)} type="button">
+                  Stop plan
+                </button>
+              )}
             </div>
           )}
         </>
@@ -213,6 +216,8 @@ export function FermentationPanel({
 export function ApplyPlanModal({
   batch,
   defaultAssignee,
+  defaultAssigneeUserId,
+  members,
   onClose,
   onSubmit,
   people,
@@ -222,12 +227,16 @@ export function ApplyPlanModal({
 }: {
   batch: Batch
   defaultAssignee: string
+  defaultAssigneeUserId?: string
+  /** Shared wineries assign to members; the demo uses free text. */
+  members?: Array<{ userId: string; displayName: string }>
   onClose: () => void
   onSubmit: (input: {
     templateId: string
     startedAt: string
     startDensity: number
     assignee: string
+    assigneeUserId?: string
   }) => string | null
   people: string[]
   products: TreatmentProduct[]
@@ -246,6 +255,13 @@ export function ApplyPlanModal({
     latestDensity ? sg(latestDensity.value) : '',
   )
   const [assignee, setAssignee] = useState(defaultAssignee)
+  const [assigneeUserId, setAssigneeUserId] = useState(
+    () =>
+      members?.find((member) => member.userId === defaultAssigneeUserId)?.userId ??
+      members?.[0]?.userId ??
+      '',
+  )
+  const assignedMember = members?.find((member) => member.userId === assigneeUserId)
   const [error, setError] = useState<string | null>(null)
   const template = activeTemplates.find((item) => item.id === templateId)
   const density = Number(startDensity)
@@ -278,7 +294,8 @@ export function ApplyPlanModal({
         templateId: template.id,
         startedAt: new Date(startedAt).toISOString(),
         startDensity: density,
-        assignee,
+        assignee: assignedMember?.displayName ?? assignee,
+        assigneeUserId: assignedMember?.userId,
       }),
     )
   }
@@ -334,17 +351,33 @@ export function ApplyPlanModal({
           </div>
           <label>
             <span>Plan work orders go to</span>
-            <input
-              list="plan-assignees"
-              onChange={(event) => setAssignee(event.target.value)}
-              required
-              value={assignee}
-            />
-            <datalist id="plan-assignees">
-              {people.map((person) => (
-                <option key={person} value={person} />
-              ))}
-            </datalist>
+            {members ? (
+              <select
+                onChange={(event) => setAssigneeUserId(event.target.value)}
+                required
+                value={assigneeUserId}
+              >
+                {members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.displayName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <>
+                <input
+                  list="plan-assignees"
+                  onChange={(event) => setAssignee(event.target.value)}
+                  required
+                  value={assignee}
+                />
+                <datalist id="plan-assignees">
+                  {people.map((person) => (
+                    <option key={person} value={person} />
+                  ))}
+                </datalist>
+              </>
+            )}
           </label>
         </div>
 

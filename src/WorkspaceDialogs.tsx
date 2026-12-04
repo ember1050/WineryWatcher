@@ -283,3 +283,63 @@ export function AccountMenu({
     </div>
   )
 }
+
+export function FeedbackDialog({
+  onClose,
+  onSend,
+}: {
+  onClose: () => void
+  onSend: (message: string) => Promise<void>
+}) {
+  const [message, setMessage] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <ModalFrame eyebrow="BETA" onClose={onClose} title="Send feedback">
+      <form
+        onSubmit={async (event) => {
+          event.preventDefault()
+          if (!message.trim()) {
+            setError('Write a few words first.')
+            return
+          }
+          setSending(true)
+          setError(null)
+          try {
+            await onSend(message.trim())
+          } catch (caught) {
+            setError(caught instanceof Error ? caught.message : 'Feedback could not be sent.')
+            setSending(false)
+          }
+        }}
+      >
+        <div className="form-stack">
+          <label>
+            <span>What worked, what didn't, or what's missing?</span>
+            <textarea
+              autoFocus
+              maxLength={4000}
+              onChange={(event) => setMessage(event.target.value)}
+              rows={6}
+              value={message}
+            />
+          </label>
+          <p className="feedback-note">
+            The screen you're on and your browser are included to help find problems.
+          </p>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" disabled={sending} type="submit">
+            <Icon name="check" size={16} />
+            {sending ? 'Sending…' : 'Send'}
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
