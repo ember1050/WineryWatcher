@@ -164,6 +164,29 @@ export function Icon({
   )
 }
 
+/** A centred message shown while the app loads or after a failure. */
+export function FullScreenMessage({
+  children,
+  role = 'status',
+  title,
+}: {
+  children?: ReactNode
+  role?: 'status' | 'alert'
+  title: string
+}) {
+  return (
+    <div className="full-screen-message" role={role}>
+      <span aria-hidden="true" className="brand-mark">
+        <span />
+        <span />
+        <span />
+      </span>
+      <h1>{title}</h1>
+      {children}
+    </div>
+  )
+}
+
 export function ModalFrame({
   children,
   className,

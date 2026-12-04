@@ -97,3 +97,36 @@ select:focus-visible {
   background: var(--gold-300);
   color: var(--forest-950);
 }
+
+/* Shown while the app loads and after unexpected errors */
+.full-screen-message {
+  align-items: center;
+  background: var(--canvas);
+  color: #e6eae4;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  text-align: center;
+}
+
+.full-screen-message h1 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.full-screen-message p {
+  color: #b5bdb4;
+  font-size: 11px;
+  margin: 0;
+  max-width: 360px;
+}
+
+.full-screen-actions {
+  display: flex;
+  gap: 8px;
+}
