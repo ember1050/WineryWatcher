@@ -5189,3 +5189,68 @@ button {
     display: flex;
   }
 }
+
+/* Barrel groups on the cellar map: a rack of barrel ends. */
+.map-barrel-rack {
+  align-items: center;
+  background: linear-gradient(180deg, #ebe5d9, #ddd5c6);
+  border: 1px solid #9a8f7c;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 6px 5px;
+}
+
+.map-barrels {
+  display: grid;
+  gap: 3px;
+  grid-template-columns: repeat(var(--barrel-columns, 6), 13px);
+}
+
+.map-barrels i {
+  aspect-ratio: 1;
+  background: radial-gradient(circle, #f6f1e7 30%, #d8cdb8 31% 62%, #b9aa8f 63%);
+  border: 1px solid #8a7a5f;
+  border-radius: 50%;
+  display: block;
+}
+
+.map-barrels i.filled {
+  background: radial-gradient(circle, #a7bca9 30%, #6f8f75 31% 62%, #4f6d56 63%);
+  border-color: #3f5a45;
+}
+
+.state-attention .map-barrels i.filled {
+  background: radial-gradient(circle, #e1aeb0 30%, #b45a5f 31% 62%, #8f3a40 63%);
+  border-color: var(--wine-700);
+}
+
+.state-attention .map-barrel-rack {
+  border-color: var(--wine-600);
+}
+
+.map-barrel-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.map-barrel-copy strong {
+  font-size: 11px;
+}
+
+.map-barrel-copy small {
+  font-size: 7px;
+  font-weight: 750;
+}
+
+.map-vessel.selected .map-barrel-rack {
+  box-shadow:
+    0 0 0 3px var(--gold-400),
+    0 4px 12px rgba(27, 33, 26, 0.25);
+}
+
+.map-vessel.behind-plan .map-barrel-rack {
+  box-shadow: 0 0 0 2px var(--wine-500);
+}

@@ -2121,6 +2121,14 @@ function MapVessel({
       : vessel.capacityL >= 5000
         ? 'medium'
         : 'small'
+  // Barrel groups are drawn as a rack, one circle per 225 L barrel (up to 12).
+  const barrelCount = Math.min(
+    12,
+    Math.max(2, Math.round(vessel.capacityL / 225)),
+  )
+  const filledBarrels = batch
+    ? Math.min(barrelCount, Math.round((barrelCount * fillPercent) / 100))
+    : 0
 
   return (
     <button
@@ -2163,30 +2171,63 @@ function MapVessel({
         <span>{stateLabel[state]}</span>
         {behindPlan && <b className="map-plan-flag">Behind plan</b>}
       </span>
-      <span className="map-tank-shell">
-        <span className="map-tank-neck" />
-        <span className="map-tank-fill" />
-        <span className="map-tank-copy">
-          <strong>{vessel.name}</strong>
-          {batch ? (
-            <>
-              <small>{fillPercent}% full</small>
-              <b>{formatVolume(batch.currentVolumeL)}</b>
-            </>
-          ) : (
-            <>
-              <small>{state === 'ready' ? 'Ready' : 'Cleaning'}</small>
-              <b>Empty</b>
-            </>
-          )}
+      {vessel.tankType === 'barrel-group' ? (
+        <span className="map-barrel-rack">
+          <span
+            aria-hidden="true"
+            className="map-barrels"
+            style={
+              {
+                '--barrel-columns': Math.min(6, barrelCount),
+              } as CSSProperties
+            }
+          >
+            {Array.from({ length: barrelCount }, (_, index) => (
+              <i
+                className={index < filledBarrels ? 'filled' : undefined}
+                key={index}
+              />
+            ))}
+          </span>
+          <span className="map-barrel-copy">
+            <strong>{vessel.name}</strong>
+            <small>
+              {batch
+                ? `${fillPercent}% full · ${formatVolume(batch.currentVolumeL)}`
+                : state === 'ready'
+                  ? 'Ready · empty'
+                  : 'Cleaning · empty'}
+            </small>
+          </span>
         </span>
-      </span>
+      ) : (
+        <span className="map-tank-shell">
+          <span className="map-tank-neck" />
+          <span className="map-tank-fill" />
+          <span className="map-tank-copy">
+            <strong>{vessel.name}</strong>
+            {batch ? (
+              <>
+                <small>{fillPercent}% full</small>
+                <b>{formatVolume(batch.currentVolumeL)}</b>
+              </>
+            ) : (
+              <>
+                <small>{state === 'ready' ? 'Ready' : 'Cleaning'}</small>
+                <b>Empty</b>
+              </>
+            )}
+          </span>
+        </span>
+      )}
       {showDetails && (
         <span className="map-vessel-caption">
           <b>{batch?.number ?? stateLabel[state]}</b>
           <small>
             {batch
-              ? `${batch.variety} · ${formatVolume(vessel.capacityL)} tank`
+              ? `${batch.variety} · ${formatVolume(vessel.capacityL)} ${
+                  vessel.tankType === 'barrel-group' ? 'barrels' : 'tank'
+                }`
               : `${formatVolume(vessel.capacityL)} · ${
                   state === 'ready' ? 'Available' : 'Sanitation required'
                 }`}
