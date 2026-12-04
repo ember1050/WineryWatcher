@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 const serviceWorkerSource = new URL('./src/service-worker.js', import.meta.url)
 
@@ -16,6 +16,8 @@ function serviceWorker(): Plugin {
       const template = readFileSync(serviceWorkerSource, 'utf8')
       const files = Object.values(bundle)
         .filter((file) => !file.fileName.endsWith('.map'))
+        // Host config files such as _headers are read by the host, not served.
+        .filter((file) => !file.fileName.startsWith('_'))
         .sort((a, b) => a.fileName.localeCompare(b.fileName))
 
       const hash = createHash('sha256').update(template)
@@ -39,11 +41,73 @@ function serviceWorker(): Plugin {
   }
 }
 
+// The page may load code only from its own site and talk only to itself and
+// the shared-winery backend, which limits what injected code could do with a
+// signed-in member's session.
+function contentSecurityPolicy(supabaseUrl: string | undefined) {
+  const backend = supabaseUrl ? new URL(supabaseUrl).host : null
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    `connect-src 'self'${backend ? ` https://${backend} wss://${backend}` : ''}`,
+    "manifest-src 'self'",
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ')
+}
+
+// Adds the policy to the built page (GitHub Pages can't send headers) and
+// writes _headers for hosts that can, such as Cloudflare and Netlify. Only
+// headers can stop other sites from framing the app.
+function securityHeaders(supabaseUrl: string | undefined): Plugin {
+  const policy = contentSecurityPolicy(supabaseUrl)
+  return {
+    name: 'winerywatcher-security-headers',
+    apply: 'build',
+    transformIndexHtml() {
+      return [
+        {
+          tag: 'meta',
+          attrs: { 'http-equiv': 'Content-Security-Policy', content: policy },
+          injectTo: 'head-prepend',
+        },
+      ]
+    },
+    generateBundle() {
+      const source = [
+        '/*',
+        `  Content-Security-Policy: ${policy}; frame-ancestors 'none'`,
+        '  X-Content-Type-Options: nosniff',
+        '  Referrer-Policy: no-referrer',
+        '  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()',
+        '  Strict-Transport-Security: max-age=31536000',
+        '/index.html',
+        '  Cache-Control: no-cache',
+        '/sw.js',
+        '  Cache-Control: no-cache',
+        '/assets/*',
+        '  Cache-Control: public, max-age=31536000, immutable',
+        '',
+      ].join('\n')
+      this.emitFile({ type: 'asset', fileName: '_headers', source })
+    },
+  }
+}
+
 // https://vite.dev/config/
 // A relative base lets the same build run at a domain root or in a subfolder
 // such as GitHub Pages' /<repository>/. The app has no URL routes, so every
 // page is served from the site root.
-export default defineConfig({
-  base: './',
-  plugins: [react(), serviceWorker()],
+// `vite build --mode demo` reads .env.demo, which switches shared wineries off.
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_')
+  return {
+    base: './',
+    plugins: [react(), serviceWorker(), securityHeaders(env.VITE_SUPABASE_URL)],
+  }
 })
