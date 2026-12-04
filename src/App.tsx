@@ -139,36 +139,30 @@ const navItems: Array<{ id: ViewId; label: string; icon: IconName }> = [
   { id: 'treatments', label: 'Treatments', icon: 'treatment' },
 ]
 
-const headings: Record<ViewId, { eyebrow: string; title: string; copy: string }> = {
+const headings: Record<ViewId, { title: string; copy: string }> = {
   cellar: {
-    eyebrow: 'JUNIPER RIDGE',
     title: 'Cellars',
-    copy: 'North Hall · Manual cellar operations',
+    copy: 'Cellar operations',
   },
   vessels: {
-    eyebrow: 'JUNIPER RIDGE',
     title: 'Tanks',
     copy: 'Capacity, occupancy, sanitation, and current batch',
   },
   batches: {
-    eyebrow: 'JUNIPER RIDGE',
     title: 'Batches',
     copy: 'Active and finished wine records',
   },
   'work-orders': {
-    eyebrow: 'JUNIPER RIDGE',
     title: 'Work orders',
     copy: 'Assigned cellar work and operational status',
   },
   treatments: {
-    eyebrow: 'JUNIPER RIDGE',
     title: 'Treatments',
     copy: 'Product lots, available stock, and recall exposure',
   },
   settings: {
-    eyebrow: 'JUNIPER RIDGE',
     title: 'Administration',
-    copy: 'People, definitions, numbering, units, and access',
+    copy: 'Cellars, wine definitions, analyses, products, and fermentation plans',
   },
 }
 
@@ -1025,7 +1019,9 @@ export function Workspace({
         copy:
           activeView === 'cellar'
             ? `${cellars.find((cellar) => cellar.id === selectedCellarId)?.name ?? 'Cellar'} · Cellar operations`
-            : headings[activeView].copy,
+            : activeView === 'settings' && mode === 'cloud'
+              ? `Members and ${headings.settings.copy.toLocaleLowerCase()}`
+              : headings[activeView].copy,
       }
 
   return (
@@ -1877,7 +1873,7 @@ function CellarView({
     setDraggingVesselId(null)
     setIsEditingLayout(false)
     setHasUnsavedLayout(false)
-    onNotice('Cellar map saved in this browser.')
+    onNotice('Cellar map saved.')
   }
 
   const resetLayout = () => {
