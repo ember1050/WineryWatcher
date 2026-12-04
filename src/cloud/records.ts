@@ -1,0 +1,203 @@
+import { collections, emptyWineryState, type WineryState } from '../wineryData'
+
+/** One row of winery_records as the database returns it. */
+export interface StoredRecord {
+  collection: string
+  id: string
+  data: Record<string, unknown>
+  version: number
+}
+
+/** What the client last saved or loaded for one record. */
+export interface BaseEntry {
+  collection: string
+  id: string
+  version: number
+  json: string
+}
+
+/** Keyed by `${collection}/${id}`. */
+export type BaseMap = Map<string, BaseEntry>
+
+export interface RecordChange {
+  key: string
+  collection: string
+  id: string
+  op: 'upsert' | 'delete'
+  data?: Record<string, unknown>
+  json?: string
+  baseVersion: number | null
+}
+
+const recordKey = (collection: string, id: string) => `${collection}/${id}`
+
+/** JSON with sorted keys, so key order never counts as a change. */
+export function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null'
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => (item === undefined ? 'null' : stableStringify(item))).join(',')}]`
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, item]) => item !== undefined && typeof item !== 'function')
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+  return `{${entries
+    .map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`)
+    .join(',')}}`
+}
+
+/**
+ * Records in the order they should be stored. Lists that add new items at
+ * the front are stored oldest first, so loading by insertion order and
+ * reversing restores the app's order.
+ */
+function storageEntries(state: WineryState) {
+  const entries: Array<{ collection: string; id: string; data: Record<string, unknown> }> = []
+  for (const spec of collections) {
+    if (spec.kind === 'map') {
+      const map = state[spec.key] as unknown as Record<string, Record<string, unknown>>
+      for (const [id, data] of Object.entries(map)) {
+        entries.push({ collection: spec.storage, id, data })
+      }
+      continue
+    }
+    const list = state[spec.key] as unknown as Array<Record<string, unknown> & { id: string }>
+    const ordered = spec.order === 'prepend' ? [...list].reverse() : list
+    for (const item of ordered) {
+      entries.push({ collection: spec.storage, id: item.id, data: item })
+    }
+  }
+  return entries
+}
+
+/** The changes that turn the saved records into the current state. */
+export function diffState(base: BaseMap, state: WineryState): RecordChange[] {
+  const changes: RecordChange[] = []
+  const seen = new Set<string>()
+  for (const entry of storageEntries(state)) {
+    const key = recordKey(entry.collection, entry.id)
+    if (seen.has(key)) continue
+    seen.add(key)
+    const json = stableStringify(entry.data)
+    const prior = base.get(key)
+    if (prior?.json === json) continue
+    changes.push({
+      key,
+      collection: entry.collection,
+      id: entry.id,
+      op: 'upsert',
+      data: entry.data,
+      json,
+      baseVersion: prior ? prior.version : null,
+    })
+  }
+  for (const [key, prior] of base) {
+    if (seen.has(key)) continue
+    changes.push({
+      key,
+      collection: prior.collection,
+      id: prior.id,
+      op: 'delete',
+      baseVersion: prior.version,
+    })
+  }
+  return changes
+}
+
+export function baseFromRecords(records: StoredRecord[]): BaseMap {
+  return new Map(
+    records.map((record) => [
+      recordKey(record.collection, record.id),
+      {
+        collection: record.collection,
+        id: record.id,
+        version: record.version,
+        json: stableStringify(record.data),
+      },
+    ]),
+  )
+}
+
+/** Rebuilds the app state from records ordered by insertion. */
+export function stateFromRecords(records: StoredRecord[]): WineryState {
+  const state = emptyWineryState()
+  const byCollection = new Map<string, StoredRecord[]>()
+  for (const record of records) {
+    const list = byCollection.get(record.collection) ?? []
+    list.push(record)
+    byCollection.set(record.collection, list)
+  }
+  for (const spec of collections) {
+    const stored = byCollection.get(spec.storage) ?? []
+    if (spec.kind === 'map') {
+      ;(state as unknown as Record<string, unknown>)[spec.key] = Object.fromEntries(
+        stored.map((record) => [record.id, record.data]),
+      )
+      continue
+    }
+    const items = stored.map((record) => ({ ...record.data, id: record.id }))
+    ;(state as unknown as Record<string, unknown>)[spec.key] =
+      spec.order === 'prepend' ? items.reverse() : items
+  }
+  for (const batch of state.batches) {
+    batch.observations ??= []
+    batch.events ??= []
+  }
+  return state
+}
+
+/** The saved records after a successful save of these changes. */
+export function applySaved(
+  base: BaseMap,
+  changes: RecordChange[],
+  versions: Array<{ collection: string; id: string; version: number }>,
+): BaseMap {
+  const next = new Map(base)
+  const saved = new Map(versions.map((entry) => [recordKey(entry.collection, entry.id), entry.version]))
+  for (const change of changes) {
+    if (change.op === 'delete') {
+      next.delete(change.key)
+      continue
+    }
+    const version = saved.get(change.key)
+    if (version === undefined) continue
+    next.set(change.key, {
+      collection: change.collection,
+      id: change.id,
+      version,
+      json: change.json ?? stableStringify(change.data),
+    })
+  }
+  return next
+}
+
+const labels: Record<string, [string, string]> = {
+  cellars: ['cellar', 'cellars'],
+  vessels: ['tank', 'tanks'],
+  layout: ['map position', 'map positions'],
+  categories: ['category', 'categories'],
+  varieties: ['variety', 'varieties'],
+  'analysis-definitions': ['analysis definition', 'analysis definitions'],
+  batches: ['batch', 'batches'],
+  lineage: ['lineage link', 'lineage links'],
+  'work-orders': ['work order', 'work orders'],
+  'treatment-products': ['treatment product', 'treatment products'],
+  'inventory-lots': ['lot', 'lots'],
+  'inventory-movements': ['stock movement', 'stock movements'],
+  'treatment-applications': ['treatment', 'treatments'],
+  'plan-templates': ['plan template', 'plan templates'],
+  'fermentation-plans': ['fermentation plan', 'fermentation plans'],
+}
+
+/** A short description of a save for the activity log, e.g. "2 batches, 1 tank". */
+export function summarizeChanges(changes: RecordChange[]) {
+  const counts = new Map<string, number>()
+  for (const change of changes) {
+    counts.set(change.collection, (counts.get(change.collection) ?? 0) + 1)
+  }
+  return Array.from(counts, ([collection, count]) => {
+    const [one, many] = labels[collection] ?? [collection, collection]
+    return `${count} ${count === 1 ? one : many}`
+  }).join(', ')
+}

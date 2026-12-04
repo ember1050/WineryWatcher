@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest'
+import { sampleWineryState } from '../wineryData'
+import {
+  applySaved,
+  baseFromRecords,
+  diffState,
+  stableStringify,
+  stateFromRecords,
+  summarizeChanges,
+  type StoredRecord,
+} from './records'
+
+/** Pretends to save changes the way the database would. */
+function store(changes: ReturnType<typeof diffState>, records: StoredRecord[] = []) {
+  const next = [...records]
+  const versions: Array<{ collection: string; id: string; version: number }> = []
+  for (const change of changes) {
+    const index = next.findIndex(
+      (record) => record.collection === change.collection && record.id === change.id,
+    )
+    if (change.op === 'delete') {
+      next.splice(index, 1)
+      continue
+    }
+    const data = JSON.parse(JSON.stringify(change.data))
+    if (index >= 0) {
+      next[index] = { ...next[index], data, version: next[index].version + 1 }
+      versions.push({ collection: change.collection, id: change.id, version: next[index].version })
+    } else {
+      next.push({ collection: change.collection, id: change.id, data, version: 1 })
+      versions.push({ collection: change.collection, id: change.id, version: 1 })
+    }
+  }
+  return { records: next, versions }
+}
+
+describe('cloud records', () => {
+  it('round-trips a winery, keeping each list in the app order', () => {
+    const state = sampleWineryState()
+    const changes = diffState(new Map(), state)
+    expect(changes.every((change) => change.op === 'upsert' && change.baseVersion === null)).toBe(true)
+
+    const { records } = store(changes)
+    const loaded = stateFromRecords(records)
+    expect(loaded).toEqual(JSON.parse(JSON.stringify(state)))
+    expect(diffState(baseFromRecords(records), loaded)).toEqual([])
+  })
+
+  it('sends only changed records with the version last seen', () => {
+    const { records } = store(diffState(new Map(), sampleWineryState()))
+    const base = baseFromRecords(records)
+    const state = stateFromRecords(records)
+
+    state.batches = state.batches.map((batch, index) =>
+      index === 0 ? { ...batch, designation: 'Renamed' } : batch,
+    )
+    state.vessels = state.vessels.filter((vessel) => vessel.id !== 'v-c04')
+    delete state.cellarLayout['v-c04']
+
+    const changes = diffState(base, state)
+    expect(changes.map((change) => [change.op, change.collection, change.id, change.baseVersion])).toEqual([
+      ['upsert', 'batches', state.batches[0].id, 1],
+      ['delete', 'vessels', 'v-c04', 1],
+      ['delete', 'layout', 'v-c04', 1],
+    ])
+    expect(summarizeChanges(changes)).toBe('1 batch, 1 tank, 1 map position')
+  })
+
+  it('stores new front-of-list records last so they load first', () => {
+    const { records } = store(diffState(new Map(), sampleWineryState()))
+    const base = baseFromRecords(records)
+    const state = stateFromRecords(records)
+    const newest = { ...state.workOrders[0], id: 'wo-new', code: 'WO-2026-999' }
+    state.workOrders = [newest, ...state.workOrders]
+
+    const changes = diffState(base, state)
+    const saved = store(changes, records)
+    expect(stateFromRecords(saved.records).workOrders[0].id).toBe('wo-new')
+    const nextBase = applySaved(base, changes, saved.versions)
+    expect(diffState(nextBase, stateFromRecords(saved.records))).toEqual([])
+  })
+
+  it('ignores key order and undefined values when comparing', () => {
+    expect(stableStringify({ b: 1, a: { d: undefined, c: [1, 'x'] } })).toBe(
+      stableStringify({ a: { c: [1, 'x'] }, b: 1 }),
+    )
+  })
+})
