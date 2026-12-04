@@ -5102,3 +5102,82 @@ button {
     grid-template-columns: 36px minmax(0, 1fr) auto;
   }
 }
+
+/* Batch workspace with a fermentation plan */
+
+.batch-main,
+.batch-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.map-plan-flag {
+  background: var(--wine-600);
+  border-radius: 2px;
+  color: white;
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  margin-left: 4px;
+  padding: 1px 4px;
+  text-transform: uppercase;
+}
+
+.map-vessel.behind-plan .map-tank-shell {
+  box-shadow: 0 0 0 2px var(--wine-500);
+}
+
+.order-plan-tag {
+  background: var(--gold-50);
+  border-radius: 999px;
+  color: var(--gold-800) !important;
+  font-weight: 800;
+  padding: 1px 6px;
+}
+
+.work-order-list .order-comment {
+  color: var(--ink-450);
+  font-size: 8px;
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+@media (max-width: 760px) {
+  /* Phones open a batch on its chart, then the commands and plan. */
+  .batch-workspace {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .batch-workspace .batch-content-grid,
+  .batch-workspace .batch-main,
+  .batch-workspace .batch-side {
+    display: contents;
+  }
+
+  .batch-workspace .chart-panel {
+    order: -5;
+  }
+
+  .batch-workspace .action-strip {
+    order: -4;
+  }
+
+  .batch-workspace .plan-panel {
+    order: -3;
+  }
+
+  .batch-workspace .analysis-panel {
+    order: -2;
+  }
+
+  .batch-workspace .batch-hero {
+    order: -1;
+  }
+
+  .batch-workspace .details-panel {
+    order: 1;
+  }
+}

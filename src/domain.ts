@@ -16,9 +16,53 @@ import type {
   VesselState,
   VolumeChangeInput,
   WorkOrder,
+  WorkOrderStatus,
 } from './types'
 
 const ACTOR = 'Emma Pinnell'
+
+/** The person recorded on new entries. Fixed until sign-in exists. */
+export function currentActor() {
+  return ACTOR
+}
+
+export function initialsFor(name: string) {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase() || '—'
+  )
+}
+
+/**
+ * Due today and overdue are derived from the schedule in local time, so they
+ * stay correct as time passes. Legacy stored "due"/"overdue" count as open.
+ */
+export function workOrderStatus(
+  order: Pick<WorkOrder, 'scheduledAt' | 'status'>,
+  now: Date | number,
+): WorkOrderStatus {
+  if (
+    order.status === 'done' ||
+    order.status === 'blocked' ||
+    order.status === 'cancelled'
+  ) {
+    return order.status
+  }
+  const startOfToday = new Date(now)
+  startOfToday.setHours(0, 0, 0, 0)
+  const startOfTomorrow = new Date(startOfToday)
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1)
+  const scheduled = new Date(order.scheduledAt).getTime()
+  if (scheduled < startOfToday.getTime()) return 'overdue'
+  if (scheduled < startOfTomorrow.getTime()) return 'due'
+  return 'open'
+}
 
 const volumeFormatter = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 1,
@@ -214,8 +258,6 @@ export function startBatch(
         actor: ACTOR,
       },
     ],
-    temperatureHistory: [],
-    densityHistory: [],
   }
 
   return {
@@ -297,18 +339,10 @@ export function recordObservation(
           observedAt,
           actor: ACTOR,
         },
-        ...(batch.observations ?? []),
+        ...batch.observations,
       ],
       currentTemperatureC:
         definition.id === 'temperature' ? value : batch.currentTemperatureC,
-      temperatureHistory:
-        definition.id === 'temperature'
-          ? [...batch.temperatureHistory.slice(-29), value]
-          : batch.temperatureHistory,
-      densityHistory:
-        definition.id === 'density'
-          ? [...batch.densityHistory.slice(-29), value]
-          : batch.densityHistory,
       updatedAt,
       events: [
         {
@@ -486,8 +520,6 @@ export function splitBatch(
           actor: ACTOR,
         },
       ],
-      temperatureHistory: [...sourceBatch.temperatureHistory],
-      densityHistory: [...sourceBatch.densityHistory],
     }
     return child
   })

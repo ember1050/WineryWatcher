@@ -21,6 +21,7 @@ import {
   recordObservation,
   splitBatch,
   startBatch,
+  workOrderStatus,
 } from './domain'
 import type { StartBatchInput } from './types'
 
@@ -56,6 +57,25 @@ describe('getVesselState', () => {
     expect(getVesselState(emptyDirtyVessel, initialBatches)).toBe(
       'needs-cleaning',
     )
+  })
+})
+
+describe('workOrderStatus', () => {
+  const now = new Date(2026, 11, 4, 10, 0)
+  const scheduled = (day: number, hour: number) =>
+    new Date(2026, 11, day, hour, 0).toISOString()
+
+  it('derives due today and overdue from the schedule', () => {
+    expect(workOrderStatus({ scheduledAt: scheduled(3, 23), status: 'open' }, now)).toBe('overdue')
+    expect(workOrderStatus({ scheduledAt: scheduled(4, 0), status: 'open' }, now)).toBe('due')
+    expect(workOrderStatus({ scheduledAt: scheduled(4, 23), status: 'open' }, now)).toBe('due')
+    expect(workOrderStatus({ scheduledAt: scheduled(5, 0), status: 'open' }, now)).toBe('open')
+  })
+
+  it('keeps blocked, done, and cancelled orders as stored', () => {
+    expect(workOrderStatus({ scheduledAt: scheduled(1, 9), status: 'blocked' }, now)).toBe('blocked')
+    expect(workOrderStatus({ scheduledAt: scheduled(1, 9), status: 'done' }, now)).toBe('done')
+    expect(workOrderStatus({ scheduledAt: scheduled(1, 9), status: 'cancelled' }, now)).toBe('cancelled')
   })
 })
 
@@ -135,7 +155,7 @@ describe('startBatch', () => {
 })
 
 describe('recordObservation', () => {
-  it('updates density history, snapshot, observations, and timeline', () => {
+  it('records a timestamped density reading, snapshot, and timeline event', () => {
     const batch = initialBatches[0]
     const definition = initialAnalysisDefinitions.find(
       (item) => item.id === 'density',
@@ -160,7 +180,7 @@ describe('recordObservation', () => {
       value: 1.04,
       observedAt,
     })
-    expect(updated.densityHistory.at(-1)).toBe(1.04)
+    expect(updated.observations).toHaveLength(batch.observations.length + 1)
     expect(updated.events[0]).toMatchObject({
       kind: 'analysis',
       title: 'Density recorded',
@@ -183,7 +203,10 @@ describe('recordObservation', () => {
     ).find((item) => item.id === batch.id)!
 
     expect(updated.currentTemperatureC).toBe(19.2)
-    expect(updated.temperatureHistory.at(-1)).toBe(19.2)
+    expect(updated.observations[0]).toMatchObject({
+      metricId: 'temperature',
+      value: 19.2,
+    })
     expect(updated.analyses).toEqual(batch.analyses)
   })
 

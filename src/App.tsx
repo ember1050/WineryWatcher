@@ -14,9 +14,11 @@ import {
   initialCellars,
   initialBatches,
   initialAnalysisDefinitions,
+  initialFermentationPlans,
   initialInventoryMovements,
   initialInventoryLots,
   initialLineage,
+  initialPlanTemplates,
   initialTreatmentApplications,
   initialTreatmentProducts,
   initialVarieties,
@@ -27,12 +29,14 @@ import {
   applyTreatment,
   blendBatches,
   changeBatchVolume,
+  currentActor,
   dosageFromQuantity,
   finishBatch,
   formatDate,
   formatDateTime,
   formatVolume,
   getVesselState,
+  initialsFor,
   nextBatchNumber,
   nextWorkOrderCode,
   quantityFromDosage,
@@ -40,8 +44,24 @@ import {
   recordObservation,
   splitBatch,
   startBatch,
+  workOrderStatus,
 } from './domain'
 import { downloadCsv, downloadJson } from './export'
+import {
+  ApplyPlanModal,
+  FermentationPanel,
+  PlanTemplateList,
+  PlanTemplateModal,
+} from './FermentationPlans'
+import {
+  advanceFermentationPlan,
+  applyFermentationPlan,
+  cancelFermentationPlan,
+  closePlansForInactiveBatches,
+  planForBatch,
+  planProgress,
+} from './fermentation'
+import { MeasurementChart } from './MeasurementChart'
 import type {
   AnalysisDefinition,
   Batch,
@@ -50,6 +70,8 @@ import type {
   CategoryDefinition,
   Cellar,
   CellarLayoutPosition,
+  FermentationPlan,
+  FermentationPlanTemplate,
   InventoryMovement,
   InventoryLot,
   MetricId,
@@ -63,6 +85,7 @@ import type {
   VesselState,
   VolumeChangeInput,
   WorkOrder,
+  WorkOrderStatus,
   WorkOrderType,
 } from './types'
 import { Icon, ModalFrame, type IconName } from './ui'
@@ -151,57 +174,70 @@ const headings: Record<ViewId, { eyebrow: string; title: string; copy: string }>
 function App() {
   const [activeView, setActiveView] = useState<ViewId>('cellar')
   const [vessels, setVessels] = usePersistentState(
-    'winerywatcher.v2.vessels',
+    'winerywatcher.v3.vessels',
     initialVessels,
   )
   const [batches, setBatches] = usePersistentState(
-    'winerywatcher.v2.batches',
+    'winerywatcher.v3.batches',
     initialBatches,
   )
   const [cellarLayout, setCellarLayout] = usePersistentState<
     Record<string, CellarLayoutPosition>
-  >('winerywatcher.v2.layout', { ...initialCellarLayout })
+  >('winerywatcher.v3.layout', { ...initialCellarLayout })
   const [cellars, setCellars] = usePersistentState(
-    'winerywatcher.v2.cellars',
+    'winerywatcher.v3.cellars',
     initialCellars,
   )
   const [categories, setCategories] = usePersistentState(
-    'winerywatcher.v2.categories',
+    'winerywatcher.v3.categories',
     initialCategories,
   )
   const [varieties, setVarieties] = usePersistentState(
-    'winerywatcher.v2.varieties',
+    'winerywatcher.v3.varieties',
     initialVarieties,
   )
   const [analysisDefinitions, setAnalysisDefinitions] = usePersistentState(
-    'winerywatcher.v2.analysis-definitions',
+    'winerywatcher.v3.analysis-definitions',
     initialAnalysisDefinitions,
   )
   const [workOrders, setWorkOrders] = usePersistentState(
-    'winerywatcher.v2.work-orders',
+    'winerywatcher.v3.work-orders',
     initialWorkOrders,
   )
   const [inventoryLots, setInventoryLots] = usePersistentState(
-    'winerywatcher.v2.inventory-lots',
+    'winerywatcher.v3.inventory-lots',
     initialInventoryLots,
   )
   const [treatmentProducts, setTreatmentProducts] = usePersistentState(
-    'winerywatcher.v2.treatment-products',
+    'winerywatcher.v3.treatment-products',
     initialTreatmentProducts,
   )
   const [treatmentApplications, setTreatmentApplications] =
     usePersistentState(
-      'winerywatcher.v2.treatment-applications',
+      'winerywatcher.v3.treatment-applications',
       initialTreatmentApplications,
     )
   const [inventoryMovements, setInventoryMovements] = usePersistentState(
-    'winerywatcher.v2.inventory-movements',
+    'winerywatcher.v3.inventory-movements',
     initialInventoryMovements,
   )
   const [lineage, setLineage] = usePersistentState(
-    'winerywatcher.v2.lineage',
+    'winerywatcher.v3.lineage',
     initialLineage,
   )
+  const [planTemplates, setPlanTemplates] = usePersistentState(
+    'winerywatcher.v3.plan-templates',
+    initialPlanTemplates,
+  )
+  const [fermentationPlans, setFermentationPlans] = usePersistentState(
+    'winerywatcher.v3.fermentation-plans',
+    initialFermentationPlans,
+  )
+  const [now, setNow] = useState(() => Date.now())
+  const [applyPlanBatchId, setApplyPlanBatchId] = useState<string | null>(null)
+  const [templateEditor, setTemplateEditor] = useState<{
+    templateId?: string
+  } | null>(null)
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null)
   const [startVesselId, setStartVesselId] = useState<string | null>(null)
   const [observationBatchId, setObservationBatchId] = useState<string | null>(null)
@@ -232,6 +268,11 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [activeView, selectedBatchId])
 
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   const selectedBatch = batches.find((batch) => batch.id === selectedBatchId)
   const selectedVessel = selectedBatch
     ? vessels.find((vessel) => vessel.id === selectedBatch.vesselId)
@@ -243,6 +284,13 @@ function App() {
   const dialogBatch = batchDialog
     ? batches.find((batch) => batch.id === batchDialog.batchId)
     : undefined
+  const selectedPlan = selectedBatch
+    ? planForBatch(fermentationPlans, selectedBatch.id)
+    : undefined
+  const applyPlanBatch = batches.find((batch) => batch.id === applyPlanBatchId)
+  const people = Array.from(
+    new Set([currentActor(), ...workOrders.map((order) => order.assignee)]),
+  ).sort()
 
   const showNotice = (message: string) => {
     setNotice(message)
@@ -297,21 +345,155 @@ function App() {
         (item) => item.id === metricId,
       )
       if (!definition) return 'That measurement definition no longer exists.'
-      setBatches((current) =>
-        recordObservation(
-          current,
-          observationBatch.id,
-          definition,
-          value,
-          observedAt,
-        ),
+      let nextBatches = recordObservation(
+        batches,
+        observationBatch.id,
+        definition,
+        value,
+        observedAt,
       )
+      let message = 'Reading recorded in the batch timeline.'
+      const plan = fermentationPlans.find(
+        (item) =>
+          item.batchId === observationBatch.id && item.status === 'active',
+      )
+      if (plan && metricId === 'density') {
+        const recorded = nextBatches.find(
+          (batch) => batch.id === observationBatch.id,
+        )!
+        const result = advanceFermentationPlan({
+          plan,
+          batch: recorded,
+          vessel: vessels.find((vessel) => vessel.id === recorded.vesselId),
+          reading: { value, observedAt },
+          products: treatmentProducts,
+          workOrders,
+          actor: currentActor(),
+        })
+        nextBatches = nextBatches.map((batch) =>
+          batch.id === recorded.id ? result.batch : batch,
+        )
+        if (result.plan !== plan) {
+          setFermentationPlans((current) =>
+            current.map((item) => (item.id === plan.id ? result.plan : item)),
+          )
+        }
+        if (result.createdOrders.length > 0) {
+          setWorkOrders((current) => [...result.createdOrders, ...current])
+        }
+        const state = planProgress(
+          result.plan,
+          result.batch.observations,
+          Date.now(),
+        ).state
+        if (result.plan.status === 'completed') {
+          message = 'Density reached the plan end. Fermentation plan complete.'
+        } else if (result.createdOrders.length > 0) {
+          message = `Plan stage reached: ${result.createdOrders.length} work order${
+            result.createdOrders.length === 1 ? '' : 's'
+          } created.`
+        } else if (state === 'behind') {
+          message = 'Reading recorded. This fermentation is behind plan.'
+        }
+      }
+      setBatches(nextBatches)
       setObservationBatchId(null)
-      showNotice('Reading recorded in the batch timeline.')
+      showNotice(message)
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to record reading.'
     }
+  }
+
+  const handleApplyPlan = (input: {
+    templateId: string
+    startedAt: string
+    startDensity: number
+    assignee: string
+  }): string | null => {
+    if (!applyPlanBatch) return 'The selected batch no longer exists.'
+    const template = planTemplates.find((item) => item.id === input.templateId)
+    if (!template) return 'Choose a plan template.'
+    try {
+      const result = applyFermentationPlan({
+        template,
+        batch: applyPlanBatch,
+        vessel: vessels.find((vessel) => vessel.id === applyPlanBatch.vesselId),
+        plans: fermentationPlans,
+        products: treatmentProducts,
+        workOrders,
+        startedAt: input.startedAt,
+        startDensity: input.startDensity,
+        assignee: input.assignee,
+        actor: currentActor(),
+      })
+      setFermentationPlans((current) => [result.plan, ...current])
+      setBatches((current) =>
+        current.map((batch) =>
+          batch.id === result.batch.id ? result.batch : batch,
+        ),
+      )
+      if (result.createdOrders.length > 0) {
+        setWorkOrders((current) => [...result.createdOrders, ...current])
+      }
+      setApplyPlanBatchId(null)
+      showNotice(
+        `${template.name} applied · ${result.createdOrders.length} work order${
+          result.createdOrders.length === 1 ? '' : 's'
+        } created.`,
+      )
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to apply plan.'
+    }
+  }
+
+  const handleStopPlan = (planId: string) => {
+    const plan = fermentationPlans.find((item) => item.id === planId)
+    const batch = batches.find((item) => item.id === plan?.batchId)
+    if (!plan || !batch) return
+    if (
+      !window.confirm(
+        `Stop ${plan.name} for ${batch.number}? Work orders it created stay open.`,
+      )
+    ) {
+      return
+    }
+    const result = cancelFermentationPlan(
+      plan,
+      batch,
+      new Date().toISOString(),
+      currentActor(),
+    )
+    setFermentationPlans((current) =>
+      current.map((item) => (item.id === plan.id ? result.plan : item)),
+    )
+    setBatches((current) =>
+      current.map((item) => (item.id === batch.id ? result.batch : item)),
+    )
+    showNotice('Fermentation plan stopped.')
+  }
+
+  const handleSaveTemplate = (
+    template: FermentationPlanTemplate,
+  ): string | null => {
+    if (
+      planTemplates.some(
+        (item) =>
+          item.id !== template.id &&
+          item.name.toLocaleLowerCase() === template.name.toLocaleLowerCase(),
+      )
+    ) {
+      return 'A plan template with that name already exists.'
+    }
+    setPlanTemplates((current) =>
+      current.some((item) => item.id === template.id)
+        ? current.map((item) => (item.id === template.id ? template : item))
+        : [...current, template],
+    )
+    setTemplateEditor(null)
+    showNotice(`${template.name} saved. Running plans keep their own copy.`)
+    return null
   }
 
   const handleRack = (input: RackBatchInput): string | null => {
@@ -327,11 +509,23 @@ function App() {
     }
   }
 
+  // Plans end with their batch: a finished or fully used batch stops its plan.
+  const settlePlans = (nextBatches: Batch[], occurredAt: string) => {
+    const result = closePlansForInactiveBatches(
+      fermentationPlans,
+      nextBatches,
+      occurredAt,
+      currentActor(),
+    )
+    if (result.changed) setFermentationPlans(result.plans)
+    return result.batches
+  }
+
   const handleSplit = (input: SplitBatchInput): string | null => {
     try {
       const result = splitBatch(vessels, batches, lineage, input)
       setVessels(result.vessels)
-      setBatches(result.batches)
+      setBatches(settlePlans(result.batches, input.occurredAt))
       setLineage(result.lineage)
       setBatchDialog(null)
       showNotice(
@@ -347,7 +541,7 @@ function App() {
     try {
       const result = blendBatches(vessels, batches, lineage, input)
       setVessels(result.vessels)
-      setBatches(result.batches)
+      setBatches(settlePlans(result.batches, input.occurredAt))
       setLineage(result.lineage)
       setSelectedBatchId(result.targetBatchId)
       setBatchDialog(null)
@@ -383,7 +577,7 @@ function App() {
         comment,
       )
       setVessels(result.vessels)
-      setBatches(result.batches)
+      setBatches(settlePlans(result.batches, occurredAt))
       setBatchDialog(null)
       showNotice('Batch finished; its vessel now requires sanitation.')
       return null
@@ -437,7 +631,7 @@ function App() {
                   title: 'Batch details updated',
                   detail: `${designation.trim()} · ${qualityGrade}.`,
                   occurredAt: new Date().toISOString(),
-                  actor: 'Emma Pinnell',
+                  actor: currentActor(),
                 },
                 ...batch.events,
               ],
@@ -488,7 +682,7 @@ function App() {
         kind: 'receipt',
         quantity: lot.startingQuantity,
         occurredAt: lot.receivedAt,
-        actor: 'Emma Pinnell',
+        actor: currentActor(),
         comment: lot.comment,
       },
       ...current,
@@ -596,6 +790,7 @@ function App() {
       name: draft.name.trim(),
       target: draft.target.trim(),
       status: 'open',
+      createdBy: currentActor(),
     }
     setWorkOrders((current) => [order, ...current])
     setNewWorkOrderBatchId(undefined)
@@ -669,7 +864,8 @@ function App() {
           Target: order.target,
           Assignee: order.assignee,
           ScheduledAt: order.scheduledAt,
-          Status: order.status,
+          Status: workOrderStatus(order, now),
+          Instructions: order.comment ?? '',
         })),
       )
     } else {
@@ -715,6 +911,8 @@ function App() {
     setTreatmentApplications(initialTreatmentApplications)
     setInventoryMovements(initialInventoryMovements)
     setLineage(initialLineage)
+    setPlanTemplates(initialPlanTemplates)
+    setFermentationPlans(initialFermentationPlans)
     setSelectedBatchId(null)
     setSelectedCellarId(initialCellars[0].id)
     showNotice('Local data reset to the WineryWatcher demo.')
@@ -895,7 +1093,10 @@ function App() {
               batch={selectedBatch}
               batches={batches}
               lineage={lineage}
+              lots={inventoryLots}
+              now={now}
               onAddObservation={() => setObservationBatchId(selectedBatch.id)}
+              onApplyPlan={() => setApplyPlanBatchId(selectedBatch.id)}
               onOpenAnalysis={(metricId) =>
                 setAnalysisHistory({
                   batchId: selectedBatch.id,
@@ -906,8 +1107,12 @@ function App() {
                 setBatchDialog({ type, batchId: selectedBatch.id })
               }
               onPrint={() => window.print()}
+              onStopPlan={handleStopPlan}
+              plan={selectedPlan}
+              products={treatmentProducts}
               treatmentApplications={treatmentApplications}
               vessel={selectedVessel}
+              workOrders={workOrders}
             />
           ) : (
             <>
@@ -916,6 +1121,7 @@ function App() {
                   batches={batches}
                   cellars={cellars}
                   layoutPositions={cellarLayout}
+                  now={now}
                   onAddVessel={(cellarId) =>
                     setVesselEditor({ mode: 'create', cellarId })
                   }
@@ -926,6 +1132,7 @@ function App() {
                   onNotice={showNotice}
                   onOpenVessel={openVessel}
                   onSelectCellar={setSelectedCellarId}
+                  plans={fermentationPlans}
                   selectedCellarId={selectedCellarId}
                   vessels={vessels}
                 />
@@ -955,6 +1162,7 @@ function App() {
               )}
               {activeView === 'work-orders' && (
                 <WorkOrdersView
+                  now={now}
                   onCreate={() => setNewWorkOrderBatchId(null)}
                   onToggle={toggleWorkOrder}
                   orders={workOrders}
@@ -1025,9 +1233,23 @@ function App() {
                       inventoryLots,
                       inventoryMovements,
                       treatmentApplications,
+                      planTemplates,
+                      fermentationPlans,
                     })
                   }
+                  onEditPlanTemplate={(templateId) =>
+                    setTemplateEditor({ templateId })
+                  }
                   onReset={resetDemoData}
+                  onTogglePlanTemplate={(id) =>
+                    setPlanTemplates((current) =>
+                      current.map((item) =>
+                        item.id === id
+                          ? { ...item, active: !item.active }
+                          : item,
+                      ),
+                    )
+                  }
                   onToggleAnalysisDefinition={(id) =>
                     setAnalysisDefinitions((current) =>
                       current.map((item) =>
@@ -1064,6 +1286,7 @@ function App() {
                       ),
                     )
                   }
+                  planTemplates={planTemplates}
                   products={treatmentProducts}
                   varieties={varieties}
                 />
@@ -1190,6 +1413,31 @@ function App() {
           orders={workOrders}
         />
       )}
+      {applyPlanBatch && (
+        <ApplyPlanModal
+          batch={applyPlanBatch}
+          defaultAssignee={
+            planForBatch(fermentationPlans, applyPlanBatch.id)?.assignee ??
+            currentActor()
+          }
+          onClose={() => setApplyPlanBatchId(null)}
+          onSubmit={handleApplyPlan}
+          people={people}
+          products={treatmentProducts}
+          templates={planTemplates}
+          vessel={vessels.find((vessel) => vessel.id === applyPlanBatch.vesselId)}
+        />
+      )}
+      {templateEditor && (
+        <PlanTemplateModal
+          onClose={() => setTemplateEditor(null)}
+          onSave={handleSaveTemplate}
+          products={treatmentProducts}
+          template={planTemplates.find(
+            (item) => item.id === templateEditor.templateId,
+          )}
+        />
+      )}
       {notice && (
         <div className="toast" role="status">
           <span>
@@ -1206,18 +1454,21 @@ function CellarView({
   batches,
   cellars,
   layoutPositions,
+  now,
   onAddVessel,
   onEditVessel,
   onLayoutChange,
   onNotice,
   onOpenVessel,
   onSelectCellar,
+  plans,
   selectedCellarId,
   vessels,
 }: {
   batches: Batch[]
   cellars: Cellar[]
   layoutPositions: Record<string, CellarLayoutPosition>
+  now: number
   onAddVessel: (cellarId: string) => void
   onEditVessel: (vesselId: string) => void
   onLayoutChange: (
@@ -1228,6 +1479,7 @@ function CellarView({
   onNotice: (message: string) => void
   onOpenVessel: (vessel: Vessel) => void
   onSelectCellar: (cellarId: string) => void
+  plans: FermentationPlan[]
   selectedCellarId: string
   vessels: Vessel[]
 }) {
@@ -1251,15 +1503,38 @@ function CellarView({
   const dirtyCount = cellarVessels.filter(
     (vessel) => getVesselState(vessel, batches) === 'needs-cleaning',
   ).length
-  const attentionCount = cellarVessels.filter(
-    (vessel) => getVesselState(vessel, batches) === 'attention',
-  ).length
   const attentionVessel = cellarVessels.find(
     (vessel) => getVesselState(vessel, batches) === 'attention',
   )
-  const attentionBatch = batches.find(
-    (batch) => batch.id === attentionVessel?.batchId,
+  const behindPlan = new Map(
+    plans
+      .filter((plan) => plan.status === 'active')
+      .map((plan) => {
+        const batch = batches.find((item) => item.id === plan.batchId)
+        return [
+          plan.batchId,
+          batch ? planProgress(plan, batch.observations, now) : null,
+        ] as const
+      })
+      .filter(([, progress]) => progress?.state === 'behind'),
   )
+  const behindVessels = cellarVessels.filter(
+    (vessel) => vessel.batchId && behindPlan.has(vessel.batchId),
+  )
+  const reviewCount = new Set([
+    ...cellarVessels
+      .filter((vessel) => getVesselState(vessel, batches) === 'attention')
+      .map((vessel) => vessel.id),
+    ...behindVessels.map((vessel) => vessel.id),
+  ]).size
+  const behindVessel = attentionVessel ? undefined : behindVessels[0]
+  const reviewVessel = attentionVessel ?? behindVessel
+  const attentionBatch = batches.find(
+    (batch) => batch.id === reviewVessel?.batchId,
+  )
+  const behindProgress = behindVessel?.batchId
+    ? behindPlan.get(behindVessel.batchId)
+    : undefined
 
   const availableSections = Array.from(
     new Set(cellarVessels.map((vessel) => vessel.section)),
@@ -1385,29 +1660,37 @@ function CellarView({
         <SummaryCard
           accent="wine"
           label="Needs review"
-          meta="Manual checks or blocked work"
-          value={attentionCount}
+          meta="Temperature or fermentation behind plan"
+          value={reviewCount}
         />
       </section>
 
-      {attentionCount > 0 && (
+      {reviewVessel && (
         <section className="attention-banner">
           <span className="attention-icon">
             <Icon name="alert" />
           </span>
           <div>
             <strong>
-              A manual temperature entry for {attentionVessel?.name} is above
-              target.
+              {attentionVessel
+                ? `A manual temperature entry for ${attentionVessel.name} is above target.`
+                : `Fermentation in ${behindVessel?.name} is behind plan.`}
             </strong>
             <span>
-              {attentionBatch?.variety} {attentionBatch?.number} · review before
-              the next cellar operation
+              {attentionBatch?.variety} {attentionBatch?.number} ·{' '}
+              {attentionVessel
+                ? 'review before the next cellar operation'
+                : behindProgress?.actual !== null &&
+                    behindProgress?.actual !== undefined &&
+                    behindProgress.expected !== null
+                  ? `${behindProgress.actual.toFixed(3)} SG recorded, plan ${behindProgress.expected.toFixed(3)} SG`
+                  : 'review the latest density reading'}
+              {reviewCount > 1 ? ` · ${reviewCount - 1} more to review` : ''}
             </span>
           </div>
           <button
             onClick={() => {
-              if (attentionVessel) onOpenVessel(attentionVessel)
+              if (reviewVessel) onOpenVessel(reviewVessel)
             }}
             type="button"
           >
@@ -1594,6 +1877,9 @@ function CellarView({
               {filteredVessels.map((vessel) => (
                 <MapVessel
                   batch={batches.find((batch) => batch.id === vessel.batchId)}
+                  behindPlan={Boolean(
+                    vessel.batchId && behindPlan.has(vessel.batchId),
+                  )}
                   isEditing={isEditingLayout}
                   isSelected={selectedLayoutVesselId === vessel.id}
                   key={vessel.id}
@@ -1697,6 +1983,7 @@ function SummaryCard({
 
 function MapVessel({
   batch,
+  behindPlan,
   isEditing,
   isSelected,
   onKeyDown,
@@ -1710,6 +1997,7 @@ function MapVessel({
   vessel,
 }: {
   batch?: Batch
+  behindPlan: boolean
   isEditing: boolean
   isSelected: boolean
   onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
@@ -1747,12 +2035,14 @@ function MapVessel({
           ? `Move tank ${vessel.name}. Position ${Math.round(
               position.xPercent,
             )} percent across and ${Math.round(position.yPercent)} percent down.`
-          : `${vessel.name}, ${stateLabel[state]}`
+          : `${vessel.name}, ${stateLabel[state]}${
+              behindPlan ? ', fermentation behind plan' : ''
+            }`
       }
       aria-pressed={isEditing ? isSelected : undefined}
       className={`map-vessel state-${state} size-${size} ${
         isEditing ? 'editing' : ''
-      } ${isSelected ? 'selected' : ''}`}
+      } ${isSelected ? 'selected' : ''} ${behindPlan ? 'behind-plan' : ''}`}
       onClick={() => {
         if (isEditing) {
           onSelect()
@@ -1777,6 +2067,7 @@ function MapVessel({
       <span className="map-vessel-status">
         <span className={`state-dot ${state}`} />
         <span>{stateLabel[state]}</span>
+        {behindPlan && <b className="map-plan-flag">Behind plan</b>}
       </span>
       <span className="map-tank-shell">
         <span className="map-tank-neck" />
@@ -2058,25 +2349,38 @@ function BatchWorkspace({
   batch,
   batches,
   lineage,
+  lots,
+  now,
   onAddObservation,
+  onApplyPlan,
   onOpenAnalysis,
   onOpenDialog,
   onPrint,
+  onStopPlan,
+  plan,
+  products,
   treatmentApplications,
   vessel,
+  workOrders,
 }: {
   analysisDefinitions: AnalysisDefinition[]
   batch: Batch
   batches: Batch[]
   lineage: BatchLineage[]
+  lots: InventoryLot[]
+  now: number
   onAddObservation: () => void
+  onApplyPlan: () => void
   onOpenAnalysis: (metricId: string) => void
   onOpenDialog: (type: BatchDialogType) => void
   onPrint: () => void
+  onStopPlan: (planId: string) => void
+  plan?: FermentationPlan
+  products: TreatmentProduct[]
   treatmentApplications: TreatmentApplication[]
   vessel?: Vessel
+  workOrders: WorkOrder[]
 }) {
-  const [chartRange, setChartRange] = useState<'7d' | '14d' | '30d'>('14d')
   const recentEvents = [...batch.events].sort(
     (left, right) =>
       new Date(right.occurredAt).getTime() -
@@ -2234,6 +2538,12 @@ function BatchWorkspace({
               <Icon name="clipboard" size={16} />
               Work order
             </button>
+            {plan?.status !== 'active' && (
+              <button onClick={onApplyPlan} type="button">
+                <Icon name="calendar" size={16} />
+                Plan
+              </button>
+            )}
             <button
               className="primary-action"
               onClick={onAddObservation}
@@ -2259,274 +2569,194 @@ function BatchWorkspace({
       </section>
 
       <div className="batch-content-grid">
-        <section className="panel chart-panel">
-          <div className="panel-heading">
-            <div>
-              <p>MANUAL OBSERVATIONS</p>
-              <h2>Measurement history</h2>
+        <div className="batch-main">
+          <section className="panel chart-panel">
+            <div className="panel-heading">
+              <div>
+                <p>MANUAL OBSERVATIONS</p>
+                <h2>Measurements</h2>
+              </div>
             </div>
-            <div className="chart-legend">
-              <span className="temperature">Temperature</span>
-              <span className="density">Density</span>
+            <MeasurementChart
+              applications={treatmentApplications}
+              batch={batch}
+              batches={batches}
+              definitions={analysisDefinitions}
+              lineage={lineage}
+              lots={lots}
+              now={now}
+              plan={plan}
+            />
+          </section>
+          <section className="panel timeline-panel">
+            <div className="panel-heading">
+              <div>
+                <p>TRACEABILITY</p>
+                <h2>Activity timeline</h2>
+              </div>
+              <span className="record-count">{recentEvents.length} events</span>
             </div>
-          </div>
-          <div className="chart-controls">
-            <label>
-              From
-              <input
-                aria-label="Chart start date"
-                defaultValue="2026-10-21"
-                type="date"
-              />
-            </label>
-            <label>
-              To
-              <input
-                aria-label="Chart end date"
-                defaultValue="2026-10-28"
-                type="date"
-              />
-            </label>
-            <div className="quick-range" aria-label="Chart range">
-              {(['7d', '14d', '30d'] as const).map((range) => (
+            <div className="timeline">
+              {recentEvents.map((event) => (
+                <article key={event.id}>
+                  <span className={`timeline-icon ${event.kind}`}>
+                    <Icon
+                      name={
+                        event.kind === 'analysis'
+                          ? 'flask'
+                          : event.kind === 'treatment'
+                            ? 'treatment'
+                            : event.kind === 'alert'
+                              ? 'alert'
+                              : 'activity'
+                      }
+                      size={17}
+                    />
+                  </span>
+                  <div>
+                    <strong>{event.title}</strong>
+                    <p>{event.detail}</p>
+                    <small>
+                      {formatDateTime(event.occurredAt)} · {event.actor}
+                    </small>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
+        <div className="batch-side">
+          {(plan || batch.status === 'active') && (
+            <FermentationPanel
+              batch={batch}
+              now={now}
+              onApply={onApplyPlan}
+              onStop={onStopPlan}
+              plan={plan}
+              products={products}
+              workOrders={workOrders}
+            />
+          )}
+          <section className="panel analysis-panel">
+            <div className="panel-heading">
+              <div>
+                <p>LATEST RESULTS</p>
+                <h2>Analysis</h2>
+              </div>
+              {batch.status === 'active' && (
                 <button
-                  className={chartRange === range ? 'active' : undefined}
-                  key={range}
-                  onClick={() => setChartRange(range)}
+                  aria-label="Record analysis"
+                  className="small-add-button"
+                  onClick={onAddObservation}
                   type="button"
                 >
-                  {range}
+                  <Icon name="plus" size={18} />
+                </button>
+              )}
+            </div>
+            <div className="analysis-grid">
+              {visibleAnalyses.map(({ definition, snapshot }) => (
+                <button
+                  key={definition.id}
+                  onClick={() => onOpenAnalysis(definition.id)}
+                  type="button"
+                >
+                  <span>{definition.abbreviation}</span>
+                  <strong>
+                    {snapshot?.value ?? '—'}
+                    {snapshot?.value !== null && snapshot?.value !== undefined && (
+                      <small>{definition.unit}</small>
+                    )}
+                  </strong>
+                  <p>
+                    {snapshot?.observedAt
+                      ? formatDate(snapshot.observedAt)
+                      : 'No result'}
+                  </p>
                 </button>
               ))}
             </div>
-          </div>
-          <MeasurementChart batch={batch} />
-        </section>
+          </section>
 
-        <section className="panel analysis-panel">
-          <div className="panel-heading">
-            <div>
-              <p>LATEST RESULTS</p>
-              <h2>Analysis</h2>
+          <section className="panel details-panel">
+            <div className="panel-heading">
+              <div>
+                <p>BATCH RECORD</p>
+                <h2>Details and lineage</h2>
+              </div>
             </div>
-            {batch.status === 'active' && (
-              <button
-                aria-label="Record analysis"
-                className="small-add-button"
-                onClick={onAddObservation}
-                type="button"
-              >
-                <Icon name="plus" size={18} />
-              </button>
+            <dl>
+              <div>
+                <dt>Category</dt>
+                <dd>{batch.category}</dd>
+              </div>
+              <div>
+                <dt>Quality grade</dt>
+                <dd>{batch.qualityGrade}</dd>
+              </div>
+              <div>
+                <dt>Starting sugar</dt>
+                <dd>{batch.startingSugarBrix} °Bx</dd>
+              </div>
+              <div>
+                <dt>Starting volume</dt>
+                <dd>{formatVolume(batch.initialVolumeL)}</dd>
+              </div>
+              <div>
+                <dt>Recorded loss</dt>
+                <dd>{formatVolume(batch.lossVolumeL)}</dd>
+              </div>
+              <div>
+                <dt>Treatments</dt>
+                <dd>{treatmentCount}</dd>
+              </div>
+              <div>
+                <dt>Last modified</dt>
+                <dd>{formatDateTime(batch.updatedAt)}</dd>
+              </div>
+            </dl>
+            {(parentLinks.length > 0 || childLinks.length > 0) && (
+              <div className="lineage-list">
+                {parentLinks.length > 0 && (
+                  <div>
+                    <strong>Created from</strong>
+                    {parentLinks.map((edge) => (
+                      <span key={edge.id}>{lineLabel(edge, 'parent')}</span>
+                    ))}
+                  </div>
+                )}
+                {childLinks.length > 0 && (
+                  <div>
+                    <strong>Contributed to</strong>
+                    {childLinks.map((edge) => (
+                      <span key={edge.id}>{lineLabel(edge, 'child')}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-          </div>
-          <div className="analysis-grid">
-            {visibleAnalyses.map(({ definition, snapshot }) => (
-              <button
-                key={definition.id}
-                onClick={() => onOpenAnalysis(definition.id)}
-                type="button"
-              >
-                <span>{definition.abbreviation}</span>
-                <strong>
-                  {snapshot?.value ?? '—'}
-                  {snapshot?.value !== null && snapshot?.value !== undefined && (
-                    <small>{definition.unit}</small>
-                  )}
-                </strong>
-                <p>
-                  {snapshot?.observedAt
-                    ? formatDate(snapshot.observedAt)
-                    : 'No result'}
-                </p>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="panel timeline-panel">
-          <div className="panel-heading">
-            <div>
-              <p>TRACEABILITY</p>
-              <h2>Activity timeline</h2>
-            </div>
-            <span className="record-count">{recentEvents.length} events</span>
-          </div>
-          <div className="timeline">
-            {recentEvents.map((event) => (
-              <article key={event.id}>
-                <span className={`timeline-icon ${event.kind}`}>
-                  <Icon
-                    name={
-                      event.kind === 'analysis'
-                        ? 'flask'
-                        : event.kind === 'treatment'
-                          ? 'treatment'
-                          : event.kind === 'alert'
-                            ? 'alert'
-                            : 'activity'
-                    }
-                    size={17}
-                  />
-                </span>
-                <div>
-                  <strong>{event.title}</strong>
-                  <p>{event.detail}</p>
-                  <small>
-                    {formatDateTime(event.occurredAt)} · {event.actor}
-                  </small>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section className="panel details-panel">
-          <div className="panel-heading">
-            <div>
-              <p>BATCH RECORD</p>
-              <h2>Details and lineage</h2>
-            </div>
-          </div>
-          <dl>
-            <div>
-              <dt>Category</dt>
-              <dd>{batch.category}</dd>
-            </div>
-            <div>
-              <dt>Quality grade</dt>
-              <dd>{batch.qualityGrade}</dd>
-            </div>
-            <div>
-              <dt>Starting sugar</dt>
-              <dd>{batch.startingSugarBrix} °Bx</dd>
-            </div>
-            <div>
-              <dt>Starting volume</dt>
-              <dd>{formatVolume(batch.initialVolumeL)}</dd>
-            </div>
-            <div>
-              <dt>Recorded loss</dt>
-              <dd>{formatVolume(batch.lossVolumeL)}</dd>
-            </div>
-            <div>
-              <dt>Treatments</dt>
-              <dd>{treatmentCount}</dd>
-            </div>
-            <div>
-              <dt>Last modified</dt>
-              <dd>{formatDateTime(batch.updatedAt)}</dd>
-            </div>
-          </dl>
-          {(parentLinks.length > 0 || childLinks.length > 0) && (
-            <div className="lineage-list">
-              {parentLinks.length > 0 && (
-                <div>
-                  <strong>Created from</strong>
-                  {parentLinks.map((edge) => (
-                    <span key={edge.id}>{lineLabel(edge, 'parent')}</span>
-                  ))}
-                </div>
-              )}
-              {childLinks.length > 0 && (
-                <div>
-                  <strong>Contributed to</strong>
-                  {childLinks.map((edge) => (
-                    <span key={edge.id}>{lineLabel(edge, 'child')}</span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-      </div>
-    </div>
-  )
-}
-
-function MeasurementChart({ batch }: { batch: Batch }) {
-  const temperature = batch.temperatureHistory
-  const density = batch.densityHistory
-  const width = 720
-  const height = 250
-  const padding = 30
-
-  const points = (values: number[], min: number, max: number) =>
-    values
-      .map((value, index) => {
-        const x =
-          padding +
-          (index / Math.max(1, values.length - 1)) * (width - padding * 2)
-        const y =
-          padding +
-          (1 - (value - min) / Math.max(0.0001, max - min)) *
-            (height - padding * 2)
-        return `${x},${y}`
-      })
-      .join(' ')
-
-  return (
-    <div className="measurement-chart">
-      <svg
-        aria-label="Manually entered temperature and density history"
-        role="img"
-        viewBox={`0 0 ${width} ${height}`}
-      >
-        {[0, 1, 2, 3, 4].map((line) => {
-          const y = padding + (line / 4) * (height - padding * 2)
-          return (
-            <line
-              className="grid-line"
-              key={line}
-              x1={padding}
-              x2={width - padding}
-              y1={y}
-              y2={y}
-            />
-          )
-        })}
-        <polyline
-          className="chart-line temperature"
-          points={points(temperature, 10, 32)}
-        />
-        <polyline
-          className="chart-line density"
-          points={points(density, 0.99, 1.1)}
-        />
-        {temperature.map((value, index) => {
-          const x =
-            padding +
-            (index / Math.max(1, temperature.length - 1)) *
-              (width - padding * 2)
-          const y =
-            padding +
-            (1 - (value - 10) / 22) * (height - padding * 2)
-          return <circle className="chart-dot" cx={x} cy={y} key={index} r="3" />
-        })}
-      </svg>
-      <div className="chart-axis">
-        <span>Oct 24</span>
-        <span>Oct 25</span>
-        <span>Oct 26</span>
-        <span>Oct 27</span>
-        <span>Today</span>
+          </section>
+        </div>
       </div>
     </div>
   )
 }
 
 function WorkOrdersView({
+  now,
   onCreate,
   onToggle,
   orders,
 }: {
+  now: number
   onCreate: () => void
   onToggle: (orderId: string) => void
   orders: WorkOrder[]
 }) {
-  const [filter, setFilter] = useState<'all' | WorkOrder['status']>('all')
+  const [filter, setFilter] = useState<'all' | WorkOrderStatus>('all')
+  const statusOf = (order: WorkOrder) => workOrderStatus(order, now)
   const filtered =
-    filter === 'all' ? orders : orders.filter((order) => order.status === filter)
+    filter === 'all' ? orders : orders.filter((order) => statusOf(order) === filter)
 
   return (
     <div className="screen-stack">
@@ -2549,7 +2779,7 @@ function WorkOrdersView({
             <span>
               {id === 'all'
                 ? orders.length
-                : orders.filter((order) => order.status === id).length}
+                : orders.filter((order) => statusOf(order) === id).length}
             </span>
           </button>
         ))}
@@ -2568,7 +2798,7 @@ function WorkOrdersView({
         <div className="work-order-list">
           {filtered.map((order) => (
             <article key={order.id}>
-              <span className={`order-type-icon ${order.status}`}>
+              <span className={`order-type-icon ${statusOf(order)}`}>
                 <Icon
                   name={
                     order.type === 'Analysis'
@@ -2584,13 +2814,15 @@ function WorkOrdersView({
               </span>
               <div className="order-main">
                 <div>
-                  <span className={`order-status ${order.status}`}>
-                    {order.status.replace('-', ' ')}
+                  <span className={`order-status ${statusOf(order)}`}>
+                    {statusOf(order) === 'due' ? 'due today' : statusOf(order)}
                   </span>
                   <small>{order.code}</small>
+                  {order.planId && <small className="order-plan-tag">Fermentation plan</small>}
                 </div>
                 <strong>{order.name}</strong>
                 <p>{order.target}</p>
+                {order.comment && <p className="order-comment">{order.comment}</p>}
               </div>
               <div className="order-assignee">
                 <span>{order.assigneeInitials}</span>
@@ -2784,11 +3016,14 @@ function SettingsView({
   onAddProduct,
   onAddVariety,
   onBackup,
+  onEditPlanTemplate,
   onReset,
   onToggleAnalysisDefinition,
   onToggleCategory,
+  onTogglePlanTemplate,
   onToggleProduct,
   onToggleVariety,
+  planTemplates,
   products,
   varieties,
 }: {
@@ -2801,11 +3036,14 @@ function SettingsView({
   onAddProduct: (product: TreatmentProduct) => void
   onAddVariety: (variety: VarietyDefinition) => void
   onBackup: () => void
+  onEditPlanTemplate: (templateId?: string) => void
   onReset: () => void
   onToggleAnalysisDefinition: (id: string) => void
   onToggleCategory: (id: string) => void
+  onTogglePlanTemplate: (id: string) => void
   onToggleProduct: (id: string) => void
   onToggleVariety: (id: string) => void
+  planTemplates: FermentationPlanTemplate[]
   products: TreatmentProduct[]
   varieties: VarietyDefinition[]
 }) {
@@ -3181,6 +3419,28 @@ function SettingsView({
             Add product
           </button>
         </form>
+      </AdminSection>
+
+      <AdminSection
+        copy="Stages by density with a target temperature, planned additions, and instructions. Applying a plan to a batch copies the template."
+        title="Fermentation plans"
+      >
+        <PlanTemplateList
+          onEdit={(templateId) => onEditPlanTemplate(templateId)}
+          onToggle={onTogglePlanTemplate}
+          products={products}
+          templates={planTemplates}
+        />
+        <div className="data-actions">
+          <button
+            className="primary-button"
+            onClick={() => onEditPlanTemplate()}
+            type="button"
+          >
+            <Icon name="plus" size={16} />
+            New plan template
+          </button>
+        </div>
       </AdminSection>
 
       <AdminSection
@@ -4231,7 +4491,7 @@ function BatchOperationModal({
                   volumeL: Number(contribution.volumeL),
                 })),
                 occurredAt: new Date(occurredAt).toISOString(),
-                actor: 'Emma Pinnell',
+                actor: currentActor(),
                 comment: comment.trim(),
                 confirmTargetClean: blendCleanConfirmed,
               }),
@@ -4860,7 +5120,7 @@ function WorkOrderModal({
   const [type, setType] = useState<WorkOrderType>('Racking')
   const [name, setName] = useState(batch ? `Work on ${batch.number}` : '')
   const [target, setTarget] = useState(batch?.number ?? '')
-  const [assignee, setAssignee] = useState('Emma Pinnell')
+  const [assignee, setAssignee] = useState(currentActor())
   const [scheduledAt, setScheduledAt] = useState(localDateTimeValue())
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -4881,12 +5141,7 @@ function WorkOrderModal({
               target,
               batchId: batch?.id,
               assignee,
-              assigneeInitials: assignee
-                .split(/\s+/)
-                .map((part) => part[0])
-                .join('')
-                .slice(0, 2)
-                .toUpperCase(),
+              assigneeInitials: initialsFor(assignee),
               scheduledAt: new Date(scheduledAt).toISOString(),
               comment: comment.trim() || undefined,
             }),
@@ -4902,6 +5157,7 @@ function WorkOrderModal({
               }
               value={type}
             >
+              <option>General</option>
               <option>Analysis</option>
               <option>Treatment</option>
               <option>Racking</option>

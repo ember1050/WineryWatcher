@@ -102,10 +102,8 @@ export interface Batch {
   currentTemperatureC: number | null
   targetTemperatureC: number | null
   analyses: AnalysisSnapshot[]
-  observations?: Observation[]
+  observations: Observation[]
   events: TimelineEvent[]
-  temperatureHistory: number[]
-  densityHistory: number[]
 }
 
 export interface BatchLineage {
@@ -118,6 +116,7 @@ export interface BatchLineage {
 }
 
 export type WorkOrderType =
+  | 'General'
   | 'Analysis'
   | 'Cleaning'
   | 'Treatment'
@@ -125,6 +124,15 @@ export type WorkOrderType =
   | 'Splitting'
   | 'Blending'
   | 'Volume change'
+
+/** Shown status. "due" and "overdue" are derived from the schedule. */
+export type WorkOrderStatus =
+  | 'open'
+  | 'due'
+  | 'overdue'
+  | 'blocked'
+  | 'done'
+  | 'cancelled'
 
 export interface WorkOrder {
   id: string
@@ -136,8 +144,62 @@ export interface WorkOrder {
   assignee: string
   assigneeInitials: string
   scheduledAt: string
-  status: 'open' | 'due' | 'overdue' | 'blocked' | 'done' | 'cancelled'
+  /** Stored state; only open, blocked, done, and cancelled are written. */
+  status: WorkOrderStatus
   comment?: string
+  createdBy?: string
+  planId?: string
+}
+
+export interface PlannedAddition {
+  productId: string
+  /** In the product's dosage unit (g/hL or mL/hL). */
+  dosage: number
+}
+
+export interface FermentationStageTemplate {
+  id: string
+  name: string
+  /** The stage begins once a recorded density is at or below this value. Null means at plan start. */
+  startsAtDensity: number | null
+  /** Planned days to reach the next stage, or the end density for the last stage. */
+  expectedDays: number
+  targetTemperatureC: number | null
+  additions: PlannedAddition[]
+  instructions: string
+}
+
+export interface FermentationPlanTemplate {
+  id: string
+  name: string
+  description: string
+  endDensity: number
+  /** How far (SG) a reading may lag the expected curve before it counts as behind plan. */
+  toleranceSg: number
+  stages: FermentationStageTemplate[]
+  active: boolean
+}
+
+export interface FermentationStage extends FermentationStageTemplate {
+  reachedAt: string | null
+  /** True when the batch was already past this stage when the plan started. */
+  passedAtStart?: boolean
+  workOrderIds: string[]
+}
+
+export interface FermentationPlan {
+  id: string
+  batchId: string
+  templateId: string | null
+  name: string
+  startedAt: string
+  startDensity: number
+  endDensity: number
+  toleranceSg: number
+  assignee: string
+  stages: FermentationStage[]
+  status: 'active' | 'completed' | 'cancelled'
+  completedAt?: string
 }
 
 export interface TreatmentProduct {

@@ -1,0 +1,295 @@
+import { expectedCurve } from './fermentation'
+import type {
+  Batch,
+  BatchLineage,
+  FermentationPlan,
+  Observation,
+} from './types'
+
+export const HOUR_MS = 3_600_000
+const DAY_MS = 24 * HOUR_MS
+
+export interface ChartReading extends Observation {
+  /** Batch number the reading was taken on, when inherited through a split. */
+  inheritedFrom?: string
+}
+
+export interface SeriesPoint {
+  at: number
+  value: number
+  inheritedFrom?: string
+}
+
+export type WindowPreset = '1d' | '3d' | '7d' | '14d' | '30d' | 'all'
+
+export const windowPresets: Array<{ id: WindowPreset; label: string; ms: number }> = [
+  { id: '1d', label: '1d', ms: DAY_MS },
+  { id: '3d', label: '3d', ms: 3 * DAY_MS },
+  { id: '7d', label: '7d', ms: 7 * DAY_MS },
+  { id: '14d', label: '14d', ms: 14 * DAY_MS },
+  { id: '30d', label: '30d', ms: 30 * DAY_MS },
+]
+
+/**
+ * A batch's own readings plus, for a batch created by a split, the parent's
+ * readings up to the split. Blends start fresh: their sources were different
+ * wines.
+ */
+export function readingsWithLineage(
+  batch: Batch,
+  batches: Batch[],
+  lineage: BatchLineage[],
+): ChartReading[] {
+  const readings: ChartReading[] = [...batch.observations]
+  const visited = new Set([batch.id])
+  let current = batch
+  let cutoff = Number.POSITIVE_INFINITY
+  for (;;) {
+    const edge = lineage.find(
+      (item) => item.kind === 'split' && item.targetBatchId === current.id,
+    )
+    if (!edge || visited.has(edge.sourceBatchId)) break
+    const parent = batches.find((item) => item.id === edge.sourceBatchId)
+    if (!parent) break
+    visited.add(parent.id)
+    cutoff = Math.min(cutoff, Date.parse(edge.occurredAt))
+    parent.observations
+      .filter((observation) => Date.parse(observation.observedAt) <= cutoff)
+      .forEach((observation) =>
+        readings.push({ ...observation, inheritedFrom: parent.number }),
+      )
+    current = parent
+  }
+  return readings.sort(
+    (left, right) => Date.parse(left.observedAt) - Date.parse(right.observedAt),
+  )
+}
+
+export function metricSeries(
+  readings: ChartReading[],
+  metricId: string,
+): SeriesPoint[] {
+  return readings
+    .filter((reading) => reading.metricId === metricId)
+    .map((reading) => ({
+      at: Date.parse(reading.observedAt),
+      value: reading.value,
+      inheritedFrom: reading.inheritedFrom,
+    }))
+    .sort((left, right) => left.at - right.at)
+}
+
+/**
+ * Target temperature as a step series: from the plan's reached stages when a
+ * plan exists, otherwise the batch's current target across the chart.
+ */
+export function targetSeries(
+  batch: Batch,
+  plan: FermentationPlan | undefined,
+  extentStart: number,
+  extentEnd: number,
+): SeriesPoint[] {
+  const points: SeriesPoint[] = []
+  if (plan) {
+    plan.stages.forEach((stage) => {
+      if (!stage.reachedAt || stage.targetTemperatureC === null) return
+      points.push({
+        at: Date.parse(stage.reachedAt),
+        value: stage.targetTemperatureC,
+      })
+    })
+    points.sort((left, right) => left.at - right.at)
+    const planEnd =
+      plan.status !== 'active' && plan.completedAt
+        ? Date.parse(plan.completedAt)
+        : extentEnd
+    if (points.length > 0) {
+      points.push({ at: Math.max(planEnd, points.at(-1)!.at), value: points.at(-1)!.value })
+      return points
+    }
+  }
+  if (batch.targetTemperatureC === null) return []
+  return [
+    { at: extentStart, value: batch.targetTemperatureC },
+    { at: extentEnd, value: batch.targetTemperatureC },
+  ]
+}
+
+export function planSeries(plan: FermentationPlan | undefined): SeriesPoint[] {
+  if (!plan || plan.status === 'cancelled') return []
+  return expectedCurve(plan).map((point) => ({
+    at: point.at,
+    value: point.density,
+  }))
+}
+
+/**
+ * The value of a series at a time: exact when a point lies within the
+ * tolerance, otherwise linearly interpolated between neighbours.
+ */
+export function valueAt(
+  series: SeriesPoint[],
+  at: number,
+  toleranceMs: number,
+  step = false,
+): { value: number; exact: boolean } | null {
+  if (series.length === 0) return null
+  let nearest = series[0]
+  series.forEach((point) => {
+    if (Math.abs(point.at - at) < Math.abs(nearest.at - at)) nearest = point
+  })
+  if (Math.abs(nearest.at - at) <= toleranceMs && !step) {
+    return { value: nearest.value, exact: true }
+  }
+  if (at < series[0].at || at > series[series.length - 1].at) return null
+  for (let index = 1; index < series.length; index += 1) {
+    const previous = series[index - 1]
+    const next = series[index]
+    if (at <= next.at) {
+      if (step) return { value: previous.value, exact: true }
+      const span = next.at - previous.at
+      const value =
+        span <= 0
+          ? next.value
+          : previous.value + ((next.value - previous.value) * (at - previous.at)) / span
+      return { value, exact: false }
+    }
+  }
+  return { value: series[series.length - 1].value, exact: step }
+}
+
+function niceStep(rough: number) {
+  const exponent = Math.floor(Math.log10(rough))
+  const fraction = rough / 10 ** exponent
+  const nice = fraction < 1.5 ? 1 : fraction < 3 ? 2 : fraction < 7 ? 5 : 10
+  return nice * 10 ** exponent
+}
+
+/** Rounded axis bounds and evenly spaced ticks covering min..max. */
+export function niceScale(min: number, max: number, tickCount = 5) {
+  let low = min
+  let high = max
+  if (!Number.isFinite(low) || !Number.isFinite(high)) {
+    low = 0
+    high = 1
+  }
+  if (high - low < 1e-9) {
+    const pad = Math.abs(low) * 0.05 || 1
+    low -= pad
+    high += pad
+  }
+  const step = niceStep((high - low) / Math.max(1, tickCount - 1))
+  const decimals = Math.max(0, -Math.floor(Math.log10(step)))
+  const round = (value: number) => Number(value.toFixed(decimals + 1))
+  const niceMin = round(Math.floor(low / step) * step)
+  const niceMax = round(Math.ceil(high / step) * step)
+  const ticks: number[] = []
+  for (let value = niceMin; value <= niceMax + step / 2; value += step) {
+    ticks.push(round(value))
+  }
+  return { min: niceMin, max: niceMax, step, ticks, decimals }
+}
+
+const tickSteps = [
+  { ms: HOUR_MS, unit: 'hour' as const, count: 1 },
+  { ms: 3 * HOUR_MS, unit: 'hour' as const, count: 3 },
+  { ms: 6 * HOUR_MS, unit: 'hour' as const, count: 6 },
+  { ms: 12 * HOUR_MS, unit: 'hour' as const, count: 12 },
+  { ms: DAY_MS, unit: 'day' as const, count: 1 },
+  { ms: 2 * DAY_MS, unit: 'day' as const, count: 2 },
+  { ms: 7 * DAY_MS, unit: 'day' as const, count: 7 },
+  { ms: 14 * DAY_MS, unit: 'day' as const, count: 14 },
+  { ms: 30 * DAY_MS, unit: 'month' as const, count: 1 },
+  { ms: 91 * DAY_MS, unit: 'month' as const, count: 3 },
+]
+
+const dayLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+const hourLabel = new Intl.DateTimeFormat('en-US', { hour: 'numeric' })
+const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
+
+/** Local-time axis ticks with at most maxTicks labels. */
+export function timeTicks(start: number, end: number, maxTicks = 7) {
+  const span = Math.max(1, end - start)
+  const step =
+    tickSteps.find((candidate) => span / candidate.ms <= maxTicks) ??
+    tickSteps[tickSteps.length - 1]
+  const cursor = new Date(start)
+  if (step.unit === 'hour') {
+    cursor.setMinutes(0, 0, 0)
+    while (cursor.getHours() % step.count !== 0 || cursor.getTime() < start) {
+      cursor.setHours(cursor.getHours() + 1)
+    }
+  } else if (step.unit === 'day') {
+    cursor.setHours(0, 0, 0, 0)
+    if (cursor.getTime() < start) cursor.setDate(cursor.getDate() + 1)
+  } else {
+    cursor.setHours(0, 0, 0, 0)
+    cursor.setDate(1)
+    if (cursor.getTime() < start) cursor.setMonth(cursor.getMonth() + 1)
+  }
+  const ticks: Array<{ at: number; label: string }> = []
+  while (cursor.getTime() <= end && ticks.length < 60) {
+    const at = cursor.getTime()
+    const midnight = cursor.getHours() === 0 && cursor.getMinutes() === 0
+    ticks.push({
+      at,
+      label:
+        step.unit === 'month'
+          ? monthLabel.format(cursor)
+          : step.unit === 'day' || midnight
+            ? dayLabel.format(cursor)
+            : hourLabel.format(cursor),
+    })
+    if (step.unit === 'hour') cursor.setHours(cursor.getHours() + step.count)
+    else if (step.unit === 'day') cursor.setDate(cursor.getDate() + step.count)
+    else cursor.setMonth(cursor.getMonth() + step.count)
+  }
+  return ticks
+}
+
+/**
+ * Assigns each label a row so labels in the same row don't overlap. Items
+ * are centred on x; returns the row index for each item in input order.
+ */
+export function stackLabels(
+  items: Array<{ x: number; width: number }>,
+  maxRows: number,
+  gap = 6,
+) {
+  const rowEnds: number[] = []
+  const rows = new Array<number>(items.length).fill(0)
+  items
+    .map((item, index) => ({ ...item, index }))
+    .sort((left, right) => left.x - right.x)
+    .forEach((item) => {
+      const start = item.x - item.width / 2
+      let row = rowEnds.findIndex((end) => end + gap <= start)
+      if (row === -1) {
+        if (rowEnds.length < maxRows) {
+          row = rowEnds.length
+          rowEnds.push(Number.NEGATIVE_INFINITY)
+        } else {
+          row = rowEnds.indexOf(Math.min(...rowEnds))
+        }
+      }
+      rowEnds[row] = item.x + item.width / 2
+      rows[item.index] = row
+    })
+  return rows
+}
+
+/** Keeps a window inside the data extent when the extent is wide enough. */
+export function clampWindow(
+  window: { start: number; end: number },
+  extent: { start: number; end: number },
+) {
+  const length = window.end - window.start
+  if (length >= extent.end - extent.start) return { ...extent }
+  if (window.start < extent.start) {
+    return { start: extent.start, end: extent.start + length }
+  }
+  if (window.end > extent.end) {
+    return { start: extent.end - length, end: extent.end }
+  }
+  return window
+}
