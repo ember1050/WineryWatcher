@@ -1,0 +1,1019 @@
+import type {
+  AnalysisDefinition,
+  Batch,
+  BatchLineage,
+  BlendBatchesInput,
+  InventoryLot,
+  InventoryMovement,
+  InventoryUnit,
+  RackBatchInput,
+  SplitBatchInput,
+  StartBatchInput,
+  TreatmentApplication,
+  TreatmentApplicationInput,
+  TreatmentProduct,
+  Vessel,
+  VesselState,
+  VolumeChangeInput,
+  WorkOrder,
+} from './types'
+
+const ACTOR = 'Emma Pinnell'
+
+const volumeFormatter = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 1,
+})
+
+const dateFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+})
+
+const dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+export function formatVolume(volumeL: number) {
+  return `${volumeFormatter.format(volumeL)} L`
+}
+
+export function formatDate(value: string) {
+  return dateFormatter.format(new Date(value))
+}
+
+export function formatDateTime(value: string) {
+  return dateTimeFormatter.format(new Date(value))
+}
+
+export function getVesselState(
+  vessel: Vessel,
+  batches: Batch[],
+): VesselState {
+  const batch = batches.find((item) => item.id === vessel.batchId)
+  if (batch) {
+    const current = batch.currentTemperatureC
+    const target = batch.targetTemperatureC
+    if (current !== null && target !== null && current > target + 2) {
+      return 'attention'
+    }
+    return 'active'
+  }
+
+  return vessel.cleanliness === 'clean' ? 'ready' : 'needs-cleaning'
+}
+
+export function nextBatchNumber(batches: Batch[]) {
+  const year = new Date().getFullYear()
+  const highest = batches.reduce((current, batch) => {
+    const match = batch.number.match(new RegExp(`^${year}-WW-(\\d+)$`))
+    return match ? Math.max(current, Number(match[1])) : current
+  }, 20)
+  return `${year}-WW-${String(highest + 1).padStart(3, '0')}`
+}
+
+export function nextWorkOrderCode(orders: WorkOrder[]) {
+  const year = new Date().getFullYear()
+  const highest = orders.reduce((current, order) => {
+    const match = order.code.match(new RegExp(`^WO-${year}-(\\d+)$`))
+    return match ? Math.max(current, Number(match[1])) : current
+  }, 0)
+  return `WO-${year}-${String(highest + 1).padStart(3, '0')}`
+}
+
+function ensureBatchNumberAvailable(
+  batches: Batch[],
+  batchNumber: string,
+  excludedBatchId?: string,
+) {
+  const normalized = batchNumber.trim().toLocaleLowerCase()
+  if (!normalized) {
+    throw new Error('Enter a batch number.')
+  }
+  if (
+    batches.some(
+      (batch) =>
+        batch.id !== excludedBatchId &&
+        batch.number.trim().toLocaleLowerCase() === normalized,
+    )
+  ) {
+    throw new Error(`Batch number ${batchNumber.trim()} is already in use.`)
+  }
+}
+
+function activeBatch(batches: Batch[], batchId: string) {
+  const batch = batches.find((item) => item.id === batchId)
+  if (!batch) {
+    throw new Error('The selected batch no longer exists.')
+  }
+  if (batch.status !== 'active' || !batch.vesselId) {
+    throw new Error('This operation requires an active batch in a vessel.')
+  }
+  return batch
+}
+
+function availableDestination(
+  vessels: Vessel[],
+  vesselId: string,
+  confirmClean: boolean,
+) {
+  const vessel = vessels.find((item) => item.id === vesselId)
+  if (!vessel) {
+    throw new Error('The selected destination vessel no longer exists.')
+  }
+  if (vessel.batchId) {
+    throw new Error(`${vessel.name} is already occupied.`)
+  }
+  if (vessel.cleanliness !== 'clean' && !confirmClean) {
+    throw new Error(`Confirm sanitation for ${vessel.name}.`)
+  }
+  return vessel
+}
+
+function analysisSnapshots(definitions: AnalysisDefinition[]) {
+  return definitions
+    .filter(
+      (definition) =>
+        definition.id !== 'temperature' && !definition.hidden,
+    )
+    .map((definition) => ({
+      id: definition.id,
+      label: definition.name,
+      abbreviation: definition.abbreviation,
+      value: null,
+      unit: definition.unit,
+      observedAt: null,
+    }))
+}
+
+export function startBatch(
+  vessels: Vessel[],
+  batches: Batch[],
+  input: StartBatchInput,
+  definitions: AnalysisDefinition[],
+): { vessels: Vessel[]; batches: Batch[]; batchId: string } {
+  const vessel = vessels.find((item) => item.id === input.vesselId)
+  if (!vessel) {
+    throw new Error('The selected vessel no longer exists.')
+  }
+  if (vessel.batchId) {
+    throw new Error('This vessel is already occupied.')
+  }
+  const batchNumber = input.batchNumber.trim()
+  ensureBatchNumberAvailable(batches, batchNumber)
+  if (!Number.isFinite(input.startingVolumeL) || input.startingVolumeL <= 0) {
+    throw new Error('Starting volume must be greater than zero.')
+  }
+  if (input.startingVolumeL > vessel.capacityL) {
+    throw new Error(
+      `Starting volume cannot exceed ${formatVolume(vessel.capacityL)}.`,
+    )
+  }
+  if (vessel.cleanliness !== 'clean' && !input.confirmClean) {
+    throw new Error('Confirm sanitation before starting this batch.')
+  }
+  if (
+    !Number.isFinite(input.startingSugarBrix) ||
+    input.startingSugarBrix < 0
+  ) {
+    throw new Error('Enter a valid starting sugar value.')
+  }
+
+  const batchId = crypto.randomUUID()
+  const now = new Date().toISOString()
+  const batch: Batch = {
+    id: batchId,
+    number: batchNumber,
+    category: input.category,
+    variety: input.variety,
+    designation: 'New lot',
+    productionYear: new Date(input.startedAt).getFullYear(),
+    qualityGrade: input.qualityGrade,
+    startingSugarBrix: input.startingSugarBrix,
+    initialVolumeL: input.startingVolumeL,
+    currentVolumeL: input.startingVolumeL,
+    lossVolumeL: 0,
+    vesselId: vessel.id,
+    status: 'active',
+    startedAt: input.startedAt,
+    updatedAt: now,
+    currentTemperatureC: null,
+    targetTemperatureC: null,
+    analyses: analysisSnapshots(definitions),
+    observations: [],
+    events: [
+      {
+        id: crypto.randomUUID(),
+        kind: 'operation',
+        title: 'Batch started',
+        detail: `${formatVolume(input.startingVolumeL)} started in vessel ${vessel.name}.`,
+        occurredAt: input.startedAt,
+        actor: ACTOR,
+      },
+    ],
+    temperatureHistory: [],
+    densityHistory: [],
+  }
+
+  return {
+    batchId,
+    batches: [batch, ...batches],
+    vessels: vessels.map((item) =>
+      item.id === vessel.id
+        ? {
+            ...item,
+            batchId,
+            cleanliness: 'clean',
+            lastSanitizedAt:
+              item.cleanliness === 'clean'
+                ? item.lastSanitizedAt
+                : input.startedAt,
+          }
+        : item,
+    ),
+  }
+}
+
+export function recordObservation(
+  batches: Batch[],
+  batchId: string,
+  definition: AnalysisDefinition,
+  value: number,
+  observedAt: string,
+) {
+  if (!Number.isFinite(value)) {
+    throw new Error('Enter a valid numeric result.')
+  }
+  if (!batches.some((batch) => batch.id === batchId)) {
+    throw new Error('The selected batch no longer exists.')
+  }
+
+  return batches.map((batch) => {
+    if (batch.id !== batchId) return batch
+
+    const updatedAt = new Date().toISOString()
+    const existingSnapshot = batch.analyses.some(
+      (analysis) => analysis.id === definition.id,
+    )
+    const nextAnalyses =
+      definition.id === 'temperature'
+        ? batch.analyses
+        : existingSnapshot
+          ? batch.analyses.map((analysis) =>
+              analysis.id === definition.id
+                ? {
+                    ...analysis,
+                    label: definition.name,
+                    abbreviation: definition.abbreviation,
+                    unit: definition.unit,
+                    value,
+                    observedAt,
+                  }
+                : analysis,
+            )
+          : [
+              ...batch.analyses,
+              {
+                id: definition.id,
+                label: definition.name,
+                abbreviation: definition.abbreviation,
+                unit: definition.unit,
+                value,
+                observedAt,
+              },
+            ]
+
+    return {
+      ...batch,
+      analyses: nextAnalyses,
+      observations: [
+        {
+          id: crypto.randomUUID(),
+          metricId: definition.id,
+          value,
+          observedAt,
+          actor: ACTOR,
+        },
+        ...(batch.observations ?? []),
+      ],
+      currentTemperatureC:
+        definition.id === 'temperature' ? value : batch.currentTemperatureC,
+      temperatureHistory:
+        definition.id === 'temperature'
+          ? [...batch.temperatureHistory.slice(-29), value]
+          : batch.temperatureHistory,
+      densityHistory:
+        definition.id === 'density'
+          ? [...batch.densityHistory.slice(-29), value]
+          : batch.densityHistory,
+      updatedAt,
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'analysis' as const,
+          title: `${definition.name} recorded`,
+          detail: `${definition.name} measured at ${value} ${definition.unit}.`,
+          occurredAt: observedAt,
+          actor: ACTOR,
+        },
+        ...batch.events,
+      ],
+    }
+  })
+}
+
+export function rackBatch(
+  vessels: Vessel[],
+  batches: Batch[],
+  input: RackBatchInput,
+) {
+  const batch = activeBatch(batches, input.batchId)
+  const source = vessels.find((vessel) => vessel.id === batch.vesselId)
+  if (!source) {
+    throw new Error('The source vessel no longer exists.')
+  }
+  const destination = availableDestination(
+    vessels,
+    input.destinationVesselId,
+    input.confirmClean,
+  )
+  if (destination.id === source.id) {
+    throw new Error('Choose a different destination vessel.')
+  }
+  if (!Number.isFinite(input.lossVolumeL) || input.lossVolumeL < 0) {
+    throw new Error('Loss must be zero or greater.')
+  }
+  const remainingVolume = batch.currentVolumeL - input.lossVolumeL
+  if (remainingVolume <= 0) {
+    throw new Error('Racking loss must leave a positive remaining volume.')
+  }
+  if (remainingVolume > destination.capacityL) {
+    throw new Error(
+      `${destination.name} can hold only ${formatVolume(destination.capacityL)}.`,
+    )
+  }
+
+  const updatedBatch: Batch = {
+    ...batch,
+    currentVolumeL: remainingVolume,
+    lossVolumeL: batch.lossVolumeL + input.lossVolumeL,
+    vesselId: destination.id,
+    updatedAt: input.occurredAt,
+    events: [
+      {
+        id: crypto.randomUUID(),
+        kind: 'operation',
+        title: 'Batch racked',
+        detail: `${source.name} to ${destination.name}; ${formatVolume(
+          input.lossVolumeL,
+        )} loss.${input.comment ? ` ${input.comment}` : ''}`,
+        occurredAt: input.occurredAt,
+        actor: ACTOR,
+      },
+      ...batch.events,
+    ],
+  }
+
+  return {
+    batches: batches.map((item) =>
+      item.id === batch.id ? updatedBatch : item,
+    ),
+    vessels: vessels.map((vessel) => {
+      if (vessel.id === source.id) {
+        return {
+          ...vessel,
+          batchId: undefined,
+          cleanliness: 'needs-cleaning' as const,
+        }
+      }
+      if (vessel.id === destination.id) {
+        return {
+          ...vessel,
+          batchId: batch.id,
+          cleanliness: 'clean' as const,
+          lastSanitizedAt:
+            vessel.cleanliness === 'clean'
+              ? vessel.lastSanitizedAt
+              : input.occurredAt,
+        }
+      }
+      return vessel
+    }),
+  }
+}
+
+export function splitBatch(
+  vessels: Vessel[],
+  batches: Batch[],
+  lineage: BatchLineage[],
+  input: SplitBatchInput,
+) {
+  const sourceBatch = activeBatch(batches, input.batchId)
+  if (input.destinations.length === 0) {
+    throw new Error('Choose at least one destination vessel.')
+  }
+  const destinationIds = new Set<string>()
+  const batchNumbers = new Set<string>()
+  let allocatedVolume = 0
+
+  const destinations = input.destinations.map((item) => {
+    if (destinationIds.has(item.vesselId)) {
+      throw new Error('Each destination vessel can be selected only once.')
+    }
+    destinationIds.add(item.vesselId)
+    const vessel = availableDestination(
+      vessels,
+      item.vesselId,
+      item.confirmClean,
+    )
+    if (!Number.isFinite(item.volumeL) || item.volumeL <= 0) {
+      throw new Error(`Enter a positive volume for ${vessel.name}.`)
+    }
+    if (item.volumeL > vessel.capacityL) {
+      throw new Error(
+        `${vessel.name} can hold only ${formatVolume(vessel.capacityL)}.`,
+      )
+    }
+    const number = item.batchNumber.trim()
+    ensureBatchNumberAvailable(batches, number)
+    const normalizedNumber = number.toLocaleLowerCase()
+    if (batchNumbers.has(normalizedNumber)) {
+      throw new Error('Child batch numbers must be unique.')
+    }
+    batchNumbers.add(normalizedNumber)
+    allocatedVolume += item.volumeL
+    return { ...item, batchNumber: number, vessel }
+  })
+
+  if (allocatedVolume > sourceBatch.currentVolumeL) {
+    throw new Error('Allocated split volume exceeds the source batch volume.')
+  }
+
+  const remainder = sourceBatch.currentVolumeL - allocatedVolume
+  const sourceVessel = vessels.find(
+    (vessel) => vessel.id === sourceBatch.vesselId,
+  )!
+  const childBatches = destinations.map((destination) => {
+    const childId = crypto.randomUUID()
+    const child: Batch = {
+      ...sourceBatch,
+      id: childId,
+      number: destination.batchNumber,
+      designation:
+        destination.designation?.trim() ||
+        `Split from ${sourceBatch.number}`,
+      initialVolumeL: destination.volumeL,
+      currentVolumeL: destination.volumeL,
+      lossVolumeL: 0,
+      vesselId: destination.vessel.id,
+      status: 'active',
+      startedAt: input.occurredAt,
+      updatedAt: input.occurredAt,
+      analyses: sourceBatch.analyses.map((analysis) => ({ ...analysis })),
+      observations: [],
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'lineage',
+          title: 'Created by batch split',
+          detail: `${formatVolume(destination.volumeL)} split from ${
+            sourceBatch.number
+          }.${input.comment ? ` ${input.comment}` : ''}`,
+          occurredAt: input.occurredAt,
+          actor: ACTOR,
+        },
+      ],
+      temperatureHistory: [...sourceBatch.temperatureHistory],
+      densityHistory: [...sourceBatch.densityHistory],
+    }
+    return child
+  })
+
+  const sourceUpdate: Batch = {
+    ...sourceBatch,
+    currentVolumeL: remainder,
+    vesselId: remainder > 0 ? sourceBatch.vesselId : null,
+    status: remainder > 0 ? 'active' : 'finished',
+    updatedAt: input.occurredAt,
+    events: [
+      {
+        id: crypto.randomUUID(),
+        kind: 'lineage',
+        title: 'Batch split',
+        detail: `${formatVolume(allocatedVolume)} split into ${childBatches
+          .map((batch) => batch.number)
+          .join(', ')}; ${formatVolume(remainder)} remains.${
+          input.comment ? ` ${input.comment}` : ''
+        }`,
+        occurredAt: input.occurredAt,
+        actor: ACTOR,
+      },
+      ...sourceBatch.events,
+    ],
+  }
+
+  return {
+    childBatchIds: childBatches.map((batch) => batch.id),
+    batches: [
+      ...childBatches,
+      ...batches.map((batch) =>
+        batch.id === sourceBatch.id ? sourceUpdate : batch,
+      ),
+    ],
+    lineage: [
+      ...childBatches.map((child, index) => ({
+        id: crypto.randomUUID(),
+        kind: 'split' as const,
+        sourceBatchId: sourceBatch.id,
+        targetBatchId: child.id,
+        volumeL: destinations[index].volumeL,
+        occurredAt: input.occurredAt,
+      })),
+      ...lineage,
+    ],
+    vessels: vessels.map((vessel) => {
+      const destinationIndex = destinations.findIndex(
+        (destination) => destination.vessel.id === vessel.id,
+      )
+      if (destinationIndex >= 0) {
+        return {
+          ...vessel,
+          batchId: childBatches[destinationIndex].id,
+          cleanliness: 'clean' as const,
+          lastSanitizedAt:
+            vessel.cleanliness === 'clean'
+              ? vessel.lastSanitizedAt
+              : input.occurredAt,
+        }
+      }
+      if (vessel.id === sourceVessel.id && remainder === 0) {
+        return {
+          ...vessel,
+          batchId: undefined,
+          cleanliness: 'needs-cleaning' as const,
+        }
+      }
+      return vessel
+    }),
+  }
+}
+
+export function blendBatches(
+  vessels: Vessel[],
+  batches: Batch[],
+  lineage: BatchLineage[],
+  input: BlendBatchesInput,
+) {
+  if (input.contributions.length === 0) {
+    throw new Error('Choose at least one source batch.')
+  }
+  const destinationVesselId =
+    input.destinationVesselId ?? input.targetVesselId ?? ''
+  const destination = vessels.find(
+    (vessel) => vessel.id === destinationVesselId,
+  )
+  if (!destination) {
+    throw new Error('The selected destination vessel no longer exists.')
+  }
+  const targetBatch = destination.batchId
+    ? activeBatch(batches, destination.batchId)
+    : null
+  if (input.targetBatchId && targetBatch?.id !== input.targetBatchId) {
+    throw new Error('The selected target batch no longer matches its vessel.')
+  }
+  const confirmClean =
+    input.confirmClean ?? input.confirmTargetClean ?? false
+  if (!targetBatch && destination.cleanliness !== 'clean' && !confirmClean) {
+    throw new Error(`Confirm sanitation for ${destination.name}.`)
+  }
+
+  const seenSources = new Set<string>()
+  const contributions = input.contributions.map((contribution) => {
+    if (seenSources.has(contribution.batchId)) {
+      throw new Error('Each source batch can be selected only once.')
+    }
+    seenSources.add(contribution.batchId)
+    const batch = activeBatch(batches, contribution.batchId)
+    if (batch.id === targetBatch?.id) {
+      throw new Error('The destination batch cannot also be a source.')
+    }
+    if (!Number.isFinite(contribution.volumeL) || contribution.volumeL <= 0) {
+      throw new Error(`Enter a positive contribution for ${batch.number}.`)
+    }
+    if (contribution.volumeL > batch.currentVolumeL) {
+      throw new Error(
+        `${batch.number} has only ${formatVolume(batch.currentVolumeL)} available.`,
+      )
+    }
+    return { ...contribution, batch }
+  })
+  const totalVolume = contributions.reduce(
+    (sum, contribution) => sum + contribution.volumeL,
+    0,
+  )
+  const finalVolume = (targetBatch?.currentVolumeL ?? 0) + totalVolume
+  if (finalVolume > destination.capacityL) {
+    throw new Error(
+      `${destination.name} can hold only ${formatVolume(destination.capacityL)}.`,
+    )
+  }
+
+  let targetId = targetBatch?.id
+  let nextTarget: Batch
+  if (targetBatch) {
+    nextTarget = {
+      ...targetBatch,
+      currentVolumeL: finalVolume,
+      updatedAt: input.occurredAt,
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'lineage',
+          title: 'Blend received',
+          detail: `${contributions
+            .map(
+              (contribution) =>
+                `${formatVolume(contribution.volumeL)} from ${
+                  contribution.batch.number
+                }`,
+            )
+            .join('; ')}.${input.comment ? ` ${input.comment}` : ''}`,
+          occurredAt: input.occurredAt,
+          actor: ACTOR,
+        },
+        ...targetBatch.events,
+      ],
+    }
+  } else {
+    const number =
+      input.newBatch?.batchNumber.trim() ??
+      input.newBatchNumber?.trim() ??
+      ''
+    ensureBatchNumberAvailable(batches, number)
+    targetId = crypto.randomUUID()
+    const primary = contributions[0].batch
+    const categories = new Set(
+      contributions.map((contribution) => contribution.batch.category),
+    )
+    const varieties = new Set(
+      contributions.map((contribution) => contribution.batch.variety),
+    )
+    const weightedSugar =
+      contributions.reduce(
+        (sum, contribution) =>
+          sum +
+          contribution.batch.startingSugarBrix * contribution.volumeL,
+        0,
+      ) / totalVolume
+    nextTarget = {
+      ...primary,
+      id: targetId,
+      number,
+      category:
+        input.newBatch?.category ??
+        (categories.size === 1 ? primary.category : 'Blend'),
+      variety:
+        input.newBatch?.variety ??
+        (varieties.size === 1 ? primary.variety : 'Blend'),
+      designation:
+        input.newBatch?.designation ??
+        `Blend of ${contributions
+          .map((contribution) => contribution.batch.number)
+          .join(', ')}`,
+      productionYear:
+        input.newBatch?.productionYear ?? primary.productionYear,
+      qualityGrade:
+        input.newBatch?.qualityGrade ?? primary.qualityGrade,
+      startingSugarBrix: Number(weightedSugar.toFixed(2)),
+      initialVolumeL: totalVolume,
+      currentVolumeL: totalVolume,
+      lossVolumeL: 0,
+      vesselId: destination.id,
+      status: 'active',
+      startedAt: input.occurredAt,
+      updatedAt: input.occurredAt,
+      observations: [],
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'lineage',
+          title: 'Blend created',
+          detail: `${contributions
+            .map(
+              (contribution) =>
+                `${formatVolume(contribution.volumeL)} from ${
+                  contribution.batch.number
+                }`,
+            )
+            .join('; ')}.${input.comment ? ` ${input.comment}` : ''}`,
+          occurredAt: input.occurredAt,
+          actor: ACTOR,
+        },
+      ],
+    }
+  }
+
+  const sourceUpdates = new Map<string, Batch>()
+  contributions.forEach((contribution) => {
+    const remaining = contribution.batch.currentVolumeL - contribution.volumeL
+    sourceUpdates.set(contribution.batch.id, {
+      ...contribution.batch,
+      currentVolumeL: remaining,
+      vesselId: remaining > 0 ? contribution.batch.vesselId : null,
+      status: remaining > 0 ? 'active' : 'finished',
+      updatedAt: input.occurredAt,
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'lineage',
+          title: 'Wine contributed to blend',
+          detail: `${formatVolume(contribution.volumeL)} moved to ${
+            nextTarget.number
+          }.${input.comment ? ` ${input.comment}` : ''}`,
+          occurredAt: input.occurredAt,
+          actor: ACTOR,
+        },
+        ...contribution.batch.events,
+      ],
+    })
+  })
+
+  const updatedBatches = batches
+    .filter((batch) => batch.id !== targetBatch?.id)
+    .map((batch) => sourceUpdates.get(batch.id) ?? batch)
+
+  return {
+    targetBatchId: targetId!,
+    batches: [nextTarget, ...updatedBatches],
+    lineage: [
+      ...contributions.map((contribution) => ({
+        id: crypto.randomUUID(),
+        kind: 'blend' as const,
+        sourceBatchId: contribution.batch.id,
+        targetBatchId: targetId!,
+        volumeL: contribution.volumeL,
+        occurredAt: input.occurredAt,
+      })),
+      ...lineage,
+    ],
+    vessels: vessels.map((vessel) => {
+      if (vessel.id === destination.id) {
+        return {
+          ...vessel,
+          batchId: targetId,
+          cleanliness: 'clean' as const,
+          lastSanitizedAt:
+            vessel.cleanliness === 'clean'
+              ? vessel.lastSanitizedAt
+              : input.occurredAt,
+        }
+      }
+      const source = contributions.find(
+        (contribution) => contribution.batch.vesselId === vessel.id,
+      )
+      if (
+        source &&
+        source.volumeL === source.batch.currentVolumeL
+      ) {
+        return {
+          ...vessel,
+          batchId: undefined,
+          cleanliness: 'needs-cleaning' as const,
+        }
+      }
+      return vessel
+    }),
+  }
+}
+
+export function changeBatchVolume(
+  vessels: Vessel[],
+  batches: Batch[],
+  input: VolumeChangeInput,
+) {
+  const batch = activeBatch(batches, input.batchId)
+  const vessel = vessels.find((item) => item.id === batch.vesselId)!
+  if (!Number.isFinite(input.newVolumeL) || input.newVolumeL <= 0) {
+    throw new Error('Volume must be greater than zero.')
+  }
+  if (input.newVolumeL > vessel.capacityL) {
+    throw new Error(
+      `Volume cannot exceed ${formatVolume(vessel.capacityL)}.`,
+    )
+  }
+  if (input.newVolumeL === batch.currentVolumeL) {
+    throw new Error('Enter a volume different from the current amount.')
+  }
+  const reduction = Math.max(0, batch.currentVolumeL - input.newVolumeL)
+  const recordReductionAsLoss =
+    input.recordReductionAsLoss ??
+    input.reason === 'Processing loss'
+  return batches.map((item) =>
+    item.id === batch.id
+      ? {
+          ...item,
+          currentVolumeL: input.newVolumeL,
+          lossVolumeL:
+            item.lossVolumeL +
+            (recordReductionAsLoss ? reduction : 0),
+          updatedAt: input.occurredAt,
+          events: [
+            {
+              id: crypto.randomUUID(),
+              kind: 'operation' as const,
+              title: 'Volume adjusted',
+              detail: `${formatVolume(batch.currentVolumeL)} to ${formatVolume(
+                input.newVolumeL,
+              )}${input.reason ? ` · ${input.reason}` : ''}.${
+                input.comment ? ` ${input.comment}` : ''
+              }`,
+              occurredAt: input.occurredAt,
+              actor: ACTOR,
+            },
+            ...item.events,
+          ],
+        }
+      : item,
+  )
+}
+
+export function finishBatch(
+  vessels: Vessel[],
+  batches: Batch[],
+  batchId: string,
+  occurredAt: string,
+  comment: string,
+) {
+  const batch = activeBatch(batches, batchId)
+  const vesselId = batch.vesselId
+  return {
+    batches: batches.map((item) =>
+      item.id === batch.id
+        ? {
+            ...item,
+            vesselId: null,
+            status: 'finished' as const,
+            updatedAt: occurredAt,
+            events: [
+              {
+                id: crypto.randomUUID(),
+                kind: 'operation' as const,
+                title: 'Batch finished',
+                detail: `Batch closed with ${formatVolume(
+                  item.currentVolumeL,
+                )}.${comment ? ` ${comment}` : ''}`,
+                occurredAt,
+                actor: ACTOR,
+              },
+              ...item.events,
+            ],
+          }
+        : item,
+    ),
+    vessels: vessels.map((vessel) =>
+      vessel.id === vesselId
+        ? {
+            ...vessel,
+            batchId: undefined,
+            cleanliness: 'needs-cleaning' as const,
+          }
+        : vessel,
+    ),
+  }
+}
+
+export function quantityFromDosage(
+  volumeL: number,
+  dosage: number,
+  dosageUnit: TreatmentProduct['dosageUnit'],
+  inventoryUnit: InventoryUnit,
+) {
+  const baseAmount = dosage * (volumeL / 100)
+  if (dosageUnit === 'g/hL') {
+    if (inventoryUnit === 'kg') return baseAmount / 1000
+    if (inventoryUnit === 'g') return baseAmount
+  }
+  if (dosageUnit === 'mL/hL' && inventoryUnit === 'L') {
+    return baseAmount / 1000
+  }
+  throw new Error('The product dosage and inventory units are incompatible.')
+}
+
+export function dosageFromQuantity(
+  volumeL: number,
+  quantity: number,
+  dosageUnit: TreatmentProduct['dosageUnit'],
+  inventoryUnit: InventoryUnit,
+) {
+  if (volumeL <= 0) return 0
+  let baseAmount: number
+  if (dosageUnit === 'g/hL') {
+    if (inventoryUnit === 'kg') baseAmount = quantity * 1000
+    else if (inventoryUnit === 'g') baseAmount = quantity
+    else throw new Error('The product dosage and inventory units are incompatible.')
+  } else if (inventoryUnit === 'L') {
+    baseAmount = quantity * 1000
+  } else {
+    throw new Error('The product dosage and inventory units are incompatible.')
+  }
+  return baseAmount / (volumeL / 100)
+}
+
+export function applyTreatment(
+  batches: Batch[],
+  lots: InventoryLot[],
+  products: TreatmentProduct[],
+  applications: TreatmentApplication[],
+  movements: InventoryMovement[],
+  input: TreatmentApplicationInput,
+) {
+  const batch = activeBatch(batches, input.batchId)
+  const lot = lots.find((item) => item.id === input.lotId)
+  if (!lot) {
+    throw new Error('The selected inventory lot no longer exists.')
+  }
+  const product = products.find((item) => item.id === lot.productId)
+  if (!product) {
+    throw new Error('The product definition for this lot is missing.')
+  }
+  if (input.productId && input.productId !== product.id) {
+    throw new Error('The selected product does not match this inventory lot.')
+  }
+  if (!Number.isFinite(input.quantity) || input.quantity <= 0) {
+    throw new Error('Treatment quantity must be greater than zero.')
+  }
+  if (!Number.isFinite(input.dosage) || input.dosage <= 0) {
+    throw new Error('Treatment dosage must be greater than zero.')
+  }
+  if (input.quantity > lot.currentQuantity) {
+    throw new Error(
+      `Only ${lot.currentQuantity.toLocaleString()} ${lot.unit} remains in this lot.`,
+    )
+  }
+
+  const application: TreatmentApplication = {
+    id: crypto.randomUUID(),
+    batchId: batch.id,
+    lotId: lot.id,
+    dosage: input.dosage,
+    dosageUnit: product.dosageUnit,
+    quantity: input.quantity,
+    unit: lot.unit,
+    appliedAt: input.appliedAt,
+    actor: ACTOR,
+    comment: input.comment,
+  }
+
+  return {
+    applications: [application, ...applications],
+    movements: [
+      {
+        id: crypto.randomUUID(),
+        lotId: lot.id,
+        kind: 'application' as const,
+        quantity: -input.quantity,
+        occurredAt: input.appliedAt,
+        actor: ACTOR,
+        batchId: batch.id,
+        comment: input.comment,
+      },
+      ...movements,
+    ],
+    lots: lots.map((item) =>
+      item.id === lot.id
+        ? {
+            ...item,
+            currentQuantity: Number(
+              (item.currentQuantity - input.quantity).toFixed(4),
+            ),
+          }
+        : item,
+    ),
+    batches: batches.map((item) =>
+      item.id === batch.id
+        ? {
+            ...item,
+            updatedAt: input.appliedAt,
+            events: [
+              {
+                id: crypto.randomUUID(),
+                kind: 'treatment' as const,
+                title: `${lot.product} added`,
+                detail: `${input.quantity.toLocaleString()} ${lot.unit} from lot ${
+                  lot.lotNumber
+                } at ${input.dosage.toLocaleString()} ${
+                  product.dosageUnit
+                }.${input.comment ? ` ${input.comment}` : ''}`,
+                occurredAt: input.appliedAt,
+                actor: ACTOR,
+              },
+              ...item.events,
+            ],
+          }
+        : item,
+    ),
+  }
+}

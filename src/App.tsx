@@ -1,0 +1,5675 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
+import {
+  initialCellarLayout,
+  initialCategories,
+  initialCellars,
+  initialBatches,
+  initialAnalysisDefinitions,
+  initialInventoryMovements,
+  initialInventoryLots,
+  initialLineage,
+  initialTreatmentApplications,
+  initialTreatmentProducts,
+  initialVarieties,
+  initialVessels,
+  initialWorkOrders,
+} from './data'
+import {
+  applyTreatment,
+  blendBatches,
+  changeBatchVolume,
+  dosageFromQuantity,
+  finishBatch,
+  formatDate,
+  formatDateTime,
+  formatVolume,
+  getVesselState,
+  nextBatchNumber,
+  nextWorkOrderCode,
+  quantityFromDosage,
+  rackBatch,
+  recordObservation,
+  splitBatch,
+  startBatch,
+} from './domain'
+import { downloadCsv, downloadJson } from './export'
+import type {
+  AnalysisDefinition,
+  Batch,
+  BatchLineage,
+  BlendBatchesInput,
+  CategoryDefinition,
+  Cellar,
+  CellarLayoutPosition,
+  InventoryMovement,
+  InventoryLot,
+  MetricId,
+  RackBatchInput,
+  SplitBatchInput,
+  TreatmentApplication,
+  TreatmentApplicationInput,
+  TreatmentProduct,
+  VarietyDefinition,
+  Vessel,
+  VesselState,
+  VolumeChangeInput,
+  WorkOrder,
+  WorkOrderType,
+} from './types'
+import { usePersistentState } from './usePersistentState'
+import './App.css'
+
+type ViewId =
+  | 'cellar'
+  | 'vessels'
+  | 'batches'
+  | 'work-orders'
+  | 'treatments'
+  | 'settings'
+
+type BatchDialogType =
+  | 'details'
+  | 'rack'
+  | 'split'
+  | 'blend'
+  | 'volume'
+  | 'treatment'
+  | 'finish'
+  | 'work-order'
+
+type VesselDraft = Omit<Vessel, 'id' | 'batchId'>
+
+type InventoryLotDraft = Omit<
+  InventoryLot,
+  'id' | 'product' | 'producer' | 'unit' | 'currentQuantity'
+>
+
+function slugify(value: string) {
+  return value
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+}
+
+function localDateTimeValue(date = new Date()) {
+  const offset = date.getTimezoneOffset()
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16)
+}
+
+type IconName =
+  | 'activity'
+  | 'alert'
+  | 'arrow-left'
+  | 'batches'
+  | 'bell'
+  | 'calendar'
+  | 'cellar'
+  | 'check'
+  | 'chevron-right'
+  | 'clipboard'
+  | 'close'
+  | 'download'
+  | 'flask'
+  | 'plus'
+  | 'search'
+  | 'settings'
+  | 'spark'
+  | 'treatment'
+  | 'vessels'
+
+const navItems: Array<{ id: ViewId; label: string; icon: IconName }> = [
+  { id: 'cellar', label: 'Cellars', icon: 'cellar' },
+  { id: 'vessels', label: 'Tanks', icon: 'vessels' },
+  { id: 'batches', label: 'Batches', icon: 'batches' },
+  { id: 'work-orders', label: 'Work orders', icon: 'clipboard' },
+  { id: 'treatments', label: 'Treatments', icon: 'treatment' },
+]
+
+const headings: Record<ViewId, { eyebrow: string; title: string; copy: string }> = {
+  cellar: {
+    eyebrow: 'JUNIPER RIDGE',
+    title: 'Cellars',
+    copy: 'North Hall · Manual cellar operations',
+  },
+  vessels: {
+    eyebrow: 'JUNIPER RIDGE',
+    title: 'Tanks',
+    copy: 'Capacity, occupancy, sanitation, and current batch',
+  },
+  batches: {
+    eyebrow: 'JUNIPER RIDGE',
+    title: 'Batches',
+    copy: 'Active and finished wine records',
+  },
+  'work-orders': {
+    eyebrow: 'JUNIPER RIDGE',
+    title: 'Work orders',
+    copy: 'Assigned cellar work and operational status',
+  },
+  treatments: {
+    eyebrow: 'JUNIPER RIDGE',
+    title: 'Treatments',
+    copy: 'Product lots, available stock, and recall exposure',
+  },
+  settings: {
+    eyebrow: 'JUNIPER RIDGE',
+    title: 'Administration',
+    copy: 'People, definitions, numbering, units, and access',
+  },
+}
+
+function Icon({
+  name,
+  size = 20,
+  strokeWidth = 1.8,
+}: {
+  name: IconName
+  size?: number
+  strokeWidth?: number
+}) {
+  const common = {
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    strokeWidth,
+  }
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="icon"
+      height={size}
+      viewBox="0 0 24 24"
+      width={size}
+    >
+      {name === 'cellar' && (
+        <>
+          <rect {...common} height="7" rx="2" width="7" x="3" y="3" />
+          <rect {...common} height="7" rx="2" width="7" x="14" y="3" />
+          <rect {...common} height="7" rx="2" width="7" x="3" y="14" />
+          <rect {...common} height="7" rx="2" width="7" x="14" y="14" />
+        </>
+      )}
+      {name === 'vessels' && (
+        <>
+          <path {...common} d="M7 5c0-1.1 2.2-2 5-2s5 .9 5 2v14c0 1.1-2.2 2-5 2s-5-.9-5-2V5Z" />
+          <path {...common} d="M7 5c0 1.1 2.2 2 5 2s5-.9 5-2M7 17c0 1.1 2.2 2 5 2s5-.9 5-2" />
+        </>
+      )}
+      {name === 'batches' && (
+        <>
+          <path {...common} d="M12 2s6 7 6 12a6 6 0 0 1-12 0c0-5 6-12 6-12Z" />
+          <path {...common} d="M9 15c.8 1.7 2.2 2.5 4.2 2.2" />
+        </>
+      )}
+      {name === 'clipboard' && (
+        <>
+          <rect {...common} height="17" rx="2" width="14" x="5" y="4" />
+          <path {...common} d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4" />
+        </>
+      )}
+      {name === 'treatment' && (
+        <>
+          <path {...common} d="M9 3h6M10 3v6l-5 8a2.5 2.5 0 0 0 2.1 4h9.8a2.5 2.5 0 0 0 2.1-4l-5-8V3" />
+          <path {...common} d="M7.5 16h9" />
+        </>
+      )}
+      {name === 'settings' && (
+        <>
+          <circle {...common} cx="12" cy="12" r="3" />
+          <path {...common} d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1A7 7 0 0 0 15 6l-.4-2.6h-4L10 6a7 7 0 0 0-1.5 1.1l-2.4-1-2 3.4L6.2 11a7 7 0 0 0 0 2l-2.1 1.5 2 3.4 2.4-1A7 7 0 0 0 10 18l.5 2.6h4L15 18a7 7 0 0 0 1.5-1.1l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1Z" />
+        </>
+      )}
+      {name === 'search' && (
+        <>
+          <circle {...common} cx="10.5" cy="10.5" r="6.5" />
+          <path {...common} d="m16 16 5 5" />
+        </>
+      )}
+      {name === 'bell' && (
+        <>
+          <path {...common} d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+          <path {...common} d="M10 21h4" />
+        </>
+      )}
+      {name === 'alert' && (
+        <>
+          <path {...common} d="M12 3 2.8 19h18.4L12 3Z" />
+          <path {...common} d="M12 9v4M12 17h.01" />
+        </>
+      )}
+      {name === 'calendar' && (
+        <>
+          <rect {...common} height="17" rx="2" width="18" x="3" y="4" />
+          <path {...common} d="M8 2v4M16 2v4M3 9h18" />
+        </>
+      )}
+      {name === 'plus' && <path {...common} d="M12 5v14M5 12h14" />}
+      {name === 'close' && <path {...common} d="m6 6 12 12M18 6 6 18" />}
+      {name === 'check' && <path {...common} d="m5 12 4 4L19 6" />}
+      {name === 'chevron-right' && <path {...common} d="m9 5 7 7-7 7" />}
+      {name === 'arrow-left' && <path {...common} d="m15 18-6-6 6-6M9 12h11" />}
+      {name === 'download' && (
+        <>
+          <path {...common} d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14" />
+        </>
+      )}
+      {name === 'activity' && <path {...common} d="M3 12h4l2.5-7 5 14 2.5-7h4" />}
+      {name === 'flask' && (
+        <>
+          <path {...common} d="M9 3h6M10 3v5l-5 9a2.5 2.5 0 0 0 2.2 4h9.6A2.5 2.5 0 0 0 19 17l-5-9V3" />
+          <path {...common} d="M8 15h8" />
+        </>
+      )}
+      {name === 'spark' && (
+        <>
+          <path {...common} d="m12 2 1.2 4.8L18 8l-4.8 1.2L12 14l-1.2-4.8L6 8l4.8-1.2L12 2Z" />
+          <path {...common} d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+function App() {
+  const [activeView, setActiveView] = useState<ViewId>('cellar')
+  const [vessels, setVessels] = usePersistentState(
+    'winerywatcher.v2.vessels',
+    initialVessels,
+  )
+  const [batches, setBatches] = usePersistentState(
+    'winerywatcher.v2.batches',
+    initialBatches,
+  )
+  const [cellarLayout, setCellarLayout] = usePersistentState<
+    Record<string, CellarLayoutPosition>
+  >('winerywatcher.v2.layout', { ...initialCellarLayout })
+  const [cellars, setCellars] = usePersistentState(
+    'winerywatcher.v2.cellars',
+    initialCellars,
+  )
+  const [categories, setCategories] = usePersistentState(
+    'winerywatcher.v2.categories',
+    initialCategories,
+  )
+  const [varieties, setVarieties] = usePersistentState(
+    'winerywatcher.v2.varieties',
+    initialVarieties,
+  )
+  const [analysisDefinitions, setAnalysisDefinitions] = usePersistentState(
+    'winerywatcher.v2.analysis-definitions',
+    initialAnalysisDefinitions,
+  )
+  const [workOrders, setWorkOrders] = usePersistentState(
+    'winerywatcher.v2.work-orders',
+    initialWorkOrders,
+  )
+  const [inventoryLots, setInventoryLots] = usePersistentState(
+    'winerywatcher.v2.inventory-lots',
+    initialInventoryLots,
+  )
+  const [treatmentProducts, setTreatmentProducts] = usePersistentState(
+    'winerywatcher.v2.treatment-products',
+    initialTreatmentProducts,
+  )
+  const [treatmentApplications, setTreatmentApplications] =
+    usePersistentState(
+      'winerywatcher.v2.treatment-applications',
+      initialTreatmentApplications,
+    )
+  const [inventoryMovements, setInventoryMovements] = usePersistentState(
+    'winerywatcher.v2.inventory-movements',
+    initialInventoryMovements,
+  )
+  const [lineage, setLineage] = usePersistentState(
+    'winerywatcher.v2.lineage',
+    initialLineage,
+  )
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null)
+  const [startVesselId, setStartVesselId] = useState<string | null>(null)
+  const [observationBatchId, setObservationBatchId] = useState<string | null>(null)
+  const [batchDialog, setBatchDialog] = useState<{
+    type: BatchDialogType
+    batchId: string
+  } | null>(null)
+  const [analysisHistory, setAnalysisHistory] = useState<{
+    batchId: string
+    metricId: string
+  } | null>(null)
+  const [receiveLotOpen, setReceiveLotOpen] = useState(false)
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(null)
+  const [vesselEditor, setVesselEditor] = useState<{
+    mode: 'create' | 'edit'
+    vesselId?: string
+    cellarId?: string
+  } | null>(null)
+  const [selectedCellarId, setSelectedCellarId] = useState(
+    initialCellars[0].id,
+  )
+  const [newWorkOrderBatchId, setNewWorkOrderBatchId] = useState<
+    string | null | undefined
+  >(undefined)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [activeView, selectedBatchId])
+
+  const selectedBatch = batches.find((batch) => batch.id === selectedBatchId)
+  const selectedVessel = selectedBatch
+    ? vessels.find((vessel) => vessel.id === selectedBatch.vesselId)
+    : undefined
+  const startVessel = vessels.find((vessel) => vessel.id === startVesselId)
+  const observationBatch = batches.find(
+    (batch) => batch.id === observationBatchId,
+  )
+  const dialogBatch = batchDialog
+    ? batches.find((batch) => batch.id === batchDialog.batchId)
+    : undefined
+
+  const showNotice = (message: string) => {
+    setNotice(message)
+    window.setTimeout(() => setNotice(null), 3200)
+  }
+
+  const openVessel = (vessel: Vessel) => {
+    if (vessel.batchId) {
+      setSelectedBatchId(vessel.batchId)
+      return
+    }
+    setStartVesselId(vessel.id)
+  }
+
+  const changeView = (view: ViewId) => {
+    setActiveView(view)
+    setSelectedBatchId(null)
+  }
+
+  const handleStartBatch = (
+    values: Parameters<typeof startBatch>[2],
+  ): string | null => {
+    try {
+      const result = startBatch(
+        vessels,
+        batches,
+        values,
+        analysisDefinitions,
+      )
+      setVessels(result.vessels)
+      setBatches(result.batches)
+      setStartVesselId(null)
+      setSelectedBatchId(result.batchId)
+      showNotice('Batch started and added to the activity record.')
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to start batch.'
+    }
+  }
+
+  const handleObservation = (
+    metricId: MetricId,
+    value: number,
+    observedAt: string,
+  ): string | null => {
+    if (!observationBatch) {
+      return 'No batch selected.'
+    }
+
+    try {
+      const definition = analysisDefinitions.find(
+        (item) => item.id === metricId,
+      )
+      if (!definition) return 'That measurement definition no longer exists.'
+      setBatches((current) =>
+        recordObservation(
+          current,
+          observationBatch.id,
+          definition,
+          value,
+          observedAt,
+        ),
+      )
+      setObservationBatchId(null)
+      showNotice('Reading recorded in the batch timeline.')
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to record reading.'
+    }
+  }
+
+  const handleRack = (input: RackBatchInput): string | null => {
+    try {
+      const result = rackBatch(vessels, batches, input)
+      setVessels(result.vessels)
+      setBatches(result.batches)
+      setBatchDialog(null)
+      showNotice('Batch racked with its complete history retained.')
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to rack batch.'
+    }
+  }
+
+  const handleSplit = (input: SplitBatchInput): string | null => {
+    try {
+      const result = splitBatch(vessels, batches, lineage, input)
+      setVessels(result.vessels)
+      setBatches(result.batches)
+      setLineage(result.lineage)
+      setBatchDialog(null)
+      showNotice(
+        `${result.childBatchIds.length} child batches created with lineage.`,
+      )
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to split batch.'
+    }
+  }
+
+  const handleBlend = (input: BlendBatchesInput): string | null => {
+    try {
+      const result = blendBatches(vessels, batches, lineage, input)
+      setVessels(result.vessels)
+      setBatches(result.batches)
+      setLineage(result.lineage)
+      setSelectedBatchId(result.targetBatchId)
+      setBatchDialog(null)
+      showNotice('Blend completed and every contribution was recorded.')
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to blend batches.'
+    }
+  }
+
+  const handleVolumeChange = (input: VolumeChangeInput): string | null => {
+    try {
+      setBatches(changeBatchVolume(vessels, batches, input))
+      setBatchDialog(null)
+      showNotice('Batch volume updated in the activity record.')
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to change volume.'
+    }
+  }
+
+  const handleFinishBatch = (
+    batchId: string,
+    occurredAt: string,
+    comment: string,
+  ): string | null => {
+    try {
+      const result = finishBatch(
+        vessels,
+        batches,
+        batchId,
+        occurredAt,
+        comment,
+      )
+      setVessels(result.vessels)
+      setBatches(result.batches)
+      setBatchDialog(null)
+      showNotice('Batch finished; its vessel now requires sanitation.')
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to finish batch.'
+    }
+  }
+
+  const handleTreatment = (
+    input: TreatmentApplicationInput,
+  ): string | null => {
+    try {
+      const result = applyTreatment(
+        batches,
+        inventoryLots,
+        treatmentProducts,
+        treatmentApplications,
+        inventoryMovements,
+        input,
+      )
+      setBatches(result.batches)
+      setInventoryLots(result.lots)
+      setTreatmentApplications(result.applications)
+      setInventoryMovements(result.movements)
+      setBatchDialog(null)
+      showNotice('Treatment applied and inventory reduced.')
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to apply treatment.'
+    }
+  }
+
+  const handleUpdateBatchDetails = (
+    batchId: string,
+    designation: string,
+    qualityGrade: string,
+  ): string | null => {
+    if (!designation.trim()) return 'Enter a designation.'
+    setBatches((current) =>
+      current.map((batch) =>
+        batch.id === batchId
+          ? {
+              ...batch,
+              designation: designation.trim(),
+              qualityGrade,
+              updatedAt: new Date().toISOString(),
+              events: [
+                {
+                  id: crypto.randomUUID(),
+                  kind: 'operation' as const,
+                  title: 'Batch details updated',
+                  detail: `${designation.trim()} · ${qualityGrade}.`,
+                  occurredAt: new Date().toISOString(),
+                  actor: 'Emma Pinnell',
+                },
+                ...batch.events,
+              ],
+            }
+          : batch,
+      ),
+    )
+    setBatchDialog(null)
+    showNotice('Batch details updated.')
+    return null
+  }
+
+  const handleReceiveLot = (draft: InventoryLotDraft): string | null => {
+    const product = treatmentProducts.find(
+      (item) => item.id === draft.productId,
+    )
+    if (!product) return 'Choose a product.'
+    if (!draft.lotNumber.trim()) return 'Enter a supplier lot number.'
+    if (
+      inventoryLots.some(
+        (lot) =>
+          lot.lotNumber.toLocaleLowerCase() ===
+          draft.lotNumber.trim().toLocaleLowerCase(),
+      )
+    ) {
+      return 'That supplier lot number already exists.'
+    }
+    if (
+      !Number.isFinite(draft.startingQuantity) ||
+      draft.startingQuantity <= 0
+    ) {
+      return 'Received quantity must be greater than zero.'
+    }
+    const lot: InventoryLot = {
+      ...draft,
+      id: crypto.randomUUID(),
+      lotNumber: draft.lotNumber.trim(),
+      currentQuantity: draft.startingQuantity,
+      product: product.name,
+      producer: product.producer,
+      unit: product.inventoryUnit,
+    }
+    setInventoryLots((current) => [lot, ...current])
+    setInventoryMovements((current) => [
+      {
+        id: crypto.randomUUID(),
+        lotId: lot.id,
+        kind: 'receipt',
+        quantity: lot.startingQuantity,
+        occurredAt: lot.receivedAt,
+        actor: 'Emma Pinnell',
+        comment: lot.comment,
+      },
+      ...current,
+    ])
+    setReceiveLotOpen(false)
+    showNotice(`${lot.product} lot ${lot.lotNumber} received.`)
+    return null
+  }
+
+  const handleSaveVessel = (
+    draft: VesselDraft,
+    vesselId?: string,
+  ): string | null => {
+    const name = draft.name.trim().toUpperCase()
+    if (!name) return 'Enter a tank number or name.'
+    if (
+      vessels.some(
+        (vessel) =>
+          vessel.id !== vesselId &&
+          vessel.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+      )
+    ) {
+      return 'Every tank must have a unique number or name.'
+    }
+    if (!Number.isFinite(draft.capacityL) || draft.capacityL <= 0) {
+      return 'Tank capacity must be greater than zero.'
+    }
+    const existing = vesselId
+      ? vessels.find((vessel) => vessel.id === vesselId)
+      : undefined
+    if (existing?.batchId) {
+      const batch = batches.find((item) => item.id === existing.batchId)
+      if (batch && draft.capacityL < batch.currentVolumeL) {
+        return `Capacity cannot be lower than the current ${formatVolume(
+          batch.currentVolumeL,
+        )}.`
+      }
+    }
+
+    if (existing) {
+      setVessels((current) =>
+        current.map((vessel) =>
+          vessel.id === existing.id
+            ? {
+                ...vessel,
+                ...draft,
+                name,
+                description: draft.description.trim(),
+                section: draft.section.trim() || 'Unassigned',
+              }
+            : vessel,
+        ),
+      )
+      showNotice(`${name} updated.`)
+    } else {
+      const id = crypto.randomUUID()
+      const vessel: Vessel = {
+        ...draft,
+        id,
+        name,
+        description: draft.description.trim(),
+        section: draft.section.trim() || 'Unassigned',
+      }
+      setVessels((current) => [...current, vessel])
+      setCellarLayout((current) => ({
+        ...current,
+        [id]: {
+          xPercent: 50 + ((vessels.length * 7) % 30) - 15,
+          yPercent: 50 + ((vessels.length * 11) % 30) - 15,
+          scale: 1,
+        },
+      }))
+      setSelectedCellarId(vessel.cellarId)
+      showNotice(`${name} added to the cellar map.`)
+    }
+    setVesselEditor(null)
+    return null
+  }
+
+  const handleDeleteVessel = (vesselId: string): string | null => {
+    const vessel = vessels.find((item) => item.id === vesselId)
+    if (!vessel) return 'The selected tank no longer exists.'
+    if (vessel.batchId) return 'Occupied tanks cannot be deleted.'
+    if (!window.confirm(`Delete empty tank ${vessel.name}?`)) return null
+    setVessels((current) => current.filter((item) => item.id !== vesselId))
+    setCellarLayout((current) => {
+      const next = { ...current }
+      delete next[vesselId]
+      return next
+    })
+    setVesselEditor(null)
+    showNotice(`${vessel.name} deleted.`)
+    return null
+  }
+
+  const handleCreateWorkOrder = (
+    draft: Omit<WorkOrder, 'id' | 'code' | 'status'>,
+  ): string | null => {
+    if (!draft.name.trim()) return 'Enter a work-order name.'
+    if (!draft.target.trim()) return 'Enter a target.'
+    const order: WorkOrder = {
+      ...draft,
+      id: crypto.randomUUID(),
+      code: nextWorkOrderCode(workOrders),
+      name: draft.name.trim(),
+      target: draft.target.trim(),
+      status: 'open',
+    }
+    setWorkOrders((current) => [order, ...current])
+    setNewWorkOrderBatchId(undefined)
+    setBatchDialog(null)
+    showNotice(`${order.code} created.`)
+    return null
+  }
+
+  const toggleWorkOrder = (orderId: string) => {
+    setWorkOrders((current) =>
+      current.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              status: order.status === 'done' ? 'open' : 'done',
+            }
+          : order,
+      ),
+    )
+  }
+
+  const handleExportCurrentView = () => {
+    if (selectedBatch) {
+      downloadCsv(`${selectedBatch.number}-activity.csv`, [
+        ...selectedBatch.events.map((event) => ({
+          Date: event.occurredAt,
+          Type: event.kind,
+          Event: event.title,
+          Detail: event.detail,
+          Actor: event.actor,
+        })),
+      ])
+      showNotice('Batch activity exported as CSV.')
+      return
+    }
+    if (activeView === 'batches') {
+      downloadCsv(
+        'winerywatcher-batches.csv',
+        batches.map((batch) => ({
+          Batch: batch.number,
+          Status: batch.status,
+          Category: batch.category,
+          Variety: batch.variety,
+          Designation: batch.designation,
+          VolumeL: batch.currentVolumeL,
+          Vessel:
+            vessels.find((vessel) => vessel.id === batch.vesselId)?.name ?? '',
+          StartedAt: batch.startedAt,
+        })),
+      )
+    } else if (activeView === 'treatments') {
+      downloadCsv(
+        'winerywatcher-treatment-lots.csv',
+        inventoryLots.map((lot) => ({
+          Product: lot.product,
+          Producer: lot.producer,
+          Lot: lot.lotNumber,
+          CurrentQuantity: lot.currentQuantity,
+          Unit: lot.unit,
+          ReceivedAt: lot.receivedAt,
+          ExpiresAt: lot.expiresAt,
+        })),
+      )
+    } else if (activeView === 'work-orders') {
+      downloadCsv(
+        'winerywatcher-work-orders.csv',
+        workOrders.map((order) => ({
+          Code: order.code,
+          Type: order.type,
+          Name: order.name,
+          Target: order.target,
+          Assignee: order.assignee,
+          ScheduledAt: order.scheduledAt,
+          Status: order.status,
+        })),
+      )
+    } else {
+      downloadCsv(
+        'winerywatcher-vessels.csv',
+        vessels.map((vessel) => {
+          const batch = batches.find((item) => item.id === vessel.batchId)
+          return {
+            Vessel: vessel.name,
+            Cellar:
+              cellars.find((cellar) => cellar.id === vessel.cellarId)?.name ??
+              '',
+            Section: vessel.section,
+            CapacityL: vessel.capacityL,
+            Cleanliness: vessel.cleanliness,
+            Batch: batch?.number ?? '',
+            VolumeL: batch?.currentVolumeL ?? 0,
+          }
+        }),
+      )
+    }
+    showNotice('Current register exported as CSV.')
+  }
+
+  const resetDemoData = () => {
+    if (
+      !window.confirm(
+        'Reset every locally saved WineryWatcher record to the demo fixtures?',
+      )
+    ) {
+      return
+    }
+    setVessels(initialVessels)
+    setBatches(initialBatches)
+    setCellarLayout({ ...initialCellarLayout })
+    setCellars(initialCellars)
+    setCategories(initialCategories)
+    setVarieties(initialVarieties)
+    setAnalysisDefinitions(initialAnalysisDefinitions)
+    setWorkOrders(initialWorkOrders)
+    setInventoryLots(initialInventoryLots)
+    setTreatmentProducts(initialTreatmentProducts)
+    setTreatmentApplications(initialTreatmentApplications)
+    setInventoryMovements(initialInventoryMovements)
+    setLineage(initialLineage)
+    setSelectedBatchId(null)
+    setSelectedCellarId(initialCellars[0].id)
+    showNotice('Local data reset to the WineryWatcher demo.')
+  }
+
+  const header = selectedBatch
+    ? {
+        eyebrow: `${selectedVessel?.name ?? 'BATCH'} · ${selectedBatch.status.toUpperCase()}`,
+        title: selectedBatch.number,
+        copy: `${selectedBatch.variety} · ${selectedBatch.designation}`,
+      }
+    : headings[activeView]
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <button
+          aria-label="Open cellar overview"
+          className="brand"
+          onClick={() => changeView('cellar')}
+          title="WineryWatcher"
+          type="button"
+        >
+          <span className="brand-mark">
+            <span />
+            <span />
+            <span />
+          </span>
+          <span className="brand-name">
+            Winery<span>Watcher</span>
+          </span>
+        </button>
+
+        <nav aria-label="Primary navigation" className="main-nav">
+          {navItems.map((item) => (
+            <button
+              className={
+                !selectedBatch && activeView === item.id ? 'active' : undefined
+              }
+              key={item.id}
+              onClick={() => changeView(item.id)}
+              title={item.label}
+              type="button"
+            >
+              <Icon name={item.icon} />
+              <span>{item.label}</span>
+              {item.id === 'work-orders' && (
+                <strong>
+                  {workOrders.filter((order) => order.status !== 'done').length}
+                </strong>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-footer">
+          <button
+            className={activeView === 'settings' ? 'active' : undefined}
+            onClick={() => changeView('settings')}
+            title="Administration"
+            type="button"
+          >
+            <Icon name="settings" />
+            <span>Settings</span>
+          </button>
+          <div className="winery-card">
+            <div className="winery-avatar">JR</div>
+            <div>
+              <strong>Juniper Ridge</strong>
+              <span>Willamette Valley</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <main className="main-content">
+        <header className="topbar">
+          <div className="mobile-brand">
+            <span className="brand-mark">
+              <span />
+              <span />
+              <span />
+            </span>
+            <strong>WineryWatcher</strong>
+          </div>
+          <div className="header-title">
+            {selectedBatch && (
+              <button
+                className="back-button"
+                onClick={() => setSelectedBatchId(null)}
+                type="button"
+              >
+                <Icon name="arrow-left" size={18} />
+                Back
+              </button>
+            )}
+            <p>{header.eyebrow}</p>
+            <h1>{header.title}</h1>
+            <span>{header.copy}</span>
+          </div>
+          <div className="context-tools" aria-label="Context tools">
+            <button
+              aria-label="Open work queue"
+              onClick={() => changeView('work-orders')}
+              title="Work queue"
+              type="button"
+            >
+              <Icon name="clipboard" size={16} />
+            </button>
+            <button
+              aria-label="Export current view"
+              onClick={handleExportCurrentView}
+              title="Export"
+              type="button"
+            >
+              <Icon name="download" size={16} />
+            </button>
+            <button
+              aria-label="Create a new record"
+              onClick={() => {
+                if (selectedBatch) {
+                  setBatchDialog({
+                    type: 'work-order',
+                    batchId: selectedBatch.id,
+                  })
+                } else if (activeView === 'treatments') {
+                  setReceiveLotOpen(true)
+                } else if (activeView === 'work-orders') {
+                  setNewWorkOrderBatchId(null)
+                } else if (
+                  activeView === 'cellar' ||
+                  activeView === 'vessels'
+                ) {
+                  setVesselEditor({
+                    mode: 'create',
+                    cellarId: selectedCellarId,
+                  })
+                } else {
+                  showNotice('Choose an empty tank to start a new batch.')
+                }
+              }}
+              title="Create"
+              type="button"
+            >
+              <Icon name="plus" size={16} />
+            </button>
+          </div>
+          <div className="header-actions">
+            <button aria-label="Search" className="icon-button" type="button">
+              <Icon name="search" />
+            </button>
+            <button
+              aria-label="Notifications"
+              className="icon-button notification-button"
+              type="button"
+            >
+              <Icon name="bell" />
+              <span />
+            </button>
+            <button className="profile-button" type="button">
+              EP
+            </button>
+          </div>
+        </header>
+
+        <p className="demo-banner" role="note">
+          <strong>Demo</strong>
+          <span>
+            Data is saved only in this browser. Don't enter real winery
+            records.
+          </span>
+        </p>
+
+        <div className="page-content">
+          {selectedBatch ? (
+            <BatchWorkspace
+              analysisDefinitions={analysisDefinitions}
+              batch={selectedBatch}
+              batches={batches}
+              lineage={lineage}
+              onAddObservation={() => setObservationBatchId(selectedBatch.id)}
+              onOpenAnalysis={(metricId) =>
+                setAnalysisHistory({
+                  batchId: selectedBatch.id,
+                  metricId,
+                })
+              }
+              onOpenDialog={(type) =>
+                setBatchDialog({ type, batchId: selectedBatch.id })
+              }
+              onPrint={() => window.print()}
+              treatmentApplications={treatmentApplications}
+              vessel={selectedVessel}
+            />
+          ) : (
+            <>
+              {activeView === 'cellar' && (
+                <CellarView
+                  batches={batches}
+                  cellars={cellars}
+                  layoutPositions={cellarLayout}
+                  onAddVessel={(cellarId) =>
+                    setVesselEditor({ mode: 'create', cellarId })
+                  }
+                  onEditVessel={(vesselId) =>
+                    setVesselEditor({ mode: 'edit', vesselId })
+                  }
+                  onLayoutChange={setCellarLayout}
+                  onNotice={showNotice}
+                  onOpenVessel={openVessel}
+                  onSelectCellar={setSelectedCellarId}
+                  selectedCellarId={selectedCellarId}
+                  vessels={vessels}
+                />
+              )}
+              {activeView === 'vessels' && (
+                <VesselsView
+                  batches={batches}
+                  onAddVessel={() =>
+                    setVesselEditor({
+                      mode: 'create',
+                      cellarId: selectedCellarId,
+                    })
+                  }
+                  onEditVessel={(vesselId) =>
+                    setVesselEditor({ mode: 'edit', vesselId })
+                  }
+                  onOpenVessel={openVessel}
+                  vessels={vessels}
+                />
+              )}
+              {activeView === 'batches' && (
+                <BatchesView
+                  batches={batches}
+                  onOpenBatch={setSelectedBatchId}
+                  vessels={vessels}
+                />
+              )}
+              {activeView === 'work-orders' && (
+                <WorkOrdersView
+                  onCreate={() => setNewWorkOrderBatchId(null)}
+                  onToggle={toggleWorkOrder}
+                  orders={workOrders}
+                />
+              )}
+              {activeView === 'treatments' && (
+                <TreatmentsView
+                  applications={treatmentApplications}
+                  batches={batches}
+                  lots={inventoryLots}
+                  movements={inventoryMovements}
+                  onOpenLot={setSelectedLotId}
+                  onReceiveLot={() => setReceiveLotOpen(true)}
+                />
+              )}
+              {activeView === 'settings' && (
+                <SettingsView
+                  analysisDefinitions={analysisDefinitions}
+                  categories={categories}
+                  cellars={cellars}
+                  onAddAnalysisDefinition={(definition) => {
+                    setAnalysisDefinitions((current) => [
+                      ...current,
+                      definition,
+                    ])
+                    setBatches((current) =>
+                      current.map((batch) => ({
+                        ...batch,
+                        analyses: [
+                          ...batch.analyses,
+                          {
+                            id: definition.id,
+                            label: definition.name,
+                            abbreviation: definition.abbreviation,
+                            unit: definition.unit,
+                            value: null,
+                            observedAt: null,
+                          },
+                        ],
+                      })),
+                    )
+                  }}
+                  onAddCategory={(category) =>
+                    setCategories((current) => [...current, category])
+                  }
+                  onAddCellar={(cellar) =>
+                    setCellars((current) => [...current, cellar])
+                  }
+                  onAddProduct={(product) =>
+                    setTreatmentProducts((current) => [...current, product])
+                  }
+                  onAddVariety={(variety) =>
+                    setVarieties((current) => [...current, variety])
+                  }
+                  onBackup={() =>
+                    downloadJson('winerywatcher-backup.json', {
+                      exportedAt: new Date().toISOString(),
+                      cellars,
+                      vessels,
+                      cellarLayout,
+                      categories,
+                      varieties,
+                      analysisDefinitions,
+                      batches,
+                      lineage,
+                      workOrders,
+                      treatmentProducts,
+                      inventoryLots,
+                      inventoryMovements,
+                      treatmentApplications,
+                    })
+                  }
+                  onReset={resetDemoData}
+                  onToggleAnalysisDefinition={(id) =>
+                    setAnalysisDefinitions((current) =>
+                      current.map((item) =>
+                        item.id === id
+                          ? { ...item, hidden: !item.hidden }
+                          : item,
+                      ),
+                    )
+                  }
+                  onToggleCategory={(id) =>
+                    setCategories((current) =>
+                      current.map((item) =>
+                        item.id === id
+                          ? { ...item, active: !item.active }
+                          : item,
+                      ),
+                    )
+                  }
+                  onToggleProduct={(id) =>
+                    setTreatmentProducts((current) =>
+                      current.map((item) =>
+                        item.id === id
+                          ? { ...item, active: !item.active }
+                          : item,
+                      ),
+                    )
+                  }
+                  onToggleVariety={(id) =>
+                    setVarieties((current) =>
+                      current.map((item) =>
+                        item.id === id
+                          ? { ...item, active: !item.active }
+                          : item,
+                      ),
+                    )
+                  }
+                  products={treatmentProducts}
+                  varieties={varieties}
+                />
+              )}
+            </>
+          )}
+        </div>
+      </main>
+
+      <nav aria-label="Mobile navigation" className="mobile-nav">
+        {navItems.slice(0, 5).map((item) => (
+          <button
+            className={
+              !selectedBatch && activeView === item.id ? 'active' : undefined
+            }
+            key={item.id}
+            onClick={() => changeView(item.id)}
+            type="button"
+          >
+            <Icon name={item.icon} size={19} />
+            <span>
+              {item.label === 'Work orders'
+                ? 'Work'
+                : item.label === 'Cellars'
+                  ? 'Cellar'
+                  : item.label}
+            </span>
+          </button>
+        ))}
+      </nav>
+
+      {startVessel && (
+        <StartBatchModal
+          batches={batches}
+          categories={categories}
+          onClose={() => setStartVesselId(null)}
+          onSubmit={handleStartBatch}
+          varieties={varieties}
+          vessel={startVessel}
+        />
+      )}
+      {observationBatch && (
+        <ObservationModal
+          batch={observationBatch}
+          definitions={analysisDefinitions}
+          onClose={() => setObservationBatchId(null)}
+          onSubmit={handleObservation}
+        />
+      )}
+      {batchDialog && dialogBatch && (
+        <BatchOperationModal
+          batch={dialogBatch}
+          batches={batches}
+          inventoryLots={inventoryLots}
+          onBlend={handleBlend}
+          onClose={() => setBatchDialog(null)}
+          onFinish={handleFinishBatch}
+          onRack={handleRack}
+          onSplit={handleSplit}
+          onTreatment={handleTreatment}
+          onUpdateDetails={handleUpdateBatchDetails}
+          onVolumeChange={handleVolumeChange}
+          onWorkOrder={handleCreateWorkOrder}
+          products={treatmentProducts}
+          type={batchDialog.type}
+          vessels={vessels}
+          workOrders={workOrders}
+        />
+      )}
+      {analysisHistory && (
+        <AnalysisHistoryModal
+          batch={batches.find((item) => item.id === analysisHistory.batchId)}
+          definition={analysisDefinitions.find(
+            (item) => item.id === analysisHistory.metricId,
+          )}
+          onClose={() => setAnalysisHistory(null)}
+        />
+      )}
+      {receiveLotOpen && (
+        <ReceiveLotModal
+          onClose={() => setReceiveLotOpen(false)}
+          onSubmit={handleReceiveLot}
+          products={treatmentProducts}
+        />
+      )}
+      {selectedLotId && (
+        <LotDetailModal
+          applications={treatmentApplications}
+          batches={batches}
+          lot={inventoryLots.find((item) => item.id === selectedLotId)}
+          movements={inventoryMovements}
+          onClose={() => setSelectedLotId(null)}
+        />
+      )}
+      {vesselEditor && (
+        <VesselModal
+          cellars={cellars}
+          onClose={() => setVesselEditor(null)}
+          onDelete={handleDeleteVessel}
+          onSubmit={handleSaveVessel}
+          selectedCellarId={vesselEditor.cellarId ?? selectedCellarId}
+          vessel={
+            vesselEditor.vesselId
+              ? vessels.find((item) => item.id === vesselEditor.vesselId)
+              : undefined
+          }
+        />
+      )}
+      {newWorkOrderBatchId !== undefined && (
+        <WorkOrderModal
+          batch={
+            newWorkOrderBatchId
+              ? batches.find((item) => item.id === newWorkOrderBatchId)
+              : undefined
+          }
+          onClose={() => setNewWorkOrderBatchId(undefined)}
+          onSubmit={handleCreateWorkOrder}
+          orders={workOrders}
+        />
+      )}
+      {notice && (
+        <div className="toast" role="status">
+          <span>
+            <Icon name="check" size={16} strokeWidth={2.2} />
+          </span>
+          {notice}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function CellarView({
+  batches,
+  cellars,
+  layoutPositions,
+  onAddVessel,
+  onEditVessel,
+  onLayoutChange,
+  onNotice,
+  onOpenVessel,
+  onSelectCellar,
+  selectedCellarId,
+  vessels,
+}: {
+  batches: Batch[]
+  cellars: Cellar[]
+  layoutPositions: Record<string, CellarLayoutPosition>
+  onAddVessel: (cellarId: string) => void
+  onEditVessel: (vesselId: string) => void
+  onLayoutChange: (
+    updater: (
+      current: Record<string, CellarLayoutPosition>,
+    ) => Record<string, CellarLayoutPosition>,
+  ) => void
+  onNotice: (message: string) => void
+  onOpenVessel: (vessel: Vessel) => void
+  onSelectCellar: (cellarId: string) => void
+  selectedCellarId: string
+  vessels: Vessel[]
+}) {
+  const canvasRef = useRef<HTMLDivElement>(null)
+  const [filter, setFilter] = useState<'all' | VesselState>('all')
+  const [sectionFilter, setSectionFilter] = useState('all')
+  const [showDetails, setShowDetails] = useState(true)
+  const [isEditingLayout, setIsEditingLayout] = useState(false)
+  const [hasUnsavedLayout, setHasUnsavedLayout] = useState(false)
+  const [draggingVesselId, setDraggingVesselId] = useState<string | null>(null)
+  const [selectedLayoutVesselId, setSelectedLayoutVesselId] = useState<
+    string | null
+  >(null)
+  const cellarVessels = vessels.filter(
+    (vessel) => vessel.cellarId === selectedCellarId,
+  )
+  const activeCount = cellarVessels.filter((vessel) => vessel.batchId).length
+  const readyCount = cellarVessels.filter(
+    (vessel) => getVesselState(vessel, batches) === 'ready',
+  ).length
+  const dirtyCount = cellarVessels.filter(
+    (vessel) => getVesselState(vessel, batches) === 'needs-cleaning',
+  ).length
+  const attentionCount = cellarVessels.filter(
+    (vessel) => getVesselState(vessel, batches) === 'attention',
+  ).length
+  const attentionVessel = cellarVessels.find(
+    (vessel) => getVesselState(vessel, batches) === 'attention',
+  )
+  const attentionBatch = batches.find(
+    (batch) => batch.id === attentionVessel?.batchId,
+  )
+
+  const availableSections = Array.from(
+    new Set(cellarVessels.map((vessel) => vessel.section)),
+  )
+  const filteredVessels = cellarVessels.filter((vessel) => {
+    if (sectionFilter !== 'all' && vessel.section !== sectionFilter) return false
+    if (filter === 'all') return true
+    return getVesselState(vessel, batches) === filter
+  })
+
+  const setVesselPosition = (
+    vesselId: string,
+    position: CellarLayoutPosition,
+  ) => {
+    onLayoutChange((current) => ({
+      ...current,
+      [vesselId]: {
+        ...current[vesselId],
+        ...position,
+      },
+    }))
+    setHasUnsavedLayout(true)
+  }
+
+  const moveVesselFromPointer = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+    vesselId: string,
+  ) => {
+    if (!isEditingLayout || draggingVesselId !== vesselId) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const bounds = canvas.getBoundingClientRect()
+    const xPercent = Math.min(
+      95,
+      Math.max(5, ((event.clientX - bounds.left) / bounds.width) * 100),
+    )
+    const yPercent = Math.min(
+      91,
+      Math.max(9, ((event.clientY - bounds.top) / bounds.height) * 100),
+    )
+    setVesselPosition(vesselId, { xPercent, yPercent })
+  }
+
+  const moveVesselFromKeyboard = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    vesselId: string,
+  ) => {
+    if (!isEditingLayout) return
+    const direction = {
+      ArrowDown: [0, 1],
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+    }[event.key]
+    if (!direction) return
+
+    event.preventDefault()
+    const step = event.shiftKey ? 5 : 1
+    const current = layoutPositions[vesselId] ?? {
+      xPercent: 50,
+      yPercent: 50,
+    }
+    setSelectedLayoutVesselId(vesselId)
+    setVesselPosition(vesselId, {
+      xPercent: Math.min(
+        95,
+        Math.max(5, current.xPercent + direction[0] * step),
+      ),
+      yPercent: Math.min(
+        91,
+        Math.max(9, current.yPercent + direction[1] * step),
+      ),
+    })
+  }
+
+  const saveLayout = () => {
+    setDraggingVesselId(null)
+    setIsEditingLayout(false)
+    setHasUnsavedLayout(false)
+    onNotice('Cellar map saved in this browser.')
+  }
+
+  const resetLayout = () => {
+    onLayoutChange((current) => {
+      const next = { ...current }
+      cellarVessels.forEach((vessel) => {
+        if (initialCellarLayout[vessel.id]) {
+          next[vessel.id] = initialCellarLayout[vessel.id]
+        }
+      })
+      return next
+    })
+    setHasUnsavedLayout(true)
+    setSelectedLayoutVesselId(null)
+  }
+
+  return (
+    <div className="screen-stack cellar-console">
+      <section className="summary-grid" aria-label="Cellar summary">
+        <SummaryCard
+          accent="forest"
+          label="Active batches"
+          meta={`${
+            cellarVessels.length
+              ? Math.round((activeCount / cellarVessels.length) * 100)
+              : 0
+          }% vessel occupancy`}
+          value={activeCount}
+        />
+        <SummaryCard
+          accent="sage"
+          label="Ready vessels"
+          meta="Clean and available"
+          value={readyCount}
+        />
+        <SummaryCard
+          accent="amber"
+          label="Need cleaning"
+          meta="Before the next fill"
+          value={dirtyCount}
+        />
+        <SummaryCard
+          accent="wine"
+          label="Needs review"
+          meta="Manual checks or blocked work"
+          value={attentionCount}
+        />
+      </section>
+
+      {attentionCount > 0 && (
+        <section className="attention-banner">
+          <span className="attention-icon">
+            <Icon name="alert" />
+          </span>
+          <div>
+            <strong>
+              A manual temperature entry for {attentionVessel?.name} is above
+              target.
+            </strong>
+            <span>
+              {attentionBatch?.variety} {attentionBatch?.number} · review before
+              the next cellar operation
+            </span>
+          </div>
+          <button
+            onClick={() => {
+              if (attentionVessel) onOpenVessel(attentionVessel)
+            }}
+            type="button"
+          >
+            Review record
+            <Icon name="chevron-right" size={17} />
+          </button>
+        </section>
+      )}
+
+      <div className="cellar-workbench">
+        <aside className="cellar-switcher" aria-label="Cellar sections">
+          <button
+            className={sectionFilter === 'all' ? 'active' : undefined}
+            onClick={() => setSectionFilter('all')}
+            type="button"
+          >
+            <span className="cellar-thumbnail">
+              <i />
+              <i />
+              <i />
+            </span>
+            <b>All</b>
+            <small>{cellarVessels.length}</small>
+          </button>
+          {availableSections.map((section) => (
+            <button
+              className={sectionFilter === section ? 'active' : undefined}
+              key={section}
+              onClick={() => setSectionFilter(section)}
+              type="button"
+            >
+              <span className="cellar-thumbnail compact">
+                <i />
+                <i />
+              </span>
+              <b>{section}</b>
+              <small>
+                {
+                  cellarVessels.filter(
+                    (vessel) => vessel.section === section,
+                  ).length
+                }
+              </small>
+            </button>
+          ))}
+        </aside>
+
+        <section
+          className={`panel cellar-panel ${showDetails ? 'show-details' : ''}`}
+        >
+          <div className="panel-heading cellar-heading">
+            <div className="cellar-heading-main">
+              <label className="cellar-select">
+                <span>Cellar</span>
+                <select
+                  aria-label="Cellar"
+                  onChange={(event) => {
+                    onSelectCellar(event.target.value)
+                    setSectionFilter('all')
+                    setSelectedLayoutVesselId(null)
+                  }}
+                  value={selectedCellarId}
+                >
+                  {cellars.map((cellar) => (
+                    <option key={cellar.id} value={cellar.id}>
+                      {cellar.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div>
+                <p>CELLAR LAYOUT</p>
+                <h2>
+                  {cellars.find((cellar) => cellar.id === selectedCellarId)
+                    ?.name ?? 'Cellar'}
+                </h2>
+                <span>
+                  {cellarVessels.length} tanks · manual operations board
+                </span>
+              </div>
+            </div>
+            <div className="cellar-toolbar">
+              <div className="cellar-layout-actions">
+                <button
+                  className="layout-reset-button"
+                  onClick={() => onAddVessel(selectedCellarId)}
+                  type="button"
+                >
+                  <Icon name="plus" size={14} />
+                  Add tank
+                </button>
+                {!isEditingLayout ? (
+                  <button
+                    className="layout-edit-button"
+                    onClick={() => {
+                      setIsEditingLayout(true)
+                      setSelectedLayoutVesselId(null)
+                    }}
+                    type="button"
+                  >
+                    <Icon name="settings" size={15} />
+                    Edit layout
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      className="layout-reset-button"
+                      onClick={resetLayout}
+                      type="button"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      className="layout-save-button"
+                      onClick={saveLayout}
+                      type="button"
+                    >
+                      <Icon name="check" size={14} />
+                      Save layout
+                    </button>
+                  </>
+                )}
+              </div>
+              <button
+                className={`details-toggle ${showDetails ? 'active' : ''}`}
+                onClick={() => setShowDetails((current) => !current)}
+                type="button"
+              >
+                <Icon name="vessels" size={15} />
+                More tank info
+              </button>
+              <div className="filter-row" aria-label="Filter tanks">
+                {[
+                  ['all', 'All'],
+                  ['active', 'Active'],
+                  ['ready', 'Ready'],
+                  ['needs-cleaning', 'Cleaning'],
+                ].map(([id, label]) => (
+                  <button
+                    className={filter === id ? 'active' : undefined}
+                    key={id}
+                    onClick={() => setFilter(id as typeof filter)}
+                    type="button"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="cellar-map-scroll">
+            <div
+              aria-label="Spatial map of the fermentation cellar"
+              className={`cellar-map-canvas ${
+                isEditingLayout ? 'editing' : ''
+              }`}
+              ref={canvasRef}
+            >
+              <div className="map-zone north-zone">
+                <strong>North processing row</strong>
+                <span>Primary fermentation</span>
+              </div>
+              <div className="map-zone south-zone">
+                <strong>South processing row</strong>
+                <span>Finishing and transfers</span>
+              </div>
+              <div className="map-zone small-lot-zone">
+                <strong>Small lot bay</strong>
+                <span>Trials and limited lots</span>
+              </div>
+              <div className="map-aisle main-aisle">
+                <span>Main forklift aisle</span>
+              </div>
+              <div className="map-receiving">
+                <Icon name="arrow-left" size={14} />
+                Crush pad / receiving
+              </div>
+              <div className="map-north-arrow" aria-hidden="true">
+                <span>N</span>
+                <i />
+              </div>
+
+              {filteredVessels.map((vessel) => (
+                <MapVessel
+                  batch={batches.find((batch) => batch.id === vessel.batchId)}
+                  isEditing={isEditingLayout}
+                  isSelected={selectedLayoutVesselId === vessel.id}
+                  key={vessel.id}
+                  onKeyDown={(event) =>
+                    moveVesselFromKeyboard(event, vessel.id)
+                  }
+                  onOpen={() => onOpenVessel(vessel)}
+                  onPointerDown={(event) => {
+                    if (!isEditingLayout) return
+                    event.preventDefault()
+                    event.currentTarget.setPointerCapture(event.pointerId)
+                    setDraggingVesselId(vessel.id)
+                    setSelectedLayoutVesselId(vessel.id)
+                  }}
+                  onPointerMove={(event) =>
+                    moveVesselFromPointer(event, vessel.id)
+                  }
+                  onPointerUp={(event) => {
+                    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                      event.currentTarget.releasePointerCapture(event.pointerId)
+                    }
+                    setDraggingVesselId(null)
+                  }}
+                  onSelect={() => setSelectedLayoutVesselId(vessel.id)}
+                  position={
+                    layoutPositions[vessel.id] ?? {
+                      xPercent: 50,
+                      yPercent: 50,
+                    }
+                  }
+                  showDetails={showDetails}
+                  vessel={vessel}
+                />
+              ))}
+              {filteredVessels.length === 0 && (
+                <div className="empty-map-state">
+                  <strong>No tanks match this view.</strong>
+                  <span>Add a tank or change the current filters.</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {isEditingLayout && (
+            <div className="layout-editor-footer">
+              <div>
+                <strong>Layout editor</strong>
+                <span>
+                  Drag tanks to match the cellar floor plan, or use the arrow
+                  keys for precise placement.
+                </span>
+              </div>
+              <p>
+                {selectedLayoutVesselId
+                  ? `Selected ${
+                      vessels.find(
+                        (vessel) => vessel.id === selectedLayoutVesselId,
+                      )?.name ?? 'tank'
+                    }`
+                  : 'Select a tank to move it'}
+                {hasUnsavedLayout ? ' · Unsaved changes' : ''}
+              </p>
+              {selectedLayoutVesselId && (
+                <button
+                  className="layout-reset-button"
+                  onClick={() => onEditVessel(selectedLayoutVesselId)}
+                  type="button"
+                >
+                  Edit tank
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function SummaryCard({
+  accent,
+  label,
+  meta,
+  value,
+}: {
+  accent: 'forest' | 'sage' | 'amber' | 'wine'
+  label: string
+  meta: string
+  value: number
+}) {
+  return (
+    <article className={`summary-card ${accent}`}>
+      <div>
+        <span>{label}</span>
+        <strong>{value}</strong>
+      </div>
+      <p>{meta}</p>
+    </article>
+  )
+}
+
+function MapVessel({
+  batch,
+  isEditing,
+  isSelected,
+  onKeyDown,
+  onOpen,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onSelect,
+  position,
+  showDetails,
+  vessel,
+}: {
+  batch?: Batch
+  isEditing: boolean
+  isSelected: boolean
+  onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+  onOpen: () => void
+  onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  onPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  onSelect: () => void
+  position: CellarLayoutPosition
+  showDetails: boolean
+  vessel: Vessel
+}) {
+  const state = getVesselState(vessel, batch ? [batch] : [])
+  const fillPercent = batch
+    ? Math.min(100, Math.round((batch.currentVolumeL / vessel.capacityL) * 100))
+    : 0
+
+  const stateLabel: Record<VesselState, string> = {
+    active: 'Active',
+    attention: 'Attention',
+    ready: 'Ready',
+    'needs-cleaning': 'Needs cleaning',
+  }
+  const size =
+    vessel.capacityL >= 9000
+      ? 'large'
+      : vessel.capacityL >= 5000
+        ? 'medium'
+        : 'small'
+
+  return (
+    <button
+      aria-label={
+        isEditing
+          ? `Move tank ${vessel.name}. Position ${Math.round(
+              position.xPercent,
+            )} percent across and ${Math.round(position.yPercent)} percent down.`
+          : `${vessel.name}, ${stateLabel[state]}`
+      }
+      aria-pressed={isEditing ? isSelected : undefined}
+      className={`map-vessel state-${state} size-${size} ${
+        isEditing ? 'editing' : ''
+      } ${isSelected ? 'selected' : ''}`}
+      onClick={() => {
+        if (isEditing) {
+          onSelect()
+          return
+        }
+        onOpen()
+      }}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      style={
+        {
+          '--map-fill': `${fillPercent}%`,
+          left: `${position.xPercent}%`,
+          top: `${position.yPercent}%`,
+        } as CSSProperties
+      }
+      title={isEditing ? `Move ${vessel.name}` : `Open ${vessel.name}`}
+      type="button"
+    >
+      <span className="map-vessel-status">
+        <span className={`state-dot ${state}`} />
+        <span>{stateLabel[state]}</span>
+      </span>
+      <span className="map-tank-shell">
+        <span className="map-tank-neck" />
+        <span className="map-tank-fill" />
+        <span className="map-tank-copy">
+          <strong>{vessel.name}</strong>
+          {batch ? (
+            <>
+              <small>{fillPercent}% full</small>
+              <b>{formatVolume(batch.currentVolumeL)}</b>
+            </>
+          ) : (
+            <>
+              <small>{state === 'ready' ? 'Ready' : 'Cleaning'}</small>
+              <b>Empty</b>
+            </>
+          )}
+        </span>
+      </span>
+      {showDetails && (
+        <span className="map-vessel-caption">
+          <b>{batch?.number ?? stateLabel[state]}</b>
+          <small>
+            {batch
+              ? `${batch.variety} · ${formatVolume(vessel.capacityL)} tank`
+              : `${formatVolume(vessel.capacityL)} · ${
+                  state === 'ready' ? 'Available' : 'Sanitation required'
+                }`}
+          </small>
+        </span>
+      )}
+      {isEditing && (
+        <span className="map-drag-handle">
+          <Icon name="settings" size={12} />
+        </span>
+      )}
+    </button>
+  )
+}
+
+function VesselsView({
+  batches,
+  onAddVessel,
+  onEditVessel,
+  onOpenVessel,
+  vessels,
+}: {
+  batches: Batch[]
+  onAddVessel: () => void
+  onEditVessel: (vesselId: string) => void
+  onOpenVessel: (vessel: Vessel) => void
+  vessels: Vessel[]
+}) {
+  const [query, setQuery] = useState('')
+  const filtered = vessels.filter((vessel) => {
+    const batch = batches.find((item) => item.id === vessel.batchId)
+    return `${vessel.name} ${vessel.section} ${batch?.number ?? ''} ${batch?.variety ?? ''}`
+      .toLowerCase()
+      .includes(query.toLowerCase())
+  })
+
+  return (
+    <section className="panel table-panel">
+      <div className="panel-heading list-heading">
+        <div>
+          <p>ALL VESSELS</p>
+          <h2>{filtered.length} vessels</h2>
+        </div>
+        <div className="list-tools">
+          <label className="search-field">
+            <Icon name="search" size={17} />
+            <input
+              aria-label="Search vessels"
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search tank, batch, variety..."
+              type="search"
+              value={query}
+            />
+          </label>
+          <button className="secondary-button" onClick={onAddVessel} type="button">
+            <Icon name="plus" size={17} />
+            Add tank
+          </button>
+        </div>
+      </div>
+      <div className="data-table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Vessel</th>
+              <th>Status</th>
+              <th>Batch</th>
+              <th>Variety</th>
+              <th>Volume</th>
+              <th>Last sanitation</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((vessel) => {
+              const batch = batches.find((item) => item.id === vessel.batchId)
+              const state = getVesselState(vessel, batches)
+              return (
+                <tr key={vessel.id} onClick={() => onOpenVessel(vessel)}>
+                  <td>
+                    <div className="table-primary">
+                      <span className={`mini-vessel ${state}`} />
+                      <div>
+                        <strong>{vessel.name}</strong>
+                        <span>{vessel.section}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <StatusPill state={state} />
+                  </td>
+                  <td>{batch?.number ?? '—'}</td>
+                  <td>{batch?.variety ?? '—'}</td>
+                  <td>
+                    {batch
+                      ? `${formatVolume(batch.currentVolumeL)} / ${formatVolume(vessel.capacityL)}`
+                      : `0 / ${formatVolume(vessel.capacityL)}`}
+                  </td>
+                  <td>{formatDate(vessel.lastSanitizedAt)}</td>
+                  <td>
+                    <div className="row-actions">
+                      <button
+                        aria-label={`Edit ${vessel.name}`}
+                        className="row-button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onEditVessel(vessel.id)
+                        }}
+                        type="button"
+                      >
+                        <Icon name="settings" size={16} />
+                      </button>
+                      <button
+                        aria-label={`Open ${vessel.name}`}
+                        className="row-button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onOpenVessel(vessel)
+                        }}
+                        type="button"
+                      >
+                        <Icon name="chevron-right" size={17} />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function StatusPill({ state }: { state: VesselState }) {
+  const labels: Record<VesselState, string> = {
+    active: 'Active',
+    attention: 'Attention',
+    ready: 'Ready',
+    'needs-cleaning': 'Needs cleaning',
+  }
+
+  return (
+    <span className={`status-pill ${state}`}>
+      <span />
+      {labels[state]}
+    </span>
+  )
+}
+
+function BatchesView({
+  batches,
+  onOpenBatch,
+  vessels,
+}: {
+  batches: Batch[]
+  onOpenBatch: (id: string) => void
+  vessels: Vessel[]
+}) {
+  const [status, setStatus] = useState<'active' | 'finished'>('active')
+  const filtered = batches.filter((batch) => batch.status === status)
+
+  return (
+    <div className="screen-stack">
+      <div className="segmented-control">
+        <button
+          className={status === 'active' ? 'active' : undefined}
+          onClick={() => setStatus('active')}
+          type="button"
+        >
+          Active
+          <span>{batches.filter((batch) => batch.status === 'active').length}</span>
+        </button>
+        <button
+          className={status === 'finished' ? 'active' : undefined}
+          onClick={() => setStatus('finished')}
+          type="button"
+        >
+          Finished
+          <span>
+            {batches.filter((batch) => batch.status === 'finished').length}
+          </span>
+        </button>
+      </div>
+      <section className="panel table-panel batches-table-panel">
+        <div className="panel-heading">
+          <div>
+            <p>BATCH REGISTER</p>
+            <h2>{status === 'active' ? 'Active batches' : 'Finished batches'}</h2>
+            <span>
+              {filtered.length} records · select a batch number to open
+            </span>
+          </div>
+        </div>
+        <div className="table-scroll">
+          <table className="batch-register-table">
+            <thead>
+              <tr>
+                <th scope="col">Batch</th>
+                <th scope="col">Tank</th>
+                <th scope="col">Year</th>
+                <th scope="col">Volume</th>
+                <th scope="col">Category</th>
+                <th scope="col">Variety</th>
+                <th scope="col">In tank since</th>
+                <th scope="col" aria-label="Open" />
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((batch) => {
+                const vessel = vessels.find((item) => item.id === batch.vesselId)
+                return (
+                  <tr key={batch.id}>
+                    <td>
+                      <button
+                        className="table-link"
+                        onClick={() => onOpenBatch(batch.id)}
+                        type="button"
+                      >
+                        <strong>{batch.number}</strong>
+                        <small>{batch.designation}</small>
+                      </button>
+                    </td>
+                    <td>{vessel?.name ?? '—'}</td>
+                    <td>{batch.productionYear}</td>
+                    <td>{formatVolume(batch.currentVolumeL)}</td>
+                    <td>{batch.category}</td>
+                    <td>{batch.variety}</td>
+                    <td>{formatDate(batch.startedAt)}</td>
+                    <td>
+                      <button
+                        aria-label={`Open ${batch.number}`}
+                        className="row-action"
+                        onClick={() => onOpenBatch(batch.id)}
+                        type="button"
+                      >
+                        <Icon name="chevron-right" size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function BatchWorkspace({
+  analysisDefinitions,
+  batch,
+  batches,
+  lineage,
+  onAddObservation,
+  onOpenAnalysis,
+  onOpenDialog,
+  onPrint,
+  treatmentApplications,
+  vessel,
+}: {
+  analysisDefinitions: AnalysisDefinition[]
+  batch: Batch
+  batches: Batch[]
+  lineage: BatchLineage[]
+  onAddObservation: () => void
+  onOpenAnalysis: (metricId: string) => void
+  onOpenDialog: (type: BatchDialogType) => void
+  onPrint: () => void
+  treatmentApplications: TreatmentApplication[]
+  vessel?: Vessel
+}) {
+  const [chartRange, setChartRange] = useState<'7d' | '14d' | '30d'>('14d')
+  const recentEvents = [...batch.events].sort(
+    (left, right) =>
+      new Date(right.occurredAt).getTime() -
+      new Date(left.occurredAt).getTime(),
+  )
+  const latestDensity = batch.analyses.find(
+    (analysis) => analysis.id === 'density',
+  )
+  const latestPh = batch.analyses.find(
+    (analysis) => analysis.id === 'ph',
+  )
+  const latestFreeSo2 = batch.analyses.find(
+    (analysis) => analysis.id === 'free-so2',
+  )
+  const visibleAnalyses = analysisDefinitions
+    .filter((definition) => !definition.hidden)
+    .map((definition) => ({
+      definition,
+      snapshot: batch.analyses.find(
+        (analysis) => analysis.id === definition.id,
+      ),
+    }))
+  const parentLinks = lineage.filter(
+    (edge) => edge.targetBatchId === batch.id,
+  )
+  const childLinks = lineage.filter(
+    (edge) => edge.sourceBatchId === batch.id,
+  )
+  const treatmentCount = treatmentApplications.filter(
+    (application) => application.batchId === batch.id,
+  ).length
+  const fillPercent =
+    vessel && vessel.capacityL > 0
+      ? Math.round((batch.currentVolumeL / vessel.capacityL) * 100)
+      : 0
+  const statusLabel =
+    batch.status === 'active' ? 'Active batch' : 'Finished batch'
+  const statusClass = batch.status === 'active' ? 'active' : 'ready'
+
+  const openBatch = (id: string) => {
+    const target = batches.find((item) => item.id === id)
+    return target?.number ?? 'Unknown batch'
+  }
+
+  const lineLabel = (
+    edge: BatchLineage,
+    side: 'parent' | 'child',
+  ) => {
+    const otherId =
+      side === 'parent' ? edge.sourceBatchId : edge.targetBatchId
+    const contribution = formatVolume(edge.volumeL)
+    return `${openBatch(otherId)} · ${edge.kind} · ${contribution}`
+  }
+
+  return (
+    <div className="screen-stack batch-workspace">
+      <section className="batch-hero">
+        <div className="batch-hero-main">
+          <div
+            className={`batch-vessel-graphic ${
+              batch.status === 'finished' ? 'finished' : ''
+            }`}
+          >
+            <span />
+            <strong>{vessel?.name ?? 'ARCHIVE'}</strong>
+            <small>{vessel ? `${fillPercent}%` : 'Closed'}</small>
+          </div>
+          <div className="batch-hero-copy">
+            <span className={`status-pill ${statusClass}`}>
+              <span />
+              {statusLabel}
+            </span>
+            <h2>{batch.variety}</h2>
+            <p>{batch.designation}</p>
+            <div className="batch-facts">
+              <span>
+                <small>Current volume</small>
+                <strong>{formatVolume(batch.currentVolumeL)}</strong>
+              </span>
+              <span>
+                <small>Vessel capacity</small>
+                <strong>
+                  {vessel ? formatVolume(vessel.capacityL) : 'Released'}
+                </strong>
+              </span>
+              <span>
+                <small>Production year</small>
+                <strong>{batch.productionYear}</strong>
+              </span>
+              <span>
+                <small>{batch.status === 'active' ? 'In tank since' : 'Started'}</small>
+                <strong>{formatDate(batch.startedAt)}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="manual-observation-card">
+          <div className="manual-observation-heading">
+            <Icon name="flask" size={15} />
+            <span>Latest manual entry</span>
+          </div>
+          <strong>
+            {latestDensity?.value?.toFixed(3) ?? '—'}
+            <small>SG</small>
+          </strong>
+          <div className="manual-observation-meta">
+            <span>
+              <small>pH</small>
+              <b>{latestPh?.value?.toFixed(2) ?? '—'}</b>
+            </span>
+            <span>
+              <small>Free SO2</small>
+              <b>
+                {latestFreeSo2?.value ?? '—'}
+                {latestFreeSo2?.value !== null &&
+                  latestFreeSo2?.value !== undefined &&
+                  ' mg/L'}
+              </b>
+            </span>
+          </div>
+          <p>
+            Recorded {formatDate(latestDensity?.observedAt ?? batch.updatedAt)}
+          </p>
+        </div>
+      </section>
+
+      <section className="action-strip" aria-label="Batch commands">
+        <button onClick={() => onOpenDialog('details')} type="button">
+          <Icon name="settings" size={16} />
+          Details
+        </button>
+        {batch.status === 'active' && (
+          <>
+            <button onClick={() => onOpenDialog('blend')} type="button">
+              <Icon name="batches" size={16} />
+              Blend
+            </button>
+            <button onClick={() => onOpenDialog('rack')} type="button">
+              <Icon name="arrow-left" size={16} />
+              Rack
+            </button>
+            <button onClick={() => onOpenDialog('split')} type="button">
+              <Icon name="batches" size={16} />
+              Split
+            </button>
+            <button onClick={() => onOpenDialog('volume')} type="button">
+              <Icon name="plus" size={16} />
+              Volume
+            </button>
+            <button onClick={() => onOpenDialog('treatment')} type="button">
+              <Icon name="treatment" size={16} />
+              Treatment
+            </button>
+            <button onClick={() => onOpenDialog('work-order')} type="button">
+              <Icon name="clipboard" size={16} />
+              Work order
+            </button>
+            <button
+              className="primary-action"
+              onClick={onAddObservation}
+              type="button"
+            >
+              <Icon name="flask" size={16} />
+              Reading
+            </button>
+            <button
+              className="finish-action"
+              onClick={() => onOpenDialog('finish')}
+              type="button"
+            >
+              <Icon name="check" size={16} />
+              Finish
+            </button>
+          </>
+        )}
+        <button onClick={onPrint} type="button">
+          <Icon name="download" size={16} />
+          PDF
+        </button>
+      </section>
+
+      <div className="batch-content-grid">
+        <section className="panel chart-panel">
+          <div className="panel-heading">
+            <div>
+              <p>MANUAL OBSERVATIONS</p>
+              <h2>Measurement history</h2>
+            </div>
+            <div className="chart-legend">
+              <span className="temperature">Temperature</span>
+              <span className="density">Density</span>
+            </div>
+          </div>
+          <div className="chart-controls">
+            <label>
+              From
+              <input
+                aria-label="Chart start date"
+                defaultValue="2026-10-21"
+                type="date"
+              />
+            </label>
+            <label>
+              To
+              <input
+                aria-label="Chart end date"
+                defaultValue="2026-10-28"
+                type="date"
+              />
+            </label>
+            <div className="quick-range" aria-label="Chart range">
+              {(['7d', '14d', '30d'] as const).map((range) => (
+                <button
+                  className={chartRange === range ? 'active' : undefined}
+                  key={range}
+                  onClick={() => setChartRange(range)}
+                  type="button"
+                >
+                  {range}
+                </button>
+              ))}
+            </div>
+          </div>
+          <MeasurementChart batch={batch} />
+        </section>
+
+        <section className="panel analysis-panel">
+          <div className="panel-heading">
+            <div>
+              <p>LATEST RESULTS</p>
+              <h2>Analysis</h2>
+            </div>
+            {batch.status === 'active' && (
+              <button
+                aria-label="Record analysis"
+                className="small-add-button"
+                onClick={onAddObservation}
+                type="button"
+              >
+                <Icon name="plus" size={18} />
+              </button>
+            )}
+          </div>
+          <div className="analysis-grid">
+            {visibleAnalyses.map(({ definition, snapshot }) => (
+              <button
+                key={definition.id}
+                onClick={() => onOpenAnalysis(definition.id)}
+                type="button"
+              >
+                <span>{definition.abbreviation}</span>
+                <strong>
+                  {snapshot?.value ?? '—'}
+                  {snapshot?.value !== null && snapshot?.value !== undefined && (
+                    <small>{definition.unit}</small>
+                  )}
+                </strong>
+                <p>
+                  {snapshot?.observedAt
+                    ? formatDate(snapshot.observedAt)
+                    : 'No result'}
+                </p>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="panel timeline-panel">
+          <div className="panel-heading">
+            <div>
+              <p>TRACEABILITY</p>
+              <h2>Activity timeline</h2>
+            </div>
+            <span className="record-count">{recentEvents.length} events</span>
+          </div>
+          <div className="timeline">
+            {recentEvents.map((event) => (
+              <article key={event.id}>
+                <span className={`timeline-icon ${event.kind}`}>
+                  <Icon
+                    name={
+                      event.kind === 'analysis'
+                        ? 'flask'
+                        : event.kind === 'treatment'
+                          ? 'treatment'
+                          : event.kind === 'alert'
+                            ? 'alert'
+                            : 'activity'
+                    }
+                    size={17}
+                  />
+                </span>
+                <div>
+                  <strong>{event.title}</strong>
+                  <p>{event.detail}</p>
+                  <small>
+                    {formatDateTime(event.occurredAt)} · {event.actor}
+                  </small>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="panel details-panel">
+          <div className="panel-heading">
+            <div>
+              <p>BATCH RECORD</p>
+              <h2>Details and lineage</h2>
+            </div>
+          </div>
+          <dl>
+            <div>
+              <dt>Category</dt>
+              <dd>{batch.category}</dd>
+            </div>
+            <div>
+              <dt>Quality grade</dt>
+              <dd>{batch.qualityGrade}</dd>
+            </div>
+            <div>
+              <dt>Starting sugar</dt>
+              <dd>{batch.startingSugarBrix} °Bx</dd>
+            </div>
+            <div>
+              <dt>Starting volume</dt>
+              <dd>{formatVolume(batch.initialVolumeL)}</dd>
+            </div>
+            <div>
+              <dt>Recorded loss</dt>
+              <dd>{formatVolume(batch.lossVolumeL)}</dd>
+            </div>
+            <div>
+              <dt>Treatments</dt>
+              <dd>{treatmentCount}</dd>
+            </div>
+            <div>
+              <dt>Last modified</dt>
+              <dd>{formatDateTime(batch.updatedAt)}</dd>
+            </div>
+          </dl>
+          {(parentLinks.length > 0 || childLinks.length > 0) && (
+            <div className="lineage-list">
+              {parentLinks.length > 0 && (
+                <div>
+                  <strong>Created from</strong>
+                  {parentLinks.map((edge) => (
+                    <span key={edge.id}>{lineLabel(edge, 'parent')}</span>
+                  ))}
+                </div>
+              )}
+              {childLinks.length > 0 && (
+                <div>
+                  <strong>Contributed to</strong>
+                  {childLinks.map((edge) => (
+                    <span key={edge.id}>{lineLabel(edge, 'child')}</span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+function MeasurementChart({ batch }: { batch: Batch }) {
+  const temperature = batch.temperatureHistory
+  const density = batch.densityHistory
+  const width = 720
+  const height = 250
+  const padding = 30
+
+  const points = (values: number[], min: number, max: number) =>
+    values
+      .map((value, index) => {
+        const x =
+          padding +
+          (index / Math.max(1, values.length - 1)) * (width - padding * 2)
+        const y =
+          padding +
+          (1 - (value - min) / Math.max(0.0001, max - min)) *
+            (height - padding * 2)
+        return `${x},${y}`
+      })
+      .join(' ')
+
+  return (
+    <div className="measurement-chart">
+      <svg
+        aria-label="Manually entered temperature and density history"
+        role="img"
+        viewBox={`0 0 ${width} ${height}`}
+      >
+        {[0, 1, 2, 3, 4].map((line) => {
+          const y = padding + (line / 4) * (height - padding * 2)
+          return (
+            <line
+              className="grid-line"
+              key={line}
+              x1={padding}
+              x2={width - padding}
+              y1={y}
+              y2={y}
+            />
+          )
+        })}
+        <polyline
+          className="chart-line temperature"
+          points={points(temperature, 10, 32)}
+        />
+        <polyline
+          className="chart-line density"
+          points={points(density, 0.99, 1.1)}
+        />
+        {temperature.map((value, index) => {
+          const x =
+            padding +
+            (index / Math.max(1, temperature.length - 1)) *
+              (width - padding * 2)
+          const y =
+            padding +
+            (1 - (value - 10) / 22) * (height - padding * 2)
+          return <circle className="chart-dot" cx={x} cy={y} key={index} r="3" />
+        })}
+      </svg>
+      <div className="chart-axis">
+        <span>Oct 24</span>
+        <span>Oct 25</span>
+        <span>Oct 26</span>
+        <span>Oct 27</span>
+        <span>Today</span>
+      </div>
+    </div>
+  )
+}
+
+function WorkOrdersView({
+  onCreate,
+  onToggle,
+  orders,
+}: {
+  onCreate: () => void
+  onToggle: (orderId: string) => void
+  orders: WorkOrder[]
+}) {
+  const [filter, setFilter] = useState<'all' | WorkOrder['status']>('all')
+  const filtered =
+    filter === 'all' ? orders : orders.filter((order) => order.status === filter)
+
+  return (
+    <div className="screen-stack">
+      <div className="work-order-filters">
+        {[
+          ['all', 'All'],
+          ['open', 'Open'],
+          ['due', 'Due today'],
+          ['overdue', 'Overdue'],
+          ['blocked', 'Blocked'],
+          ['done', 'Done'],
+        ].map(([id, label]) => (
+          <button
+            className={filter === id ? 'active' : undefined}
+            key={id}
+            onClick={() => setFilter(id as typeof filter)}
+            type="button"
+          >
+            {label}
+            <span>
+              {id === 'all'
+                ? orders.length
+                : orders.filter((order) => order.status === id).length}
+            </span>
+          </button>
+        ))}
+      </div>
+      <section className="panel work-orders-panel">
+        <div className="panel-heading list-heading">
+          <div>
+            <p>ASSIGNED WORK</p>
+            <h2>{filtered.length} work orders</h2>
+          </div>
+          <button className="primary-button" onClick={onCreate} type="button">
+            <Icon name="plus" size={17} />
+            New work order
+          </button>
+        </div>
+        <div className="work-order-list">
+          {filtered.map((order) => (
+            <article key={order.id}>
+              <span className={`order-type-icon ${order.status}`}>
+                <Icon
+                  name={
+                    order.type === 'Analysis'
+                      ? 'flask'
+                      : order.type === 'Treatment'
+                        ? 'treatment'
+                        : order.type === 'Cleaning'
+                          ? 'spark'
+                          : 'activity'
+                  }
+                  size={19}
+                />
+              </span>
+              <div className="order-main">
+                <div>
+                  <span className={`order-status ${order.status}`}>
+                    {order.status.replace('-', ' ')}
+                  </span>
+                  <small>{order.code}</small>
+                </div>
+                <strong>{order.name}</strong>
+                <p>{order.target}</p>
+              </div>
+              <div className="order-assignee">
+                <span>{order.assigneeInitials}</span>
+                <div>
+                  <small>Assigned to</small>
+                  <strong>{order.assignee}</strong>
+                </div>
+              </div>
+              <div className="order-date">
+                <small>Scheduled</small>
+                <strong>{formatDateTime(order.scheduledAt)}</strong>
+              </div>
+              <button
+                aria-label={
+                  order.status === 'done'
+                    ? `Reopen ${order.name}`
+                    : `Complete ${order.name}`
+                }
+                className="work-order-toggle"
+                onClick={() => onToggle(order.id)}
+                type="button"
+              >
+                <Icon
+                  name={order.status === 'done' ? 'activity' : 'check'}
+                  size={16}
+                />
+                {order.status === 'done' ? 'Reopen' : 'Done'}
+              </button>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function TreatmentsView({
+  applications,
+  batches,
+  lots,
+  movements,
+  onOpenLot,
+  onReceiveLot,
+}: {
+  applications: TreatmentApplication[]
+  batches: Batch[]
+  lots: InventoryLot[]
+  movements: InventoryMovement[]
+  onOpenLot: (lotId: string) => void
+  onReceiveLot: () => void
+}) {
+  const [referenceNow] = useState(() => Date.now())
+  const sixtyDaysFromNow = referenceNow + 60 * 24 * 60 * 60 * 1000
+  const expiringSoon = lots.filter(
+    (lot) =>
+      new Date(lot.expiresAt).getTime() <= sixtyDaysFromNow &&
+      new Date(lot.expiresAt).getTime() >= referenceNow,
+  ).length
+
+  return (
+    <div className="screen-stack">
+      <section className="inventory-summary">
+        <article>
+          <span>Active lots</span>
+          <strong>{lots.length}</strong>
+          <p>Across {new Set(lots.map((lot) => lot.product)).size} products</p>
+        </article>
+        <article>
+          <span>Low stock</span>
+          <strong>{lots.filter((lot) => lot.currentQuantity <= lot.lowStockAt).length}</strong>
+          <p>Review before the next treatment</p>
+        </article>
+        <article>
+          <span>Expiring soon</span>
+          <strong>{expiringSoon}</strong>
+          <p>Within the next 60 days</p>
+        </article>
+        <article>
+          <span>Movement records</span>
+          <strong>{movements.length}</strong>
+          <p>Receipts and applications</p>
+        </article>
+      </section>
+      <section className="panel inventory-panel">
+        <div className="panel-heading list-heading">
+          <div>
+            <p>PRODUCT LOTS</p>
+            <h2>Inventory and traceability</h2>
+          </div>
+          <button className="primary-button" onClick={onReceiveLot} type="button">
+            <Icon name="plus" size={17} />
+            Receive lot
+          </button>
+        </div>
+        <div className="table-scroll">
+          <table className="inventory-table">
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">Producer</th>
+                <th scope="col">Lot</th>
+                <th scope="col">Stock</th>
+                <th scope="col">Expires</th>
+                <th scope="col">Batches</th>
+                <th scope="col">Status</th>
+                <th scope="col" aria-label="Open" />
+              </tr>
+            </thead>
+            <tbody>
+              {lots.map((lot) => {
+                const percent = Math.round(
+                  (lot.currentQuantity / lot.startingQuantity) * 100,
+                )
+                const isLow = lot.currentQuantity <= lot.lowStockAt
+                const affectedBatchIds = new Set(
+                  applications
+                    .filter((application) => application.lotId === lot.id)
+                    .map((application) => application.batchId),
+                )
+                return (
+                  <tr key={lot.id} onClick={() => onOpenLot(lot.id)}>
+                    <td>
+                      <span className="product-cell">
+                        <span className="product-mark">
+                          <Icon name="treatment" size={17} />
+                        </span>
+                        <strong>{lot.product}</strong>
+                      </span>
+                    </td>
+                    <td>{lot.producer}</td>
+                    <td>{lot.lotNumber}</td>
+                    <td>
+                      <div className="table-stock">
+                        <span>
+                          <i style={{ width: `${percent}%` }} />
+                        </span>
+                        <small>
+                          {lot.currentQuantity.toLocaleString()} {lot.unit} /{' '}
+                          {lot.startingQuantity.toLocaleString()} {lot.unit}
+                        </small>
+                      </div>
+                    </td>
+                    <td>{formatDate(lot.expiresAt)}</td>
+                    <td>
+                      {affectedBatchIds.size
+                        ? Array.from(affectedBatchIds)
+                            .map(
+                              (batchId) =>
+                                batches.find((batch) => batch.id === batchId)
+                                  ?.number ?? 'Unknown',
+                            )
+                            .join(', ')
+                        : '—'}
+                    </td>
+                    <td>
+                      <span className={`stock-label ${isLow ? 'low' : ''}`}>
+                        {isLow ? 'Low stock' : 'In stock'}
+                      </span>
+                    </td>
+                    <td>
+                      <button
+                        aria-label={`View batches affected by ${lot.lotNumber}`}
+                        className="row-action"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          onOpenLot(lot.id)
+                        }}
+                        type="button"
+                      >
+                        <Icon name="chevron-right" size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function SettingsView({
+  analysisDefinitions,
+  categories,
+  cellars,
+  onAddAnalysisDefinition,
+  onAddCategory,
+  onAddCellar,
+  onAddProduct,
+  onAddVariety,
+  onBackup,
+  onReset,
+  onToggleAnalysisDefinition,
+  onToggleCategory,
+  onToggleProduct,
+  onToggleVariety,
+  products,
+  varieties,
+}: {
+  analysisDefinitions: AnalysisDefinition[]
+  categories: CategoryDefinition[]
+  cellars: Cellar[]
+  onAddAnalysisDefinition: (definition: AnalysisDefinition) => void
+  onAddCategory: (category: CategoryDefinition) => void
+  onAddCellar: (cellar: Cellar) => void
+  onAddProduct: (product: TreatmentProduct) => void
+  onAddVariety: (variety: VarietyDefinition) => void
+  onBackup: () => void
+  onReset: () => void
+  onToggleAnalysisDefinition: (id: string) => void
+  onToggleCategory: (id: string) => void
+  onToggleProduct: (id: string) => void
+  onToggleVariety: (id: string) => void
+  products: TreatmentProduct[]
+  varieties: VarietyDefinition[]
+}) {
+  const [cellarName, setCellarName] = useState('')
+  const [cellarLocation, setCellarLocation] = useState('')
+  const [categoryName, setCategoryName] = useState('')
+  const [categoryAbbreviation, setCategoryAbbreviation] = useState('')
+  const [varietyName, setVarietyName] = useState('')
+  const [varietyAbbreviation, setVarietyAbbreviation] = useState('')
+  const [analysisName, setAnalysisName] = useState('')
+  const [analysisAbbreviation, setAnalysisAbbreviation] = useState('')
+  const [analysisUnit, setAnalysisUnit] = useState('')
+  const [analysisGroup, setAnalysisGroup] =
+    useState<AnalysisDefinition['group']>('analysis')
+  const [analysisDecimals, setAnalysisDecimals] = useState('2')
+  const [analysisDefault, setAnalysisDefault] = useState('')
+  const [productName, setProductName] = useState('')
+  const [productProducer, setProductProducer] = useState('')
+  const [productDosage, setProductDosage] = useState('10')
+  const [productDosageUnit, setProductDosageUnit] =
+    useState<TreatmentProduct['dosageUnit']>('g/hL')
+  const [productInventoryUnit, setProductInventoryUnit] =
+    useState<TreatmentProduct['inventoryUnit']>('kg')
+  const [error, setError] = useState<string | null>(null)
+
+  const ensureUnique = (
+    value: string,
+    existing: string[],
+    label: string,
+  ) => {
+    const normalized = value.trim().toLocaleLowerCase()
+    if (!normalized) {
+      setError(`Enter a ${label}.`)
+      return false
+    }
+    if (existing.some((item) => item.toLocaleLowerCase() === normalized)) {
+      setError(`That ${label} already exists.`)
+      return false
+    }
+    setError(null)
+    return true
+  }
+
+  return (
+    <div className="admin-stack">
+      {error && <p className="form-error admin-error">{error}</p>}
+
+      <AdminSection
+        copy="Create the physical cellar destinations used by tanks and maps."
+        title="Cellars"
+      >
+        <div className="definition-list">
+          {cellars.map((cellar) => (
+            <article key={cellar.id}>
+              <div>
+                <strong>{cellar.name}</strong>
+                <span>{cellar.description}</span>
+              </div>
+              <span className="stock-label">Active</span>
+            </article>
+          ))}
+        </div>
+        <form
+          className="inline-admin-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (
+              !ensureUnique(
+                cellarName,
+                cellars.map((item) => item.name),
+                'cellar name',
+              )
+            ) {
+              return
+            }
+            onAddCellar({
+              id: `${slugify(cellarName)}-${Date.now()}`,
+              name: cellarName.trim(),
+              description:
+                cellarLocation.trim() || 'Location not specified',
+            })
+            setCellarName('')
+            setCellarLocation('')
+          }}
+        >
+          <input
+            onChange={(event) => setCellarName(event.target.value)}
+            placeholder="Cellar name"
+            value={cellarName}
+          />
+          <input
+            onChange={(event) => setCellarLocation(event.target.value)}
+            placeholder="Location"
+            value={cellarLocation}
+          />
+          <button className="primary-button" type="submit">
+            Add cellar
+          </button>
+        </form>
+      </AdminSection>
+
+      <AdminSection
+        copy="Maintain the category and variety choices used when starting batches."
+        title="Wine definitions"
+      >
+        <div className="admin-columns">
+          <DefinitionEditor
+            abbreviation={categoryAbbreviation}
+            items={categories}
+            name={categoryName}
+            onAbbreviationChange={setCategoryAbbreviation}
+            onNameChange={setCategoryName}
+            onSubmit={() => {
+              if (
+                !ensureUnique(
+                  categoryName,
+                  categories.map((item) => item.name),
+                  'category',
+                )
+              ) {
+                return
+              }
+              onAddCategory({
+                id: `${slugify(categoryName)}-${Date.now()}`,
+                name: categoryName.trim(),
+                abbreviation:
+                  categoryAbbreviation.trim().toUpperCase() ||
+                  categoryName.trim().slice(0, 3).toUpperCase(),
+                active: true,
+              })
+              setCategoryName('')
+              setCategoryAbbreviation('')
+            }}
+            onToggle={onToggleCategory}
+            title="Categories"
+          />
+          <DefinitionEditor
+            abbreviation={varietyAbbreviation}
+            items={varieties}
+            name={varietyName}
+            onAbbreviationChange={setVarietyAbbreviation}
+            onNameChange={setVarietyName}
+            onSubmit={() => {
+              if (
+                !ensureUnique(
+                  varietyName,
+                  varieties.map((item) => item.name),
+                  'variety',
+                )
+              ) {
+                return
+              }
+              onAddVariety({
+                id: `${slugify(varietyName)}-${Date.now()}`,
+                name: varietyName.trim(),
+                categoryId:
+                  categories.find((item) => item.active)?.id ??
+                  categories[0]?.id ??
+                  'category-other',
+                abbreviation:
+                  varietyAbbreviation.trim().toUpperCase() ||
+                  varietyName.trim().slice(0, 3).toUpperCase(),
+                active: true,
+              })
+              setVarietyName('')
+              setVarietyAbbreviation('')
+            }}
+            onToggle={onToggleVariety}
+            title="Varieties"
+          />
+        </div>
+      </AdminSection>
+
+      <AdminSection
+        copy="Define every measurement shown in the batch analysis panel."
+        title="Analysis definitions"
+      >
+        <div className="definition-list compact">
+          {analysisDefinitions.map((definition) => (
+            <article key={definition.id}>
+              <div>
+                <strong>
+                  {definition.abbreviation} · {definition.name}
+                </strong>
+                <span>
+                  {definition.group} · {definition.unit || 'unitless'} ·{' '}
+                  {definition.decimals} decimals
+                </span>
+              </div>
+              <button
+                className="definition-toggle"
+                onClick={() => onToggleAnalysisDefinition(definition.id)}
+                type="button"
+              >
+                {definition.hidden ? 'Show' : 'Hide'}
+              </button>
+            </article>
+          ))}
+        </div>
+        <form
+          className="analysis-definition-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (
+              !ensureUnique(
+                analysisName,
+                analysisDefinitions.map((item) => item.name),
+                'analysis definition',
+              )
+            ) {
+              return
+            }
+            onAddAnalysisDefinition({
+              id: `${slugify(analysisName)}-${Date.now()}`,
+              name: analysisName.trim(),
+              abbreviation:
+                analysisAbbreviation.trim() ||
+                analysisName.trim().slice(0, 4),
+              unit: analysisUnit.trim(),
+              group: analysisGroup,
+              decimals: Math.max(0, Number(analysisDecimals) || 0),
+              defaultValue:
+                analysisDefault.trim() === ''
+                  ? null
+                  : Number(analysisDefault),
+              hidden: false,
+            })
+            setAnalysisName('')
+            setAnalysisAbbreviation('')
+            setAnalysisUnit('')
+            setAnalysisDefault('')
+          }}
+        >
+          <input
+            onChange={(event) => setAnalysisName(event.target.value)}
+            placeholder="Name"
+            value={analysisName}
+          />
+          <input
+            onChange={(event) => setAnalysisAbbreviation(event.target.value)}
+            placeholder="Abbreviation"
+            value={analysisAbbreviation}
+          />
+          <input
+            onChange={(event) => setAnalysisUnit(event.target.value)}
+            placeholder="Unit"
+            value={analysisUnit}
+          />
+          <select
+            onChange={(event) =>
+              setAnalysisGroup(
+                event.target.value as AnalysisDefinition['group'],
+              )
+            }
+            value={analysisGroup}
+          >
+            <option value="measurement">Measurement</option>
+            <option value="analysis">Analysis</option>
+          </select>
+          <input
+            min="0"
+            onChange={(event) => setAnalysisDecimals(event.target.value)}
+            placeholder="Decimals"
+            type="number"
+            value={analysisDecimals}
+          />
+          <input
+            onChange={(event) => setAnalysisDefault(event.target.value)}
+            placeholder="Default value"
+            step="any"
+            type="number"
+            value={analysisDefault}
+          />
+          <button className="primary-button" type="submit">
+            Add analysis
+          </button>
+        </form>
+      </AdminSection>
+
+      <AdminSection
+        copy="Treatment products define dosage units independently from supplier lots."
+        title="Treatment products"
+      >
+        <div className="definition-list compact">
+          {products.map((product) => (
+            <article key={product.id}>
+              <div>
+                <strong>{product.name}</strong>
+                <span>
+                  {product.producer} · {product.standardDosage}{' '}
+                  {product.dosageUnit}
+                </span>
+              </div>
+              <button
+                className="definition-toggle"
+                onClick={() => onToggleProduct(product.id)}
+                type="button"
+              >
+                {product.active ? 'Disable' : 'Enable'}
+              </button>
+            </article>
+          ))}
+        </div>
+        <form
+          className="analysis-definition-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (
+              !ensureUnique(
+                productName,
+                products.map((item) => item.name),
+                'treatment product',
+              )
+            ) {
+              return
+            }
+            onAddProduct({
+              id: `${slugify(productName)}-${Date.now()}`,
+              name: productName.trim(),
+              type: 'Winemaking treatment',
+              producer: productProducer.trim() || 'Unspecified producer',
+              standardDosage: Number(productDosage),
+              dosageUnit: productDosageUnit,
+              inventoryUnit: productInventoryUnit,
+              active: true,
+            })
+            setProductName('')
+            setProductProducer('')
+            setProductDosage('10')
+          }}
+        >
+          <input
+            onChange={(event) => setProductName(event.target.value)}
+            placeholder="Product name"
+            value={productName}
+          />
+          <input
+            onChange={(event) => setProductProducer(event.target.value)}
+            placeholder="Producer"
+            value={productProducer}
+          />
+          <input
+            min="0.01"
+            onChange={(event) => setProductDosage(event.target.value)}
+            step="any"
+            type="number"
+            value={productDosage}
+          />
+          <select
+            onChange={(event) =>
+              setProductDosageUnit(
+                event.target.value as TreatmentProduct['dosageUnit'],
+              )
+            }
+            value={productDosageUnit}
+          >
+            <option>g/hL</option>
+            <option>mL/hL</option>
+          </select>
+          <select
+            onChange={(event) =>
+              setProductInventoryUnit(
+                event.target.value as TreatmentProduct['inventoryUnit'],
+              )
+            }
+            value={productInventoryUnit}
+          >
+            <option>kg</option>
+            <option>g</option>
+            <option>L</option>
+          </select>
+          <button className="primary-button" type="submit">
+            Add product
+          </button>
+        </form>
+      </AdminSection>
+
+      <AdminSection
+        copy="All operational records are saved in this browser until cloud sync is configured."
+        title="Local data"
+      >
+        <div className="data-actions">
+          <button className="secondary-button" onClick={onBackup} type="button">
+            <Icon name="download" size={16} />
+            Download JSON backup
+          </button>
+          <button className="danger-button" onClick={onReset} type="button">
+            Reset demo data
+          </button>
+        </div>
+      </AdminSection>
+    </div>
+  )
+}
+
+function AdminSection({
+  children,
+  copy,
+  title,
+}: {
+  children: ReactNode
+  copy: string
+  title: string
+}) {
+  return (
+    <section className="panel admin-section">
+      <div className="panel-heading">
+        <div>
+          <p>ADMINISTRATION</p>
+          <h2>{title}</h2>
+          <span>{copy}</span>
+        </div>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function DefinitionEditor({
+  abbreviation,
+  items,
+  name,
+  onAbbreviationChange,
+  onNameChange,
+  onSubmit,
+  onToggle,
+  title,
+}: {
+  abbreviation: string
+  items: Array<CategoryDefinition | VarietyDefinition>
+  name: string
+  onAbbreviationChange: (value: string) => void
+  onNameChange: (value: string) => void
+  onSubmit: () => void
+  onToggle: (id: string) => void
+  title: string
+}) {
+  return (
+    <div className="definition-editor">
+      <h3>{title}</h3>
+      <div className="definition-list compact">
+        {items.map((item) => (
+          <article key={item.id}>
+            <div>
+              <strong>{item.name}</strong>
+              <span>{item.abbreviation}</span>
+            </div>
+            <button
+              className="definition-toggle"
+              onClick={() => onToggle(item.id)}
+              type="button"
+            >
+              {item.active ? 'Disable' : 'Enable'}
+            </button>
+          </article>
+        ))}
+      </div>
+      <form
+        className="inline-admin-form compact"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSubmit()
+        }}
+      >
+        <input
+          onChange={(event) => onNameChange(event.target.value)}
+          placeholder={`New ${title.slice(0, -1).toLocaleLowerCase()}`}
+          value={name}
+        />
+        <input
+          maxLength={8}
+          onChange={(event) => onAbbreviationChange(event.target.value)}
+          placeholder="Abbrev."
+          value={abbreviation}
+        />
+        <button className="primary-button" type="submit">
+          Add
+        </button>
+      </form>
+    </div>
+  )
+}
+
+function StartBatchModal({
+  batches,
+  categories,
+  onClose,
+  onSubmit,
+  varieties,
+  vessel,
+}: {
+  batches: Batch[]
+  categories: CategoryDefinition[]
+  onClose: () => void
+  onSubmit: (values: Parameters<typeof startBatch>[2]) => string | null
+  varieties: VarietyDefinition[]
+  vessel: Vessel
+}) {
+  const activeCategories = categories.filter((item) => item.active)
+  const activeVarieties = varieties.filter((item) => item.active)
+  const [category, setCategory] = useState(
+    activeCategories[0]?.name ?? 'White',
+  )
+  const [variety, setVariety] = useState(
+    activeVarieties[0]?.name ?? 'Chardonnay',
+  )
+  const [batchNumber, setBatchNumber] = useState(nextBatchNumber(batches))
+  const [startingVolume, setStartingVolume] = useState(
+    String(Math.round(vessel.capacityL * 0.9)),
+  )
+  const [qualityGrade, setQualityGrade] = useState('Estate')
+  const [startingSugar, setStartingSugar] = useState('22.4')
+  const [cleanConfirmed, setCleanConfirmed] = useState(
+    vessel.cleanliness === 'clean',
+  )
+  const [error, setError] = useState<string | null>(null)
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    const result = onSubmit({
+      vesselId: vessel.id,
+      category,
+      variety,
+      batchNumber: batchNumber.trim(),
+      startingVolumeL: Number(startingVolume),
+      qualityGrade,
+      startingSugarBrix: Number(startingSugar),
+      startedAt: new Date().toISOString(),
+      confirmClean: cleanConfirmed,
+    })
+    setError(result)
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <section
+        aria-labelledby="start-batch-title"
+        aria-modal="true"
+        className="modal"
+        role="dialog"
+      >
+        <div className="modal-header">
+          <div>
+            <p>START IN {vessel.name}</p>
+            <h2 id="start-batch-title">New wine batch</h2>
+          </div>
+          <button aria-label="Close" className="icon-button" onClick={onClose} type="button">
+            <Icon name="close" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit}>
+          {vessel.cleanliness !== 'clean' && (
+            <div className="cleaning-warning">
+              <Icon name="alert" size={19} />
+              <div>
+                <strong>This vessel needs cleaning.</strong>
+                <p>
+                  Confirm that sanitation is complete before starting the batch.
+                </p>
+                <label>
+                  <input
+                    checked={cleanConfirmed}
+                    onChange={(event) => setCleanConfirmed(event.target.checked)}
+                    type="checkbox"
+                  />
+                  Sanitation completed now
+                </label>
+              </div>
+            </div>
+          )}
+
+          <div className="form-grid">
+            <label>
+              <span>Category</span>
+              <select
+                onChange={(event) => setCategory(event.target.value)}
+                value={category}
+              >
+                {activeCategories.map((option) => (
+                  <option key={option.id}>{option.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Variety</span>
+              <select
+                onChange={(event) => setVariety(event.target.value)}
+                value={variety}
+              >
+                {activeVarieties.map((option) => (
+                  <option key={option.id}>{option.name}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Batch number</span>
+              <input
+                onChange={(event) => setBatchNumber(event.target.value)}
+                required
+                value={batchNumber}
+              />
+              <small>Generated automatically; you can override it.</small>
+            </label>
+            <label>
+              <span>Starting volume</span>
+              <div className="input-suffix">
+                <input
+                  max={vessel.capacityL}
+                  min="1"
+                  onChange={(event) => setStartingVolume(event.target.value)}
+                  required
+                  type="number"
+                  value={startingVolume}
+                />
+                <b>L</b>
+              </div>
+              <small>{formatVolume(vessel.capacityL)} vessel capacity</small>
+            </label>
+            <label>
+              <span>Quality grade</span>
+              <select
+                onChange={(event) => setQualityGrade(event.target.value)}
+                value={qualityGrade}
+              >
+                <option>Estate</option>
+                <option>Reserve</option>
+                <option>Single vineyard</option>
+                <option>Cellar selection</option>
+              </select>
+            </label>
+            <label>
+              <span>Starting sugar</span>
+              <div className="input-suffix">
+                <input
+                  min="0"
+                  onChange={(event) => setStartingSugar(event.target.value)}
+                  required
+                  step="0.1"
+                  type="number"
+                  value={startingSugar}
+                />
+                <b>°Bx</b>
+              </div>
+            </label>
+          </div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="modal-footer">
+            <button className="secondary-button" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button className="primary-button" type="submit">
+              <Icon name="check" size={17} />
+              Start batch
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function ObservationModal({
+  batch,
+  definitions,
+  onClose,
+  onSubmit,
+}: {
+  batch: Batch
+  definitions: AnalysisDefinition[]
+  onClose: () => void
+  onSubmit: (metricId: MetricId, value: number, observedAt: string) => string | null
+}) {
+  const visibleDefinitions = definitions.filter((item) => !item.hidden)
+  const initialDefinition =
+    visibleDefinitions.find((item) => item.id === 'density') ??
+    visibleDefinitions[0]
+  const [metricId, setMetricId] = useState<MetricId>(
+    initialDefinition?.id ?? '',
+  )
+  const [value, setValue] = useState(
+    initialDefinition?.defaultValue?.toString() ?? '',
+  )
+  const [observedAt, setObservedAt] = useState(localDateTimeValue())
+  const [error, setError] = useState<string | null>(null)
+  const selectedMetric = visibleDefinitions.find(
+    (metric) => metric.id === metricId,
+  )
+
+  const selectMetric = (nextMetricId: MetricId) => {
+    setMetricId(nextMetricId)
+    const metric = visibleDefinitions.find((item) => item.id === nextMetricId)
+    setValue(metric?.defaultValue?.toString() ?? '')
+  }
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    const result = onSubmit(
+      metricId,
+      Number(value),
+      new Date(observedAt).toISOString(),
+    )
+    setError(result)
+  }
+
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <section
+        aria-labelledby="observation-title"
+        aria-modal="true"
+        className="modal modal-compact"
+        role="dialog"
+      >
+        <div className="modal-header">
+          <div>
+            <p>{batch.number}</p>
+            <h2 id="observation-title">Record a reading</h2>
+          </div>
+          <button aria-label="Close" className="icon-button" onClick={onClose} type="button">
+            <Icon name="close" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit}>
+          <div className="form-stack">
+            <label>
+              <span>Measurement</span>
+              <select
+                onChange={(event) =>
+                  selectMetric(event.target.value as MetricId)
+                }
+                value={metricId}
+              >
+                {visibleDefinitions.map((metric) => (
+                  <option key={metric.id} value={metric.id}>
+                    {metric.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Value</span>
+              <div className="input-suffix">
+                <input
+                  onChange={(event) => setValue(event.target.value)}
+                  required
+                  step="any"
+                  type="number"
+                  value={value}
+                />
+                <b>{selectedMetric?.unit ?? ''}</b>
+              </div>
+            </label>
+            <label>
+              <span>Observed at</span>
+              <input
+                onChange={(event) => setObservedAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={observedAt}
+              />
+            </label>
+          </div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="modal-footer">
+            <button className="secondary-button" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button className="primary-button" type="submit">
+              <Icon name="check" size={17} />
+              Save reading
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+function BatchOperationModal({
+  batch,
+  batches,
+  inventoryLots,
+  onBlend,
+  onClose,
+  onFinish,
+  onRack,
+  onSplit,
+  onTreatment,
+  onUpdateDetails,
+  onVolumeChange,
+  onWorkOrder,
+  products,
+  type,
+  vessels,
+  workOrders,
+}: {
+  batch: Batch
+  batches: Batch[]
+  inventoryLots: InventoryLot[]
+  onBlend: (input: BlendBatchesInput) => string | null
+  onClose: () => void
+  onFinish: (
+    batchId: string,
+    occurredAt: string,
+    comment: string,
+  ) => string | null
+  onRack: (input: RackBatchInput) => string | null
+  onSplit: (input: SplitBatchInput) => string | null
+  onTreatment: (input: TreatmentApplicationInput) => string | null
+  onUpdateDetails: (
+    batchId: string,
+    designation: string,
+    qualityGrade: string,
+  ) => string | null
+  onVolumeChange: (input: VolumeChangeInput) => string | null
+  onWorkOrder: (
+    draft: Omit<WorkOrder, 'id' | 'code' | 'status'>,
+  ) => string | null
+  products: TreatmentProduct[]
+  type: BatchDialogType
+  vessels: Vessel[]
+  workOrders: WorkOrder[]
+}) {
+  const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
+  const emptyVessels = vessels.filter(
+    (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
+  )
+  const transferTargets = vessels.filter(
+    (vessel) => vessel.id !== sourceVessel?.id,
+  )
+  const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const [designation, setDesignation] = useState(batch.designation)
+  const [qualityGrade, setQualityGrade] = useState(batch.qualityGrade)
+
+  const [rackDestinationId, setRackDestinationId] = useState(
+    emptyVessels[0]?.id ?? '',
+  )
+  const [rackLoss, setRackLoss] = useState('0')
+  const [rackCleanConfirmed, setRackCleanConfirmed] = useState(
+    emptyVessels[0]?.cleanliness === 'clean',
+  )
+
+  const firstChildNumber = nextBatchNumber(batches)
+  const defaultSplitVolume = Math.floor(
+    batch.currentVolumeL / Math.max(1, Math.min(2, emptyVessels.length)),
+  )
+  const [splitRows, setSplitRows] = useState<
+    Array<{
+      key: string
+      destinationVesselId: string
+      volumeL: string
+      childBatchNumber: string
+      designation: string
+      confirmClean: boolean
+    }>
+  >(() =>
+    emptyVessels.slice(0, Math.min(2, emptyVessels.length)).map(
+      (vessel, index) => ({
+        key: crypto.randomUUID(),
+        destinationVesselId: vessel.id,
+        volumeL: String(defaultSplitVolume),
+        childBatchNumber:
+          index === 0 ? firstChildNumber : `${firstChildNumber}-${index + 1}`,
+        designation: `${batch.designation} split ${index + 1}`,
+        confirmClean: vessel.cleanliness === 'clean',
+      }),
+    ),
+  )
+
+  const initialBlendTarget =
+    emptyVessels[0] ??
+    vessels.find(
+      (vessel) =>
+        vessel.batchId &&
+        vessel.batchId !== batch.id &&
+        batches.some(
+          (candidate) =>
+            candidate.id === vessel.batchId && candidate.status === 'active',
+        ),
+    )
+  const [blendTargetVesselId, setBlendTargetVesselId] = useState(
+    initialBlendTarget?.id ?? '',
+  )
+  const [blendContributions, setBlendContributions] = useState<
+    Array<{ key: string; batchId: string; volumeL: string }>
+  >([
+    {
+      key: crypto.randomUUID(),
+      batchId: batch.id,
+      volumeL: String(batch.currentVolumeL),
+    },
+  ])
+  const [blendBatchNumber, setBlendBatchNumber] = useState(
+    nextBatchNumber(batches),
+  )
+  const [blendCategory, setBlendCategory] = useState(batch.category)
+  const [blendVariety, setBlendVariety] = useState('Blend')
+  const [blendDesignation, setBlendDesignation] = useState(
+    `${batch.designation} blend`,
+  )
+  const [blendQualityGrade, setBlendQualityGrade] = useState(
+    batch.qualityGrade,
+  )
+  const [blendCleanConfirmed, setBlendCleanConfirmed] = useState(
+    initialBlendTarget?.cleanliness === 'clean',
+  )
+
+  const [newVolume, setNewVolume] = useState(
+    String(batch.currentVolumeL),
+  )
+  const [volumeReason, setVolumeReason] =
+    useState<VolumeChangeInput['reason']>('Correction')
+
+  const availableProducts = products.filter(
+    (product) =>
+      product.active &&
+      inventoryLots.some(
+        (lot) => lot.productId === product.id && lot.currentQuantity > 0,
+      ),
+  )
+  const initialProduct = availableProducts[0]
+  const initialLot = inventoryLots.find(
+    (lot) => lot.productId === initialProduct?.id && lot.currentQuantity > 0,
+  )
+  const [treatmentProductId, setTreatmentProductId] = useState(
+    initialProduct?.id ?? '',
+  )
+  const [treatmentLotId, setTreatmentLotId] = useState(initialLot?.id ?? '')
+  const [dosage, setDosage] = useState(
+    initialProduct?.standardDosage.toString() ?? '',
+  )
+  const initialQuantity =
+    initialProduct && initialLot
+      ? quantityFromDosage(
+          batch.currentVolumeL,
+          initialProduct.standardDosage,
+          initialProduct.dosageUnit,
+          initialLot.unit,
+        )
+      : 0
+  const [treatmentQuantity, setTreatmentQuantity] = useState(
+    initialQuantity ? initialQuantity.toFixed(3) : '',
+  )
+
+  if (type === 'work-order') {
+    return (
+      <WorkOrderModal
+        batch={batch}
+        onClose={onClose}
+        onSubmit={onWorkOrder}
+        orders={workOrders}
+      />
+    )
+  }
+
+  if (type === 'details') {
+    return (
+      <ModalFrame
+        eyebrow={batch.number}
+        onClose={onClose}
+        title="Edit batch details"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            setError(
+              onUpdateDetails(
+                batch.id,
+                designation,
+                qualityGrade,
+              ),
+            )
+          }}
+        >
+          <div className="form-stack">
+            <label>
+              <span>Designation</span>
+              <input
+                onChange={(event) => setDesignation(event.target.value)}
+                required
+                value={designation}
+              />
+            </label>
+            <label>
+              <span>Quality grade</span>
+              <select
+                onChange={(event) => setQualityGrade(event.target.value)}
+                value={qualityGrade}
+              >
+                <option>Estate</option>
+                <option>Reserve</option>
+                <option>Single vineyard</option>
+                <option>Cellar selection</option>
+              </select>
+            </label>
+          </div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="modal-footer">
+            <button className="secondary-button" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button className="primary-button" type="submit">
+              Save details
+            </button>
+          </div>
+        </form>
+      </ModalFrame>
+    )
+  }
+
+  if (type === 'rack') {
+    const rackDestination = vessels.find(
+      (vessel) => vessel.id === rackDestinationId,
+    )
+    return (
+      <ModalFrame
+        eyebrow={`${batch.number} · ${sourceVessel?.name ?? 'NO TANK'}`}
+        onClose={onClose}
+        title="Rack batch"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            setError(
+              onRack({
+                batchId: batch.id,
+                destinationVesselId: rackDestinationId,
+                lossVolumeL: Number(rackLoss),
+                occurredAt: new Date(occurredAt).toISOString(),
+                comment: comment.trim(),
+                confirmClean: rackCleanConfirmed,
+              }),
+            )
+          }}
+        >
+          {emptyVessels.length === 0 ? (
+            <p className="empty-modal-copy">
+              No empty destination tanks are available.
+            </p>
+          ) : (
+            <div className="form-stack">
+              <label>
+                <span>Destination tank</span>
+                <select
+                  onChange={(event) => {
+                    const id = event.target.value
+                    setRackDestinationId(id)
+                    setRackCleanConfirmed(
+                      vessels.find((vessel) => vessel.id === id)
+                        ?.cleanliness === 'clean',
+                    )
+                  }}
+                  value={rackDestinationId}
+                >
+                  {emptyVessels.map((vessel) => (
+                    <option key={vessel.id} value={vessel.id}>
+                      {vessel.name} · {formatVolume(vessel.capacityL)} ·{' '}
+                      {vessel.cleanliness === 'clean'
+                        ? 'clean'
+                        : 'needs cleaning'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>Racking loss</span>
+                <div className="input-suffix">
+                  <input
+                    min="0"
+                    onChange={(event) => setRackLoss(event.target.value)}
+                    required
+                    step="any"
+                    type="number"
+                    value={rackLoss}
+                  />
+                  <b>L</b>
+                </div>
+              </label>
+              <label>
+                <span>Occurred at</span>
+                <input
+                  onChange={(event) => setOccurredAt(event.target.value)}
+                  required
+                  type="datetime-local"
+                  value={occurredAt}
+                />
+              </label>
+              {rackDestination?.cleanliness !== 'clean' && (
+                <label className="confirmation-row">
+                  <input
+                    checked={rackCleanConfirmed}
+                    onChange={(event) =>
+                      setRackCleanConfirmed(event.target.checked)
+                    }
+                    type="checkbox"
+                  />
+                  Sanitation completed before this transfer
+                </label>
+              )}
+              <label>
+                <span>Comment</span>
+                <textarea
+                  onChange={(event) => setComment(event.target.value)}
+                  rows={3}
+                  value={comment}
+                />
+              </label>
+            </div>
+          )}
+          {error && <p className="form-error">{error}</p>}
+          <div className="operation-preview">
+            <strong>Result</strong>
+            <span>
+              {sourceVessel?.name ?? 'Source'} becomes empty and needs cleaning.
+              The same batch identity moves to {rackDestination?.name ?? '—'}.
+            </span>
+          </div>
+          <div className="modal-footer">
+            <button className="secondary-button" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button
+              className="primary-button"
+              disabled={emptyVessels.length === 0}
+              type="submit"
+            >
+              Rack batch
+            </button>
+          </div>
+        </form>
+      </ModalFrame>
+    )
+  }
+
+  if (type === 'split') {
+    const totalSplit = splitRows.reduce(
+      (sum, row) => sum + (Number(row.volumeL) || 0),
+      0,
+    )
+    const remainder = batch.currentVolumeL - totalSplit
+    const updateSplitRow = (
+      key: string,
+      patch: Partial<(typeof splitRows)[number]>,
+    ) => {
+      setSplitRows((current) =>
+        current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+      )
+    }
+
+    return (
+      <ModalFrame
+        eyebrow={`${batch.number} · ${formatVolume(batch.currentVolumeL)}`}
+        onClose={onClose}
+        title="Split batch"
+        wide
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            setError(
+              onSplit({
+                batchId: batch.id,
+                destinations: splitRows.map((row) => ({
+                  vesselId: row.destinationVesselId,
+                  volumeL: Number(row.volumeL),
+                  batchNumber: row.childBatchNumber.trim(),
+                  designation: row.designation.trim(),
+                  confirmClean: row.confirmClean,
+                })),
+                occurredAt: new Date(occurredAt).toISOString(),
+                comment: comment.trim(),
+              }),
+            )
+          }}
+        >
+          {emptyVessels.length === 0 ? (
+            <p className="empty-modal-copy">
+              No empty destination tanks are available.
+            </p>
+          ) : (
+            <div className="split-destination-list">
+              {splitRows.map((row, index) => {
+                const destination = vessels.find(
+                  (vessel) => vessel.id === row.destinationVesselId,
+                )
+                return (
+                  <fieldset key={row.key}>
+                    <legend>Child batch {index + 1}</legend>
+                    <div className="form-grid">
+                      <label>
+                        <span>Destination tank</span>
+                        <select
+                          onChange={(event) => {
+                            const id = event.target.value
+                            const nextVessel = vessels.find(
+                              (vessel) => vessel.id === id,
+                            )
+                            updateSplitRow(row.key, {
+                              destinationVesselId: id,
+                              confirmClean:
+                                nextVessel?.cleanliness === 'clean',
+                            })
+                          }}
+                          value={row.destinationVesselId}
+                        >
+                          {emptyVessels.map((vessel) => (
+                            <option key={vessel.id} value={vessel.id}>
+                              {vessel.name} · {formatVolume(vessel.capacityL)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>Volume</span>
+                        <div className="input-suffix">
+                          <input
+                            max={destination?.capacityL}
+                            min="0.01"
+                            onChange={(event) =>
+                              updateSplitRow(row.key, {
+                                volumeL: event.target.value,
+                              })
+                            }
+                            required
+                            step="any"
+                            type="number"
+                            value={row.volumeL}
+                          />
+                          <b>L</b>
+                        </div>
+                      </label>
+                      <label>
+                        <span>Child batch number</span>
+                        <input
+                          onChange={(event) =>
+                            updateSplitRow(row.key, {
+                              childBatchNumber: event.target.value,
+                            })
+                          }
+                          required
+                          value={row.childBatchNumber}
+                        />
+                      </label>
+                      <label>
+                        <span>Designation</span>
+                        <input
+                          onChange={(event) =>
+                            updateSplitRow(row.key, {
+                              designation: event.target.value,
+                            })
+                          }
+                          required
+                          value={row.designation}
+                        />
+                      </label>
+                    </div>
+                    {destination?.cleanliness !== 'clean' && (
+                      <label className="confirmation-row">
+                        <input
+                          checked={row.confirmClean}
+                          onChange={(event) =>
+                            updateSplitRow(row.key, {
+                              confirmClean: event.target.checked,
+                            })
+                          }
+                          type="checkbox"
+                        />
+                        Sanitation completed before filling {destination?.name}
+                      </label>
+                    )}
+                    {splitRows.length > 1 && (
+                      <button
+                        className="text-button danger-text"
+                        onClick={() =>
+                          setSplitRows((current) =>
+                            current.filter((item) => item.key !== row.key),
+                          )
+                        }
+                        type="button"
+                      >
+                        Remove destination
+                      </button>
+                    )}
+                  </fieldset>
+                )
+              })}
+              {splitRows.length < emptyVessels.length && (
+                <button
+                  className="secondary-button add-row-button"
+                  onClick={() => {
+                    const used = new Set(
+                      splitRows.map((row) => row.destinationVesselId),
+                    )
+                    const destination = emptyVessels.find(
+                      (vessel) => !used.has(vessel.id),
+                    )
+                    if (!destination) return
+                    const index = splitRows.length
+                    setSplitRows((current) => [
+                      ...current,
+                      {
+                        key: crypto.randomUUID(),
+                        destinationVesselId: destination.id,
+                        volumeL: '0',
+                        childBatchNumber: `${firstChildNumber}-${index + 1}`,
+                        designation: `${batch.designation} split ${index + 1}`,
+                        confirmClean:
+                          destination.cleanliness === 'clean',
+                      },
+                    ])
+                  }}
+                  type="button"
+                >
+                  <Icon name="plus" size={16} />
+                  Add destination
+                </button>
+              )}
+            </div>
+          )}
+          <div className="form-grid operation-meta-grid">
+            <label>
+              <span>Occurred at</span>
+              <input
+                onChange={(event) => setOccurredAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={occurredAt}
+              />
+            </label>
+            <label>
+              <span>Comment</span>
+              <input
+                onChange={(event) => setComment(event.target.value)}
+                value={comment}
+              />
+            </label>
+          </div>
+          <div
+            className={`operation-preview ${remainder < 0 ? 'error' : ''}`}
+          >
+            <strong>Split preview</strong>
+            <span>
+              {formatVolume(totalSplit)} assigned ·{' '}
+              {remainder >= 0
+                ? `${formatVolume(remainder)} remains in ${sourceVessel?.name ?? 'source tank'}`
+                : `${formatVolume(Math.abs(remainder))} over available volume`}
+            </span>
+          </div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="modal-footer">
+            <button className="secondary-button" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button
+              className="primary-button"
+              disabled={splitRows.length === 0 || remainder < 0}
+              type="submit"
+            >
+              Split batch
+            </button>
+          </div>
+        </form>
+      </ModalFrame>
+    )
+  }
+
+  if (type === 'blend') {
+    const targetVessel = vessels.find(
+      (vessel) => vessel.id === blendTargetVesselId,
+    )
+    const targetBatch = batches.find(
+      (candidate) => candidate.id === targetVessel?.batchId,
+    )
+    const activeSources = batches.filter(
+      (candidate) =>
+        candidate.status === 'active' && candidate.id !== targetBatch?.id,
+    )
+    const contributionTotal = blendContributions.reduce(
+      (sum, contribution) => sum + (Number(contribution.volumeL) || 0),
+      0,
+    )
+    const resultingVolume =
+      (targetBatch?.currentVolumeL ?? 0) + contributionTotal
+    const updateContribution = (
+      key: string,
+      patch: Partial<(typeof blendContributions)[number]>,
+    ) => {
+      setBlendContributions((current) =>
+        current.map((item) =>
+          item.key === key ? { ...item, ...patch } : item,
+        ),
+      )
+    }
+
+    return (
+      <ModalFrame
+        eyebrow={batch.number}
+        onClose={onClose}
+        title="Blend batches"
+        wide
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            setError(
+              onBlend({
+                targetVesselId: blendTargetVesselId,
+                targetBatchId: targetBatch?.id,
+                newBatch: targetBatch
+                  ? undefined
+                  : {
+                      batchNumber: blendBatchNumber.trim(),
+                      category: blendCategory,
+                      variety: blendVariety,
+                      designation: blendDesignation.trim(),
+                      productionYear: batch.productionYear,
+                      qualityGrade: blendQualityGrade,
+                    },
+                contributions: blendContributions.map((contribution) => ({
+                  batchId: contribution.batchId,
+                  volumeL: Number(contribution.volumeL),
+                })),
+                occurredAt: new Date(occurredAt).toISOString(),
+                actor: 'Emma Pinnell',
+                comment: comment.trim(),
+                confirmTargetClean: blendCleanConfirmed,
+              }),
+            )
+          }}
+        >
+          {transferTargets.length === 0 ? (
+            <p className="empty-modal-copy">
+              No destination tank is available.
+            </p>
+          ) : (
+            <>
+              <div className="form-stack">
+                <label>
+                  <span>Target tank</span>
+                  <select
+                    onChange={(event) => {
+                      const id = event.target.value
+                      setBlendTargetVesselId(id)
+                      setBlendCleanConfirmed(
+                        vessels.find((vessel) => vessel.id === id)
+                          ?.cleanliness === 'clean',
+                      )
+                    }}
+                    value={blendTargetVesselId}
+                  >
+                    {transferTargets.map((vessel) => {
+                      const existing = batches.find(
+                        (candidate) => candidate.id === vessel.batchId,
+                      )
+                      return (
+                        <option key={vessel.id} value={vessel.id}>
+                          {vessel.name} ·{' '}
+                          {existing
+                            ? `${existing.number} (${formatVolume(
+                                existing.currentVolumeL,
+                              )})`
+                            : `empty (${formatVolume(vessel.capacityL)})`}
+                        </option>
+                      )
+                    })}
+                  </select>
+                </label>
+              </div>
+
+              {!targetBatch && (
+                <fieldset>
+                  <legend>New blend identity</legend>
+                  <div className="form-grid">
+                    <label>
+                      <span>Batch number</span>
+                      <input
+                        onChange={(event) =>
+                          setBlendBatchNumber(event.target.value)
+                        }
+                        required
+                        value={blendBatchNumber}
+                      />
+                    </label>
+                    <label>
+                      <span>Category</span>
+                      <input
+                        onChange={(event) =>
+                          setBlendCategory(event.target.value)
+                        }
+                        required
+                        value={blendCategory}
+                      />
+                    </label>
+                    <label>
+                      <span>Variety</span>
+                      <input
+                        onChange={(event) =>
+                          setBlendVariety(event.target.value)
+                        }
+                        required
+                        value={blendVariety}
+                      />
+                    </label>
+                    <label>
+                      <span>Designation</span>
+                      <input
+                        onChange={(event) =>
+                          setBlendDesignation(event.target.value)
+                        }
+                        required
+                        value={blendDesignation}
+                      />
+                    </label>
+                    <label>
+                      <span>Quality grade</span>
+                      <input
+                        onChange={(event) =>
+                          setBlendQualityGrade(event.target.value)
+                        }
+                        required
+                        value={blendQualityGrade}
+                      />
+                    </label>
+                  </div>
+                </fieldset>
+              )}
+
+              <div className="blend-source-list">
+                <h3>Source contributions</h3>
+                {blendContributions.map((contribution) => {
+                  const source = batches.find(
+                    (candidate) => candidate.id === contribution.batchId,
+                  )
+                  return (
+                    <div className="blend-source-row" key={contribution.key}>
+                      <label>
+                        <span>Batch</span>
+                        <select
+                          onChange={(event) =>
+                            updateContribution(contribution.key, {
+                              batchId: event.target.value,
+                              volumeL: String(
+                                batches.find(
+                                  (candidate) =>
+                                    candidate.id === event.target.value,
+                                )?.currentVolumeL ?? 0,
+                              ),
+                            })
+                          }
+                          value={contribution.batchId}
+                        >
+                          {activeSources.map((candidate) => (
+                            <option key={candidate.id} value={candidate.id}>
+                              {candidate.number} ·{' '}
+                              {formatVolume(candidate.currentVolumeL)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>Contribution</span>
+                        <div className="input-suffix">
+                          <input
+                            max={source?.currentVolumeL}
+                            min="0.01"
+                            onChange={(event) =>
+                              updateContribution(contribution.key, {
+                                volumeL: event.target.value,
+                              })
+                            }
+                            required
+                            step="any"
+                            type="number"
+                            value={contribution.volumeL}
+                          />
+                          <b>L</b>
+                        </div>
+                      </label>
+                      {blendContributions.length > 1 && (
+                        <button
+                          aria-label="Remove source"
+                          className="row-button"
+                          onClick={() =>
+                            setBlendContributions((current) =>
+                              current.filter(
+                                (item) => item.key !== contribution.key,
+                              ),
+                            )
+                          }
+                          type="button"
+                        >
+                          <Icon name="close" size={16} />
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+                {blendContributions.length < activeSources.length && (
+                  <button
+                    className="secondary-button add-row-button"
+                    onClick={() => {
+                      const used = new Set(
+                        blendContributions.map((item) => item.batchId),
+                      )
+                      const source = activeSources.find(
+                        (candidate) => !used.has(candidate.id),
+                      )
+                      if (!source) return
+                      setBlendContributions((current) => [
+                        ...current,
+                        {
+                          key: crypto.randomUUID(),
+                          batchId: source.id,
+                          volumeL: String(source.currentVolumeL),
+                        },
+                      ])
+                    }}
+                    type="button"
+                  >
+                    <Icon name="plus" size={16} />
+                    Add source
+                  </button>
+                )}
+              </div>
+
+              {targetVessel?.cleanliness !== 'clean' && !targetBatch && (
+                <label className="confirmation-row">
+                  <input
+                    checked={blendCleanConfirmed}
+                    onChange={(event) =>
+                      setBlendCleanConfirmed(event.target.checked)
+                    }
+                    type="checkbox"
+                  />
+                  Sanitation completed before filling {targetVessel?.name}
+                </label>
+              )}
+            </>
+          )}
+          <div className="form-grid operation-meta-grid">
+            <label>
+              <span>Occurred at</span>
+              <input
+                onChange={(event) => setOccurredAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={occurredAt}
+              />
+            </label>
+            <label>
+              <span>Comment</span>
+              <input
+                onChange={(event) => setComment(event.target.value)}
+                value={comment}
+              />
+            </label>
+          </div>
+          <div
+            className={`operation-preview ${
+              targetVessel && resultingVolume > targetVessel.capacityL
+                ? 'error'
+                : ''
+            }`}
+          >
+            <strong>Blend preview</strong>
+            <span>
+              {formatVolume(contributionTotal)} added ·{' '}
+              {formatVolume(resultingVolume)} final in{' '}
+              {targetVessel?.name ?? '—'}
+            </span>
+          </div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="modal-footer">
+            <button className="secondary-button" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button
+              className="primary-button"
+              disabled={!targetVessel}
+              type="submit"
+            >
+              Complete blend
+            </button>
+          </div>
+        </form>
+      </ModalFrame>
+    )
+  }
+
+  if (type === 'volume') {
+    return (
+      <ModalFrame
+        eyebrow={`${batch.number} · ${formatVolume(batch.currentVolumeL)}`}
+        onClose={onClose}
+        title="Change batch volume"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            setError(
+              onVolumeChange({
+                batchId: batch.id,
+                newVolumeL: Number(newVolume),
+                reason: volumeReason,
+                occurredAt: new Date(occurredAt).toISOString(),
+                comment: comment.trim(),
+              }),
+            )
+          }}
+        >
+          <div className="form-stack">
+            <label>
+              <span>New volume</span>
+              <div className="input-suffix">
+                <input
+                  max={sourceVessel?.capacityL}
+                  min="0.01"
+                  onChange={(event) => setNewVolume(event.target.value)}
+                  required
+                  step="any"
+                  type="number"
+                  value={newVolume}
+                />
+                <b>L</b>
+              </div>
+            </label>
+            <label>
+              <span>Reason</span>
+              <select
+                onChange={(event) =>
+                  setVolumeReason(
+                    event.target.value as VolumeChangeInput['reason'],
+                  )
+                }
+                value={volumeReason}
+              >
+                <option>Correction</option>
+                <option>Sampling</option>
+                <option>Processing loss</option>
+                <option>Other</option>
+              </select>
+            </label>
+            <label>
+              <span>Occurred at</span>
+              <input
+                onChange={(event) => setOccurredAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={occurredAt}
+              />
+            </label>
+            <label>
+              <span>Comment</span>
+              <textarea
+                onChange={(event) => setComment(event.target.value)}
+                rows={3}
+                value={comment}
+              />
+            </label>
+          </div>
+          <div className="operation-preview">
+            <strong>Volume delta</strong>
+            <span>
+              {(Number(newVolume) || 0) - batch.currentVolumeL >= 0 ? '+' : ''}
+              {formatVolume((Number(newVolume) || 0) - batch.currentVolumeL)}
+            </span>
+          </div>
+          {error && <p className="form-error">{error}</p>}
+          <div className="modal-footer">
+            <button className="secondary-button" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button className="primary-button" type="submit">
+              Update volume
+            </button>
+          </div>
+        </form>
+      </ModalFrame>
+    )
+  }
+
+  if (type === 'treatment') {
+    const selectedProduct = products.find(
+      (product) => product.id === treatmentProductId,
+    )
+    const productLots = inventoryLots.filter(
+      (lot) =>
+        lot.productId === treatmentProductId && lot.currentQuantity > 0,
+    )
+    const selectedLot = inventoryLots.find(
+      (lot) => lot.id === treatmentLotId,
+    )
+
+    const calculateQuantity = (
+      dosageValue: string,
+      product = selectedProduct,
+      lot = selectedLot,
+    ) => {
+      if (!product || !lot || !dosageValue) return ''
+      return quantityFromDosage(
+        batch.currentVolumeL,
+        Number(dosageValue),
+        product.dosageUnit,
+        lot.unit,
+      ).toFixed(3)
+    }
+
+    return (
+      <ModalFrame
+        eyebrow={`${batch.number} · ${formatVolume(batch.currentVolumeL)}`}
+        onClose={onClose}
+        title="Apply treatment"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            setError(
+              onTreatment({
+                batchId: batch.id,
+                productId: treatmentProductId,
+                lotId: treatmentLotId,
+                dosage: Number(dosage),
+                quantity: Number(treatmentQuantity),
+                appliedAt: new Date(occurredAt).toISOString(),
+                comment: comment.trim(),
+              }),
+            )
+          }}
+        >
+          {availableProducts.length === 0 ? (
+            <p className="empty-modal-copy">
+              Receive an active product lot before applying a treatment.
+            </p>
+          ) : (
+            <div className="form-stack">
+              <label>
+                <span>Product</span>
+                <select
+                  onChange={(event) => {
+                    const product = products.find(
+                      (item) => item.id === event.target.value,
+                    )
+                    const lot = inventoryLots.find(
+                      (item) =>
+                        item.productId === product?.id &&
+                        item.currentQuantity > 0,
+                    )
+                    setTreatmentProductId(product?.id ?? '')
+                    setTreatmentLotId(lot?.id ?? '')
+                    const nextDosage =
+                      product?.standardDosage.toString() ?? ''
+                    setDosage(nextDosage)
+                    if (product && lot) {
+                      setTreatmentQuantity(
+                        quantityFromDosage(
+                          batch.currentVolumeL,
+                          product.standardDosage,
+                          product.dosageUnit,
+                          lot.unit,
+                        ).toFixed(3),
+                      )
+                    }
+                  }}
+                  value={treatmentProductId}
+                >
+                  {availableProducts.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name} · {product.producer}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>Supplier lot</span>
+                <select
+                  onChange={(event) => {
+                    const lot = inventoryLots.find(
+                      (item) => item.id === event.target.value,
+                    )
+                    setTreatmentLotId(event.target.value)
+                    setTreatmentQuantity(
+                      calculateQuantity(dosage, selectedProduct, lot),
+                    )
+                  }}
+                  value={treatmentLotId}
+                >
+                  {productLots.map((lot) => (
+                    <option key={lot.id} value={lot.id}>
+                      {lot.lotNumber} · {lot.currentQuantity.toLocaleString()}{' '}
+                      {lot.unit} available
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="form-grid">
+                <label>
+                  <span>Dosage</span>
+                  <div className="input-suffix">
+                    <input
+                      min="0.001"
+                      onChange={(event) => {
+                        setDosage(event.target.value)
+                        setTreatmentQuantity(
+                          calculateQuantity(event.target.value),
+                        )
+                      }}
+                      required
+                      step="any"
+                      type="number"
+                      value={dosage}
+                    />
+                    <b>{selectedProduct?.dosageUnit ?? ''}</b>
+                  </div>
+                </label>
+                <label>
+                  <span>Inventory quantity</span>
+                  <div className="input-suffix">
+                    <input
+                      min="0.001"
+                      onChange={(event) => {
+                        setTreatmentQuantity(event.target.value)
+                        if (selectedProduct && selectedLot) {
+                          setDosage(
+                            dosageFromQuantity(
+                              batch.currentVolumeL,
+                              Number(event.target.value),
+                              selectedProduct.dosageUnit,
+                              selectedLot.unit,
+                            ).toFixed(3),
+                          )
+                        }
+                      }}
+                      required
+                      step="any"
+                      type="number"
+                      value={treatmentQuantity}
+                    />
+                    <b>{selectedLot?.unit ?? ''}</b>
+                  </div>
+                </label>
+              </div>
+              <label>
+                <span>Applied at</span>
+                <input
+                  onChange={(event) => setOccurredAt(event.target.value)}
+                  required
+                  type="datetime-local"
+                  value={occurredAt}
+                />
+              </label>
+              <label>
+                <span>Comment</span>
+                <textarea
+                  onChange={(event) => setComment(event.target.value)}
+                  rows={3}
+                  value={comment}
+                />
+              </label>
+            </div>
+          )}
+          {error && <p className="form-error">{error}</p>}
+          <div className="modal-footer">
+            <button className="secondary-button" onClick={onClose} type="button">
+              Cancel
+            </button>
+            <button
+              className="primary-button"
+              disabled={availableProducts.length === 0}
+              type="submit"
+            >
+              Apply treatment
+            </button>
+          </div>
+        </form>
+      </ModalFrame>
+    )
+  }
+
+  return (
+    <ModalFrame eyebrow={batch.number} onClose={onClose} title="Finish batch">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onFinish(
+              batch.id,
+              new Date(occurredAt).toISOString(),
+              comment.trim(),
+            ),
+          )
+        }}
+      >
+        <div className="cleaning-warning finish-warning">
+          <Icon name="alert" size={19} />
+          <div>
+            <strong>This closes the active batch.</strong>
+            <p>
+              {sourceVessel?.name ?? 'The current tank'} will become empty and
+              require sanitation. The batch record and traceability history
+              remain available.
+            </p>
+          </div>
+        </div>
+        <div className="form-stack">
+          <label>
+            <span>Finished at</span>
+            <input
+              onChange={(event) => setOccurredAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={occurredAt}
+            />
+          </label>
+          <label>
+            <span>Final comment</span>
+            <textarea
+              onChange={(event) => setComment(event.target.value)}
+              rows={3}
+              value={comment}
+            />
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="danger-button" type="submit">
+            Finish batch
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+function ModalFrame({
+  children,
+  eyebrow,
+  onClose,
+  title,
+  wide = false,
+}: {
+  children: ReactNode
+  eyebrow: string
+  onClose: () => void
+  title: string
+  wide?: boolean
+}) {
+  return (
+    <div className="modal-backdrop" role="presentation">
+      <section
+        aria-modal="true"
+        className={`modal ${wide ? 'modal-wide' : 'modal-compact'}`}
+        role="dialog"
+      >
+        <div className="modal-header">
+          <div>
+            <p>{eyebrow}</p>
+            <h2>{title}</h2>
+          </div>
+          <button
+            aria-label="Close"
+            className="icon-button"
+            onClick={onClose}
+            type="button"
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        {children}
+      </section>
+    </div>
+  )
+}
+
+function WorkOrderModal({
+  batch,
+  onClose,
+  onSubmit,
+  orders,
+}: {
+  batch?: Batch
+  onClose: () => void
+  onSubmit: (
+    draft: Omit<WorkOrder, 'id' | 'code' | 'status'>,
+  ) => string | null
+  orders: WorkOrder[]
+}) {
+  const [type, setType] = useState<WorkOrderType>('Racking')
+  const [name, setName] = useState(batch ? `Work on ${batch.number}` : '')
+  const [target, setTarget] = useState(batch?.number ?? '')
+  const [assignee, setAssignee] = useState('Emma Pinnell')
+  const [scheduledAt, setScheduledAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <ModalFrame
+      eyebrow={batch?.number ?? nextWorkOrderCode(orders)}
+      onClose={onClose}
+      title="New work order"
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onSubmit({
+              type,
+              name,
+              target,
+              batchId: batch?.id,
+              assignee,
+              assigneeInitials: assignee
+                .split(/\s+/)
+                .map((part) => part[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase(),
+              scheduledAt: new Date(scheduledAt).toISOString(),
+              comment: comment.trim() || undefined,
+            }),
+          )
+        }}
+      >
+        <div className="form-stack">
+          <label>
+            <span>Work type</span>
+            <select
+              onChange={(event) =>
+                setType(event.target.value as WorkOrderType)
+              }
+              value={type}
+            >
+              <option>Analysis</option>
+              <option>Treatment</option>
+              <option>Racking</option>
+              <option>Splitting</option>
+              <option>Blending</option>
+              <option>Cleaning</option>
+              <option>Volume change</option>
+            </select>
+          </label>
+          <label>
+            <span>Name</span>
+            <input
+              onChange={(event) => setName(event.target.value)}
+              required
+              value={name}
+            />
+          </label>
+          <label>
+            <span>Target</span>
+            <input
+              onChange={(event) => setTarget(event.target.value)}
+              required
+              value={target}
+            />
+          </label>
+          <label>
+            <span>Assigned to</span>
+            <input
+              onChange={(event) => setAssignee(event.target.value)}
+              required
+              value={assignee}
+            />
+          </label>
+          <label>
+            <span>Scheduled</span>
+            <input
+              onChange={(event) => setScheduledAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={scheduledAt}
+            />
+          </label>
+          <label>
+            <span>Instructions</span>
+            <textarea
+              onChange={(event) => setComment(event.target.value)}
+              rows={3}
+              value={comment}
+            />
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" type="submit">
+            <Icon name="plus" size={16} />
+            Create work order
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+function VesselModal({
+  cellars,
+  onClose,
+  onDelete,
+  onSubmit,
+  selectedCellarId,
+  vessel,
+}: {
+  cellars: Cellar[]
+  onClose: () => void
+  onDelete: (vesselId: string) => string | null
+  onSubmit: (draft: VesselDraft, vesselId?: string) => string | null
+  selectedCellarId: string
+  vessel?: Vessel
+}) {
+  const [cellarId, setCellarId] = useState(
+    vessel?.cellarId ?? selectedCellarId,
+  )
+  const [name, setName] = useState(vessel?.name ?? '')
+  const [description, setDescription] = useState(vessel?.description ?? '')
+  const [section, setSection] = useState(vessel?.section ?? 'North row')
+  const [capacity, setCapacity] = useState(
+    vessel?.capacityL.toString() ?? '5000',
+  )
+  const [tankType, setTankType] = useState<Vessel['tankType']>(
+    vessel?.tankType ?? 'standard',
+  )
+  const [cleanliness, setCleanliness] = useState<Vessel['cleanliness']>(
+    vessel?.cleanliness ?? 'clean',
+  )
+  const [lastSanitizedAt, setLastSanitizedAt] = useState(() =>
+    localDateTimeValue(
+      vessel ? new Date(vessel.lastSanitizedAt) : new Date(),
+    ),
+  )
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <ModalFrame
+      eyebrow={vessel ? vessel.name : 'CELLAR CONFIGURATION'}
+      onClose={onClose}
+      title={vessel ? 'Edit tank' : 'Add tank'}
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onSubmit(
+              {
+                cellarId,
+                name,
+                description,
+                section,
+                capacityL: Number(capacity),
+                tankType,
+                cleanliness,
+                lastSanitizedAt: new Date(lastSanitizedAt).toISOString(),
+              },
+              vessel?.id,
+            ),
+          )
+        }}
+      >
+        <div className="form-grid">
+          <label>
+            <span>Cellar</span>
+            <select
+              onChange={(event) => setCellarId(event.target.value)}
+              value={cellarId}
+            >
+              {cellars.map((cellar) => (
+                <option key={cellar.id} value={cellar.id}>
+                  {cellar.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Tank number / name</span>
+            <input
+              onChange={(event) => setName(event.target.value)}
+              required
+              value={name}
+            />
+          </label>
+          <label>
+            <span>Description</span>
+            <input
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Stainless variable-capacity tank"
+              value={description}
+            />
+          </label>
+          <label>
+            <span>Map section</span>
+            <input
+              onChange={(event) => setSection(event.target.value)}
+              value={section}
+            />
+          </label>
+          <label>
+            <span>Capacity</span>
+            <div className="input-suffix">
+              <input
+                min="1"
+                onChange={(event) => setCapacity(event.target.value)}
+                required
+                type="number"
+                value={capacity}
+              />
+              <b>L</b>
+            </div>
+          </label>
+          <label>
+            <span>Tank type</span>
+            <select
+              onChange={(event) =>
+                setTankType(event.target.value as Vessel['tankType'])
+              }
+              value={tankType}
+            >
+              <option value="standard">Standard</option>
+              <option value="small">Small lot</option>
+              <option value="barrel-group">Barrel group</option>
+            </select>
+          </label>
+          <label>
+            <span>Sanitation state</span>
+            <select
+              onChange={(event) =>
+                setCleanliness(
+                  event.target.value as Vessel['cleanliness'],
+                )
+              }
+              value={cleanliness}
+            >
+              <option value="clean">Clean</option>
+              <option value="needs-cleaning">Needs cleaning</option>
+            </select>
+          </label>
+          <label>
+            <span>Last sanitized</span>
+            <input
+              onChange={(event) => setLastSanitizedAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={lastSanitizedAt}
+            />
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer split-footer">
+          {vessel && (
+            <button
+              className="danger-button"
+              onClick={() => setError(onDelete(vessel.id))}
+              type="button"
+            >
+              Delete tank
+            </button>
+          )}
+          <span />
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" type="submit">
+            Save tank
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+function ReceiveLotModal({
+  onClose,
+  onSubmit,
+  products,
+}: {
+  onClose: () => void
+  onSubmit: (draft: InventoryLotDraft) => string | null
+  products: TreatmentProduct[]
+}) {
+  const activeProducts = products.filter((product) => product.active)
+  const [productId, setProductId] = useState(activeProducts[0]?.id ?? '')
+  const [lotNumber, setLotNumber] = useState('')
+  const [quantity, setQuantity] = useState('10')
+  const [lowStockAt, setLowStockAt] = useState('2')
+  const [receivedAt, setReceivedAt] = useState(localDateTimeValue())
+  const [expiresAt, setExpiresAt] = useState(() =>
+    new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10),
+  )
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const product = products.find((item) => item.id === productId)
+
+  return (
+    <ModalFrame
+      eyebrow="TREATMENT INVENTORY"
+      onClose={onClose}
+      title="Receive supplier lot"
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onSubmit({
+              productId,
+              lotNumber,
+              startingQuantity: Number(quantity),
+              lowStockAt: Number(lowStockAt),
+              receivedAt: new Date(receivedAt).toISOString(),
+              expiresAt: new Date(`${expiresAt}T12:00:00`).toISOString(),
+              comment: comment.trim() || undefined,
+            }),
+          )
+        }}
+      >
+        <div className="form-stack">
+          <label>
+            <span>Product</span>
+            <select
+              onChange={(event) => setProductId(event.target.value)}
+              value={productId}
+            >
+              {activeProducts.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} · {item.producer}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Supplier lot number</span>
+            <input
+              onChange={(event) => setLotNumber(event.target.value)}
+              required
+              value={lotNumber}
+            />
+          </label>
+          <div className="form-grid">
+            <label>
+              <span>Received quantity</span>
+              <div className="input-suffix">
+                <input
+                  min="0.001"
+                  onChange={(event) => setQuantity(event.target.value)}
+                  required
+                  step="any"
+                  type="number"
+                  value={quantity}
+                />
+                <b>{product?.inventoryUnit ?? ''}</b>
+              </div>
+            </label>
+            <label>
+              <span>Low-stock threshold</span>
+              <div className="input-suffix">
+                <input
+                  min="0"
+                  onChange={(event) => setLowStockAt(event.target.value)}
+                  required
+                  step="any"
+                  type="number"
+                  value={lowStockAt}
+                />
+                <b>{product?.inventoryUnit ?? ''}</b>
+              </div>
+            </label>
+            <label>
+              <span>Received at</span>
+              <input
+                onChange={(event) => setReceivedAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={receivedAt}
+              />
+            </label>
+            <label>
+              <span>Expires</span>
+              <input
+                onChange={(event) => setExpiresAt(event.target.value)}
+                required
+                type="date"
+                value={expiresAt}
+              />
+            </label>
+          </div>
+          <label>
+            <span>Comment</span>
+            <textarea
+              onChange={(event) => setComment(event.target.value)}
+              rows={3}
+              value={comment}
+            />
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" type="submit">
+            Receive lot
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+function AnalysisHistoryModal({
+  batch,
+  definition,
+  onClose,
+}: {
+  batch?: Batch
+  definition?: AnalysisDefinition
+  onClose: () => void
+}) {
+  if (!batch || !definition) {
+    return (
+      <ModalFrame
+        eyebrow="ANALYSIS"
+        onClose={onClose}
+        title="Record unavailable"
+      >
+        <p className="empty-modal-copy">
+          This analysis definition or batch no longer exists.
+        </p>
+      </ModalFrame>
+    )
+  }
+  const observations = (batch.observations ?? [])
+    .filter((observation) => observation.metricId === definition.id)
+    .sort(
+      (left, right) =>
+        new Date(right.observedAt).getTime() -
+        new Date(left.observedAt).getTime(),
+    )
+
+  return (
+    <ModalFrame
+      eyebrow={batch.number}
+      onClose={onClose}
+      title={`${definition.name} history`}
+      wide
+    >
+      <div className="modal-toolbar">
+        <span>
+          {observations.length} immutable reading
+          {observations.length === 1 ? '' : 's'}
+        </span>
+        <button
+          className="secondary-button"
+          onClick={() =>
+            downloadCsv(
+              `${batch.number}-${definition.id}.csv`,
+              observations.map((observation) => ({
+                Batch: batch.number,
+                Measurement: definition.name,
+                Value: observation.value,
+                Unit: definition.unit,
+                ObservedAt: observation.observedAt,
+                Actor: observation.actor,
+              })),
+            )
+          }
+          type="button"
+        >
+          <Icon name="download" size={16} />
+          Export CSV
+        </button>
+      </div>
+      <div className="table-scroll modal-table">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Value</th>
+              <th>Unit</th>
+              <th>Recorded by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {observations.map((observation) => (
+              <tr key={observation.id}>
+                <td>{formatDateTime(observation.observedAt)}</td>
+                <td>{observation.value.toFixed(definition.decimals)}</td>
+                <td>{definition.unit || '—'}</td>
+                <td>{observation.actor}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {observations.length === 0 && (
+          <p className="empty-modal-copy">No readings have been recorded.</p>
+        )}
+      </div>
+    </ModalFrame>
+  )
+}
+
+function LotDetailModal({
+  applications,
+  batches,
+  lot,
+  movements,
+  onClose,
+}: {
+  applications: TreatmentApplication[]
+  batches: Batch[]
+  lot?: InventoryLot
+  movements: InventoryMovement[]
+  onClose: () => void
+}) {
+  if (!lot) {
+    return (
+      <ModalFrame
+        eyebrow="TRACEABILITY"
+        onClose={onClose}
+        title="Lot unavailable"
+      >
+        <p className="empty-modal-copy">
+          This inventory lot no longer exists.
+        </p>
+      </ModalFrame>
+    )
+  }
+  const lotApplications = applications
+    .filter((application) => application.lotId === lot.id)
+    .sort(
+      (left, right) =>
+        new Date(right.appliedAt).getTime() -
+        new Date(left.appliedAt).getTime(),
+    )
+  const lotMovements = movements
+    .filter((movement) => movement.lotId === lot.id)
+    .sort(
+      (left, right) =>
+        new Date(right.occurredAt).getTime() -
+        new Date(left.occurredAt).getTime(),
+    )
+
+  return (
+    <ModalFrame
+      eyebrow={`${lot.product} · ${lot.lotNumber}`}
+      onClose={onClose}
+      title="Lot traceability"
+      wide
+    >
+      <div className="lot-summary">
+        <span>
+          <small>Available stock</small>
+          <strong>
+            {lot.currentQuantity.toLocaleString()} {lot.unit}
+          </strong>
+        </span>
+        <span>
+          <small>Received</small>
+          <strong>{formatDate(lot.receivedAt)}</strong>
+        </span>
+        <span>
+          <small>Affected batches</small>
+          <strong>
+            {new Set(lotApplications.map((item) => item.batchId)).size}
+          </strong>
+        </span>
+      </div>
+      <div className="modal-toolbar">
+        <span>{lotMovements.length} inventory movements</span>
+        <button
+          className="secondary-button"
+          onClick={() =>
+            downloadCsv(
+              `${lot.lotNumber}-traceability.csv`,
+              lotMovements.map((movement) => {
+                const batch = movement.batchId
+                  ? batches.find((item) => item.id === movement.batchId)
+                  : undefined
+                return {
+                  Date: movement.occurredAt,
+                  Kind: movement.kind,
+                  Quantity: movement.quantity,
+                  Unit: lot.unit,
+                  Batch: batch?.number ?? '',
+                  Actor: movement.actor,
+                  Comment: movement.comment ?? '',
+                }
+              }),
+            )
+          }
+          type="button"
+        >
+          <Icon name="download" size={16} />
+          Export recall CSV
+        </button>
+      </div>
+      <div className="table-scroll modal-table">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Movement</th>
+              <th>Quantity</th>
+              <th>Batch</th>
+              <th>Actor</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lotMovements.map((movement) => {
+              const batch = movement.batchId
+                ? batches.find((item) => item.id === movement.batchId)
+                : undefined
+              return (
+                <tr key={movement.id}>
+                  <td>{formatDateTime(movement.occurredAt)}</td>
+                  <td>{movement.kind}</td>
+                  <td>
+                    {movement.quantity > 0 ? '+' : ''}
+                    {movement.quantity.toLocaleString()} {lot.unit}
+                  </td>
+                  <td>{batch?.number ?? '—'}</td>
+                  <td>{movement.actor}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </ModalFrame>
+  )
+}
+
+export default App

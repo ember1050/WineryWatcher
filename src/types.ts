@@ -1,0 +1,272 @@
+export type Cleanliness = 'clean' | 'needs-cleaning' | 'unknown'
+export type VesselState = 'active' | 'attention' | 'ready' | 'needs-cleaning'
+export type BatchStatus = 'active' | 'finished'
+export type MetricId = string
+export type InventoryUnit = 'kg' | 'g' | 'L'
+export type DosageUnit = 'g/hL' | 'mL/hL'
+
+export interface Cellar {
+  id: string
+  name: string
+  description: string
+}
+
+export interface Vessel {
+  id: string
+  cellarId: string
+  name: string
+  description: string
+  section: string
+  tankType: 'standard' | 'small' | 'barrel-group'
+  capacityL: number
+  cleanliness: Cleanliness
+  lastSanitizedAt: string
+  batchId?: string
+}
+
+export interface CellarLayoutPosition {
+  xPercent: number
+  yPercent: number
+  scale?: number
+}
+
+export interface CategoryDefinition {
+  id: string
+  name: string
+  abbreviation: string
+  active: boolean
+}
+
+export interface VarietyDefinition {
+  id: string
+  name: string
+  categoryId: string
+  abbreviation: string
+  active: boolean
+}
+
+export interface AnalysisDefinition {
+  id: MetricId
+  name: string
+  abbreviation: string
+  unit: string
+  group: 'measurement' | 'analysis'
+  decimals: number
+  defaultValue: number | null
+  hidden: boolean
+}
+
+export interface AnalysisSnapshot {
+  id: MetricId
+  label: string
+  abbreviation: string
+  value: number | null
+  unit: string
+  observedAt: string | null
+}
+
+export interface Observation {
+  id: string
+  metricId: MetricId
+  value: number
+  observedAt: string
+  actor: string
+  supersedesId?: string
+}
+
+export interface TimelineEvent {
+  id: string
+  kind: 'operation' | 'analysis' | 'treatment' | 'alert' | 'lineage'
+  title: string
+  detail: string
+  occurredAt: string
+  actor: string
+}
+
+export interface Batch {
+  id: string
+  number: string
+  category: string
+  variety: string
+  designation: string
+  productionYear: number
+  qualityGrade: string
+  startingSugarBrix: number
+  initialVolumeL: number
+  currentVolumeL: number
+  lossVolumeL: number
+  vesselId: string | null
+  status: BatchStatus
+  startedAt: string
+  updatedAt: string
+  currentTemperatureC: number | null
+  targetTemperatureC: number | null
+  analyses: AnalysisSnapshot[]
+  observations?: Observation[]
+  events: TimelineEvent[]
+  temperatureHistory: number[]
+  densityHistory: number[]
+}
+
+export interface BatchLineage {
+  id: string
+  kind: 'split' | 'blend'
+  sourceBatchId: string
+  targetBatchId: string
+  volumeL: number
+  occurredAt: string
+}
+
+export type WorkOrderType =
+  | 'Analysis'
+  | 'Cleaning'
+  | 'Treatment'
+  | 'Racking'
+  | 'Splitting'
+  | 'Blending'
+  | 'Volume change'
+
+export interface WorkOrder {
+  id: string
+  code: string
+  type: WorkOrderType
+  name: string
+  target: string
+  batchId?: string
+  assignee: string
+  assigneeInitials: string
+  scheduledAt: string
+  status: 'open' | 'due' | 'overdue' | 'blocked' | 'done' | 'cancelled'
+  comment?: string
+}
+
+export interface TreatmentProduct {
+  id: string
+  name: string
+  type: string
+  producer: string
+  standardDosage: number
+  dosageUnit: DosageUnit
+  inventoryUnit: InventoryUnit
+  active: boolean
+}
+
+export interface InventoryLot {
+  id: string
+  productId: string
+  product: string
+  producer: string
+  lotNumber: string
+  currentQuantity: number
+  startingQuantity: number
+  unit: InventoryUnit
+  lowStockAt: number
+  receivedAt: string
+  expiresAt: string
+  comment?: string
+}
+
+export interface InventoryMovement {
+  id: string
+  lotId: string
+  kind: 'receipt' | 'application' | 'adjustment' | 'disposal'
+  quantity: number
+  occurredAt: string
+  actor: string
+  batchId?: string
+  comment?: string
+}
+
+export interface TreatmentApplication {
+  id: string
+  batchId: string
+  lotId: string
+  dosage: number
+  dosageUnit: DosageUnit
+  quantity: number
+  unit: InventoryUnit
+  appliedAt: string
+  actor: string
+  comment?: string
+}
+
+export interface StartBatchInput {
+  vesselId: string
+  category: string
+  variety: string
+  batchNumber: string
+  startingVolumeL: number
+  qualityGrade: string
+  startingSugarBrix: number
+  startedAt: string
+  confirmClean: boolean
+}
+
+export interface RackBatchInput {
+  batchId: string
+  destinationVesselId: string
+  lossVolumeL: number
+  comment: string
+  occurredAt: string
+  confirmClean: boolean
+}
+
+export interface SplitDestinationInput {
+  vesselId: string
+  volumeL: number
+  batchNumber: string
+  confirmClean: boolean
+  designation?: string
+}
+
+export interface SplitBatchInput {
+  batchId: string
+  destinations: SplitDestinationInput[]
+  comment: string
+  occurredAt: string
+}
+
+export interface BlendContributionInput {
+  batchId: string
+  volumeL: number
+}
+
+export interface BlendBatchesInput {
+  destinationVesselId?: string
+  targetVesselId?: string
+  targetBatchId?: string
+  contributions: BlendContributionInput[]
+  newBatchNumber?: string
+  newBatch?: {
+    batchNumber: string
+    category: string
+    variety: string
+    designation: string
+    productionYear: number
+    qualityGrade: string
+  }
+  comment: string
+  occurredAt: string
+  confirmClean?: boolean
+  confirmTargetClean?: boolean
+  actor?: string
+}
+
+export interface VolumeChangeInput {
+  batchId: string
+  newVolumeL: number
+  recordReductionAsLoss?: boolean
+  reason?: 'Correction' | 'Sampling' | 'Processing loss' | 'Other'
+  comment: string
+  occurredAt: string
+}
+
+export interface TreatmentApplicationInput {
+  batchId: string
+  lotId: string
+  productId?: string
+  dosage: number
+  quantity: number
+  appliedAt: string
+  comment: string
+}

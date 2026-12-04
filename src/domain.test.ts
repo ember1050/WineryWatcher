@@ -1,0 +1,405 @@
+import { describe, expect, it } from 'vitest'
+import {
+  initialAnalysisDefinitions,
+  initialBatches,
+  initialInventoryLots,
+  initialInventoryMovements,
+  initialLineage,
+  initialTreatmentApplications,
+  initialTreatmentProducts,
+  initialVessels,
+} from './data'
+import {
+  applyTreatment,
+  blendBatches,
+  changeBatchVolume,
+  dosageFromQuantity,
+  finishBatch,
+  getVesselState,
+  quantityFromDosage,
+  rackBatch,
+  recordObservation,
+  splitBatch,
+  startBatch,
+} from './domain'
+import type { StartBatchInput } from './types'
+
+const emptyCleanVessel = initialVessels.find(
+  (vessel) => vessel.name === 'A04',
+)!
+const emptyDirtyVessel = initialVessels.find(
+  (vessel) => vessel.name === 'B03',
+)!
+const occupiedVessel = initialVessels.find(
+  (vessel) => vessel.name === 'A01',
+)!
+
+function validInput(overrides: Partial<StartBatchInput> = {}): StartBatchInput {
+  return {
+    vesselId: emptyCleanVessel.id,
+    category: 'White',
+    variety: 'Chardonnay',
+    batchNumber: '2026-WW-021',
+    startingVolumeL: 4_500,
+    qualityGrade: 'Estate',
+    startingSugarBrix: 22.4,
+    startedAt: '2026-10-28T14:00:00.000Z',
+    confirmClean: false,
+    ...overrides,
+  }
+}
+
+describe('getVesselState', () => {
+  it('derives attention, ready, and cleaning states from live records', () => {
+    expect(getVesselState(initialVessels[2], initialBatches)).toBe('attention')
+    expect(getVesselState(emptyCleanVessel, initialBatches)).toBe('ready')
+    expect(getVesselState(emptyDirtyVessel, initialBatches)).toBe(
+      'needs-cleaning',
+    )
+  })
+})
+
+describe('startBatch', () => {
+  it('rejects occupied vessels and duplicate batch numbers', () => {
+    expect(() =>
+      startBatch(
+        initialVessels,
+        initialBatches,
+        validInput({ vesselId: occupiedVessel.id }),
+        initialAnalysisDefinitions,
+      ),
+    ).toThrow('This vessel is already occupied.')
+
+    expect(() =>
+      startBatch(
+        initialVessels,
+        initialBatches,
+        validInput({
+          batchNumber: ` ${initialBatches[0].number.toLowerCase()} `,
+        }),
+        initialAnalysisDefinitions,
+      ),
+    ).toThrow('is already in use')
+  })
+
+  it('enforces vessel capacity and sanitation acknowledgement', () => {
+    expect(() =>
+      startBatch(
+        initialVessels,
+        initialBatches,
+        validInput({ startingVolumeL: emptyCleanVessel.capacityL + 1 }),
+        initialAnalysisDefinitions,
+      ),
+    ).toThrow('Starting volume cannot exceed 5,000 L.')
+
+    expect(() =>
+      startBatch(
+        initialVessels,
+        initialBatches,
+        validInput({ vesselId: emptyDirtyVessel.id }),
+        initialAnalysisDefinitions,
+      ),
+    ).toThrow('Confirm sanitation before starting this batch.')
+  })
+
+  it('creates a clean occupied vessel without fabricating temperature', () => {
+    const original = structuredClone(initialBatches)
+    const result = startBatch(
+      initialVessels,
+      initialBatches,
+      validInput({ batchNumber: ' 2026-WW-021 ' }),
+      initialAnalysisDefinitions,
+    )
+    const batch = result.batches[0]
+    const vessel = result.vessels.find(
+      (item) => item.id === emptyCleanVessel.id,
+    )
+
+    expect(batch).toMatchObject({
+      number: '2026-WW-021',
+      designation: 'New lot',
+      currentVolumeL: 4_500,
+      currentTemperatureC: null,
+      observations: [],
+    })
+    expect(batch.events[0]).toMatchObject({
+      title: 'Batch started',
+      actor: 'Emma Pinnell',
+    })
+    expect(vessel).toMatchObject({
+      batchId: result.batchId,
+      cleanliness: 'clean',
+    })
+    expect(initialBatches).toEqual(original)
+  })
+})
+
+describe('recordObservation', () => {
+  it('updates density history, snapshot, observations, and timeline', () => {
+    const batch = initialBatches[0]
+    const definition = initialAnalysisDefinitions.find(
+      (item) => item.id === 'density',
+    )!
+    const observedAt = '2026-10-28T13:34:00.000Z'
+    const updated = recordObservation(
+      initialBatches,
+      batch.id,
+      definition,
+      1.04,
+      observedAt,
+    ).find((item) => item.id === batch.id)!
+
+    expect(
+      updated.analyses.find((analysis) => analysis.id === 'density'),
+    ).toMatchObject({
+      value: 1.04,
+      observedAt,
+    })
+    expect(updated.observations?.[0]).toMatchObject({
+      metricId: 'density',
+      value: 1.04,
+      observedAt,
+    })
+    expect(updated.densityHistory.at(-1)).toBe(1.04)
+    expect(updated.events[0]).toMatchObject({
+      kind: 'analysis',
+      title: 'Density recorded',
+      occurredAt: observedAt,
+      actor: 'Emma Pinnell',
+    })
+  })
+
+  it('updates temperature without changing analysis cards', () => {
+    const batch = initialBatches[0]
+    const definition = initialAnalysisDefinitions.find(
+      (item) => item.id === 'temperature',
+    )!
+    const updated = recordObservation(
+      initialBatches,
+      batch.id,
+      definition,
+      19.2,
+      '2026-10-28T13:34:00.000Z',
+    ).find((item) => item.id === batch.id)!
+
+    expect(updated.currentTemperatureC).toBe(19.2)
+    expect(updated.temperatureHistory.at(-1)).toBe(19.2)
+    expect(updated.analyses).toEqual(batch.analyses)
+  })
+
+  it('rejects observations for a missing batch', () => {
+    const definition = initialAnalysisDefinitions[0]
+    expect(() =>
+      recordObservation(
+        initialBatches,
+        'missing-batch',
+        definition,
+        1.04,
+        '2026-10-28T13:34:00.000Z',
+      ),
+    ).toThrow('The selected batch no longer exists.')
+  })
+})
+
+describe('batch operations', () => {
+  it('racks a batch without changing its identity', () => {
+    const batch = initialBatches.find(
+      (item) => item.id === 'batch-pinot-alert',
+    )!
+    const result = rackBatch(initialVessels, initialBatches, {
+      batchId: batch.id,
+      destinationVesselId: emptyCleanVessel.id,
+      lossVolumeL: 100,
+      comment: 'Lees removed',
+      occurredAt: '2026-10-29T10:00:00.000Z',
+      confirmClean: false,
+    })
+    const updated = result.batches.find((item) => item.id === batch.id)!
+
+    expect(updated.vesselId).toBe(emptyCleanVessel.id)
+    expect(updated.currentVolumeL).toBe(4_600)
+    expect(
+      result.vessels.find((item) => item.id === 'v-a03'),
+    ).toMatchObject({
+      batchId: undefined,
+      cleanliness: 'needs-cleaning',
+    })
+    expect(
+      result.vessels.find((item) => item.id === emptyCleanVessel.id),
+    ).toMatchObject({ batchId: batch.id })
+  })
+
+  it('requires sanitation acknowledgement for a dirty destination', () => {
+    expect(() =>
+      rackBatch(initialVessels, initialBatches, {
+        batchId: 'batch-pinot-alert',
+        destinationVesselId: emptyDirtyVessel.id,
+        lossVolumeL: 0,
+        comment: '',
+        occurredAt: '2026-10-29T10:00:00.000Z',
+        confirmClean: false,
+      }),
+    ).toThrow('Confirm sanitation for B03.')
+  })
+
+  it('splits volume into child batches and records lineage', () => {
+    const result = splitBatch(
+      initialVessels,
+      initialBatches,
+      initialLineage,
+      {
+        batchId: 'batch-pinot-alert',
+        destinations: [
+          {
+            vesselId: 'v-a04',
+            volumeL: 2_000,
+            batchNumber: '2026-PN-006-A',
+            designation: 'Upper terrace A',
+            confirmClean: false,
+          },
+          {
+            vesselId: 'v-c04',
+            volumeL: 1_500,
+            batchNumber: '2026-PN-006-B',
+            designation: 'Upper terrace B',
+            confirmClean: false,
+          },
+        ],
+        comment: 'Separated press fractions',
+        occurredAt: '2026-10-29T11:00:00.000Z',
+      },
+    )
+
+    expect(result.childBatchIds).toHaveLength(2)
+    expect(result.lineage).toHaveLength(2)
+    expect(
+      result.batches.find((item) => item.id === 'batch-pinot-alert'),
+    ).toMatchObject({ currentVolumeL: 1_200, status: 'active' })
+    expect(
+      result.batches.find((item) => item.number === '2026-PN-006-A'),
+    ).toMatchObject({
+      designation: 'Upper terrace A',
+      currentVolumeL: 2_000,
+      vesselId: 'v-a04',
+    })
+  })
+
+  it('blends contributions into a new target and preserves source remainder', () => {
+    const result = blendBatches(
+      initialVessels,
+      initialBatches,
+      initialLineage,
+      {
+        targetVesselId: 'v-b04',
+        contributions: [
+          { batchId: 'batch-gamay', volumeL: 2_000 },
+          { batchId: 'batch-cab-franc', volumeL: 2_000 },
+        ],
+        newBatch: {
+          batchNumber: '2026-BL-001',
+          category: 'Red',
+          variety: 'Red blend',
+          designation: 'Cellar blend',
+          productionYear: 2026,
+          qualityGrade: 'Estate',
+        },
+        comment: 'Bench trial approved',
+        occurredAt: '2026-10-29T12:00:00.000Z',
+        confirmTargetClean: false,
+      },
+    )
+    const target = result.batches.find(
+      (item) => item.id === result.targetBatchId,
+    )!
+
+    expect(target).toMatchObject({
+      number: '2026-BL-001',
+      variety: 'Red blend',
+      designation: 'Cellar blend',
+      currentVolumeL: 4_000,
+      vesselId: 'v-b04',
+    })
+    expect(
+      result.batches.find((item) => item.id === 'batch-gamay'),
+    ).toMatchObject({ currentVolumeL: 680, status: 'active' })
+    expect(result.lineage).toHaveLength(2)
+  })
+
+  it('changes volume, records processing loss, and finishes the batch', () => {
+    const adjusted = changeBatchVolume(initialVessels, initialBatches, {
+      batchId: 'batch-gamay',
+      newVolumeL: 2_600,
+      reason: 'Processing loss',
+      comment: 'Post-press measurement',
+      occurredAt: '2026-10-29T13:00:00.000Z',
+    })
+    const adjustedBatch = adjusted.find(
+      (item) => item.id === 'batch-gamay',
+    )!
+    expect(adjustedBatch.currentVolumeL).toBe(2_600)
+    expect(adjustedBatch.lossVolumeL).toBe(150)
+
+    const finished = finishBatch(
+      initialVessels,
+      adjusted,
+      'batch-gamay',
+      '2026-10-29T14:00:00.000Z',
+      'Moved to barrel.',
+    )
+    expect(
+      finished.batches.find((item) => item.id === 'batch-gamay'),
+    ).toMatchObject({ status: 'finished', vesselId: null })
+    expect(
+      finished.vessels.find((item) => item.id === 'v-c01'),
+    ).toMatchObject({
+      batchId: undefined,
+      cleanliness: 'needs-cleaning',
+    })
+  })
+})
+
+describe('treatments', () => {
+  it('converts dosage and quantity in both directions', () => {
+    const quantity = quantityFromDosage(8_450, 25, 'g/hL', 'kg')
+    expect(quantity).toBeCloseTo(2.1125)
+    expect(dosageFromQuantity(8_450, quantity, 'g/hL', 'kg')).toBeCloseTo(
+      25,
+    )
+  })
+
+  it('applies a supplier lot, reduces stock, and records traceability', () => {
+    const result = applyTreatment(
+      initialBatches,
+      initialInventoryLots,
+      initialTreatmentProducts,
+      initialTreatmentApplications,
+      initialInventoryMovements,
+      {
+        batchId: 'batch-riesling',
+        productId: 'product-fermaid-o',
+        lotId: 'lot-1',
+        dosage: 20,
+        quantity: 1.69,
+        appliedAt: '2026-10-29T15:00:00.000Z',
+        comment: 'Late fermentation addition',
+      },
+    )
+
+    expect(result.applications[0]).toMatchObject({
+      batchId: 'batch-riesling',
+      lotId: 'lot-1',
+      quantity: 1.69,
+    })
+    expect(result.lots.find((lot) => lot.id === 'lot-1')?.currentQuantity).toBe(
+      16.71,
+    )
+    expect(result.movements[0]).toMatchObject({
+      kind: 'application',
+      batchId: 'batch-riesling',
+      quantity: -1.69,
+    })
+    expect(
+      result.batches.find((batch) => batch.id === 'batch-riesling')?.events[0],
+    ).toMatchObject({ kind: 'treatment', title: 'Fermaid O added' })
+  })
+})
