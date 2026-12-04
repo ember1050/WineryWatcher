@@ -94,7 +94,7 @@ import type {
 } from './types'
 import { Icon, ModalFrame, type IconName } from './ui'
 import { usePersistentState } from './usePersistentState'
-import { SearchDialog } from './WorkspaceDialogs'
+import { AccountMenu, SearchDialog } from './WorkspaceDialogs'
 import './App.css'
 
 type ViewId =
@@ -274,6 +274,7 @@ function App() {
   >(undefined)
   const [notice, setNotice] = useState<string | null>(null)
   const [searchOpen, setSearchOpen] = useState(false)
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -1131,9 +1132,26 @@ function App() {
               onSelect={openNotification}
               readIds={readNotificationIds}
             />
-            <button className="profile-button" type="button">
-              EP
-            </button>
+            <div className="account-wrap">
+              <button
+                aria-expanded={accountMenuOpen}
+                aria-label="Account"
+                className="profile-button"
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                title={currentActor()}
+                type="button"
+              >
+                {initialsFor(currentActor())}
+              </button>
+              {accountMenuOpen && (
+                <AccountMenu
+                  displayName={currentActor()}
+                  mode="demo"
+                  onClose={() => setAccountMenuOpen(false)}
+                  wineryName="Juniper Ridge"
+                />
+              )}
+            </div>
           </div>
         </header>
 

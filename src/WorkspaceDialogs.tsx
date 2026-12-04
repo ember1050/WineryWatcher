@@ -1,5 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { formatVolume, workOrderStatus } from './domain'
+import {
+  canPromptInstall,
+  isInstalled,
+  isIosDevice,
+  promptInstall,
+  subscribeInstall,
+} from './install'
 import { Icon, ModalFrame, type IconName } from './ui'
 import type { Batch, InventoryLot, Vessel, WorkOrder } from './types'
 import './WorkspaceDialogs.css'
@@ -163,5 +170,116 @@ export function SearchDialog({
         ))}
       </form>
     </ModalFrame>
+  )
+}
+
+function useInstallState() {
+  return useSyncExternalStore(subscribeInstall, canPromptInstall, () => false)
+}
+
+export function AccountMenu({
+  displayName,
+  email,
+  mode,
+  onClose,
+  onFeedback,
+  onSignIn,
+  onSignOut,
+  onSwitchWinery,
+  roleLabel,
+  wineryName,
+}: {
+  displayName: string
+  email?: string
+  mode: 'demo' | 'cloud'
+  onClose: () => void
+  onFeedback?: () => void
+  onSignIn?: () => void
+  onSignOut?: () => void
+  onSwitchWinery?: () => void
+  roleLabel?: string
+  wineryName: string
+}) {
+  const canInstall = useInstallState()
+  const [installed] = useState(isInstalled)
+  const [showIosHint, setShowIosHint] = useState(false)
+  const ios = isIosDevice()
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Element
+      if (!menuRef.current?.contains(target) && !target.closest('.profile-button')) onClose()
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [onClose])
+
+  const act = (action?: () => void) => () => {
+    onClose()
+    action?.()
+  }
+
+  return (
+    <div aria-label="Account" className="account-menu" ref={menuRef} role="dialog">
+      <header>
+        <strong>{displayName}</strong>
+        {email && <span>{email}</span>}
+        <small>
+          {mode === 'demo' ? 'Demo · saved in this browser' : `${wineryName}${roleLabel ? ` · ${roleLabel}` : ''}`}
+        </small>
+      </header>
+      <div className="account-menu-actions">
+        {mode === 'demo' && onSignIn && (
+          <button className="account-primary" onClick={act(onSignIn)} type="button">
+            <Icon name="cellar" size={15} />
+            Sign in to a shared winery
+          </button>
+        )}
+        {onSwitchWinery && (
+          <button onClick={act(onSwitchWinery)} type="button">
+            <Icon name="cellar" size={15} />
+            Switch winery
+          </button>
+        )}
+        {onFeedback && (
+          <button onClick={act(onFeedback)} type="button">
+            <Icon name="spark" size={15} />
+            Send feedback
+          </button>
+        )}
+        {!installed && canInstall && (
+          <button onClick={act(() => void promptInstall())} type="button">
+            <Icon name="download" size={15} />
+            Install the app
+          </button>
+        )}
+        {!installed && !canInstall && ios && (
+          <button onClick={() => setShowIosHint((value) => !value)} type="button">
+            <Icon name="download" size={15} />
+            Add to Home Screen
+          </button>
+        )}
+        {showIosHint && (
+          <p className="account-hint">
+            In Safari, tap the Share button, then <b>Add to Home Screen</b>. The app then opens full
+            screen like any other app.
+          </p>
+        )}
+        {onSignOut && (
+          <button onClick={act(onSignOut)} type="button">
+            <Icon name="arrow-left" size={15} />
+            Sign out
+          </button>
+        )}
+      </div>
+    </div>
   )
 }

@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './ErrorBoundary'
 import './errorReporting'
+import './install'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
