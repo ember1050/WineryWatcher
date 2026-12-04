@@ -4537,7 +4537,7 @@ button {
 }
 
 .analysis-grid button {
-  background: var(--canvas);
+  background: #f7f8f4;
   border: 1px solid var(--border-soft);
   border-radius: 0;
   color: inherit;
@@ -5049,5 +5049,56 @@ button {
   .manual-observation-card {
     break-inside: avoid;
     box-shadow: none;
+  }
+}
+
+/* Phone navigation: six bottom tabs, including Settings, up to 760px. */
+@media (max-width: 760px) {
+  .mobile-nav {
+    align-items: stretch;
+    border-top: 1px solid #4a5049;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    left: 0;
+    position: fixed;
+    right: 0;
+    z-index: 50;
+  }
+
+  .mobile-nav button {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    display: flex;
+    flex-direction: column;
+    font-weight: 750;
+    justify-content: center;
+    min-width: 0;
+  }
+
+  .mobile-nav button span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* The Done/Reopen column sizes to its label; the schedule column is hidden
+   up to 1180px and the assignee column up to 900px. */
+.work-order-list article {
+  grid-template-columns: 34px minmax(220px, 1fr) 145px 145px auto;
+}
+
+@media (max-width: 1180px) {
+  .work-order-list article {
+    grid-template-columns: 34px minmax(190px, 1fr) 145px auto;
+  }
+}
+
+@media (max-width: 900px) {
+  .work-order-list article {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
   }
 }

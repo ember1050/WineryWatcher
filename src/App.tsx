@@ -1074,8 +1074,14 @@ function App() {
       </main>
 
       <nav aria-label="Mobile navigation" className="mobile-nav">
-        {navItems.slice(0, 5).map((item) => (
+        {[
+          ...navItems,
+          { id: 'settings' as const, label: 'Settings', icon: 'settings' as const },
+        ].map((item) => (
           <button
+            aria-current={
+              !selectedBatch && activeView === item.id ? 'page' : undefined
+            }
             className={
               !selectedBatch && activeView === item.id ? 'active' : undefined
             }
