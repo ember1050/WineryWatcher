@@ -326,18 +326,36 @@ export function MeasurementChart({
       setHoverAt(null)
       return
     }
+    // A preset longer than the records shows them all but stays selected.
     const length = windowPresets.find((item) => item.id === preset)!.ms
-    setWindow(latest - length, latest, preset)
+    const next = clampWindow({ start: latest - length, end: latest }, extent)
+    setRange({ preset, start: next.start, end: next.end })
+    setHoverAt(null)
   }
-  const pan = (direction: -1 | 1) =>
-    setWindow(view.start + (direction * span) / 2, view.end + (direction * span) / 2, keepPreset)
-  const zoom = (factor: number) => {
+  const panWindow = (direction: -1 | 1) => ({
+    start: view.start + (direction * span) / 2,
+    end: view.end + (direction * span) / 2,
+  })
+  const zoomWindow = (factor: number) => {
     const center = (view.start + view.end) / 2
     const length = Math.min(
       extent.end - extent.start,
       Math.max(MIN_WINDOW_MS, span * factor),
     )
-    setWindow(center - length / 2, center + length / 2)
+    return { start: center - length / 2, end: center + length / 2 }
+  }
+  const pan = (direction: -1 | 1) => {
+    const next = panWindow(direction)
+    setWindow(next.start, next.end, keepPreset)
+  }
+  const zoom = (factor: number) => {
+    const next = zoomWindow(factor)
+    setWindow(next.start, next.end)
+  }
+  // Buttons that can't move the window are disabled rather than doing nothing.
+  const movesView = (window: { start: number; end: number }) => {
+    const next = clampWindow(window, extent)
+    return Math.abs(next.start - view.start) > 1000 || Math.abs(next.end - view.end) > 1000
   }
 
   const toggleSeries = (key: SeriesKey) =>
@@ -577,22 +595,34 @@ export function MeasurementChart({
               )}
             </div>
             <div className="mc-nav" role="group" aria-label="Move the chart window">
-              <button aria-label="Jump to start" onClick={() => setWindow(extent.start, extent.start + span, keepPreset)} title="Jump to start" type="button">
+              <button
+                aria-label="Jump to start"
+                disabled={!movesView({ start: extent.start, end: extent.start + span })}
+                onClick={() => setWindow(extent.start, extent.start + span, keepPreset)}
+                title="Jump to start"
+                type="button"
+              >
                 <Icon name="first" size={14} />
               </button>
-              <button aria-label="Earlier" onClick={() => pan(-1)} title="Earlier" type="button">
+              <button aria-label="Earlier" disabled={!movesView(panWindow(-1))} onClick={() => pan(-1)} title="Earlier" type="button">
                 <Icon name="chevron-left" size={14} />
               </button>
-              <button aria-label="Later" onClick={() => pan(1)} title="Later" type="button">
+              <button aria-label="Later" disabled={!movesView(panWindow(1))} onClick={() => pan(1)} title="Later" type="button">
                 <Icon name="chevron-right" size={14} />
               </button>
-              <button aria-label="Jump to latest" onClick={() => setWindow(latest - span, latest, keepPreset)} title="Jump to latest" type="button">
+              <button
+                aria-label="Jump to latest"
+                disabled={!movesView({ start: latest - span, end: latest })}
+                onClick={() => setWindow(latest - span, latest, keepPreset)}
+                title="Jump to latest"
+                type="button"
+              >
                 <Icon name="last" size={14} />
               </button>
-              <button aria-label="Zoom in" onClick={() => zoom(0.5)} title="Zoom in" type="button">
+              <button aria-label="Zoom in" disabled={!movesView(zoomWindow(0.5))} onClick={() => zoom(0.5)} title="Zoom in" type="button">
                 <Icon name="zoom-in" size={14} />
               </button>
-              <button aria-label="Zoom out" onClick={() => zoom(2)} title="Zoom out" type="button">
+              <button aria-label="Zoom out" disabled={!movesView(zoomWindow(2))} onClick={() => zoom(2)} title="Zoom out" type="button">
                 <Icon name="zoom-out" size={14} />
               </button>
               <button aria-label="Export readings as CSV" onClick={exportReadings} title="Export readings" type="button">

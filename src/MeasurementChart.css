@@ -152,9 +152,14 @@
   border-left: 1px solid var(--border);
 }
 
-.mc-nav button:hover {
+.mc-nav button:hover:not(:disabled) {
   background: var(--gold-100);
   color: var(--ink-850);
+}
+
+.mc-nav button:disabled {
+  color: var(--ink-300);
+  cursor: default;
 }
 
 .mc-canvas {
