@@ -19,11 +19,30 @@ import type {
   WorkOrderStatus,
 } from './types'
 
-const ACTOR = 'Emma Pinnell'
+let ACTOR = 'Emma Pinnell'
 
-/** The person recorded on new entries. Fixed until sign-in exists. */
+/** The person recorded on new entries: the signed-in member, or the demo user. */
 export function currentActor() {
   return ACTOR
+}
+
+export function setActorName(name: string) {
+  if (name.trim()) ACTOR = name.trim()
+}
+
+export interface CurrentUser {
+  name: string
+  /** Present for members of a shared winery. */
+  userId?: string
+}
+
+/** Matches by member ID when both sides have one, otherwise by name. */
+export function isAssignedTo(
+  order: Pick<WorkOrder, 'assignee' | 'assigneeUserId'>,
+  user: CurrentUser,
+) {
+  if (order.assigneeUserId && user.userId) return order.assigneeUserId === user.userId
+  return order.assignee === user.name
 }
 
 export function initialsFor(name: string) {

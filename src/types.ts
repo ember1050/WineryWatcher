@@ -143,6 +143,8 @@ export interface WorkOrder {
   batchId?: string
   assignee: string
   assigneeInitials: string
+  /** Set when the assignee is a member of a shared winery. */
+  assigneeUserId?: string
   scheduledAt: string
   /** Stored state; only open, blocked, done, and cancelled are written. */
   status: WorkOrderStatus
@@ -197,6 +199,7 @@ export interface FermentationPlan {
   endDensity: number
   toleranceSg: number
   assignee: string
+  assigneeUserId?: string
   stages: FermentationStage[]
   status: 'active' | 'completed' | 'cancelled'
   completedAt?: string

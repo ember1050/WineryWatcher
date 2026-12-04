@@ -16,7 +16,7 @@ describe('deriveNotifications', () => {
     plans: initialFermentationPlans,
     lots: initialInventoryLots,
     now: Date.now(),
-    currentUser: 'Emma Pinnell',
+    currentUser: { name: 'Emma Pinnell' },
   }
 
   it('reports the demo winery conditions that need attention', () => {
@@ -44,5 +44,23 @@ describe('deriveNotifications', () => {
       )
     expect(assigned('Luca Moretti')).toHaveLength(1)
     expect(assigned('Emma Pinnell')).toHaveLength(0)
+  })
+
+  it('matches shared-winery assignments by member, not by name', () => {
+    const order: WorkOrder = {
+      ...initialWorkOrders[0],
+      id: 'wo-member',
+      assignee: 'Sam',
+      assigneeUserId: 'user-sam',
+      scheduledAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+      status: 'open',
+      createdBy: 'Luca Moretti',
+    }
+    const assignedTo = (currentUser: { name: string; userId: string }) =>
+      deriveNotifications({ ...base, currentUser, workOrders: [order] }).filter(
+        (notification) => notification.kind === 'assigned',
+      )
+    expect(assignedTo({ name: 'Samantha Reyes', userId: 'user-sam' })).toHaveLength(1)
+    expect(assignedTo({ name: 'Sam', userId: 'user-other' })).toHaveLength(0)
   })
 })

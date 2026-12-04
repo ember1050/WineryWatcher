@@ -1,4 +1,10 @@
-import { formatDate, formatDateTime, workOrderStatus } from './domain'
+import {
+  formatDate,
+  formatDateTime,
+  isAssignedTo,
+  workOrderStatus,
+  type CurrentUser,
+} from './domain'
 import { fermentationDay, planProgress } from './fermentation'
 import type {
   Batch,
@@ -42,7 +48,7 @@ export function deriveNotifications(input: {
   plans: FermentationPlan[]
   lots: InventoryLot[]
   now: number
-  currentUser: string
+  currentUser: CurrentUser
 }): AppNotification[] {
   const notifications: AppNotification[] = []
 
@@ -115,8 +121,8 @@ export function deriveNotifications(input: {
       })
     } else if (
       (status === 'open' || status === 'due') &&
-      order.assignee === input.currentUser &&
-      order.createdBy !== input.currentUser
+      isAssignedTo(order, input.currentUser) &&
+      order.createdBy !== input.currentUser.name
     ) {
       notifications.push({
         id: `assigned:${order.id}`,

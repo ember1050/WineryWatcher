@@ -267,6 +267,7 @@ export function validatePlanTemplate(
 interface StageOrdersInput {
   planId: string
   assignee: string
+  assigneeUserId?: string
   stage: FermentationStageTemplate
   batch: Batch
   vessel?: Vessel
@@ -305,6 +306,7 @@ export function stageWorkOrders(input: StageOrdersInput): WorkOrder[] {
       target,
       batchId: input.batch.id,
       assignee: input.assignee,
+      assigneeUserId: input.assigneeUserId,
       scheduledAt: input.scheduledAt,
       comment: instructions || 'Fermentation plan stage reached.',
       createdBy: input.actor,
@@ -341,6 +343,7 @@ export function stageWorkOrders(input: StageOrdersInput): WorkOrder[] {
       target,
       batchId: input.batch.id,
       assignee: input.assignee,
+      assigneeUserId: input.assigneeUserId,
       scheduledAt: input.scheduledAt,
       comment: `${input.stage.name}.${maths}`,
       createdBy: input.actor,
@@ -376,6 +379,7 @@ export interface ApplyPlanInput {
   startedAt: string
   startDensity: number
   assignee: string
+  assigneeUserId?: string
   actor: string
 }
 
@@ -417,6 +421,7 @@ export function applyFermentationPlan(input: ApplyPlanInput) {
   const createdOrders = stageWorkOrders({
     planId,
     assignee,
+    assigneeUserId: input.assigneeUserId,
     stage: current,
     batch,
     vessel: input.vessel,
@@ -445,6 +450,7 @@ export function applyFermentationPlan(input: ApplyPlanInput) {
     endDensity: template.endDensity,
     toleranceSg: template.toleranceSg,
     assignee,
+    assigneeUserId: input.assigneeUserId,
     stages,
     status: 'active',
   }
@@ -509,6 +515,7 @@ export function advanceFermentationPlan(input: AdvancePlanInput) {
     const orders = stageWorkOrders({
       planId: plan.id,
       assignee: plan.assignee,
+      assigneeUserId: plan.assigneeUserId,
       stage,
       batch: input.batch,
       vessel: input.vessel,

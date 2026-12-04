@@ -305,7 +305,7 @@ function App() {
     plans: fermentationPlans,
     lots: inventoryLots,
     now,
-    currentUser: currentActor(),
+    currentUser: { name: currentActor() },
   })
   const people = Array.from(
     new Set([currentActor(), ...workOrders.map((order) => order.assignee)]),
