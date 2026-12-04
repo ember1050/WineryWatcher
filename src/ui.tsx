@@ -1,0 +1,208 @@
+import type { ReactNode } from 'react'
+
+export type IconName =
+  | 'activity'
+  | 'alert'
+  | 'arrow-left'
+  | 'bars'
+  | 'batches'
+  | 'bell'
+  | 'calendar'
+  | 'cellar'
+  | 'check'
+  | 'chevron-left'
+  | 'chevron-right'
+  | 'clipboard'
+  | 'close'
+  | 'download'
+  | 'file'
+  | 'first'
+  | 'flask'
+  | 'last'
+  | 'plus'
+  | 'search'
+  | 'settings'
+  | 'spark'
+  | 'treatment'
+  | 'vessels'
+  | 'zoom-in'
+  | 'zoom-out'
+
+export function Icon({
+  name,
+  size = 20,
+  strokeWidth = 1.8,
+}: {
+  name: IconName
+  size?: number
+  strokeWidth?: number
+}) {
+  const common = {
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    strokeWidth,
+  }
+
+  return (
+    <svg
+      aria-hidden="true"
+      className="icon"
+      height={size}
+      viewBox="0 0 24 24"
+      width={size}
+    >
+      {name === 'cellar' && (
+        <>
+          <rect {...common} height="7" rx="2" width="7" x="3" y="3" />
+          <rect {...common} height="7" rx="2" width="7" x="14" y="3" />
+          <rect {...common} height="7" rx="2" width="7" x="3" y="14" />
+          <rect {...common} height="7" rx="2" width="7" x="14" y="14" />
+        </>
+      )}
+      {name === 'vessels' && (
+        <>
+          <path {...common} d="M7 5c0-1.1 2.2-2 5-2s5 .9 5 2v14c0 1.1-2.2 2-5 2s-5-.9-5-2V5Z" />
+          <path {...common} d="M7 5c0 1.1 2.2 2 5 2s5-.9 5-2M7 17c0 1.1 2.2 2 5 2s5-.9 5-2" />
+        </>
+      )}
+      {name === 'batches' && (
+        <>
+          <path {...common} d="M12 2s6 7 6 12a6 6 0 0 1-12 0c0-5 6-12 6-12Z" />
+          <path {...common} d="M9 15c.8 1.7 2.2 2.5 4.2 2.2" />
+        </>
+      )}
+      {name === 'clipboard' && (
+        <>
+          <rect {...common} height="17" rx="2" width="14" x="5" y="4" />
+          <path {...common} d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4" />
+        </>
+      )}
+      {name === 'treatment' && (
+        <>
+          <path {...common} d="M9 3h6M10 3v6l-5 8a2.5 2.5 0 0 0 2.1 4h9.8a2.5 2.5 0 0 0 2.1-4l-5-8V3" />
+          <path {...common} d="M7.5 16h9" />
+        </>
+      )}
+      {name === 'settings' && (
+        <>
+          <circle {...common} cx="12" cy="12" r="3" />
+          <path {...common} d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1A7 7 0 0 0 15 6l-.4-2.6h-4L10 6a7 7 0 0 0-1.5 1.1l-2.4-1-2 3.4L6.2 11a7 7 0 0 0 0 2l-2.1 1.5 2 3.4 2.4-1A7 7 0 0 0 10 18l.5 2.6h4L15 18a7 7 0 0 0 1.5-1.1l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1Z" />
+        </>
+      )}
+      {name === 'search' && (
+        <>
+          <circle {...common} cx="10.5" cy="10.5" r="6.5" />
+          <path {...common} d="m16 16 5 5" />
+        </>
+      )}
+      {name === 'zoom-in' && (
+        <>
+          <circle {...common} cx="10.5" cy="10.5" r="6.5" />
+          <path {...common} d="m16 16 5 5M10.5 7.5v6M7.5 10.5h6" />
+        </>
+      )}
+      {name === 'zoom-out' && (
+        <>
+          <circle {...common} cx="10.5" cy="10.5" r="6.5" />
+          <path {...common} d="m16 16 5 5M7.5 10.5h6" />
+        </>
+      )}
+      {name === 'bell' && (
+        <>
+          <path {...common} d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+          <path {...common} d="M10 21h4" />
+        </>
+      )}
+      {name === 'alert' && (
+        <>
+          <path {...common} d="M12 3 2.8 19h18.4L12 3Z" />
+          <path {...common} d="M12 9v4M12 17h.01" />
+        </>
+      )}
+      {name === 'calendar' && (
+        <>
+          <rect {...common} height="17" rx="2" width="18" x="3" y="4" />
+          <path {...common} d="M8 2v4M16 2v4M3 9h18" />
+        </>
+      )}
+      {name === 'file' && (
+        <>
+          <path {...common} d="M6 3h8l4 4v14H6V3Z" />
+          <path {...common} d="M14 3v4h4M9 12h6M9 16h6" />
+        </>
+      )}
+      {name === 'bars' && <path {...common} d="M4 20h16M7 16v-5M12 16V6M17 16V9" />}
+      {name === 'plus' && <path {...common} d="M12 5v14M5 12h14" />}
+      {name === 'close' && <path {...common} d="m6 6 12 12M18 6 6 18" />}
+      {name === 'check' && <path {...common} d="m5 12 4 4L19 6" />}
+      {name === 'chevron-right' && <path {...common} d="m9 5 7 7-7 7" />}
+      {name === 'chevron-left' && <path {...common} d="m15 5-7 7 7 7" />}
+      {name === 'first' && <path {...common} d="M6 5v14M18 5l-7 7 7 7" />}
+      {name === 'last' && <path {...common} d="M18 5v14M6 5l7 7-7 7" />}
+      {name === 'arrow-left' && <path {...common} d="m15 18-6-6 6-6M9 12h11" />}
+      {name === 'download' && (
+        <>
+          <path {...common} d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14" />
+        </>
+      )}
+      {name === 'activity' && <path {...common} d="M3 12h4l2.5-7 5 14 2.5-7h4" />}
+      {name === 'flask' && (
+        <>
+          <path {...common} d="M9 3h6M10 3v5l-5 9a2.5 2.5 0 0 0 2.2 4h9.6A2.5 2.5 0 0 0 19 17l-5-9V3" />
+          <path {...common} d="M8 15h8" />
+        </>
+      )}
+      {name === 'spark' && (
+        <>
+          <path {...common} d="m12 2 1.2 4.8L18 8l-4.8 1.2L12 14l-1.2-4.8L6 8l4.8-1.2L12 2Z" />
+          <path {...common} d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+export function ModalFrame({
+  children,
+  className,
+  eyebrow,
+  onClose,
+  title,
+  wide = false,
+}: {
+  children: ReactNode
+  className?: string
+  eyebrow: string
+  onClose: () => void
+  title: string
+  wide?: boolean
+}) {
+  return (
+    <div className={`modal-backdrop ${className ?? ''}`} role="presentation">
+      <section
+        aria-label={title}
+        aria-modal="true"
+        className={`modal ${wide ? 'modal-wide' : 'modal-compact'}`}
+        role="dialog"
+      >
+        <div className="modal-header">
+          <div>
+            <p>{eyebrow}</p>
+            <h2>{title}</h2>
+          </div>
+          <button
+            aria-label="Close"
+            className="icon-button"
+            onClick={onClose}
+            type="button"
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        {children}
+      </section>
+    </div>
+  )
+}
