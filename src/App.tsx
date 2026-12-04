@@ -10,7 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import { initialCellarLayout } from './data'
+import { initialCellarLayout, initialCellars } from './data'
 import {
   applyTreatment,
   blendBatches,
@@ -2114,25 +2114,30 @@ function CellarView({
               }`}
               ref={canvasRef}
             >
-              <div className="map-zone north-zone">
-                <strong>North processing row</strong>
-                <span>Primary fermentation</span>
-              </div>
-              <div className="map-zone south-zone">
-                <strong>South processing row</strong>
-                <span>Finishing and transfers</span>
-              </div>
-              <div className="map-zone small-lot-zone">
-                <strong>Small lot bay</strong>
-                <span>Trials and limited lots</span>
-              </div>
-              <div className="map-aisle main-aisle">
-                <span>Main forklift aisle</span>
-              </div>
-              <div className="map-receiving">
-                <Icon name="arrow-left" size={14} />
-                Crush pad / receiving
-              </div>
+              {/* The drawn floor plan fits the sample cellar's tanks; other cellars show the grid. */}
+              {selectedCellarId === initialCellars[0].id && (
+                <>
+                  <div className="map-zone north-zone">
+                    <strong>North processing row</strong>
+                    <span>Primary fermentation</span>
+                  </div>
+                  <div className="map-zone south-zone">
+                    <strong>South processing row</strong>
+                    <span>Finishing and transfers</span>
+                  </div>
+                  <div className="map-zone small-lot-zone">
+                    <strong>Small lot bay</strong>
+                    <span>Trials and limited lots</span>
+                  </div>
+                  <div className="map-aisle main-aisle">
+                    <span>Main forklift aisle</span>
+                  </div>
+                  <div className="map-receiving">
+                    <Icon name="arrow-left" size={14} />
+                    Crush pad / receiving
+                  </div>
+                </>
+              )}
               <div className="map-north-arrow" aria-hidden="true">
                 <span>N</span>
                 <i />
