@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import { initialBatches, initialCellars, initialVessels } from './data'
+import { stockGroups, stockRows, stockTotals } from './stock'
+
+describe('cellar stock', () => {
+  const rows = stockRows(initialVessels, initialBatches, initialCellars)
+
+  it('totals wine and capacity across every tank', () => {
+    expect(stockTotals(rows)).toMatchObject({
+      volumeL: 40_790,
+      capacityL: 71_000,
+      occupied: 7,
+      vessels: 12,
+    })
+  })
+
+  it('groups volume and share by category', () => {
+    const groups = stockGroups(rows, 'category')
+    expect(groups.map((group) => [group.key, group.volumeL])).toEqual([
+      ['White', 30_670],
+      ['Red', 10_120],
+    ])
+    expect(groups.reduce((sum, group) => sum + group.share, 0)).toBeCloseTo(1)
+  })
+})

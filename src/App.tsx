@@ -46,6 +46,7 @@ import {
   startBatch,
   workOrderStatus,
 } from './domain'
+import { BatchReport } from './BatchReport'
 import { downloadCsv, downloadJson } from './export'
 import {
   ApplyPlanModal,
@@ -64,6 +65,7 @@ import {
 import { MeasurementChart } from './MeasurementChart'
 import { NotificationBell } from './NotificationBell'
 import { deriveNotifications, type AppNotification } from './notifications'
+import { StockReport } from './StockReport'
 import type {
   AnalysisDefinition,
   Batch,
@@ -243,6 +245,8 @@ function App() {
   const [templateEditor, setTemplateEditor] = useState<{
     templateId?: string
   } | null>(null)
+  const [reportBatchId, setReportBatchId] = useState<string | null>(null)
+  const [tanksMode, setTanksMode] = useState<'register' | 'stock'>('register')
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null)
   const [startVesselId, setStartVesselId] = useState<string | null>(null)
   const [observationBatchId, setObservationBatchId] = useState<string | null>(null)
@@ -293,6 +297,7 @@ function App() {
     ? planForBatch(fermentationPlans, selectedBatch.id)
     : undefined
   const applyPlanBatch = batches.find((batch) => batch.id === applyPlanBatchId)
+  const reportBatch = batches.find((batch) => batch.id === reportBatchId)
   const notifications = deriveNotifications({
     batches,
     vessels,
@@ -1141,7 +1146,7 @@ function App() {
               onOpenDialog={(type) =>
                 setBatchDialog({ type, batchId: selectedBatch.id })
               }
-              onPrint={() => window.print()}
+              onOpenReport={() => setReportBatchId(selectedBatch.id)}
               onStopPlan={handleStopPlan}
               plan={selectedPlan}
               products={treatmentProducts}
@@ -1173,20 +1178,57 @@ function App() {
                 />
               )}
               {activeView === 'vessels' && (
-                <VesselsView
-                  batches={batches}
-                  onAddVessel={() =>
-                    setVesselEditor({
-                      mode: 'create',
-                      cellarId: selectedCellarId,
-                    })
-                  }
-                  onEditVessel={(vesselId) =>
-                    setVesselEditor({ mode: 'edit', vesselId })
-                  }
-                  onOpenVessel={openVessel}
-                  vessels={vessels}
-                />
+                <div className="screen-stack">
+                  <div className="segmented-control" role="group" aria-label="Tank view">
+                    <button
+                      aria-pressed={tanksMode === 'register'}
+                      className={tanksMode === 'register' ? 'active' : undefined}
+                      onClick={() => setTanksMode('register')}
+                      type="button"
+                    >
+                      Tank register
+                      <span>{vessels.length}</span>
+                    </button>
+                    <button
+                      aria-pressed={tanksMode === 'stock'}
+                      className={tanksMode === 'stock' ? 'active' : undefined}
+                      onClick={() => setTanksMode('stock')}
+                      type="button"
+                    >
+                      Stock report
+                      <span>
+                        {formatVolume(
+                          batches
+                            .filter((batch) => batch.status === 'active')
+                            .reduce((total, batch) => total + batch.currentVolumeL, 0),
+                        )}
+                      </span>
+                    </button>
+                  </div>
+                  {tanksMode === 'register' ? (
+                    <VesselsView
+                      batches={batches}
+                      onAddVessel={() =>
+                        setVesselEditor({
+                          mode: 'create',
+                          cellarId: selectedCellarId,
+                        })
+                      }
+                      onEditVessel={(vesselId) =>
+                        setVesselEditor({ mode: 'edit', vesselId })
+                      }
+                      onOpenVessel={openVessel}
+                      vessels={vessels}
+                    />
+                  ) : (
+                    <StockReport
+                      batches={batches}
+                      cellars={cellars}
+                      onOpenVessel={openVessel}
+                      vessels={vessels}
+                    />
+                  )}
+                </div>
               )}
               {activeView === 'batches' && (
                 <BatchesView
@@ -1471,6 +1513,23 @@ function App() {
           template={planTemplates.find(
             (item) => item.id === templateEditor.templateId,
           )}
+        />
+      )}
+      {reportBatch && (
+        <BatchReport
+          applications={treatmentApplications}
+          batch={reportBatch}
+          batches={batches}
+          definitions={analysisDefinitions}
+          lineage={lineage}
+          lots={inventoryLots}
+          now={now}
+          onClose={() => setReportBatchId(null)}
+          plan={planForBatch(fermentationPlans, reportBatch.id)}
+          products={treatmentProducts}
+          vessel={vessels.find((vessel) => vessel.id === reportBatch.vesselId)}
+          wineryName="Juniper Ridge"
+          workOrders={workOrders}
         />
       )}
       {notice && (
@@ -2390,7 +2449,7 @@ function BatchWorkspace({
   onApplyPlan,
   onOpenAnalysis,
   onOpenDialog,
-  onPrint,
+  onOpenReport,
   onStopPlan,
   plan,
   products,
@@ -2408,7 +2467,7 @@ function BatchWorkspace({
   onApplyPlan: () => void
   onOpenAnalysis: (metricId: string) => void
   onOpenDialog: (type: BatchDialogType) => void
-  onPrint: () => void
+  onOpenReport: () => void
   onStopPlan: (planId: string) => void
   plan?: FermentationPlan
   products: TreatmentProduct[]
@@ -2597,9 +2656,9 @@ function BatchWorkspace({
             </button>
           </>
         )}
-        <button onClick={onPrint} type="button">
-          <Icon name="download" size={16} />
-          PDF
+        <button onClick={onOpenReport} type="button">
+          <Icon name="file" size={16} />
+          Report
         </button>
       </section>
 
