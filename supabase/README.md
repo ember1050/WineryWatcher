@@ -1,0 +1,48 @@
+# Supabase backend
+
+The shared-winery beta stores each winery's records in a Supabase Postgres
+project. The migrations in `migrations/` are the source of truth for the
+schema; apply new ones in filename order.
+
+## Design
+
+- `winery_records` holds one row per app record (tank, batch, work order, and
+  so on) as JSON, with a `version` that increases on every change. Generated
+  columns let the database enforce unique tank names and batch numbers and at
+  most one active batch per tank.
+- Row-level security lets members read only their own wineries. Nobody can
+  write to the tables directly: every change goes through
+  `apply_winery_changes`, which checks the member's role and each record's
+  version, applies the whole save in one transaction, and logs it in
+  `winery_activity`.
+- Roles: owners can change everything; cellar workers can record batch work,
+  work orders, treatments, and stock but not settings or tank details;
+  viewers are read-only.
+- Invite links carry a random token. Only its SHA-256 hash is stored, and a
+  link works once.
+- Supabase's security advisor warns that the `public` functions can be called
+  by signed-in users. That's intended: they are the app's API, and each one
+  checks the caller's sign-in, membership, and role. Policy helpers live in
+  the `private` schema, which the API doesn't expose.
+
+## Apply migrations
+
+With the [Supabase CLI](https://supabase.com/docs/guides/cli):
+
+```bash
+supabase link --project-ref mvfysqrzyvklqztfaxwb
+supabase db push
+```
+
+Or paste each new migration into the dashboard's SQL editor in order.
+
+## Check the backend
+
+`scripts/check-backend.mjs` signs in as temporary owner, cellar worker,
+viewer, and outsider accounts and checks permissions, conflicts, and
+invitations against the real project, then deletes everything it created.
+It needs the project's secret key, which must never be committed:
+
+```bash
+SUPABASE_SECRET_KEY=sb_secret_... node scripts/check-backend.mjs
+```
