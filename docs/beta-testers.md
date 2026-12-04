@@ -8,6 +8,7 @@ and tablets, so there's nothing to download.
 - Use a current version of Chrome, Edge, Safari, or Firefox.
 - This is a beta. Don't enter confidential information. Shared winery records
   are stored with Supabase in the United States (AWS Oregon).
+- Everyone in a winery can see each member's name and email address.
 - To keep your own copy of a winery, use **Settings → Download JSON backup**.
 
 ## Join your winery

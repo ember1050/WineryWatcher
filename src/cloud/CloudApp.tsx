@@ -27,6 +27,7 @@ import {
 } from './api'
 import { getClient } from './client'
 import { MembersPanel } from './MembersPanel'
+import { PasswordDialog } from './PasswordDialog'
 import { diffState, type RecordChange } from './records'
 import { useCloudWinery } from './useCloudWinery'
 import './cloud.css'
@@ -752,6 +753,7 @@ function CloudWorkspace({
   wineryId: string
 }) {
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
+  const [changingPassword, setChangingPassword] = useState(false)
   const noticeCount = useRef(0)
   const showNotice = useCallback((message: string) => {
     noticeCount.current += 1
@@ -806,6 +808,7 @@ function CloudWorkspace({
 
   const memberCount = cloud.members.length
   return (
+    <>
     <Workspace
       account={{
         userId,
@@ -825,9 +828,11 @@ function CloudWorkspace({
           onLeft={onLeave}
           role={cloud.role}
           wineryId={wineryId}
+          wineryName={cloud.wineryName}
         />
       }
       mode="cloud"
+      onChangePassword={() => setChangingPassword(true)}
       onSendFeedback={(message, context) => sendFeedback(client, wineryId, message, context)}
       onSignOut={leaveIfSaved(() => void onSignOut())}
       onSwitchWinery={leaveIfSaved(onLeave)}
@@ -836,5 +841,17 @@ function CloudWorkspace({
       wineryName={cloud.wineryName}
       winerySubtitle={`${roleLabels[cloud.role]} · ${memberCount} member${memberCount === 1 ? '' : 's'}`}
     />
+    {changingPassword && (
+      <PasswordDialog
+        client={client}
+        email={session.user.email ?? ''}
+        onChanged={() => {
+          setChangingPassword(false)
+          showNotice('Password changed.')
+        }}
+        onClose={() => setChangingPassword(false)}
+      />
+    )}
+    </>
   )
 }

@@ -7,6 +7,7 @@ import {
   inviteLink,
   listInvitations,
   removeMember,
+  renameWinery,
   revokeInvitation,
   roleLabels,
   toCloudError,
@@ -36,6 +37,7 @@ export function MembersPanel({
   onLeft,
   role,
   wineryId,
+  wineryName,
 }: {
   client: SupabaseClient
   currentUserId: string
@@ -44,6 +46,7 @@ export function MembersPanel({
   onLeft: () => void
   role: WineryRole
   wineryId: string
+  wineryName: string
 }) {
   const isOwner = role === 'owner'
   const me = members.find((member) => member.userId === currentUserId)
@@ -53,6 +56,7 @@ export function MembersPanel({
   const [link, setLink] = useState<{ name: string; url: string } | null>(null)
   const [copied, setCopied] = useState(false)
   const [myName, setMyName] = useState(me?.displayName ?? '')
+  const [nameDraft, setNameDraft] = useState(wineryName)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
@@ -109,6 +113,26 @@ export function MembersPanel({
           </span>
         </div>
       </div>
+
+      {isOwner && (
+        <form
+          className="inline-admin-form member-name-form winery-rename-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            const name = nameDraft.trim()
+            if (!name || name === wineryName) return
+            void run(() => renameWinery(client, wineryId, name))
+          }}
+        >
+          <label>
+            <span>Winery name</span>
+            <input maxLength={120} onChange={(event) => setNameDraft(event.target.value)} value={nameDraft} />
+          </label>
+          <button className="secondary-button" disabled={busy || !nameDraft.trim() || nameDraft.trim() === wineryName} type="submit">
+            Rename winery
+          </button>
+        </form>
+      )}
 
       <ul className="member-list">
         {members.map((member) => {
@@ -187,7 +211,11 @@ export function MembersPanel({
             <span>Your name on records</span>
             <input maxLength={80} onChange={(event) => setMyName(event.target.value)} value={myName} />
           </label>
-          <button className="secondary-button" disabled={busy} type="submit">
+          <button
+            className="secondary-button"
+            disabled={busy || !myName.trim() || myName.trim() === me.displayName}
+            type="submit"
+          >
             Save name
           </button>
         </form>

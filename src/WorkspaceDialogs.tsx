@@ -181,6 +181,7 @@ export function AccountMenu({
   displayName,
   email,
   mode,
+  onChangePassword,
   onClose,
   onFeedback,
   onSignIn,
@@ -192,6 +193,7 @@ export function AccountMenu({
   displayName: string
   email?: string
   mode: 'demo' | 'cloud'
+  onChangePassword?: () => void
   onClose: () => void
   onFeedback?: () => void
   onSignIn?: () => void
@@ -247,6 +249,12 @@ export function AccountMenu({
           <button onClick={act(onSwitchWinery)} type="button">
             <Icon name="cellar" size={15} />
             Switch winery
+          </button>
+        )}
+        {onChangePassword && (
+          <button onClick={act(onChangePassword)} type="button">
+            <Icon name="settings" size={15} />
+            Change password
           </button>
         )}
         {onFeedback && (

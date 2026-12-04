@@ -195,6 +195,7 @@ export interface WorkspaceProps {
   syncStatus?: SyncStatus
   externalNotice?: { id: number; message: string } | null
   membersPanel?: ReactNode
+  onChangePassword?: () => void
   onSignIn?: () => void
   onSignOut?: () => void
   onSwitchWinery?: () => void
@@ -214,6 +215,7 @@ export function Workspace({
   externalNotice,
   membersPanel,
   mode,
+  onChangePassword,
   onSendFeedback,
   onSignIn,
   onSignOut,
@@ -1199,6 +1201,7 @@ export function Workspace({
                   displayName={currentUser.name}
                   email={account?.email}
                   mode={mode}
+                  onChangePassword={onChangePassword}
                   onClose={() => setAccountMenuOpen(false)}
                   onFeedback={onSendFeedback ? () => setFeedbackOpen(true) : undefined}
                   onSignIn={onSignIn}
