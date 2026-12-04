@@ -9,8 +9,16 @@ deliberately outside the product scope.
 
 ## Current capabilities
 
-- Persistent cellar, tank, batch, work-order, treatment, and administration
-  data stored in the browser.
+- Two ways to use it:
+  - **Demo**: no account; records are saved in the browser.
+  - **Shared wineries** (beta): sign in with email and password, create a
+    winery or join one from an invite link, and see every member's changes
+    live. Owners invite people as owners, cellar workers, or viewers, and
+    the interface follows each role.
+- Work orders and fermentation plans can be assigned to winery members, with
+  an **Assigned to me** filter and a notification for new assignments.
+- Search across tanks, batches, work orders, and supplier lots (Ctrl or
+  Cmd+K).
 - Coordinate-based cellar map with sections, operational status, pointer and
   keyboard tank positioning, and saved layouts. Barrel groups appear as racks
   of barrels filled in proportion to their contents.
@@ -55,16 +63,27 @@ deliberately outside the product scope.
 - CSV exports for operational registers and traceability, and a complete
   JSON backup.
 - Responsive desktop/mobile UI with six bottom tabs on phones, a chart-first
-  batch screen, and installable PWA metadata.
+  batch screen, and an install option in the account menu.
+- Beta feedback from the account menu, error reports from signed-in members,
+  and a recovery screen instead of a blank page after an unexpected error.
 
-## Local data model
+## Data and sync
 
-The current product is a functional local-first build rather than a hosted
-multi-user service:
+The demo and shared wineries use the same screens and domain logic; only
+where records are kept differs (`src/wineryData.ts`).
 
-- Versioned records are stored under `winerywatcher.v3.*` localStorage keys.
-  Version 3 replaced untimed chart arrays with timestamped readings, so data
-  saved under the older `v2` keys isn't loaded.
+- The demo keeps versioned records under `winerywatcher.v3.*` localStorage
+  keys (`src/useLocalWinery.ts`). Version 3 replaced untimed chart arrays
+  with timestamped readings, so data saved under the older `v2` keys isn't
+  loaded.
+- Shared wineries keep each record as a row in Supabase Postgres
+  (`supabase/README.md`). Edits show at once and are saved in the background
+  (`src/cloud/useCloudWinery.ts`). The database checks each member's role
+  and each record's version, so a change made from an out-of-date copy is
+  rejected, explained, and replaced with the latest records instead of
+  overwriting someone's work. Other members' saves arrive live, with
+  refreshes on focus, reconnect, and every minute as fallbacks. Offline edits
+  are retried while the app stays open.
 - `src/domain.ts` contains pure, validated operational commands.
 - `src/fermentation.ts` contains plan logic: the expected curve, stage
   progress, and work-order creation.
@@ -76,13 +95,9 @@ multi-user service:
 - `src/export.ts` provides CSV and JSON downloads.
 
 Use **Administration → Reset demo data** to restore the original fixtures.
-Browser data is not synchronized between devices, and the JSON backup is
-download-only at this stage. A banner in the app reminds visitors that it's a
-demo and not to enter real winery records.
-
-The planned hosted phase moves these same domain commands to transactional
-Postgres functions through Supabase, with authentication, row-level security,
-multi-user attribution, and durable cloud storage.
+Demo data is not synchronized between devices; a banner reminds visitors not
+to enter real winery records. A JSON backup downloaded from the demo can be
+imported when creating a shared winery.
 
 ## Run locally
 
@@ -90,6 +105,10 @@ multi-user attribution, and durable cloud storage.
 npm install
 npm run dev
 ```
+
+`.env` holds the Supabase project URL and publishable key. Both are public:
+the key only reaches data through row-level security. Without them the app
+runs as the demo only.
 
 ## Validate
 
@@ -102,6 +121,9 @@ npm run build
 
 GitHub Actions runs the same checks on every pull request and every push to
 `main` (`.github/workflows/ci.yml`). Pushes to `main` that pass are deployed.
+
+`scripts/check-backend.mjs` checks the database rules against the real
+Supabase project with temporary accounts; see `supabase/README.md`.
 
 ## Deploy
 
@@ -147,3 +169,9 @@ public registry in CI.
    them as PDF.
 9. Add cellar definitions, analysis fields, treatment products, or tanks from
    Administration, or download a JSON backup.
+10. To try a shared winery, select **Sign in** in the demo banner, create an
+    account and a winery, then invite a second account from **Settings** and
+    open the link in another browser. Assign a work order to that member and
+    complete it from the other browser.
+
+Beta testers can start with [docs/beta-testers.md](docs/beta-testers.md).
