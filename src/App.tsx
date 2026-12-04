@@ -94,6 +94,7 @@ import type {
 } from './types'
 import { Icon, ModalFrame, type IconName } from './ui'
 import { usePersistentState } from './usePersistentState'
+import { SearchDialog } from './WorkspaceDialogs'
 import './App.css'
 
 type ViewId =
@@ -272,6 +273,7 @@ function App() {
     string | null | undefined
   >(undefined)
   const [notice, setNotice] = useState<string | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -315,6 +317,17 @@ function App() {
     setNotice(message)
     window.setTimeout(() => setNotice(null), 3200)
   }
+
+  useEffect(() => {
+    const openSearch = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearchOpen(true)
+      }
+    }
+    window.addEventListener('keydown', openSearch)
+    return () => window.removeEventListener('keydown', openSearch)
+  }, [])
 
   const openVessel = (vessel: Vessel) => {
     if (vessel.batchId) {
@@ -1101,7 +1114,13 @@ function App() {
             </button>
           </div>
           <div className="header-actions">
-            <button aria-label="Search" className="icon-button" type="button">
+            <button
+              aria-label="Search"
+              className="icon-button"
+              onClick={() => setSearchOpen(true)}
+              title="Search (Ctrl K)"
+              type="button"
+            >
               <Icon name="search" />
             </button>
             <NotificationBell
@@ -1529,6 +1548,23 @@ function App() {
           products={treatmentProducts}
           vessel={vessels.find((vessel) => vessel.id === reportBatch.vesselId)}
           wineryName="Juniper Ridge"
+          workOrders={workOrders}
+        />
+      )}
+      {searchOpen && (
+        <SearchDialog
+          batches={batches}
+          lots={inventoryLots}
+          now={now}
+          onClose={() => setSearchOpen(false)}
+          onOpenBatch={(batchId) => setSelectedBatchId(batchId)}
+          onOpenLot={(lotId) => {
+            changeView('treatments')
+            setSelectedLotId(lotId)
+          }}
+          onOpenVessel={openVessel}
+          onOpenWorkOrders={() => changeView('work-orders')}
+          vessels={vessels}
           workOrders={workOrders}
         />
       )}

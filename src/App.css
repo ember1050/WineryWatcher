@@ -2283,10 +2283,6 @@ button {
     display: none;
   }
 
-  .header-actions .icon-button:first-child {
-    display: none;
-  }
-
   .header-actions {
     gap: 6px;
   }
@@ -4249,8 +4245,7 @@ button {
     font-size: 14px;
   }
 
-  .context-tools button:not(:last-child),
-  .header-actions .icon-button:first-child {
+  .context-tools button:not(:last-child) {
     display: none;
   }
 
