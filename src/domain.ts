@@ -923,6 +923,8 @@ export function blendBatches(
       status: 'active',
       startedAt: input.occurredAt,
       updatedAt: input.occurredAt,
+      // Results belong to the batch they were measured on.
+      analyses: primary.analyses.map((analysis) => ({ ...analysis, value: null, observedAt: null })),
       observations: [],
       events: [
         {

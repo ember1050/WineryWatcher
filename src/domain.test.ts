@@ -373,6 +373,9 @@ describe('batch operations', () => {
       result.batches.find((item) => item.id === 'batch-gamay'),
     ).toMatchObject({ currentVolumeL: 680, status: 'active' })
     expect(result.lineage).toHaveLength(2)
+    // A new blend has no results until it is measured itself.
+    expect(target.analyses.length).toBeGreaterThan(0)
+    expect(target.analyses.every((analysis) => analysis.value === null)).toBe(true)
     expect(vesselSince(target)).toBe('2026-10-29T12:00:00.000Z')
   })
 
