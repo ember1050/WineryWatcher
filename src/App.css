@@ -5352,3 +5352,8 @@ button {
   background: var(--wine-800);
   flex: 0 0 auto;
 }
+
+.secondary-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
