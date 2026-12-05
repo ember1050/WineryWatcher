@@ -26,6 +26,7 @@ import {
   isAssignedTo,
   nextBatchNumber,
   localDateTimeValue,
+  markVesselClean,
   nextWorkOrderCode,
   quantityFromDosage,
   rackBatch,
@@ -387,6 +388,17 @@ export function Workspace({
   const changeView = (view: ViewId) => {
     setActiveView(view)
     setSelectedBatchId(null)
+  }
+
+  const handleMarkClean = (vesselId: string): string | null => {
+    try {
+      const vessel = vessels.find((item) => item.id === vesselId)
+      setVessels((current) => markVesselClean(current, vesselId, new Date().toISOString()))
+      showNotice(`${vessel?.name ?? 'Tank'} recorded as cleaned.`)
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The cleaning could not be recorded.'
+    }
   }
 
   const handleStartBatch = (
@@ -1326,6 +1338,10 @@ export function Workspace({
                     <VesselsView
                       batches={batches}
                       can={can}
+                      onMarkClean={(vesselId) => {
+                        const error = handleMarkClean(vesselId)
+                        if (error) showNotice(error)
+                      }}
                       onAddVessel={() =>
                         setVesselEditor({
                           mode: 'create',
@@ -1530,6 +1546,7 @@ export function Workspace({
           batches={batches}
           categories={categories}
           onClose={() => setStartVesselId(null)}
+          onMarkClean={handleMarkClean}
           onSubmit={handleStartBatch}
           varieties={varieties}
           vessel={startVessel}
@@ -2419,6 +2436,7 @@ function VesselsView({
   can,
   onAddVessel,
   onEditVessel,
+  onMarkClean,
   onOpenVessel,
   vessels,
 }: {
@@ -2426,6 +2444,7 @@ function VesselsView({
   can: Permissions
   onAddVessel: () => void
   onEditVessel: (vesselId: string) => void
+  onMarkClean: (vesselId: string) => void
   onOpenVessel: (vessel: Vessel) => void
   vessels: Vessel[]
 }) {
@@ -2504,6 +2523,20 @@ function VesselsView({
                   <td>{formatDate(vessel.lastSanitizedAt)}</td>
                   <td>
                     <div className="row-actions">
+                      {can.edit && !vessel.batchId && vessel.cleanliness !== 'clean' && (
+                        <button
+                          aria-label={`Mark ${vessel.name} as cleaned`}
+                          className="row-button"
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            onMarkClean(vessel.id)
+                          }}
+                          title="Mark as cleaned"
+                          type="button"
+                        >
+                          <Icon name="spark" size={16} />
+                        </button>
+                      )}
                       {can.manage && (
                         <button
                           aria-label={`Edit ${vessel.name}`}
@@ -3919,6 +3952,7 @@ function StartBatchModal({
   batches,
   categories,
   onClose,
+  onMarkClean,
   onSubmit,
   varieties,
   vessel,
@@ -3926,6 +3960,7 @@ function StartBatchModal({
   batches: Batch[]
   categories: CategoryDefinition[]
   onClose: () => void
+  onMarkClean: (vesselId: string) => string | null
   onSubmit: (values: Parameters<typeof startBatch>[2]) => string | null
   varieties: VarietyDefinition[]
   vessel: Vessel
@@ -3938,15 +3973,14 @@ function StartBatchModal({
   const [variety, setVariety] = useState(
     activeVarieties[0]?.name ?? 'Chardonnay',
   )
+  const [startUnclean, setStartUnclean] = useState(false)
+  const [uncleanReason, setUncleanReason] = useState('')
   const [batchNumber, setBatchNumber] = useState(nextBatchNumber(batches))
   const [startingVolume, setStartingVolume] = useState(
     String(Math.round(vessel.capacityL * 0.9)),
   )
   const [qualityGrade, setQualityGrade] = useState('Estate')
   const [startingSugar, setStartingSugar] = useState('22.4')
-  const [cleanConfirmed, setCleanConfirmed] = useState(
-    vessel.cleanliness === 'clean',
-  )
   const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = (event: FormEvent) => {
@@ -3960,7 +3994,8 @@ function StartBatchModal({
       qualityGrade,
       startingSugarBrix: Number(startingSugar),
       startedAt: new Date().toISOString(),
-      confirmClean: cleanConfirmed,
+      confirmClean: false,
+      uncleanReason: vessel.cleanliness !== 'clean' && startUnclean ? uncleanReason : undefined,
     })
     setError(result)
   }
@@ -3987,18 +4022,34 @@ function StartBatchModal({
             <div className="cleaning-warning">
               <Icon name="alert" size={19} />
               <div>
-                <strong>This vessel needs cleaning.</strong>
-                <p>
-                  Confirm that sanitation is complete before starting the batch.
-                </p>
+                <strong>{vessel.name} needs cleaning.</strong>
+                <p>Record the cleaning first, or start without it and say why.</p>
+                <button
+                  className="secondary-button"
+                  onClick={() => setError(onMarkClean(vessel.id))}
+                  type="button"
+                >
+                  <Icon name="spark" size={15} />
+                  Mark as cleaned now
+                </button>
                 <label>
                   <input
-                    checked={cleanConfirmed}
-                    onChange={(event) => setCleanConfirmed(event.target.checked)}
+                    checked={startUnclean}
+                    onChange={(event) => setStartUnclean(event.target.checked)}
                     type="checkbox"
                   />
-                  Sanitation completed now
+                  Start without cleaning
                 </label>
+                {startUnclean && (
+                  <input
+                    aria-label="Reason for starting without cleaning"
+                    className="unclean-reason"
+                    onChange={(event) => setUncleanReason(event.target.value)}
+                    placeholder="Reason, kept in the batch record"
+                    required
+                    value={uncleanReason}
+                  />
+                )}
               </div>
             </div>
           )}

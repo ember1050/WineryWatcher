@@ -13,6 +13,7 @@ import {
   applyTreatment,
   blendBatches,
   changeBatchVolume,
+  markVesselClean,
   dosageFromQuantity,
   finishBatch,
   getVesselState,
@@ -120,7 +121,25 @@ describe('startBatch', () => {
         validInput({ vesselId: emptyDirtyVessel.id }),
         initialAnalysisDefinitions,
       ),
-    ).toThrow('Confirm sanitation before starting this batch.')
+    ).toThrow('Mark the tank as cleaned, or give a reason to start without cleaning.')
+  })
+
+  it('starts in an uncleaned tank only with a reason, without recording sanitation', () => {
+    const result = startBatch(
+      initialVessels,
+      initialBatches,
+      validInput({ vesselId: emptyDirtyVessel.id, uncleanReason: 'Rinsed; full clean booked' }),
+      initialAnalysisDefinitions,
+    )
+    const vessel = result.vessels.find((item) => item.id === emptyDirtyVessel.id)!
+    expect(vessel).toMatchObject({
+      batchId: result.batchId,
+      cleanliness: emptyDirtyVessel.cleanliness,
+      lastSanitizedAt: emptyDirtyVessel.lastSanitizedAt,
+    })
+    const batch = result.batches.find((item) => item.id === result.batchId)!
+    expect(batch.events[0].detail).toContain('Started without cleaning the tank: Rinsed; full clean booked')
+    expect(vesselSince(batch)).toBe('2026-10-28T14:00:00.000Z')
   })
 
   it('creates a clean occupied vessel without fabricating temperature', () => {
@@ -441,5 +460,17 @@ describe('treatments', () => {
     expect(
       result.batches.find((batch) => batch.id === 'batch-riesling')?.events[0],
     ).toMatchObject({ kind: 'treatment', title: 'Fermaid O added' })
+  })
+})
+describe('markVesselClean', () => {
+  it('records cleaning for an empty tank and refuses an occupied one', () => {
+    const cleaned = markVesselClean(initialVessels, emptyDirtyVessel.id, '2026-10-30T07:30:00.000Z')
+    expect(cleaned.find((item) => item.id === emptyDirtyVessel.id)).toMatchObject({
+      cleanliness: 'clean',
+      lastSanitizedAt: '2026-10-30T07:30:00.000Z',
+    })
+    expect(() => markVesselClean(initialVessels, occupiedVessel.id, '2026-10-30T07:30:00.000Z')).toThrow(
+      "A01 holds a batch, so it can't be cleaned now.",
+    )
   })
 })

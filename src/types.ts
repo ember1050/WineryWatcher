@@ -267,6 +267,8 @@ export interface StartBatchInput {
   startingSugarBrix: number
   startedAt: string
   confirmClean: boolean
+  /** Starts in a tank that wasn't cleaned; the reason is recorded. */
+  uncleanReason?: string
 }
 
 export interface RackBatchInput {

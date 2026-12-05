@@ -3790,6 +3790,32 @@ button {
   color: #d7c68d;
 }
 
+.cleaning-warning > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cleaning-warning p {
+  margin: 0;
+}
+
+.cleaning-warning .secondary-button {
+  align-self: flex-start;
+  gap: 6px;
+}
+
+.cleaning-warning .unclean-reason {
+  background: #171a17;
+  border: 1px solid #776530;
+  border-radius: 2px;
+  color: #eef1eb;
+  font-size: 10px;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
 .modal-footer {
   border-top-color: #464c46;
   margin-top: 15px;

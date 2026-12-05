@@ -144,6 +144,16 @@ export function nextBatchNumber(batches: Batch[]) {
   return `${year}-WW-${String(highest + 1).padStart(3, '0')}`
 }
 
+/** Records that an empty tank was cleaned. */
+export function markVesselClean(vessels: Vessel[], vesselId: string, at: string): Vessel[] {
+  const vessel = vessels.find((item) => item.id === vesselId)
+  if (!vessel) throw new Error('That tank no longer exists.')
+  if (vessel.batchId) throw new Error(`${vessel.name} holds a batch, so it can't be cleaned now.`)
+  return vessels.map((item) =>
+    item.id === vesselId ? { ...item, cleanliness: 'clean' as const, lastSanitizedAt: at } : item,
+  )
+}
+
 /** When the batch entered the vessel it is in now. */
 export function vesselSince(batch: Batch) {
   if (batch.vesselSince) return batch.vesselSince
@@ -253,8 +263,10 @@ export function startBatch(
       `Starting volume cannot exceed ${formatVolume(vessel.capacityL)}.`,
     )
   }
-  if (vessel.cleanliness !== 'clean' && !input.confirmClean) {
-    throw new Error('Confirm sanitation before starting this batch.')
+  const uncleanReason = input.uncleanReason?.trim()
+  const startsUnclean = vessel.cleanliness !== 'clean' && !input.confirmClean
+  if (startsUnclean && !uncleanReason) {
+    throw new Error('Mark the tank as cleaned, or give a reason to start without cleaning.')
   }
   if (
     !Number.isFinite(input.startingSugarBrix) ||
@@ -291,7 +303,9 @@ export function startBatch(
         id: crypto.randomUUID(),
         kind: 'operation',
         title: 'Batch started',
-        detail: `${formatVolume(input.startingVolumeL)} started in vessel ${vessel.name}.`,
+        detail: `${formatVolume(input.startingVolumeL)} started in vessel ${vessel.name}.${
+          startsUnclean ? ` Started without cleaning the tank: ${uncleanReason}` : ''
+        }`,
         occurredAt: input.startedAt,
         actor: ACTOR,
       },
@@ -306,9 +320,10 @@ export function startBatch(
         ? {
             ...item,
             batchId,
-            cleanliness: 'clean',
+            // Starting without cleaning records no sanitation.
+            cleanliness: startsUnclean ? item.cleanliness : 'clean',
             lastSanitizedAt:
-              item.cleanliness === 'clean'
+              item.cleanliness === 'clean' || startsUnclean
                 ? item.lastSanitizedAt
                 : input.startedAt,
           }
