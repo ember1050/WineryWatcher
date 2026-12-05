@@ -1038,7 +1038,7 @@ export function Workspace({
           Target: order.target,
           Assignee: order.assignee,
           ScheduledAt: order.scheduledAt,
-          Status: workOrderStatus(order, now),
+          Status: workOrderStatusLabel(workOrderStatus(order, now)),
           Instructions: order.comment ?? '',
         })),
       )
