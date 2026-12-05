@@ -507,7 +507,10 @@ export function CellarView({
                   onOpen={() => onOpenVessel(vessel)}
                   onPointerDown={(event) => {
                     if (!isEditingLayout) return
+                    // Stopping the default keeps drags from selecting text, but also stops
+                    // the browser focusing the tank, which the arrow keys need.
                     event.preventDefault()
+                    event.currentTarget.focus({ preventScroll: true })
                     event.currentTarget.setPointerCapture(event.pointerId)
                     setDraggingVesselId(vessel.id)
                     setSelectedLayoutVesselId(vessel.id)
@@ -541,8 +544,9 @@ export function CellarView({
               <div>
                 <strong>Layout editor</strong>
                 <span>
-                  Drag tanks to match the cellar floor plan, or use the arrow
-                  keys for precise placement.
+                  Drag tanks to match the cellar floor plan. For precise
+                  placement, click a tank and use the arrow keys; hold Shift
+                  for bigger steps.
                 </span>
               </div>
               <p>
