@@ -1,0 +1,468 @@
+import {
+  formatDate,
+  formatDateTime,
+  formatVolume,
+  vesselSince,
+  workOrderStatus,
+  workOrderStatusLabel,
+} from '../../domain/domain'
+import { FermentationPanel } from '../fermentation/FermentationPlans'
+import { MeasurementChart } from '../measurements/MeasurementChart'
+import type {
+  AnalysisDefinition,
+  Batch,
+  BatchLineage,
+  FermentationPlan,
+  InventoryLot,
+  TreatmentApplication,
+  TreatmentProduct,
+  Vessel,
+  WorkOrder,
+} from '../../domain/types'
+import { Icon } from '../../ui/ui'
+import type { BatchDialogType, Permissions } from '../../app/Workspace'
+
+export function BatchWorkspace({
+  analysisDefinitions,
+  batch,
+  can,
+  batches,
+  lineage,
+  lots,
+  now,
+  onAddObservation,
+  onApplyPlan,
+  onOpenAnalysis,
+  onOpenBatch,
+  onOpenDialog,
+  onOpenReport,
+  onOpenWorkOrder,
+  onStopPlan,
+  plan,
+  products,
+  treatmentApplications,
+  vessel,
+  workOrders,
+}: {
+  analysisDefinitions: AnalysisDefinition[]
+  batch: Batch
+  batches: Batch[]
+  can: Permissions
+  lineage: BatchLineage[]
+  lots: InventoryLot[]
+  now: number
+  onAddObservation: () => void
+  onApplyPlan: () => void
+  onOpenAnalysis: (metricId: string) => void
+  onOpenBatch: (batchId: string) => void
+  onOpenDialog: (type: BatchDialogType) => void
+  onOpenReport: () => void
+  onOpenWorkOrder: (orderId: string) => void
+  onStopPlan: (planId: string) => void
+  plan?: FermentationPlan
+  products: TreatmentProduct[]
+  treatmentApplications: TreatmentApplication[]
+  vessel?: Vessel
+  workOrders: WorkOrder[]
+}) {
+  const recentEvents = [...batch.events].sort(
+    (left, right) =>
+      new Date(right.occurredAt).getTime() -
+      new Date(left.occurredAt).getTime(),
+  )
+  const latestDensity = batch.analyses.find(
+    (analysis) => analysis.id === 'density',
+  )
+  const latestPh = batch.analyses.find(
+    (analysis) => analysis.id === 'ph',
+  )
+  const latestFreeSo2 = batch.analyses.find(
+    (analysis) => analysis.id === 'free-so2',
+  )
+  const visibleAnalyses = analysisDefinitions
+    .filter((definition) => !definition.hidden)
+    .map((definition) => ({
+      definition,
+      snapshot: batch.analyses.find(
+        (analysis) => analysis.id === definition.id,
+      ),
+    }))
+  const parentLinks = lineage.filter(
+    (edge) => edge.targetBatchId === batch.id,
+  )
+  const childLinks = lineage.filter(
+    (edge) => edge.sourceBatchId === batch.id,
+  )
+  const treatmentCount = treatmentApplications.filter(
+    (application) => application.batchId === batch.id,
+  ).length
+  const fillPercent =
+    vessel && vessel.capacityL > 0
+      ? Math.round((batch.currentVolumeL / vessel.capacityL) * 100)
+      : 0
+  const statusLabel =
+    batch.status === 'active' ? 'Active batch' : 'Finished batch'
+  const statusClass = batch.status === 'active' ? 'active' : 'ready'
+
+  const lineLink = (edge: BatchLineage, side: 'parent' | 'child') => {
+    const otherId = side === 'parent' ? edge.sourceBatchId : edge.targetBatchId
+    const other = batches.find((item) => item.id === otherId)
+    const label = `${other?.number ?? 'Unknown batch'} · ${edge.kind} · ${formatVolume(edge.volumeL)}`
+    return other ? (
+      <button key={edge.id} onClick={() => onOpenBatch(other.id)} type="button">
+        {label}
+      </button>
+    ) : (
+      <span key={edge.id}>{label}</span>
+    )
+  }
+  const batchOrders = workOrders
+    .filter((order) => order.batchId === batch.id && order.status !== 'cancelled')
+    .sort((left, right) => {
+      const leftDone = left.status === 'done' ? 1 : 0
+      const rightDone = right.status === 'done' ? 1 : 0
+      return leftDone - rightDone || Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt)
+    })
+
+  return (
+    <div className="screen-stack batch-workspace">
+      <section className="batch-hero">
+        <div className="batch-hero-main">
+          <div
+            className={`batch-vessel-graphic ${
+              batch.status === 'finished' ? 'finished' : ''
+            }`}
+          >
+            <span />
+            <strong>{vessel?.name ?? 'ARCHIVE'}</strong>
+            <small>{vessel ? `${fillPercent}%` : 'Closed'}</small>
+          </div>
+          <div className="batch-hero-copy">
+            <span className={`status-pill ${statusClass}`}>
+              <span />
+              {statusLabel}
+            </span>
+            <h2>{batch.variety}</h2>
+            <p>{batch.designation}</p>
+            <div className="batch-facts">
+              <span>
+                <small>Current volume</small>
+                <strong>{formatVolume(batch.currentVolumeL)}</strong>
+              </span>
+              <span>
+                <small>Vessel capacity</small>
+                <strong>
+                  {vessel ? formatVolume(vessel.capacityL) : 'Released'}
+                </strong>
+              </span>
+              <span>
+                <small>Production year</small>
+                <strong>{batch.productionYear}</strong>
+              </span>
+              <span>
+                <small>{batch.status === 'active' ? 'In tank since' : 'Started'}</small>
+                <strong>{formatDate(batch.status === 'active' ? vesselSince(batch) : batch.startedAt)}</strong>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="manual-observation-card">
+          <div className="manual-observation-heading">
+            <Icon name="flask" size={15} />
+            <span>Latest manual entry</span>
+          </div>
+          <strong>
+            {latestDensity?.value?.toFixed(3) ?? '—'}
+            <small>SG</small>
+          </strong>
+          <div className="manual-observation-meta">
+            <span>
+              <small>pH</small>
+              <b>{latestPh?.value?.toFixed(2) ?? '—'}</b>
+            </span>
+            <span>
+              <small>Free SO2</small>
+              <b>
+                {latestFreeSo2?.value ?? '—'}
+                {latestFreeSo2?.value !== null &&
+                  latestFreeSo2?.value !== undefined &&
+                  ' mg/L'}
+              </b>
+            </span>
+          </div>
+          <p>
+            Recorded {formatDate(latestDensity?.observedAt ?? batch.updatedAt)}
+          </p>
+        </div>
+      </section>
+
+      <section className="action-strip" aria-label="Batch commands">
+        {can.edit && (
+          <button onClick={() => onOpenDialog('details')} type="button">
+            <Icon name="settings" size={16} />
+            Details
+          </button>
+        )}
+        {can.edit && batch.status === 'active' && (
+          <>
+            <button onClick={() => onOpenDialog('blend')} type="button">
+              <Icon name="batches" size={16} />
+              Blend
+            </button>
+            <button onClick={() => onOpenDialog('rack')} type="button">
+              <Icon name="arrow-left" size={16} />
+              Rack
+            </button>
+            <button onClick={() => onOpenDialog('split')} type="button">
+              <Icon name="batches" size={16} />
+              Split
+            </button>
+            <button onClick={() => onOpenDialog('volume')} type="button">
+              <Icon name="plus" size={16} />
+              Volume
+            </button>
+            <button onClick={() => onOpenDialog('treatment')} type="button">
+              <Icon name="treatment" size={16} />
+              Treatment
+            </button>
+            <button onClick={() => onOpenDialog('work-order')} type="button">
+              <Icon name="clipboard" size={16} />
+              Work order
+            </button>
+            {plan?.status !== 'active' && (
+              <button onClick={onApplyPlan} type="button">
+                <Icon name="calendar" size={16} />
+                Plan
+              </button>
+            )}
+            <button
+              className="primary-action"
+              onClick={onAddObservation}
+              type="button"
+            >
+              <Icon name="flask" size={16} />
+              Reading
+            </button>
+            <button
+              className="finish-action"
+              onClick={() => onOpenDialog('finish')}
+              type="button"
+            >
+              <Icon name="check" size={16} />
+              Finish
+            </button>
+          </>
+        )}
+        <button onClick={onOpenReport} type="button">
+          <Icon name="file" size={16} />
+          Report
+        </button>
+      </section>
+
+      <div className="batch-content-grid">
+        <div className="batch-main">
+          <section className="panel chart-panel">
+            <div className="panel-heading">
+              <div>
+                <p>MANUAL OBSERVATIONS</p>
+                <h2>Measurements</h2>
+              </div>
+            </div>
+            <MeasurementChart
+              applications={treatmentApplications}
+              batch={batch}
+              batches={batches}
+              definitions={analysisDefinitions}
+              lineage={lineage}
+              lots={lots}
+              now={now}
+              plan={plan}
+            />
+          </section>
+          <section className="panel timeline-panel">
+            <div className="panel-heading">
+              <div>
+                <p>TRACEABILITY</p>
+                <h2>Activity timeline</h2>
+              </div>
+              <span className="record-count">{recentEvents.length} events</span>
+            </div>
+            <div className="timeline">
+              {recentEvents.map((event) => (
+                <article key={event.id}>
+                  <span className={`timeline-icon ${event.kind}`}>
+                    <Icon
+                      name={
+                        event.kind === 'analysis'
+                          ? 'flask'
+                          : event.kind === 'treatment'
+                            ? 'treatment'
+                            : event.kind === 'alert'
+                              ? 'alert'
+                              : 'activity'
+                      }
+                      size={17}
+                    />
+                  </span>
+                  <div>
+                    <strong>{event.title}</strong>
+                    <p>{event.detail}</p>
+                    <small>
+                      {formatDateTime(event.occurredAt)} · {event.actor}
+                    </small>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        </div>
+        <div className="batch-side">
+          {(plan || batch.status === 'active') && (
+            <FermentationPanel
+              batch={batch}
+              now={now}
+              onApply={can.edit ? onApplyPlan : undefined}
+              onStop={can.edit ? onStopPlan : undefined}
+              plan={plan}
+              products={products}
+              workOrders={workOrders}
+            />
+          )}
+          <section className="panel analysis-panel">
+            <div className="panel-heading">
+              <div>
+                <p>LATEST RESULTS</p>
+                <h2>Analysis</h2>
+              </div>
+              {can.edit && batch.status === 'active' && (
+                <button
+                  aria-label="Record analysis"
+                  className="small-add-button"
+                  onClick={onAddObservation}
+                  type="button"
+                >
+                  <Icon name="plus" size={18} />
+                </button>
+              )}
+            </div>
+            <div className="analysis-grid">
+              {visibleAnalyses.map(({ definition, snapshot }) => (
+                <button
+                  key={definition.id}
+                  onClick={() => onOpenAnalysis(definition.id)}
+                  type="button"
+                >
+                  <span>{definition.abbreviation}</span>
+                  <strong>
+                    {snapshot?.value ?? '—'}
+                    {snapshot?.value !== null && snapshot?.value !== undefined && (
+                      <small>{definition.unit}</small>
+                    )}
+                  </strong>
+                  <p>
+                    {snapshot?.observedAt
+                      ? formatDate(snapshot.observedAt)
+                      : 'No result'}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="panel details-panel">
+            <div className="panel-heading">
+              <div>
+                <p>BATCH RECORD</p>
+                <h2>Details and lineage</h2>
+              </div>
+            </div>
+            <dl>
+              <div>
+                <dt>Category</dt>
+                <dd>{batch.category}</dd>
+              </div>
+              <div>
+                <dt>Quality grade</dt>
+                <dd>{batch.qualityGrade}</dd>
+              </div>
+              <div>
+                <dt>Starting sugar</dt>
+                <dd>{batch.startingSugarBrix} °Bx</dd>
+              </div>
+              <div>
+                <dt>Starting volume</dt>
+                <dd>{formatVolume(batch.initialVolumeL)}</dd>
+              </div>
+              <div>
+                <dt>Recorded loss</dt>
+                <dd>{formatVolume(batch.lossVolumeL)}</dd>
+              </div>
+              <div>
+                <dt>Treatments</dt>
+                <dd>{treatmentCount}</dd>
+              </div>
+              <div>
+                <dt>Last modified</dt>
+                <dd>{formatDateTime(batch.updatedAt)}</dd>
+              </div>
+            </dl>
+            {(parentLinks.length > 0 || childLinks.length > 0) && (
+              <div className="lineage-list">
+                {parentLinks.length > 0 && (
+                  <div>
+                    <strong>Created from</strong>
+                    {parentLinks.map((edge) => lineLink(edge, 'parent'))}
+                  </div>
+                )}
+                {childLinks.length > 0 && (
+                  <div>
+                    <strong>Contributed to</strong>
+                    {childLinks.map((edge) => lineLink(edge, 'child'))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+          <section className="panel batch-orders-panel">
+            <div className="panel-heading">
+              <div>
+                <p>WORK ORDERS</p>
+                <h2>Planned work</h2>
+              </div>
+              {can.edit && batch.status === 'active' && (
+                <button
+                  aria-label="New work order for this batch"
+                  className="small-add-button"
+                  onClick={() => onOpenDialog('work-order')}
+                  type="button"
+                >
+                  <Icon name="plus" size={18} />
+                </button>
+              )}
+            </div>
+            {batchOrders.length === 0 ? (
+              <p className="empty-list">No work orders for this batch.</p>
+            ) : (
+              <ul className="batch-orders">
+                {batchOrders.map((order) => {
+                  const status = workOrderStatus(order, now)
+                  return (
+                    <li key={order.id}>
+                      <button onClick={() => onOpenWorkOrder(order.id)} type="button">
+                        <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
+                        <strong>{order.name}</strong>
+                        <small>
+                          {order.code} · {order.assignee} · {formatDateTime(order.scheduledAt)}
+                        </small>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}

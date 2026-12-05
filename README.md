@@ -90,29 +90,34 @@ deliberately outside the product scope.
 ## Data and sync
 
 The demo and shared wineries use the same screens and domain logic; only
-where records are kept differs (`src/wineryData.ts`).
+where records are kept differs (`src/storage/wineryData.ts`).
 
 - The demo keeps versioned records under `winerywatcher.v3.*` localStorage
-  keys (`src/useLocalWinery.ts`). Version 3 replaced untimed chart arrays
+  keys (`src/storage/useLocalWinery.ts`). Version 3 replaced untimed chart arrays
   with timestamped readings, so data saved under the older `v2` keys isn't
   loaded.
 - Shared wineries keep each record as a row in Supabase Postgres
   (`supabase/README.md`). Edits show at once and are saved in the background
-  (`src/cloud/useCloudWinery.ts`). The database checks each member's role
+  (`src/storage/cloud/useCloudWinery.ts`). The database checks each member's role
   and each record's version, so a change made from an out-of-date copy is
   rejected, explained, and replaced with the latest records instead of
   overwriting someone's work. Other members' saves arrive live, with
   refreshes on focus, reconnect, and every minute as fallbacks. Offline edits
   are retried while the app stays open.
-- `src/domain.ts` contains pure, validated operational commands.
-- `src/fermentation.ts` contains plan logic: the expected curve, stage
+- `src/domain/domain.ts` contains pure, validated operational commands.
+- `src/domain/fermentation.ts` contains plan logic: the expected curve, stage
   progress, and work-order creation.
-- `src/chart.ts`, `src/stock.ts`, and `src/notifications.ts` derive chart
+- `src/domain/chart.ts`, `stock.ts`, and `notifications.ts` derive chart
   series, stock totals, and notifications from the stored records.
-- `src/types.ts` is the authoritative domain contract.
-- `src/data.ts` supplies the resettable demo fixtures. Their dates move with
+- `src/domain/types.ts` is the authoritative domain contract.
+- `src/storage/sampleData.ts` supplies the resettable demo fixtures. Their dates move with
   the current day, so the demo always shows recent activity.
-- `src/export.ts` provides CSV and JSON downloads.
+- `src/app/export.ts` provides CSV and JSON downloads.
+
+Source files are grouped by role: `src/app` is the workspace shell,
+`src/features/<area>` holds each screen and its dialogs, `src/domain` the
+pure rules and types, `src/storage` the demo and shared-winery data stores,
+and `src/ui` shared components.
 
 Use **Administration → Reset demo data** to restore the original fixtures.
 Demo data is not synchronized between devices; a banner reminds visitors not

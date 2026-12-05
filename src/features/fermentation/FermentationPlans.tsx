@@ -1,0 +1,855 @@
+import { useState, type FormEvent } from 'react'
+import { formatDateTime, localDateTimeValue, quantityFromDosage, workOrderStatus } from '../../domain/domain'
+import {
+  densityReadings,
+  expectedCurve,
+  planProgress,
+  planStateLabels,
+  stageEndDensity,
+  stageIndexForDensity,
+  validatePlanTemplate,
+} from '../../domain/fermentation'
+import { Icon, ModalFrame } from '../../ui/ui'
+import type {
+  Batch,
+  FermentationPlan,
+  FermentationPlanTemplate,
+  FermentationStageTemplate,
+  TreatmentProduct,
+  Vessel,
+  WorkOrder,
+} from '../../domain/types'
+import './FermentationPlans.css'
+
+const sg = (value: number) => value.toFixed(3)
+
+function additionLabel(
+  addition: { productId: string; dosage: number },
+  products: TreatmentProduct[],
+  volumeL?: number,
+) {
+  const product = products.find((item) => item.id === addition.productId)
+  if (!product) return `Unknown product · ${addition.dosage}`
+  let quantity = ''
+  if (volumeL !== undefined) {
+    try {
+      const amount = quantityFromDosage(
+        volumeL,
+        addition.dosage,
+        product.dosageUnit,
+        product.inventoryUnit,
+      )
+      quantity = ` (${amount.toLocaleString('en-US', {
+        maximumFractionDigits: 2,
+      })} ${product.inventoryUnit})`
+    } catch {
+      quantity = ''
+    }
+  }
+  return `${product.name} · ${addition.dosage} ${product.dosageUnit}${quantity}`
+}
+
+function stageRange(
+  plan: { startDensity: number; endDensity: number; stages: FermentationStageTemplate[] },
+  index: number,
+) {
+  const stage = plan.stages[index]
+  const end = stageEndDensity(plan, index)
+  return stage.startsAtDensity === null
+    ? `Start → ${sg(end)} SG`
+    : `${sg(stage.startsAtDensity)} → ${sg(end)} SG`
+}
+
+export function FermentationPanel({
+  batch,
+  now,
+  onApply,
+  onStop,
+  plan,
+  products,
+  workOrders,
+}: {
+  batch: Batch
+  now: number
+  /** Omitted when the member can only view records. */
+  onApply?: () => void
+  onStop?: (planId: string) => void
+  plan?: FermentationPlan
+  products: TreatmentProduct[]
+  workOrders: WorkOrder[]
+}) {
+  const progress = plan ? planProgress(plan, batch.observations, now) : null
+  const canApply =
+    batch.status === 'active' && (!plan || plan.status !== 'active')
+
+  return (
+    <section className="panel plan-panel">
+      <div className="panel-heading">
+        <div>
+          <p>FERMENTATION PLAN</p>
+          <h2>{plan?.name ?? 'No plan'}</h2>
+          <span>
+            {plan
+              ? `Started ${formatDateTime(plan.startedAt)} at ${sg(
+                  plan.startDensity,
+                )} SG · work to ${plan.assignee}`
+              : 'Stage targets, planned additions, and a behind-plan check'}
+          </span>
+        </div>
+        {canApply && onApply && (
+          <button className="secondary-button plan-apply-button" onClick={onApply} type="button">
+            <Icon name="calendar" size={15} />
+            {plan ? 'New plan' : 'Apply plan'}
+          </button>
+        )}
+      </div>
+
+      {plan && progress ? (
+        <>
+          <div className="plan-progress">
+            <span className={`plan-chip ${progress.state}`}>
+              {planStateLabels[progress.state]}
+            </span>
+            {progress.actual !== null && progress.expected !== null && (
+              <span>
+                Recorded <b>{sg(progress.actual)} SG</b> · plan{' '}
+                <b>{sg(progress.expected)} SG</b>
+                {progress.lag !== null && Math.abs(progress.lag) >= 0.0005 && (
+                  <>
+                    {' '}
+                    ({progress.lag > 0 ? '+' : ''}
+                    {sg(progress.lag)})
+                  </>
+                )}
+              </span>
+            )}
+            <span>Day {progress.day}</span>
+          </div>
+          <ol className="plan-stages">
+            {plan.stages.map((stage, index) => {
+              const state =
+                index < progress.stageIndex || plan.status === 'completed'
+                  ? 'done'
+                  : index === progress.stageIndex && plan.status === 'active'
+                    ? 'current'
+                    : 'upcoming'
+              const orders = stage.workOrderIds
+                .map((id) => workOrders.find((order) => order.id === id))
+                .filter((order): order is WorkOrder => Boolean(order))
+              return (
+                <li className={`plan-stage ${state}`} key={stage.id}>
+                  <span className="plan-stage-marker" aria-hidden="true">
+                    {state === 'done' ? <Icon name="check" size={11} strokeWidth={2.4} /> : index + 1}
+                  </span>
+                  <div>
+                    <strong>
+                      {stage.name}
+                      {state === 'current' && <em>Current</em>}
+                    </strong>
+                    <span>
+                      {stageRange(plan, index)} · {stage.expectedDays} d
+                      {stage.targetTemperatureC !== null &&
+                        ` · ${stage.targetTemperatureC} °C`}
+                    </span>
+                    {stage.additions.length > 0 && (
+                      <span className="plan-stage-additions">
+                        {stage.additions
+                          .map((addition) => additionLabel(addition, products))
+                          .join(' · ')}
+                      </span>
+                    )}
+                    {stage.instructions && <small>{stage.instructions}</small>}
+                    <small className="plan-stage-reached">
+                      {stage.reachedAt
+                        ? stage.passedAtStart
+                          ? 'Passed before the plan started'
+                          : `Reached ${formatDateTime(stage.reachedAt)}`
+                        : 'Not reached yet'}
+                    </small>
+                    {orders.length > 0 && (
+                      <div className="plan-stage-orders">
+                        {orders.map((order) => {
+                          const status = workOrderStatus(order, now)
+                          return (
+                            <span className={`order-status ${status}`} key={order.id} title={order.name}>
+                              {order.code} · {status}
+                            </span>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
+          {plan.status === 'active' && (
+            <div className="plan-footer">
+              <span>
+                Density readings move the plan forward. Work orders are created
+                when a stage is reached.
+              </span>
+              {onStop && (
+                <button className="secondary-button" onClick={() => onStop(plan.id)} type="button">
+                  Stop plan
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="plan-empty">
+          {batch.status === 'active'
+            ? 'Apply a plan to set stage targets, create work orders for planned additions when a density reading reaches each stage, and flag a fermentation that falls behind.'
+            : 'This batch is finished.'}
+        </p>
+      )}
+    </section>
+  )
+}
+
+export function ApplyPlanModal({
+  batch,
+  defaultAssignee,
+  defaultAssigneeUserId,
+  members,
+  onClose,
+  onSubmit,
+  people,
+  products,
+  templates,
+  vessel,
+}: {
+  batch: Batch
+  defaultAssignee: string
+  defaultAssigneeUserId?: string
+  /** Shared wineries assign to members; the demo uses free text. */
+  members?: Array<{ userId: string; displayName: string }>
+  onClose: () => void
+  onSubmit: (input: {
+    templateId: string
+    startedAt: string
+    startDensity: number
+    assignee: string
+    assigneeUserId?: string
+  }) => string | null
+  people: string[]
+  products: TreatmentProduct[]
+  templates: FermentationPlanTemplate[]
+  vessel?: Vessel
+}) {
+  const activeTemplates = templates.filter((template) => template.active)
+  const latestDensity = densityReadings(batch.observations).at(-1)
+  const [templateId, setTemplateId] = useState(activeTemplates[0]?.id ?? '')
+  const [startedAt, setStartedAt] = useState(() =>
+    localDateTimeValue(
+      latestDensity ? new Date(latestDensity.observedAt) : new Date(),
+    ),
+  )
+  const [startDensity, setStartDensity] = useState(
+    latestDensity ? sg(latestDensity.value) : '',
+  )
+  const [assignee, setAssignee] = useState(defaultAssignee)
+  const [assigneeUserId, setAssigneeUserId] = useState(
+    () =>
+      members?.find((member) => member.userId === defaultAssigneeUserId)?.userId ??
+      members?.[0]?.userId ??
+      '',
+  )
+  const assignedMember = members?.find((member) => member.userId === assigneeUserId)
+  const [error, setError] = useState<string | null>(null)
+  const template = activeTemplates.find((item) => item.id === templateId)
+  const density = Number(startDensity)
+  const validDensity =
+    startDensity.trim() !== '' && Number.isFinite(density) && template
+      ? density > template.endDensity
+      : false
+  const currentIndex =
+    template && validDensity ? stageIndexForDensity(template.stages, density) : 0
+  const currentStage = template?.stages[currentIndex]
+  const curve =
+    template && validDensity
+      ? expectedCurve({
+          startedAt: new Date(startedAt).toISOString(),
+          startDensity: density,
+          endDensity: template.endDensity,
+          stages: template.stages,
+        })
+      : []
+  const finishAt = curve.at(-1)?.at
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!template) {
+      setError('Create a plan template in Administration first.')
+      return
+    }
+    setError(
+      onSubmit({
+        templateId: template.id,
+        startedAt: new Date(startedAt).toISOString(),
+        startDensity: density,
+        assignee: assignedMember?.displayName ?? assignee,
+        assigneeUserId: assignedMember?.userId,
+      }),
+    )
+  }
+
+  return (
+    <ModalFrame
+      eyebrow={`${batch.number}${vessel ? ` · Tank ${vessel.name}` : ''}`}
+      onClose={onClose}
+      title="Apply a fermentation plan"
+    >
+      <form onSubmit={handleSubmit}>
+        <div className="form-stack">
+          <label>
+            <span>Plan template</span>
+            <select
+              onChange={(event) => setTemplateId(event.target.value)}
+              required
+              value={templateId}
+            >
+              {activeTemplates.length === 0 && <option value="">No active templates</option>}
+              {activeTemplates.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="form-grid">
+            <label>
+              <span>Plan start</span>
+              <input
+                onChange={(event) => setStartedAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={startedAt}
+              />
+            </label>
+            <label>
+              <span>Density at start</span>
+              <div className="input-suffix">
+                <input
+                  max="1.2"
+                  min="0.98"
+                  onChange={(event) => setStartDensity(event.target.value)}
+                  required
+                  step="0.001"
+                  type="number"
+                  value={startDensity}
+                />
+                <b>SG</b>
+              </div>
+            </label>
+          </div>
+          <label>
+            <span>Plan work orders go to</span>
+            {members ? (
+              <select
+                onChange={(event) => setAssigneeUserId(event.target.value)}
+                required
+                value={assigneeUserId}
+              >
+                {members.map((member) => (
+                  <option key={member.userId} value={member.userId}>
+                    {member.displayName}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <>
+                <input
+                  list="plan-assignees"
+                  onChange={(event) => setAssignee(event.target.value)}
+                  required
+                  value={assignee}
+                />
+                <datalist id="plan-assignees">
+                  {people.map((person) => (
+                    <option key={person} value={person} />
+                  ))}
+                </datalist>
+              </>
+            )}
+          </label>
+        </div>
+
+        {template && validDensity && currentStage && (
+          <div className="plan-preview" aria-live="polite">
+            <strong>
+              Starts in {currentStage.name}
+              {currentIndex > 0 &&
+                ` · ${currentIndex} earlier stage${currentIndex === 1 ? '' : 's'} marked as passed`}
+            </strong>
+            <ul>
+              {(currentStage.targetTemperatureC !== null || currentStage.instructions) && (
+                <li>
+                  {currentStage.name}:{' '}
+                  {currentStage.targetTemperatureC !== null
+                    ? `hold ${currentStage.targetTemperatureC} °C`
+                    : 'stage tasks'}
+                  {currentStage.instructions ? ` · ${currentStage.instructions}` : ''}
+                </li>
+              )}
+              {currentStage.additions.map((addition, index) => (
+                <li key={`${addition.productId}-${index}`}>
+                  Add {additionLabel(addition, products, batch.currentVolumeL)}
+                </li>
+              ))}
+            </ul>
+            <span>
+              Later stages create their work orders when a density reading
+              reaches them.
+              {finishAt
+                ? ` Planned to reach ${sg(template.endDensity)} SG around ${formatDateTime(
+                    new Date(finishAt).toISOString(),
+                  )}.`
+                : ''}
+            </span>
+          </div>
+        )}
+        {template && startDensity.trim() !== '' && !validDensity && (
+          <p className="form-error">
+            The start density must be above the plan's {sg(template.endDensity)} SG
+            end density.
+          </p>
+        )}
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" disabled={!template} type="submit">
+            <Icon name="check" size={16} />
+            Apply plan
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+interface StageDraft {
+  id: string
+  name: string
+  startsAtDensity: string
+  expectedDays: string
+  targetTemperatureC: string
+  instructions: string
+  additions: Array<{ productId: string; dosage: string }>
+}
+
+function toDraft(stage: FermentationStageTemplate): StageDraft {
+  return {
+    id: stage.id,
+    name: stage.name,
+    startsAtDensity:
+      stage.startsAtDensity === null ? '' : sg(stage.startsAtDensity),
+    expectedDays: String(stage.expectedDays),
+    targetTemperatureC:
+      stage.targetTemperatureC === null ? '' : String(stage.targetTemperatureC),
+    instructions: stage.instructions,
+    additions: stage.additions.map((addition) => ({
+      productId: addition.productId,
+      dosage: String(addition.dosage),
+    })),
+  }
+}
+
+function fromDraft(stage: StageDraft, index: number): FermentationStageTemplate {
+  return {
+    id: stage.id,
+    name: stage.name.trim(),
+    startsAtDensity:
+      index === 0
+        ? null
+        : stage.startsAtDensity.trim() === ''
+          ? Number.NaN
+          : Number(stage.startsAtDensity),
+    expectedDays: Number(stage.expectedDays),
+    targetTemperatureC:
+      stage.targetTemperatureC.trim() === ''
+        ? null
+        : Number(stage.targetTemperatureC),
+    instructions: stage.instructions.trim(),
+    additions: stage.additions.map((addition) => ({
+      productId: addition.productId,
+      dosage: Number(addition.dosage),
+    })),
+  }
+}
+
+export function PlanTemplateModal({
+  onClose,
+  onSave,
+  products,
+  template,
+}: {
+  onClose: () => void
+  onSave: (template: FermentationPlanTemplate) => string | null
+  products: TreatmentProduct[]
+  template?: FermentationPlanTemplate
+}) {
+  const activeProducts = products.filter((product) => product.active)
+  const [name, setName] = useState(template?.name ?? '')
+  const [description, setDescription] = useState(template?.description ?? '')
+  const [endDensity, setEndDensity] = useState(
+    template ? sg(template.endDensity) : '0.995',
+  )
+  const [tolerance, setTolerance] = useState(
+    template ? sg(template.toleranceSg) : '0.006',
+  )
+  const [stages, setStages] = useState<StageDraft[]>(
+    template
+      ? template.stages.map(toDraft)
+      : [
+          {
+            id: crypto.randomUUID(),
+            name: 'Inoculation',
+            startsAtDensity: '',
+            expectedDays: '2',
+            targetTemperatureC: '',
+            instructions: '',
+            additions: [],
+          },
+        ],
+  )
+  const [error, setError] = useState<string | null>(null)
+
+  const updateStage = (index: number, patch: Partial<StageDraft>) =>
+    setStages((current) =>
+      current.map((stage, stageIndex) =>
+        stageIndex === index ? { ...stage, ...patch } : stage,
+      ),
+    )
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    const next: FermentationPlanTemplate = {
+      id: template?.id ?? crypto.randomUUID(),
+      name: name.trim(),
+      description: description.trim(),
+      endDensity: Number(endDensity),
+      toleranceSg: Number(tolerance),
+      active: template?.active ?? true,
+      stages: stages.map(fromDraft),
+    }
+    const validation = validatePlanTemplate(next)
+    if (validation) {
+      setError(validation)
+      return
+    }
+    setError(onSave(next))
+  }
+
+  return (
+    <ModalFrame
+      eyebrow="FERMENTATION PLAN TEMPLATE"
+      onClose={onClose}
+      title={template ? `Edit ${template.name}` : 'New plan template'}
+      wide
+    >
+      <form className="template-form" onSubmit={handleSubmit}>
+        <div className="form-stack">
+          <div className="form-grid">
+            <label>
+              <span>Name</span>
+              <input onChange={(event) => setName(event.target.value)} required value={name} />
+            </label>
+            <label>
+              <span>Description</span>
+              <input onChange={(event) => setDescription(event.target.value)} value={description} />
+            </label>
+            <label>
+              <span>End density</span>
+              <div className="input-suffix">
+                <input
+                  onChange={(event) => setEndDensity(event.target.value)}
+                  required
+                  step="0.001"
+                  type="number"
+                  value={endDensity}
+                />
+                <b>SG</b>
+              </div>
+            </label>
+            <label>
+              <span>Behind plan after a lag of</span>
+              <div className="input-suffix">
+                <input
+                  min="0.001"
+                  onChange={(event) => setTolerance(event.target.value)}
+                  required
+                  step="0.001"
+                  type="number"
+                  value={tolerance}
+                />
+                <b>SG</b>
+              </div>
+            </label>
+          </div>
+
+          <div className="template-stages">
+            {stages.map((stage, index) => (
+              <fieldset className="template-stage" key={stage.id}>
+                <legend>Stage {index + 1}</legend>
+                <div className="template-stage-grid">
+                  <label>
+                    <span>Name</span>
+                    <input
+                      onChange={(event) => updateStage(index, { name: event.target.value })}
+                      required
+                      value={stage.name}
+                    />
+                  </label>
+                  <label>
+                    <span>Starts at density</span>
+                    {index === 0 ? (
+                      <input disabled value="Plan start" />
+                    ) : (
+                      <input
+                        onChange={(event) =>
+                          updateStage(index, { startsAtDensity: event.target.value })
+                        }
+                        required
+                        step="0.001"
+                        type="number"
+                        value={stage.startsAtDensity}
+                      />
+                    )}
+                  </label>
+                  <label>
+                    <span>Planned days</span>
+                    <input
+                      min="0.5"
+                      onChange={(event) => updateStage(index, { expectedDays: event.target.value })}
+                      required
+                      step="0.5"
+                      type="number"
+                      value={stage.expectedDays}
+                    />
+                  </label>
+                  <label>
+                    <span>Target °C</span>
+                    <input
+                      onChange={(event) =>
+                        updateStage(index, { targetTemperatureC: event.target.value })
+                      }
+                      placeholder="None"
+                      step="0.5"
+                      type="number"
+                      value={stage.targetTemperatureC}
+                    />
+                  </label>
+                </div>
+                <label>
+                  <span>Instructions</span>
+                  <input
+                    onChange={(event) => updateStage(index, { instructions: event.target.value })}
+                    placeholder="For example, punch down twice daily"
+                    value={stage.instructions}
+                  />
+                </label>
+                <div className="template-additions">
+                  {stage.additions.map((addition, additionIndex) => {
+                    const product = products.find((item) => item.id === addition.productId)
+                    return (
+                      <div className="template-addition" key={`${stage.id}-${additionIndex}`}>
+                        <select
+                          aria-label={`Stage ${index + 1} addition product`}
+                          onChange={(event) =>
+                            updateStage(index, {
+                              additions: stage.additions.map((item, itemIndex) =>
+                                itemIndex === additionIndex
+                                  ? { ...item, productId: event.target.value }
+                                  : item,
+                              ),
+                            })
+                          }
+                          value={addition.productId}
+                        >
+                          {activeProducts.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name}
+                            </option>
+                          ))}
+                          {product && !product.active && (
+                            <option value={product.id}>{product.name} (disabled)</option>
+                          )}
+                        </select>
+                        <div className="input-suffix">
+                          <input
+                            aria-label={`Stage ${index + 1} addition dosage`}
+                            min="0.01"
+                            onChange={(event) =>
+                              updateStage(index, {
+                                additions: stage.additions.map((item, itemIndex) =>
+                                  itemIndex === additionIndex
+                                    ? { ...item, dosage: event.target.value }
+                                    : item,
+                                ),
+                              })
+                            }
+                            required
+                            step="any"
+                            type="number"
+                            value={addition.dosage}
+                          />
+                          <b>{product?.dosageUnit ?? 'g/hL'}</b>
+                        </div>
+                        <button
+                          aria-label="Remove addition"
+                          className="row-button"
+                          onClick={() =>
+                            updateStage(index, {
+                              additions: stage.additions.filter(
+                                (_item, itemIndex) => itemIndex !== additionIndex,
+                              ),
+                            })
+                          }
+                          type="button"
+                        >
+                          <Icon name="close" size={14} />
+                        </button>
+                      </div>
+                    )
+                  })}
+                  <div className="template-stage-actions">
+                    <button
+                      className="secondary-button"
+                      disabled={activeProducts.length === 0}
+                      onClick={() => {
+                        const first = activeProducts[0]
+                        if (!first) return
+                        updateStage(index, {
+                          additions: [
+                            ...stage.additions,
+                            { productId: first.id, dosage: String(first.standardDosage) },
+                          ],
+                        })
+                      }}
+                      type="button"
+                    >
+                      <Icon name="plus" size={14} />
+                      Planned addition
+                    </button>
+                    {stages.length > 1 && (
+                      <button
+                        className="secondary-button"
+                        onClick={() =>
+                          setStages((current) =>
+                            current.filter((_item, stageIndex) => stageIndex !== index),
+                          )
+                        }
+                        type="button"
+                      >
+                        Remove stage
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </fieldset>
+            ))}
+            <button
+              className="secondary-button"
+              onClick={() =>
+                setStages((current) => {
+                  const previous = current.at(-1)
+                  const previousThreshold = Number(previous?.startsAtDensity)
+                  const suggestion =
+                    current.length > 1 && Number.isFinite(previousThreshold)
+                      ? previousThreshold - 0.02
+                      : 1.06
+                  return [
+                    ...current,
+                    {
+                      id: crypto.randomUUID(),
+                      name: '',
+                      startsAtDensity: sg(Math.max(Number(endDensity) + 0.005, suggestion)),
+                      expectedDays: '3',
+                      targetTemperatureC: '',
+                      instructions: '',
+                      additions: [],
+                    },
+                  ]
+                })
+              }
+              type="button"
+            >
+              <Icon name="plus" size={14} />
+              Add stage
+            </button>
+          </div>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" type="submit">
+            <Icon name="check" size={16} />
+            Save template
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+export function PlanTemplateList({
+  onEdit,
+  onToggle,
+  products,
+  templates,
+}: {
+  onEdit: (templateId: string) => void
+  onToggle: (templateId: string) => void
+  products: TreatmentProduct[]
+  templates: FermentationPlanTemplate[]
+}) {
+  return (
+    <div className="definition-list plan-template-list">
+      {templates.map((template) => (
+        <article key={template.id}>
+          <div>
+            <strong>
+              {template.name}
+              {!template.active && <em> · disabled</em>}
+            </strong>
+            <span>
+              {template.stages.length} stage{template.stages.length === 1 ? '' : 's'} · ends at{' '}
+              {sg(template.endDensity)} SG · behind after {sg(template.toleranceSg)} SG
+            </span>
+            <small>
+              {template.stages
+                .map((stage) => {
+                  const additions = stage.additions
+                    .map((addition) => additionLabel(addition, products))
+                    .join(', ')
+                  return `${stage.name}${
+                    stage.startsAtDensity === null ? '' : ` ≤ ${sg(stage.startsAtDensity)}`
+                  }${stage.targetTemperatureC !== null ? ` · ${stage.targetTemperatureC} °C` : ''}${
+                    additions ? ` · ${additions}` : ''
+                  }`
+                })
+                .join('  →  ')}
+            </small>
+          </div>
+          <div className="plan-template-actions">
+            <button className="definition-toggle" onClick={() => onEdit(template.id)} type="button">
+              Edit
+            </button>
+            <button className="definition-toggle" onClick={() => onToggle(template.id)} type="button">
+              {template.active ? 'Disable' : 'Enable'}
+            </button>
+          </div>
+        </article>
+      ))}
+      {templates.length === 0 && (
+        <p className="plan-empty">No plan templates yet.</p>
+      )}
+    </div>
+  )
+}

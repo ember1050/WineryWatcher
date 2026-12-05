@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { setActorName } from './domain'
-import { FullScreenMessage } from './ui'
-import { JOIN_TOKEN_KEY } from './cloud/api'
-import { useLocalWinery } from './useLocalWinery'
+import { setActorName } from './domain/domain'
+import { FullScreenMessage } from './ui/ui'
+import { JOIN_TOKEN_KEY } from './storage/cloud/api'
+import { useLocalWinery } from './storage/useLocalWinery'
 import './App.css'
-import { Workspace } from './Workspace'
+import { Workspace } from './app/Workspace'
 
 const MODE_KEY = 'winerywatcher.mode'
 const DEMO_ACTOR = 'Emma Pinnell'
 const cloudConfigured = Boolean(
   import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
 )
-const CloudApp = lazy(() => import('./cloud/CloudApp'))
+const CloudApp = lazy(() => import('./features/shared-winery/CloudApp'))
 
 type AppMode = 'demo' | 'cloud'
 
