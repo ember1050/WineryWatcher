@@ -6,6 +6,7 @@ import {
 } from 'react'
 import { initialCellarLayout } from '../../storage/sampleData'
 import { getVesselState, mapPosition } from '../../domain/domain'
+import { arrangeInRows as arrangeRows, lineUp, matchSize, moveTanks, resizeTanks, spaceEvenly, tankSizes } from '../../domain/layout'
 import { planProgress } from '../../domain/fermentation'
 import type {
   Batch,
@@ -18,6 +19,8 @@ import type {
 import { Icon } from '../../ui/ui'
 import type { Permissions } from '../../systems/winery'
 import { CellarFloor, MapVessel, MapZoom } from './CellarMap'
+import styles from './CellarView.module.css'
+import { LayoutTools } from './LayoutTools'
 
 export function CellarView({
   batches,
@@ -65,9 +68,10 @@ export function CellarView({
   const hasUnsavedLayout = Object.keys(draftLayout).length > 0
   const positionOf = (vesselId: string) => draftLayout[vesselId] ?? mapPosition(layoutPositions, vesselId)
   const [draggingVesselId, setDraggingVesselId] = useState<string | null>(null)
-  const [selectedLayoutVesselId, setSelectedLayoutVesselId] = useState<
-    string | null
-  >(null)
+  // Tanks chosen in the layout editor, in the order they were chosen.
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  // Set once a press on a tank turns into a drag.
+  const dragged = useRef(false)
   const cellarVessels = vessels.filter(
     (vessel) => vessel.cellarId === selectedCellarId,
   )
@@ -120,69 +124,86 @@ export function CellarView({
     return getVesselState(vessel, batches) === filter
   })
 
-  const setVesselPosition = (
-    vesselId: string,
-    position: CellarLayoutPosition,
+  const toggleSelected = (vesselId: string) =>
+    setSelectedIds((current) =>
+      current.includes(vesselId) ? current.filter((id) => id !== vesselId) : [...current, vesselId],
+    )
+
+  /** Applies a layout tool to tanks (the chosen ones by default), as a draft until Save. */
+  const changeTanks = (
+    change: (positions: Record<string, CellarLayoutPosition>) => Record<string, CellarLayoutPosition>,
+    ids = selectedIds,
   ) => {
-    setDraftLayout((current) => ({
-      ...current,
-      [vesselId]: { ...positionOf(vesselId), ...current[vesselId], ...position },
-    }))
+    if (ids.length === 0) return
+    const changed = change(Object.fromEntries(ids.map((id) => [id, positionOf(id)])))
+    setDraftLayout((current) => ({ ...current, ...changed }))
   }
 
-  const moveVesselFromPointer = (
-    event: ReactPointerEvent<HTMLButtonElement>,
-    vesselId: string,
-  ) => {
+  const startDrag = (event: ReactPointerEvent<HTMLButtonElement>, vesselId: string) => {
+    if (!isEditingLayout) return
+    // Stopping the default keeps drags from selecting text, but also stops
+    // the browser focusing the tank, which the arrow keys need.
+    event.preventDefault()
+    event.currentTarget.focus({ preventScroll: true })
+    if (event.shiftKey) {
+      toggleSelected(vesselId)
+      return
+    }
+    if (!selectedIds.includes(vesselId)) setSelectedIds([vesselId])
+    dragged.current = false
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDraggingVesselId(vesselId)
+  }
+
+  /** Drags the chosen tanks together, keeping the pressed one under the pointer. */
+  const moveVesselFromPointer = (event: ReactPointerEvent<HTMLButtonElement>, vesselId: string) => {
     if (!isEditingLayout || draggingVesselId !== vesselId) return
     const canvas = canvasRef.current
     if (!canvas) return
-
     const bounds = canvas.getBoundingClientRect()
-    const xPercent = Math.min(
-      95,
-      Math.max(5, ((event.clientX - bounds.left) / bounds.width) * 100),
+    const current = positionOf(vesselId)
+    dragged.current = true
+    changeTanks(
+      (positions) =>
+        moveTanks(
+          positions,
+          ((event.clientX - bounds.left) / bounds.width) * 100 - current.xPercent,
+          ((event.clientY - bounds.top) / bounds.height) * 100 - current.yPercent,
+        ),
+      selectedIds.includes(vesselId) ? selectedIds : [vesselId],
     )
-    const yPercent = Math.min(
-      91,
-      Math.max(9, ((event.clientY - bounds.top) / bounds.height) * 100),
-    )
-    setVesselPosition(vesselId, { xPercent, yPercent })
   }
 
-  const moveVesselFromKeyboard = (
-    event: ReactKeyboardEvent<HTMLButtonElement>,
-    vesselId: string,
-  ) => {
-    if (!isEditingLayout) return
-    const direction = {
-      ArrowDown: [0, 1],
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-    }[event.key]
-    if (!direction) return
+  const endDrag = (event: ReactPointerEvent<HTMLButtonElement>, vesselId: string) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    // Pressing one of several chosen tanks without dragging chooses just that one.
+    if (draggingVesselId === vesselId && !dragged.current && selectedIds.length > 1) setSelectedIds([vesselId])
+    setDraggingVesselId(null)
+  }
 
+  /** Arrow keys move the chosen tanks; + and − resize them. */
+  const editFromKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>, vesselId: string) => {
+    if (!isEditingLayout) return
+    const direction = { ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1] }[event.key]
+    const resize = { '+': tankSizes.step, '=': tankSizes.step, '-': -tankSizes.step }[event.key]
+    if (!direction && resize === undefined) return
     event.preventDefault()
+    const ids = selectedIds.includes(vesselId) ? selectedIds : [vesselId]
+    if (!selectedIds.includes(vesselId)) setSelectedIds(ids)
     const step = event.shiftKey ? 5 : 1
-    const current = positionOf(vesselId)
-    setSelectedLayoutVesselId(vesselId)
-    setVesselPosition(vesselId, {
-      xPercent: Math.min(
-        95,
-        Math.max(5, current.xPercent + direction[0] * step),
-      ),
-      yPercent: Math.min(
-        91,
-        Math.max(9, current.yPercent + direction[1] * step),
-      ),
-    })
+    changeTanks(
+      (positions) =>
+        direction ? moveTanks(positions, direction[0] * step, direction[1] * step) : resizeTanks(positions, resize ?? 0),
+      ids,
+    )
   }
 
   const finishEditing = () => {
     setDraggingVesselId(null)
     setIsEditingLayout(false)
-    setSelectedLayoutVesselId(null)
+    setSelectedIds([])
     setDraftLayout({})
   }
 
@@ -208,29 +229,12 @@ export function CellarView({
       if (initialCellarLayout[vessel.id]) next[vessel.id] = initialCellarLayout[vessel.id]
     })
     setDraftLayout((current) => ({ ...current, ...next }))
-    setSelectedLayoutVesselId(null)
+    setSelectedIds([])
   }
 
-  /** Lays the cellar's tanks out in rows, one or more per map section. */
   const arrangeInRows = () => {
-    const perRow = 6
-    const rows: Vessel[][] = []
-    availableSections.forEach((section) => {
-      const tanks = cellarVessels
-        .filter((vessel) => vessel.section === section)
-        .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
-      for (let index = 0; index < tanks.length; index += perRow) rows.push(tanks.slice(index, index + perRow))
-    })
-    const next: Record<string, CellarLayoutPosition> = {}
-    rows.forEach((row, rowIndex) => {
-      const yPercent = rows.length === 1 ? 50 : 14 + (72 * rowIndex) / (rows.length - 1)
-      row.forEach((vessel, column) => {
-        const xPercent = row.length === 1 ? 50 : 10 + (80 * column) / (perRow - 1)
-        next[vessel.id] = { ...positionOf(vessel.id), xPercent, yPercent }
-      })
-    })
-    setDraftLayout((current) => ({ ...current, ...next }))
-    setSelectedLayoutVesselId(null)
+    changeTanks((positions) => arrangeRows(cellarVessels, positions), cellarVessels.map((vessel) => vessel.id))
+    setSelectedIds([])
   }
 
   return (
@@ -351,7 +355,7 @@ export function CellarView({
                   onChange={(event) => {
                     onSelectCellar(event.target.value)
                     setSectionFilter('all')
-                    setSelectedLayoutVesselId(null)
+                    setSelectedIds([])
                   }}
                   value={selectedCellarId}
                 >
@@ -374,7 +378,6 @@ export function CellarView({
               </div>
             </div>
             <div className="cellar-toolbar">
-              <MapZoom onZoom={setZoom} zoom={zoom} />
               {can.manage && (
               <div className="cellar-layout-actions">
                 <button
@@ -390,7 +393,7 @@ export function CellarView({
                     className="layout-edit-button"
                     onClick={() => {
                       setIsEditingLayout(true)
-                      setSelectedLayoutVesselId(null)
+                      setSelectedIds([])
                     }}
                     type="button"
                   >
@@ -456,96 +459,66 @@ export function CellarView({
             </div>
           </div>
 
-          <div className="cellar-map-scroll">
-            <div
-              aria-label="Spatial map of the fermentation cellar"
-              className={`cellar-map-canvas ${
-                isEditingLayout ? 'editing' : ''
-              }`}
-              ref={canvasRef}
-              // Zoom scales sizes in pixels but not percentages, so the width scales too.
-              style={{ width: `${zoom * 100}%`, zoom }}
-            >
-              <CellarFloor cellarId={selectedCellarId} />
+          <div className={styles.frame}>
+            <div className="cellar-map-scroll">
+              <div
+                aria-label="Spatial map of the fermentation cellar"
+                className={`cellar-map-canvas ${
+                  isEditingLayout ? 'editing' : ''
+                }`}
+                ref={canvasRef}
+                // Zoom scales sizes in pixels but not percentages, so the width scales too.
+                style={{ width: `${zoom * 100}%`, zoom }}
+              >
+                <CellarFloor cellarId={selectedCellarId} />
 
-              {filteredVessels.map((vessel) => (
-                <MapVessel
-                  action={isEditingLayout ? 'move' : 'open'}
-                  batch={batches.find((batch) => batch.id === vessel.batchId)}
-                  behindPlan={Boolean(
-                    vessel.batchId && behindPlan.has(vessel.batchId),
-                  )}
-                  isSelected={isEditingLayout ? selectedLayoutVesselId === vessel.id : undefined}
-                  key={vessel.id}
-                  onClick={() =>
-                    isEditingLayout ? setSelectedLayoutVesselId(vessel.id) : onOpenVessel(vessel)
-                  }
-                  onKeyDown={(event) =>
-                    moveVesselFromKeyboard(event, vessel.id)
-                  }
-                  onPointerDown={(event) => {
-                    if (!isEditingLayout) return
-                    // Stopping the default keeps drags from selecting text, but also stops
-                    // the browser focusing the tank, which the arrow keys need.
-                    event.preventDefault()
-                    event.currentTarget.focus({ preventScroll: true })
-                    event.currentTarget.setPointerCapture(event.pointerId)
-                    setDraggingVesselId(vessel.id)
-                    setSelectedLayoutVesselId(vessel.id)
-                  }}
-                  onPointerMove={(event) =>
-                    moveVesselFromPointer(event, vessel.id)
-                  }
-                  onPointerUp={(event) => {
-                    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-                      event.currentTarget.releasePointerCapture(event.pointerId)
-                    }
-                    setDraggingVesselId(null)
-                  }}
-                  position={positionOf(vessel.id)}
-                  showDetails={showDetails}
-                  vessel={vessel}
-                />
-              ))}
-              {filteredVessels.length === 0 && (
-                <div className="empty-map-state">
-                  <strong>No tanks match this view.</strong>
-                  <span>Add a tank or change the current filters.</span>
-                </div>
-              )}
+                {filteredVessels.map((vessel) => (
+                  <MapVessel
+                    action={isEditingLayout ? 'move' : 'open'}
+                    batch={batches.find((batch) => batch.id === vessel.batchId)}
+                    behindPlan={Boolean(
+                      vessel.batchId && behindPlan.has(vessel.batchId),
+                    )}
+                    isSelected={isEditingLayout ? selectedIds.includes(vessel.id) : undefined}
+                    key={vessel.id}
+                    onClick={(event) => {
+                      if (!isEditingLayout) onOpenVessel(vessel)
+                      // Presses choose tanks as they start; this is Enter or Space.
+                      else if (event.detail === 0) {
+                        if (event.shiftKey) toggleSelected(vessel.id)
+                        else setSelectedIds([vessel.id])
+                      }
+                    }}
+                    onKeyDown={(event) => editFromKeyboard(event, vessel.id)}
+                    onPointerDown={(event) => startDrag(event, vessel.id)}
+                    onPointerMove={(event) => moveVesselFromPointer(event, vessel.id)}
+                    onPointerUp={(event) => endDrag(event, vessel.id)}
+                    position={positionOf(vessel.id)}
+                    showDetails={showDetails}
+                    vessel={vessel}
+                  />
+                ))}
+                {filteredVessels.length === 0 && (
+                  <div className="empty-map-state">
+                    <strong>No tanks match this view.</strong>
+                    <span>Add a tank or change the current filters.</span>
+                  </div>
+                )}
+              </div>
             </div>
+            <MapZoom onZoom={setZoom} zoom={zoom} />
           </div>
 
           {isEditingLayout && (
-            <div className="layout-editor-footer">
-              <div>
-                <strong>Layout editor</strong>
-                <span>
-                  Drag tanks to match the cellar floor plan. For precise
-                  placement, click a tank and use the arrow keys; hold Shift
-                  for bigger steps.
-                </span>
-              </div>
-              <p>
-                {selectedLayoutVesselId
-                  ? `Selected ${
-                      vessels.find(
-                        (vessel) => vessel.id === selectedLayoutVesselId,
-                      )?.name ?? 'tank'
-                    }`
-                  : 'Select a tank to move it'}
-                {hasUnsavedLayout ? ' · Unsaved changes' : ''}
-              </p>
-              {selectedLayoutVesselId && (
-                <button
-                  className="layout-reset-button"
-                  onClick={() => onEditVessel(selectedLayoutVesselId)}
-                  type="button"
-                >
-                  Edit tank
-                </button>
-              )}
-            </div>
+            <LayoutTools
+              onEditTank={onEditVessel}
+              onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
+              onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
+              onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
+              onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
+              selected={selectedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))}
+              unsaved={hasUnsavedLayout}
+            />
           )}
         </section>
       </div>

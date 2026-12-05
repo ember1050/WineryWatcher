@@ -1,6 +1,7 @@
 import type {
   CSSProperties,
   KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react'
 import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
@@ -102,7 +103,7 @@ export function MapVessel({
   disabled?: boolean
   /** Shown as pressed; leave out where tanks can't be selected. */
   isSelected?: boolean
-  onClick: () => void
+  onClick: (event: ReactMouseEvent<HTMLButtonElement>) => void
   onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
   onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void
   onPointerMove?: (event: ReactPointerEvent<HTMLButtonElement>) => void
@@ -153,6 +154,7 @@ export function MapVessel({
       style={
         {
           '--map-fill': `${fillPercent}%`,
+          '--map-scale': position.scale ?? 1,
           left: `${position.xPercent}%`,
           top: `${position.yPercent}%`,
         } as CSSProperties

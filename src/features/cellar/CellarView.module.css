@@ -1,0 +1,4 @@
+/* Holds the scrolling map and the controls that float over it. */
+.frame {
+  position: relative;
+}

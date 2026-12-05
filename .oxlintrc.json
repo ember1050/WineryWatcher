@@ -14,6 +14,7 @@
         "src/features/batches/BatchesView.tsx",
         "src/features/batches/CorrectReading.tsx",
         "src/features/cellar/CellarMap.tsx",
+        "src/features/cellar/LayoutTools.tsx",
         "src/features/cellar/TankPicker.tsx",
         "src/features/tanks/TankDialog.tsx",
         "src/features/tanks/TankHistoryDialog.tsx",

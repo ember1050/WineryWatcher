@@ -4047,7 +4047,7 @@ button {
   padding: 0;
   position: absolute;
   text-align: center;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--map-scale, 1));
   width: 126px;
   z-index: 3;
 }
