@@ -1,6 +1,6 @@
 import type { AuthError, Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Workspace } from '../App'
+import { Workspace } from '../Workspace'
 import { setActorName } from '../domain'
 import { setErrorReporter } from '../errorReporting'
 import { FullScreenMessage, Icon } from '../ui'

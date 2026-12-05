@@ -1,0 +1,165 @@
+import { useState } from 'react'
+import {
+  formatDateTime,
+  isAssignedTo,
+  workOrderStatus,
+  workOrderStatusLabel,
+  type CurrentUser,
+} from './domain'
+import type { WorkOrder, WorkOrderStatus } from './types'
+import { Icon } from './ui'
+import type { Permissions } from './Workspace'
+
+export function WorkOrdersView({
+  can,
+  currentUser,
+  now,
+  onCreate,
+  onOpen,
+  onToggle,
+  orders: allOrders,
+}: {
+  can: Permissions
+  currentUser: CurrentUser
+  now: number
+  onCreate: () => void
+  onOpen: (orderId: string) => void
+  onToggle: (orderId: string) => void
+  orders: WorkOrder[]
+}) {
+  const [filter, setFilter] = useState<'all' | WorkOrderStatus>('all')
+  const [mineOnly, setMineOnly] = useState(false)
+  const statusOf = (order: WorkOrder) => workOrderStatus(order, now)
+  const mine = allOrders.filter((order) => isAssignedTo(order, currentUser))
+  const orders = mineOnly ? mine : allOrders
+  // Cancelled orders have their own view, as in the guide.
+  const countFor = (id: 'all' | WorkOrderStatus) =>
+    id === 'all'
+      ? orders.filter((order) => order.status !== 'cancelled').length
+      : orders.filter((order) => statusOf(order) === id).length
+  const filtered =
+    filter === 'all'
+      ? orders.filter((order) => order.status !== 'cancelled')
+      : orders.filter((order) => statusOf(order) === filter)
+
+  return (
+    <div className="screen-stack">
+      <div className="work-order-filters">
+        {[
+          ['all', 'All'],
+          ['open', 'Open'],
+          ['due', 'Due today'],
+          ['overdue', 'Overdue'],
+          ['blocked', 'Cannot proceed'],
+          ['done', 'Done'],
+          ['cancelled', 'Cancelled'],
+        ].map(([id, label]) => (
+          <button
+            className={filter === id ? 'active' : undefined}
+            key={id}
+            onClick={() => setFilter(id as typeof filter)}
+            type="button"
+          >
+            {label}
+            <span>{countFor(id as 'all' | WorkOrderStatus)}</span>
+          </button>
+        ))}
+        <button
+          aria-pressed={mineOnly}
+          className={`mine-filter ${mineOnly ? 'active' : ''}`}
+          onClick={() => setMineOnly((value) => !value)}
+          type="button"
+        >
+          Assigned to me
+          <span>{mine.filter((order) => order.status !== 'done' && order.status !== 'cancelled').length}</span>
+        </button>
+      </div>
+      <section className="panel work-orders-panel">
+        <div className="panel-heading list-heading">
+          <div>
+            <p>ASSIGNED WORK</p>
+            <h2>{filtered.length} work orders</h2>
+          </div>
+          {can.edit && (
+            <button className="primary-button" onClick={onCreate} type="button">
+              <Icon name="plus" size={17} />
+              New work order
+            </button>
+          )}
+        </div>
+        <div className="work-order-list">
+          {filtered.length === 0 && (
+            <p className="empty-list">
+              {mineOnly ? 'Nothing is assigned to you here.' : 'No work orders match this filter.'}
+            </p>
+          )}
+          {filtered.map((order) => (
+            <article key={order.id}>
+              <span className={`order-type-icon ${statusOf(order)}`}>
+                <Icon
+                  name={
+                    order.type === 'Analysis'
+                      ? 'flask'
+                      : order.type === 'Treatment'
+                        ? 'treatment'
+                        : order.type === 'Cleaning'
+                          ? 'spark'
+                          : 'activity'
+                  }
+                  size={19}
+                />
+              </span>
+              <div className="order-main">
+                <div>
+                  <span className={`order-status ${statusOf(order)}`}>
+                    {workOrderStatusLabel(statusOf(order))}
+                  </span>
+                  <small>{order.code}</small>
+                  {order.planId && <small className="order-plan-tag">Fermentation plan</small>}
+                  {order.estimatedMinutes !== undefined && <small>~{order.estimatedMinutes} min</small>}
+                </div>
+                <button className="order-open" onClick={() => onOpen(order.id)} type="button">
+                  {order.name}
+                </button>
+                <p>{order.target}</p>
+                {order.status === 'blocked' && order.blockedReason && (
+                  <p className="order-blocked">{order.blockedReason}</p>
+                )}
+                {order.comment && <p className="order-comment">{order.comment}</p>}
+              </div>
+              <div className="order-assignee">
+                <span>{order.assigneeInitials}</span>
+                <div>
+                  <small>Assigned to</small>
+                  <strong>{order.assignee}</strong>
+                </div>
+              </div>
+              <div className="order-date">
+                <small>Scheduled</small>
+                <strong>{formatDateTime(order.scheduledAt)}</strong>
+              </div>
+              {can.edit && order.status !== 'cancelled' && (
+                <button
+                  aria-label={
+                    order.status === 'done'
+                      ? `Reopen ${order.name}`
+                      : `Complete ${order.name}`
+                  }
+                  className="work-order-toggle"
+                  onClick={() => onToggle(order.id)}
+                  type="button"
+                >
+                  <Icon
+                    name={order.status === 'done' ? 'activity' : 'check'}
+                    size={16}
+                  />
+                  {order.status === 'done' ? 'Reopen' : 'Done'}
+                </button>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  )
+}
