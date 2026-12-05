@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { formatVolume } from '../../domain/domain'
-import { downloadWorkbook } from '../../app/export'
+import { downloadWorkbook } from '../../lib/download'
 import { strings } from '../../strings'
 import { stockGroups, stockRows, stockTotals, type StockGrouping } from '../../domain/stock'
 import { Icon } from '../../ui/ui'

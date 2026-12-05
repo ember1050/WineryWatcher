@@ -21,7 +21,7 @@ import {
   type WindowPreset,
 } from '../../domain/chart'
 import { formatDateTime } from '../../domain/domain'
-import { downloadWorkbook } from '../../app/export'
+import { downloadWorkbook } from '../../lib/download'
 import { fermentationDay, planProgress, planStateLabels } from '../../domain/fermentation'
 import { strings } from '../../strings'
 import { Icon } from '../../ui/ui'

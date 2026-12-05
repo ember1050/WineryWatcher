@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatDate, formatDateTime, formatMoney, winerySettings } from '../../domain/domain'
 import { lotStatus } from '../../domain/inventory'
-import { downloadWorkbook } from '../../app/export'
+import { downloadWorkbook } from '../../lib/download'
 import type {
   Batch,
   InventoryMovement,

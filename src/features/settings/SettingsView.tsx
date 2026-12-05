@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { downloadJson } from '../../app/export'
+import { downloadJson } from '../../lib/download'
 import { isBatchNumberFormat, nextBatchNumber, winerySettings } from '../../domain/domain'
 import type {
   AnalysisDefinition,

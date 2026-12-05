@@ -12,7 +12,8 @@ screens move over to these rules as they are next changed.
 | `src/storage` | The demo and shared-winery stores, which both provide `WineryData` | domain |
 | `src/systems` | Commands that change a winery, and the context screens read it from | domain, storage, strings |
 | `src/strings` | Every piece of text the app shows | nothing |
-| `src/ui` | Design tokens and shared components | domain, strings |
+| `src/lib` | General tools that know nothing of wineries: file downloads and the Excel writer | nothing |
+| `src/ui` | Design tokens and shared components | domain, strings, lib |
 | `src/features/<area>` | A screen and its dialogs | any of the above |
 | `src/app` | The workspace shell, which provides the open winery to every screen | any of the above |
 
