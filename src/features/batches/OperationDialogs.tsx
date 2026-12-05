@@ -22,6 +22,8 @@ import type {
   VolumeChangeInput,
   WinerySettings,
 } from '../../domain/types'
+import { strings } from '../../strings'
+import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 
 const compositionColours = [
@@ -1272,6 +1274,11 @@ export function TreatmentDialog({
                 ))}
               </select>
             </label>
+            {selectedProduct?.procedure && (
+              <Note title={selectedProduct.procedureName || strings.treatments.procedure}>
+                {selectedProduct.procedure}
+              </Note>
+            )}
             <div className="form-grid">
               <label>
                 <span>Dosage</span>

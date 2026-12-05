@@ -165,6 +165,11 @@ export interface ProductInput {
   standardDosage: string
   dosageUnit: TreatmentProduct['dosageUnit']
   inventoryUnit: TreatmentProduct['inventoryUnit']
+  type: string
+  packSize: string
+  packUnit: TreatmentProduct['inventoryUnit']
+  procedureName: string
+  procedure: string
 }
 
 /**
@@ -178,17 +183,23 @@ export const saveProduct: Command<ProductInput> = (state, input) => {
   const existing = state.treatmentProducts.find((item) => item.id === input.id)
   const hasLots = existing !== undefined && state.inventoryLots.some((lot) => lot.productId === existing.id)
   if (hasLots && input.inventoryUnit !== existing.inventoryUnit) throw new CommandError(s.products.unitLocked)
+  const packSize = input.packSize.trim() === '' ? null : Number(input.packSize)
+  if (packSize !== null && !(packSize > 0)) throw new CommandError(s.products.packSizeInvalid)
   const producer = input.producer.trim() || s.products.producerMissing
   const product: TreatmentProduct = {
-    type: s.products.defaultType,
     active: true,
     ...existing,
     id: existing?.id ?? newId(name),
     name,
+    type: input.type.trim(),
     producer,
     standardDosage,
     dosageUnit: input.dosageUnit,
     inventoryUnit: input.inventoryUnit,
+    packSize,
+    packUnit: input.packUnit,
+    procedureName: input.procedureName.trim(),
+    procedure: input.procedure.trim(),
   }
   const changes: Partial<WineryState> = { treatmentProducts: upsert(state.treatmentProducts, product) }
   if (hasLots) {

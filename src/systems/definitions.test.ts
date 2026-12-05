@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { TreatmentProduct } from '../domain/types'
 import { sampleWineryState } from '../storage/wineryData'
 import {
   saveAnalysisDefinition,
@@ -11,6 +12,29 @@ import {
 import { CommandError } from './winery'
 
 const state = sampleWineryState()
+
+const newProduct = {
+  name: 'Tannin X',
+  type: '',
+  producer: '',
+  standardDosage: '5',
+  dosageUnit: 'g/hL',
+  inventoryUnit: 'kg',
+  packSize: '',
+  packUnit: 'kg',
+  procedureName: '',
+  procedure: '',
+} as const
+
+const editOf = (product: TreatmentProduct) => ({
+  ...newProduct,
+  ...product,
+  standardDosage: String(product.standardDosage),
+  packSize: product.packSize ? String(product.packSize) : '',
+  packUnit: product.packUnit ?? product.inventoryUnit,
+  procedureName: product.procedureName ?? '',
+  procedure: product.procedure ?? '',
+})
 
 describe('definition commands', () => {
   it('refuses a blank name and one already used, ignoring case', () => {
@@ -77,18 +101,30 @@ describe('definition commands', () => {
   })
 
   it('refuses a product without a standard dosage', () => {
-    const input = { name: 'Tannin X', producer: '', dosageUnit: 'g/hL', inventoryUnit: 'kg' } as const
-    expect(() => saveProduct(state, { ...input, standardDosage: '' })).toThrow('dosage')
-    expect(saveProduct(state, { ...input, standardDosage: '5' }).changes.treatmentProducts?.at(-1)).toMatchObject({
+    expect(() => saveProduct(state, { ...newProduct, standardDosage: '' })).toThrow('dosage')
+    expect(saveProduct(state, newProduct).changes.treatmentProducts?.at(-1)).toMatchObject({
       name: 'Tannin X',
       standardDosage: 5,
     })
   })
 
+  it('keeps a product\'s type, pack, and procedure, and refuses an empty pack', () => {
+    const input = { ...newProduct, type: 'Tannin', packSize: '2.5', procedureName: 'Dissolve', procedure: 'Mix in water.\nAdd slowly.' }
+    expect(saveProduct(state, input).changes.treatmentProducts?.at(-1)).toMatchObject({
+      type: 'Tannin',
+      packSize: 2.5,
+      packUnit: 'kg',
+      procedureName: 'Dissolve',
+      procedure: 'Mix in water.\nAdd slowly.',
+    })
+    expect(saveProduct(state, newProduct).changes.treatmentProducts?.at(-1)?.packSize).toBeNull()
+    expect(() => saveProduct(state, { ...input, packSize: '0' })).toThrow('pack size')
+  })
+
   it('renames a product on its lots, but keeps its stock unit once lots exist', () => {
     const lot = state.inventoryLots[0]
     const product = state.treatmentProducts.find((item) => item.id === lot.productId)!
-    const input = { ...product, standardDosage: String(product.standardDosage), name: 'Renamed', producer: 'Maker' }
+    const input = { ...editOf(product), name: 'Renamed', producer: 'Maker' }
     const { changes } = saveProduct(state, input)
     expect(changes.inventoryLots?.find((item) => item.id === lot.id)).toMatchObject({ product: 'Renamed', producer: 'Maker' })
     expect(changes.treatmentProducts?.find((item) => item.id === product.id)).toMatchObject({ type: product.type, active: product.active })

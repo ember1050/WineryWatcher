@@ -10,7 +10,8 @@ import type {
 } from '../../domain/types'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type { InventoryLotDraft } from '../../app/Workspace'
-import type { Permissions } from '../../systems/winery'
+import { strings } from '../../strings'
+import { useWinery, type Permissions } from '../../systems/winery'
 
 export function TreatmentsView({
   applications,
@@ -317,6 +318,7 @@ export function LotDetailModal({
   onClose: () => void
   onOpenBatch: (batchId: string) => void
 }) {
+  const product = useWinery().data.state.treatmentProducts.find((item) => item.id === lot?.productId)
   if (!lot) {
     return (
       <ModalFrame
@@ -373,6 +375,14 @@ export function LotDetailModal({
           <small>Producer</small>
           <strong>{lot.producer || '—'}</strong>
         </span>
+        {product?.packSize && (
+          <span>
+            <small>{strings.treatments.pack}</small>
+            <strong>
+              {product.packSize} {product.packUnit ?? product.inventoryUnit}
+            </strong>
+          </span>
+        )}
         <span>
           <small>Affected batches</small>
           <strong>

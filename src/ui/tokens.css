@@ -204,6 +204,7 @@
   --color-text-muted: var(--ink-350);
   --color-panel: var(--ink-800);
   --color-panel-muted: var(--ink-850);
+  --color-note: var(--olive-800);
   --color-panel-border: var(--ink-650);
   --color-divider: var(--ink-650);
   --color-control: var(--ink-900);

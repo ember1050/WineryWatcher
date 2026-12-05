@@ -91,6 +91,7 @@ export const en = {
       title: 'Treatment products',
       description: 'Treatment products define dosage units independently from supplier lots.',
       thing: 'treatment product',
+      type: 'Type',
       producer: 'Producer',
       producerMissing: 'Unspecified producer',
       dosage: 'Standard dosage',
@@ -100,8 +101,16 @@ export const en = {
       newTitle: 'New treatment product',
       dosageUnit: 'Dosage unit',
       inventoryUnit: 'Stock unit',
-      defaultType: 'Winemaking treatment',
-      summary: (producer: string, dosage: number, unit: string) => `${producer} · ${dosage} ${unit}`,
+      packSize: 'Pack size',
+      packUnit: 'Pack unit',
+      packSizeInvalid: 'Enter a pack size above zero, or leave it empty.',
+      procedureName: 'Procedure name',
+      procedure: 'Procedure',
+      procedureHint: 'Shown to the crew when they apply the product.',
+      summary: (type: string, producer: string, dosage: number, unit: string) =>
+        [type, producer, `${dosage} ${unit}`].filter(Boolean).join(' · '),
+      details: (pack: string, procedureName: string) =>
+        [pack && `Pack of ${pack}`, procedureName && `Procedure: ${procedureName}`].filter(Boolean).join(' · '),
       add: 'Add product',
     },
 
@@ -159,6 +168,11 @@ export const en = {
     cancelInviteFor: (name: string) => `Cancel the invite for ${name}`,
     leave: 'Leave winery',
     confirmLeave: 'Leave this winery? You will need a new invite to come back.',
+  },
+
+  treatments: {
+    pack: 'Pack',
+    procedure: 'Procedure',
   },
 
   plans: {

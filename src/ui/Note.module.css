@@ -3,7 +3,15 @@
   border: 1px solid var(--color-panel-border);
   border-radius: var(--radius-md);
   color: var(--color-text);
+  display: grid;
   font-size: var(--text-sm);
+  gap: var(--space-2);
+  line-height: 1.5;
   margin: 0;
   padding: var(--space-4) var(--space-6);
+  white-space: pre-line;
+}
+
+.title {
+  color: var(--color-text-strong);
 }

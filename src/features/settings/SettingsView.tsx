@@ -387,7 +387,13 @@ function ProductsSection() {
               </>
             }
             key={product.id}
-            meta={s.products.summary(product.producer, product.standardDosage, product.dosageUnit)}
+            detail={
+              s.products.details(
+                product.packSize ? `${product.packSize} ${product.packUnit ?? product.inventoryUnit}` : '',
+                product.procedureName ?? '',
+              ) || undefined
+            }
+            meta={s.products.summary(product.type, product.producer, product.standardDosage, product.dosageUnit)}
             title={product.name}
           />
         ))}

@@ -248,6 +248,12 @@ export interface TreatmentProduct {
   dosageUnit: DosageUnit
   inventoryUnit: InventoryUnit
   active: boolean
+  /** One pack as bought, such as a 25 kg sack. */
+  packSize?: number | null
+  packUnit?: InventoryUnit
+  /** How the crew adds the product, shown when it's applied. */
+  procedureName?: string
+  procedure?: string
 }
 
 export interface InventoryLot {

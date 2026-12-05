@@ -209,6 +209,7 @@ export function ModalFrame({
         aria-label={title}
         aria-modal="true"
         className={`modal ${wide ? 'modal-wide' : 'modal-compact'}`}
+        data-surface="dark"
         role="dialog"
       >
         <div className="modal-header">
