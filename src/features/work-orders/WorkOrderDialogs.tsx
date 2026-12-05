@@ -14,6 +14,7 @@ import {
 } from '../../domain/domain'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
+import { Button } from '../../ui/Button'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type { Batch, PlannedOperation, Vessel, WorkOrder, WorkOrderHistoryEntry, WorkOrderType } from '../../domain/types'
@@ -305,6 +306,7 @@ export function WorkOrderDialog({
   onClose,
   onFinalize,
   onOpenBatch,
+  onPrint,
   onSave,
   order,
   vessel,
@@ -319,6 +321,7 @@ export function WorkOrderDialog({
   /** Opens the operation to review and carry out, instead of only marking the order done. */
   onFinalize?: () => void
   onOpenBatch?: (batchId: string) => void
+  onPrint: () => void
   onSave: (changes: WorkOrderEdit) => string | null
   order: WorkOrder
   vessel?: Vessel
@@ -367,7 +370,12 @@ export function WorkOrderDialog({
     <ModalFrame eyebrow={`${order.code} · ${order.type.toUpperCase()}`} onClose={onClose} title={order.name}>
       <div className="order-dialog">
         <div className="order-summary">
-          <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
+          <div className="order-summary-top">
+            <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
+            <Button icon="download" onClick={onPrint} size="small">
+              {strings.print.order}
+            </Button>
+          </div>
           {order.operation && <Note title={strings.workOrders.planned}>{describeOperation(order.operation, state)}</Note>}
           {order.planId && <span className="order-plan-tag">Fermentation plan</span>}
           <dl>

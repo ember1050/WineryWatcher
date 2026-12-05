@@ -55,3 +55,31 @@
   margin-top: var(--space-7);
   padding-top: var(--space-6);
 }
+
+/* Printed, a dialog is just its content: no header, from the top of the page, full width, running on. */
+@media print {
+  .dialog {
+    border: 0;
+    box-shadow: none;
+    height: auto;
+    inset: 0 0 auto;
+    margin: 0;
+    max-height: none;
+    max-width: none;
+    overflow: visible;
+    position: absolute;
+    width: auto;
+  }
+
+  .dialog::backdrop {
+    display: none;
+  }
+
+  .header {
+    display: none;
+  }
+
+  .body {
+    padding: 0;
+  }
+}

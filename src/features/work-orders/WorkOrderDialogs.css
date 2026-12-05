@@ -19,7 +19,12 @@
   padding: 11px 12px;
 }
 
-.order-summary > .order-status,
+.order-summary-top {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+}
+
 .order-summary > .order-plan-tag {
   align-self: flex-start;
 }

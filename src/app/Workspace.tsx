@@ -71,6 +71,7 @@ import { sampleWineryState, type WineryData } from '../storage/wineryData'
 import { CellarView } from '../features/cellar/CellarView'
 import { TankDialog } from '../features/tanks/TankDialog'
 import { FinalizeOperation } from '../features/work-orders/FinalizeOperation'
+import { PrintOrdersDialog } from '../features/work-orders/PrintOrdersDialog'
 import { VesselsView } from '../features/tanks/VesselsView'
 import { BatchesView } from '../features/batches/BatchesView'
 import { BatchWorkspace } from '../features/batches/BatchWorkspace'
@@ -239,6 +240,7 @@ export function Workspace({
   /** An operation from a batch dialog being saved as a work order instead. */
   const [plannedOrder, setPlannedOrder] = useState<{ batchId: string; operation: PlannedOperation } | null>(null)
   const [finalizingOrderId, setFinalizingOrderId] = useState<string | null>(null)
+  const [printingOrderIds, setPrintingOrderIds] = useState<string[] | null>(null)
   const [choosingTank, setChoosingTank] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -366,6 +368,7 @@ export function Workspace({
     setBatchDialog(null)
   }
   const finalizingOrder = finalizingOrderId ? workOrders.find((order) => order.id === finalizingOrderId) : undefined
+  const printingOrders = printingOrderIds?.flatMap((id) => workOrders.filter((order) => order.id === id))
   const finalizingBatch = finalizingOrder?.batchId ? batches.find((batch) => batch.id === finalizingOrder.batchId) : undefined
   const startFinalizing = (order: WorkOrder) => {
     setOpenOrderId(null)
@@ -1313,6 +1316,7 @@ export function Workspace({
                   now={now}
                   onCreate={() => setNewWorkOrderBatchId(null)}
                   onOpen={setOpenOrderId}
+                  onPrint={setPrintingOrderIds}
                   onToggle={toggleWorkOrder}
                   orders={workOrders}
                 />
@@ -1488,6 +1492,9 @@ export function Workspace({
           operation={finalizingOrder.operation}
         />
       )}
+      {printingOrders && printingOrders.length > 0 && (
+        <PrintOrdersDialog now={now} onClose={() => setPrintingOrderIds(null)} orders={printingOrders} />
+      )}
       {analysisHistory && (
         <AnalysisHistoryModal
           batch={batches.find((item) => item.id === analysisHistory.batchId)}
@@ -1605,6 +1612,7 @@ export function Workspace({
             setOpenOrderId(null)
             setSelectedBatchId(batchId)
           }}
+          onPrint={() => setPrintingOrderIds([openOrder.id])}
           onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
           order={openOrder}
           vessel={vessels.find((item) => item.id === openOrder.vesselId)}

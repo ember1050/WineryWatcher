@@ -7,6 +7,8 @@ import {
   type CurrentUser,
 } from '../../domain/domain'
 import type { WorkOrder, WorkOrderStatus } from '../../domain/types'
+import { strings } from '../../strings'
+import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/ui'
 import type { Permissions } from '../../systems/winery'
 
@@ -16,6 +18,7 @@ export function WorkOrdersView({
   now,
   onCreate,
   onOpen,
+  onPrint,
   onToggle,
   orders: allOrders,
 }: {
@@ -24,6 +27,7 @@ export function WorkOrdersView({
   now: number
   onCreate: () => void
   onOpen: (orderId: string) => void
+  onPrint: (orderIds: string[]) => void
   onToggle: (orderId: string) => void
   orders: WorkOrder[]
 }) {
@@ -80,12 +84,21 @@ export function WorkOrdersView({
             <p>ASSIGNED WORK</p>
             <h2>{filtered.length} work orders</h2>
           </div>
-          {can.edit && (
-            <button className="primary-button" onClick={onCreate} type="button">
-              <Icon name="plus" size={17} />
-              New work order
-            </button>
-          )}
+          <div className="list-tools">
+            <Button
+              disabled={filtered.length === 0}
+              icon="download"
+              onClick={() => onPrint(filtered.map((order) => order.id))}
+            >
+              {strings.print.list}
+            </Button>
+            {can.edit && (
+              <button className="primary-button" onClick={onCreate} type="button">
+                <Icon name="plus" size={17} />
+                New work order
+              </button>
+            )}
+          </div>
         </div>
         <div className="work-order-list">
           {filtered.length === 0 && (

@@ -224,3 +224,22 @@
   --color-button-secondary-border: var(--ink-650);
   --color-button-secondary-text: var(--border-soft);
 }
+
+/* Paper is light: dark surfaces print with the light colours. */
+@media print {
+  [data-surface='dark'] {
+    --color-text: var(--ink-700);
+    --color-text-strong: var(--black);
+    --color-text-muted: var(--ink-500);
+    --color-panel: var(--white);
+    --color-panel-muted: var(--white);
+    --color-panel-border: var(--border);
+    --color-divider: var(--border-soft);
+    --color-label: var(--ink-650);
+    --color-hint: var(--ink-500);
+  }
+
+  [data-print='hide'] {
+    display: none !important;
+  }
+}

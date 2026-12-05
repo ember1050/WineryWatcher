@@ -7,7 +7,7 @@ the commit that ships it, and add anything new that's found missing.
        treatment, analysis), and orders hold the planned details.
 2. [x] A direct rack, split, blend, or treatment can be planned as a work
        order instead.
-3. [ ] Print work orders, one or many, with treatment procedures.
+3. [x] Print work orders, one or many, with treatment procedures.
 4. [x] Tank history: the batches a tank has held, and when.
 5. [ ] Table filters, sorting, column choice, bulk selection, and Excel
        export.
