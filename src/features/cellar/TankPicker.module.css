@@ -1,0 +1,11 @@
+.choice {
+  align-items: end;
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.picker {
+  display: grid;
+  gap: var(--space-6);
+}

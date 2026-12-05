@@ -47,7 +47,7 @@ export function TankDialog({
       eyebrow={vessel ? vesselLabel(vessel) : t.configEyebrow}
       onClose={onClose}
       title={vessel ? t.editTitle : t.addTitle}
-      wide
+      size="wide"
     >
       <form
         onSubmit={(event) => {

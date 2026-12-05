@@ -36,7 +36,7 @@ export function ProductDialog({ onClose, product }: { onClose: () => void; produ
   const changeDocument = (id: string, change: Partial<ProductDocument>) =>
     setDocuments((current) => current.map((item) => (item.id === id ? { ...item, ...change } : item)))
   return (
-    <Dialog eyebrow={s.products.dialogEyebrow} onClose={onClose} title={product?.name ?? s.products.newTitle} wide>
+    <Dialog eyebrow={s.products.dialogEyebrow} onClose={onClose} size="wide" title={product?.name ?? s.products.newTitle}>
       <form
         onSubmit={(event) => {
           event.preventDefault()

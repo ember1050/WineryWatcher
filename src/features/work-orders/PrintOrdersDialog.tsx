@@ -20,7 +20,7 @@ export function PrintOrdersDialog({ now, onClose, orders }: { now: number; onClo
     return () => document.body.classList.remove(styles.printing)
   }, [])
   return (
-    <Dialog eyebrow={p.eyebrow} onClose={onClose} title={p.title(orders.length)} wide>
+    <Dialog eyebrow={p.eyebrow} onClose={onClose} size="wide" title={p.title(orders.length)}>
       <div className={styles.toolbar} data-print="hide">
         <span>{p.hint}</span>
         <Button icon="download" onClick={() => window.print()} variant="primary">

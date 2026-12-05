@@ -186,6 +186,7 @@
   --radius-full: 999px;
   --shadow-panel: 0 2px 7px rgba(0, 0, 0, 0.18);
   --shadow-dialog: 0 24px 70px rgba(0, 0, 0, 0.5);
+  --opacity-disabled: 0.45;
 
   --space-1: 2px;
   --space-2: 4px;

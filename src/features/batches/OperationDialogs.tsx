@@ -29,6 +29,7 @@ import footerStyles from './OperationFooter.module.css'
 import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
+import { ChooseOnMap } from '../cellar/TankPicker'
 
 /** How an operation dialog is used: done now, planned as a work order, or finishing an order's plan. */
 type PlanProps<Input> = {
@@ -220,6 +221,10 @@ export function RackDialog({
   const rackDestination = vessels.find(
     (vessel) => vessel.id === rackDestinationId,
   )
+  const chooseDestination = (id: string) => {
+    setRackDestinationId(id)
+    setRackCleanConfirmed(vessels.find((vessel) => vessel.id === id)?.cleanliness === 'clean')
+  }
   return (
     <ModalFrame
       eyebrow={`${batch.number} · ${sourceVessel?.name ?? 'NO TANK'}`}
@@ -247,29 +252,26 @@ export function RackDialog({
           </p>
         ) : (
           <div className="form-stack">
-            <label>
-              <span>Destination tank</span>
-              <select
-                onChange={(event) => {
-                  const id = event.target.value
-                  setRackDestinationId(id)
-                  setRackCleanConfirmed(
-                    vessels.find((vessel) => vessel.id === id)
-                      ?.cleanliness === 'clean',
-                  )
-                }}
-                value={rackDestinationId}
-              >
-                {emptyVessels.map((vessel) => (
-                  <option key={vessel.id} value={vessel.id}>
-                    {vessel.name} · {formatVolume(vessel.capacityL)} ·{' '}
-                    {vessel.cleanliness === 'clean'
-                      ? 'clean'
-                      : 'needs cleaning'}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <ChooseOnMap
+              allowed={emptyVessels}
+              onPick={chooseDestination}
+              selectedId={rackDestinationId}
+              title={strings.map.pickDestination}
+            >
+              <label>
+                <span>Destination tank</span>
+                <select onChange={(event) => chooseDestination(event.target.value)} value={rackDestinationId}>
+                  {emptyVessels.map((vessel) => (
+                    <option key={vessel.id} value={vessel.id}>
+                      {vessel.name} · {formatVolume(vessel.capacityL)} ·{' '}
+                      {vessel.cleanliness === 'clean'
+                        ? 'clean'
+                        : 'needs cleaning'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </ChooseOnMap>
             <label>
               <span>Racking loss</span>
               <div className="input-suffix">
@@ -417,6 +419,11 @@ export function SplitDialog({
       current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
     )
   }
+  const chooseSplitDestination = (key: string, id: string) =>
+    updateSplitRow(key, {
+      destinationVesselId: id,
+      confirmClean: vessels.find((vessel) => vessel.id === id)?.cleanliness === 'clean',
+    })
 
   return (
     <ModalFrame
@@ -458,29 +465,30 @@ export function SplitDialog({
                 <fieldset key={row.key}>
                   <legend>Child batch {index + 1}</legend>
                   <div className="form-grid">
-                    <label>
-                      <span>Destination tank</span>
-                      <select
-                        onChange={(event) => {
-                          const id = event.target.value
-                          const nextVessel = vessels.find(
-                            (vessel) => vessel.id === id,
-                          )
-                          updateSplitRow(row.key, {
-                            destinationVesselId: id,
-                            confirmClean:
-                              nextVessel?.cleanliness === 'clean',
-                          })
-                        }}
-                        value={row.destinationVesselId}
-                      >
-                        {emptyVessels.map((vessel) => (
-                          <option key={vessel.id} value={vessel.id}>
-                            {vessel.name} · {formatVolume(vessel.capacityL)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <ChooseOnMap
+                      allowed={emptyVessels.filter(
+                        (vessel) =>
+                          vessel.id === row.destinationVesselId ||
+                          !splitRows.some((other) => other.destinationVesselId === vessel.id),
+                      )}
+                      onPick={(id) => chooseSplitDestination(row.key, id)}
+                      selectedId={row.destinationVesselId}
+                      title={strings.map.pickDestination}
+                    >
+                      <label>
+                        <span>Destination tank</span>
+                        <select
+                          onChange={(event) => chooseSplitDestination(row.key, event.target.value)}
+                          value={row.destinationVesselId}
+                        >
+                          {emptyVessels.map((vessel) => (
+                            <option key={vessel.id} value={vessel.id}>
+                              {vessel.name} · {formatVolume(vessel.capacityL)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </ChooseOnMap>
                     <label>
                       <span>Volume</span>
                       <div className="input-suffix">
@@ -751,6 +759,18 @@ export function BlendDialog({
       ),
     )
   }
+  const chooseTarget = (id: string) => {
+    setBlendTargetVesselId(id)
+    if (id === sourceVessel?.id) {
+      // This batch receives the blend, so it can't also be a source.
+      setBlendContributions((current) => {
+        const others = current.filter((item) => item.batchId !== batch.id)
+        if (others.length > 0 || !otherSource) return others
+        return [{ key: crypto.randomUUID(), batchId: otherSource.id, volumeL: String(otherSource.currentVolumeL) }]
+      })
+    }
+    setBlendCleanConfirmed(vessels.find((vessel) => vessel.id === id)?.cleanliness === 'clean')
+  }
 
   return (
     <ModalFrame
@@ -795,51 +815,40 @@ export function BlendDialog({
         ) : (
           <>
             <div className="form-stack">
-              <label>
-                <span>Target tank</span>
-                <select
-                  onChange={(event) => {
-                    const id = event.target.value
-                    setBlendTargetVesselId(id)
-                    if (id === sourceVessel?.id) {
-                      // This batch receives the blend, so it can't also be a source.
-                      setBlendContributions((current) => {
-                        const others = current.filter((item) => item.batchId !== batch.id)
-                        if (others.length > 0 || !otherSource) return others
-                        return [{ key: crypto.randomUUID(), batchId: otherSource.id, volumeL: String(otherSource.currentVolumeL) }]
-                      })
-                    }
-                    setBlendCleanConfirmed(
-                      vessels.find((vessel) => vessel.id === id)
-                        ?.cleanliness === 'clean',
-                    )
-                  }}
-                  value={blendTargetVesselId}
-                >
-                  {transferTargets.map((vessel) => {
-                    const existing = batches.find(
-                      (candidate) => candidate.id === vessel.batchId,
-                    )
-                    if (vessel.id === sourceVessel?.id) {
+              <ChooseOnMap
+                allowed={transferTargets}
+                onPick={chooseTarget}
+                selectedId={blendTargetVesselId}
+                title={strings.map.pickTarget}
+              >
+                <label>
+                  <span>Target tank</span>
+                  <select onChange={(event) => chooseTarget(event.target.value)} value={blendTargetVesselId}>
+                    {transferTargets.map((vessel) => {
+                      const existing = batches.find(
+                        (candidate) => candidate.id === vessel.batchId,
+                      )
+                      if (vessel.id === sourceVessel?.id) {
+                        return (
+                          <option key={vessel.id} value={vessel.id}>
+                            {strings.blend.receive(vessel.name, batch.number)}
+                          </option>
+                        )
+                      }
                       return (
                         <option key={vessel.id} value={vessel.id}>
-                          {strings.blend.receive(vessel.name, batch.number)}
+                          {vessel.name} ·{' '}
+                          {existing
+                            ? `${existing.number} (${formatVolume(
+                                existing.currentVolumeL,
+                              )})`
+                            : `empty (${formatVolume(vessel.capacityL)})`}
                         </option>
                       )
-                    }
-                    return (
-                      <option key={vessel.id} value={vessel.id}>
-                        {vessel.name} ·{' '}
-                        {existing
-                          ? `${existing.number} (${formatVolume(
-                              existing.currentVolumeL,
-                            )})`
-                          : `empty (${formatVolume(vessel.capacityL)})`}
-                      </option>
-                    )
-                  })}
-                </select>
-              </label>
+                    })}
+                  </select>
+                </label>
+              </ChooseOnMap>
             </div>
 
             {!targetBatch && (

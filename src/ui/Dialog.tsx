@@ -12,14 +12,15 @@ export function Dialog({
   children,
   eyebrow,
   onClose,
+  size = 'regular',
   title,
-  wide = false,
 }: {
   children: ReactNode
   eyebrow?: string
   onClose: () => void
+  /** Wide fits a form in two columns; full fits a cellar map. */
+  size?: 'regular' | 'wide' | 'full'
   title: string
-  wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -29,7 +30,7 @@ export function Dialog({
   return (
     <dialog
       aria-labelledby={titleId}
-      className={cx(styles.dialog, wide && styles.wide)}
+      className={cx(styles.dialog, size !== 'regular' && styles[size])}
       data-surface="dark"
       onCancel={(event) => {
         event.preventDefault()

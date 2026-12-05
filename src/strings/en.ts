@@ -341,6 +341,16 @@ export const en = {
       receiving: 'Crush pad / receiving',
       northMark: 'N',
     },
+    pick: 'Choose on map',
+    pickEyebrow: 'Cellar map',
+    pickDestination: 'Choose the destination tank',
+    pickTarget: 'Choose the target tank',
+    pickNote: "Choose a tank on the map. Tanks that can't be used here are dimmed.",
+    cellar: 'Cellar',
+    mapOf: (cellar: string) => `Map of ${cellar}`,
+    noTanks: 'This cellar has no tanks yet.',
+    use: (tank: string) => `Use ${tank}`,
+    chooseFirst: 'Choose a tank',
   },
 
   readings: {

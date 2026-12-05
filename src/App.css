@@ -4056,6 +4056,12 @@ button {
   z-index: 5;
 }
 
+/* Choosing a tank: ones the operation can't use. */
+.map-vessel:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
 .map-vessel-status {
   align-items: center;
   background: color-mix(in srgb, var(--surface-warm) 88%, transparent);
