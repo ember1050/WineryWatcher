@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatDate, formatVolume, vesselSince } from '../../domain/domain'
+import { formatDate, formatVolume, vesselLabel, vesselSince } from '../../domain/domain'
 import type { Batch, Vessel } from '../../domain/types'
 import { Icon } from '../../ui/ui'
 
@@ -76,7 +76,7 @@ export function BatchesView({
                         <small>{batch.designation}</small>
                       </button>
                     </td>
-                    <td>{vessel?.name ?? '—'}</td>
+                    <td>{vessel ? vesselLabel(vessel) : '—'}</td>
                     <td>{batch.productionYear}</td>
                     <td>{formatVolume(batch.currentVolumeL)}</td>
                     <td>{batch.category}</td>

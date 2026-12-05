@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { formatDate, formatVolume, getVesselState, localDateTimeValue } from '../../domain/domain'
-import type { Batch, Cellar, Vessel, VesselState } from '../../domain/types'
-import { Icon, ModalFrame } from '../../ui/ui'
-import type { VesselDraft } from '../../app/Workspace'
+import { formatDate, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
+import type { Batch, Vessel, VesselState } from '../../domain/types'
+import { Icon } from '../../ui/ui'
 import { strings } from '../../strings'
 import type { Permissions } from '../../systems/winery'
 import { TankHistoryDialog } from './TankHistoryDialog'
@@ -84,7 +83,7 @@ export function VesselsView({
                     <div className="table-primary">
                       <span className={`mini-vessel ${state}`} />
                       <div>
-                        <strong>{vessel.name}</strong>
+                        <strong>{vesselLabel(vessel)}</strong>
                         <span>{vessel.section}</span>
                       </div>
                     </div>
@@ -190,176 +189,3 @@ function StatusPill({ state }: { state: VesselState }) {
   )
 }
 
-export function VesselModal({
-  cellars,
-  onClose,
-  onDelete,
-  onSubmit,
-  selectedCellarId,
-  vessel,
-}: {
-  cellars: Cellar[]
-  onClose: () => void
-  onDelete: (vesselId: string) => string | null
-  onSubmit: (draft: VesselDraft, vesselId?: string) => string | null
-  selectedCellarId: string
-  vessel?: Vessel
-}) {
-  const [cellarId, setCellarId] = useState(
-    vessel?.cellarId ?? selectedCellarId,
-  )
-  const [name, setName] = useState(vessel?.name ?? '')
-  const [description, setDescription] = useState(vessel?.description ?? '')
-  const [section, setSection] = useState(vessel?.section ?? 'North row')
-  const [capacity, setCapacity] = useState(
-    vessel?.capacityL.toString() ?? '5000',
-  )
-  const [tankType, setTankType] = useState<Vessel['tankType']>(
-    vessel?.tankType ?? 'standard',
-  )
-  const [cleanliness, setCleanliness] = useState<Vessel['cleanliness']>(
-    vessel?.cleanliness ?? 'clean',
-  )
-  const [lastSanitizedAt, setLastSanitizedAt] = useState(() =>
-    localDateTimeValue(
-      vessel ? new Date(vessel.lastSanitizedAt) : new Date(),
-    ),
-  )
-  const [error, setError] = useState<string | null>(null)
-
-  return (
-    <ModalFrame
-      eyebrow={vessel ? vessel.name : 'CELLAR CONFIGURATION'}
-      onClose={onClose}
-      title={vessel ? 'Edit tank' : 'Add tank'}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          setError(
-            onSubmit(
-              {
-                cellarId,
-                name,
-                description,
-                section,
-                capacityL: Number(capacity),
-                tankType,
-                cleanliness,
-                lastSanitizedAt: new Date(lastSanitizedAt).toISOString(),
-              },
-              vessel?.id,
-            ),
-          )
-        }}
-      >
-        <div className="form-grid">
-          <label>
-            <span>Cellar</span>
-            <select
-              onChange={(event) => setCellarId(event.target.value)}
-              value={cellarId}
-            >
-              {cellars.map((cellar) => (
-                <option key={cellar.id} value={cellar.id}>
-                  {cellar.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Tank number / name</span>
-            <input
-              onChange={(event) => setName(event.target.value)}
-              required
-              value={name}
-            />
-          </label>
-          <label>
-            <span>Description</span>
-            <input
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="Stainless variable-capacity tank"
-              value={description}
-            />
-          </label>
-          <label>
-            <span>Map section</span>
-            <input
-              onChange={(event) => setSection(event.target.value)}
-              value={section}
-            />
-          </label>
-          <label>
-            <span>Capacity</span>
-            <div className="input-suffix">
-              <input
-                min="1"
-                onChange={(event) => setCapacity(event.target.value)}
-                required
-                type="number"
-                value={capacity}
-              />
-              <b>L</b>
-            </div>
-          </label>
-          <label>
-            <span>Tank type</span>
-            <select
-              onChange={(event) =>
-                setTankType(event.target.value as Vessel['tankType'])
-              }
-              value={tankType}
-            >
-              <option value="standard">Standard</option>
-              <option value="small">Small lot</option>
-              <option value="barrel-group">Barrel group</option>
-            </select>
-          </label>
-          <label>
-            <span>Sanitation state</span>
-            <select
-              onChange={(event) =>
-                setCleanliness(
-                  event.target.value as Vessel['cleanliness'],
-                )
-              }
-              value={cleanliness}
-            >
-              <option value="clean">Clean</option>
-              <option value="needs-cleaning">Needs cleaning</option>
-            </select>
-          </label>
-          <label>
-            <span>Last sanitized</span>
-            <input
-              onChange={(event) => setLastSanitizedAt(event.target.value)}
-              required
-              type="datetime-local"
-              value={lastSanitizedAt}
-            />
-          </label>
-        </div>
-        {error && <p className="form-error">{error}</p>}
-        <div className="modal-footer split-footer">
-          {vessel && (
-            <button
-              className="danger-button"
-              onClick={() => setError(onDelete(vessel.id))}
-              type="button"
-            >
-              Delete tank
-            </button>
-          )}
-          <span />
-          <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
-          </button>
-          <button className="primary-button" type="submit">
-            Save tank
-          </button>
-        </div>
-      </form>
-    </ModalFrame>
-  )
-}

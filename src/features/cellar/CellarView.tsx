@@ -6,7 +6,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { initialCellarLayout, initialCellars } from '../../storage/sampleData'
-import { formatVolume, getVesselState } from '../../domain/domain'
+import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
 import { planProgress } from '../../domain/fermentation'
 import type {
   Batch,
@@ -657,10 +657,10 @@ function MapVessel({
     <button
       aria-label={
         isEditing
-          ? `Move tank ${vessel.name}. Position ${Math.round(
+          ? `Move tank ${vesselLabel(vessel)}. Position ${Math.round(
               position.xPercent,
             )} percent across and ${Math.round(position.yPercent)} percent down.`
-          : `${vessel.name}, ${stateLabel[state]}${
+          : `${vesselLabel(vessel)}, ${stateLabel[state]}${
               behindPlan ? ', fermentation behind plan' : ''
             }`
       }
@@ -686,7 +686,7 @@ function MapVessel({
           top: `${position.yPercent}%`,
         } as CSSProperties
       }
-      title={isEditing ? `Move ${vessel.name}` : `Open ${vessel.name}`}
+      title={isEditing ? `Move ${vesselLabel(vessel)}` : `Open ${vesselLabel(vessel)}`}
       type="button"
     >
       <span className="map-vessel-status">
@@ -713,7 +713,7 @@ function MapVessel({
             ))}
           </span>
           <span className="map-barrel-copy">
-            <strong>{vessel.name}</strong>
+            <strong>{vesselLabel(vessel)}</strong>
             <small>
               {batch
                 ? `${fillPercent}% full · ${formatVolume(batch.currentVolumeL)}`
@@ -728,7 +728,7 @@ function MapVessel({
           <span className="map-tank-neck" />
           <span className="map-tank-fill" />
           <span className="map-tank-copy">
-            <strong>{vessel.name}</strong>
+            <strong>{vesselLabel(vessel)}</strong>
             {batch ? (
               <>
                 <small>{fillPercent}% full</small>
@@ -745,7 +745,7 @@ function MapVessel({
       )}
       {showDetails && (
         <span className="map-vessel-caption">
-          <b>{batch?.number ?? stateLabel[state]}</b>
+          <b>{batch ? cardBatchLabel(vessel, batch) : stateLabel[state]}</b>
           <small>
             {batch
               ? `${batch.variety} · ${formatVolume(vessel.capacityL)} ${

@@ -21,7 +21,7 @@ the commit that ships it, and add anything new that's found missing.
 13. [ ] Starting a blend from the receiving batch.
 14. [ ] Layout tools: resize, copy, multi-select, align, layers, drawn
         sections, and zoom.
-15. [ ] Tank prefix, and batch number or designation on tank cards.
+15. [x] Tank prefix, and batch number or designation on tank cards.
 16. [ ] Chart hour windows, several lab series at once, and time of day.
 17. [ ] Email or push alerts.
 18. [ ] A winery-wide audit screen.

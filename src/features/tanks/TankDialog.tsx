@@ -1,0 +1,135 @@
+import { localDateTimeValue, vesselLabel } from '../../domain/domain'
+import type { Vessel } from '../../domain/types'
+import { strings } from '../../strings'
+import { deleteTank, saveTank } from '../../systems/tanks'
+import { useCommand, useWinery } from '../../systems/winery'
+import { Button } from '../../ui/Button'
+import { Dialog, DialogFooter } from '../../ui/Dialog'
+import { Field, FormError } from '../../ui/Field'
+import { FormGrid } from '../../ui/FormGrid'
+import { Input, Select } from '../../ui/Input'
+import { useDraft } from '../../ui/useDraft'
+import styles from './TankDialog.module.css'
+
+const t = strings.tanks
+
+/** Adds a tank to a cellar, or edits the one given. */
+export function TankDialog({
+  cellarId,
+  onClose,
+  onSaved,
+  vessel,
+}: {
+  cellarId: string
+  onClose: () => void
+  /** Called with the cellar the tank is in, once saved. */
+  onSaved: (cellarId: string) => void
+  vessel?: Vessel
+}) {
+  const { cellars } = useWinery().data.state
+  const save = useCommand(saveTank)
+  const remove = useCommand(deleteTank)
+  const [draft, bind] = useDraft({
+    cellarId: vessel?.cellarId ?? cellarId,
+    prefix: vessel?.prefix ?? '',
+    name: vessel?.name ?? '',
+    description: vessel?.description ?? '',
+    section: vessel?.section ?? '',
+    capacityL: String(vessel?.capacityL ?? 5000),
+    tankType: vessel?.tankType ?? ('standard' as Vessel['tankType']),
+    cleanliness: vessel?.cleanliness ?? ('clean' as Vessel['cleanliness']),
+    lastSanitizedAt: localDateTimeValue(vessel ? new Date(vessel.lastSanitizedAt) : undefined),
+    cardLabel: vessel?.cardLabel ?? ('number' as NonNullable<Vessel['cardLabel']>),
+  })
+  const preview = vesselLabel({ prefix: draft.prefix.trimStart(), name: draft.name.trim().toUpperCase() })
+  return (
+    <Dialog
+      eyebrow={vessel ? vesselLabel(vessel) : t.configEyebrow}
+      onClose={onClose}
+      title={vessel ? t.editTitle : t.addTitle}
+      wide
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (save.run({ ...draft, id: vessel?.id, lastSanitizedAt: new Date(draft.lastSanitizedAt).toISOString() })) {
+            onSaved(draft.cellarId)
+          }
+        }}
+      >
+        <FormGrid>
+          <Field label={t.cellar}>
+            <Select {...bind('cellarId')}>
+              {cellars.map((cellar) => (
+                <option key={cellar.id} value={cellar.id}>
+                  {cellar.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t.section}>
+            <Input {...bind('section')} />
+          </Field>
+          <Field hint={preview ? t.shownAs(preview) : undefined} label={t.prefix}>
+            <Input {...bind('prefix')} />
+          </Field>
+          <Field label={t.number}>
+            <Input required {...bind('name')} />
+          </Field>
+          <Field label={t.description} wide>
+            <Input {...bind('description')} />
+          </Field>
+          <Field label={t.capacity}>
+            <Input min="1" required type="number" {...bind('capacityL')} />
+          </Field>
+          <Field label={t.type}>
+            <Select {...bind('tankType')}>
+              {(['standard', 'small', 'barrel-group'] as const).map((type) => (
+                <option key={type} value={type}>
+                  {t.types[type]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t.cleanliness}>
+            <Select {...bind('cleanliness')}>
+              {(['clean', 'needs-cleaning'] as const).map((state) => (
+                <option key={state} value={state}>
+                  {t.cleanlinessOptions[state]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t.lastSanitized}>
+            <Input required type="datetime-local" {...bind('lastSanitizedAt')} />
+          </Field>
+          <Field label={t.cardLabel}>
+            <Select {...bind('cardLabel')}>
+              {(['number', 'designation'] as const).map((label) => (
+                <option key={label} value={label}>
+                  {t.cardLabels[label]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </FormGrid>
+        {(save.error ?? remove.error) && <FormError>{save.error ?? remove.error}</FormError>}
+        <DialogFooter>
+          {vessel && (
+            <Button
+              className={styles.delete}
+              onClick={() => window.confirm(t.confirmDelete(vesselLabel(vessel))) && remove.run(vessel.id) && onClose()}
+              variant="danger"
+            >
+              {t.delete}
+            </Button>
+          )}
+          <Button onClick={onClose}>{strings.common.cancel}</Button>
+          <Button type="submit" variant="primary">
+            {t.save}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
+  )
+}

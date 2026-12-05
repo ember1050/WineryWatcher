@@ -358,6 +358,14 @@ export function proposeSplitVolumes(sourceVolumeL: number, capacitiesL: number[]
   return capacitiesL.map((capacity) => Math.min(capacity, share))
 }
 
+/** A tank's prefix and number, as on its card. */
+export const vesselLabel = (vessel: Pick<Vessel, 'name' | 'prefix'>) => `${vessel.prefix ?? ''}${vessel.name}`
+
+/** What a tank's card says about the batch inside: its number, or its designation when the tank is set to that. */
+export function cardBatchLabel(vessel: Vessel, batch: Batch) {
+  return vessel.cardLabel === 'designation' && batch.designation.trim() ? batch.designation : batch.number
+}
+
 /** Each vessel a batch has been in. Records from before this was kept list only the current one. */
 export function batchLocations(batch: Batch): BatchLocation[] {
   if (batch.locations) return batch.locations

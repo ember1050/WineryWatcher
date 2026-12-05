@@ -67,7 +67,8 @@ import {
 import { usePersistentState } from '../storage/usePersistentState'
 import { sampleWineryState, type WineryData } from '../storage/wineryData'
 import { CellarView } from '../features/cellar/CellarView'
-import { VesselsView, VesselModal } from '../features/tanks/VesselsView'
+import { TankDialog } from '../features/tanks/TankDialog'
+import { VesselsView } from '../features/tanks/VesselsView'
 import { BatchesView } from '../features/batches/BatchesView'
 import { BatchWorkspace } from '../features/batches/BatchWorkspace'
 import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
@@ -98,8 +99,6 @@ export type BatchDialogType =
   | 'treatment'
   | 'finish'
   | 'work-order'
-
-export type VesselDraft = Omit<Vessel, 'id' | 'batchId'>
 
 const navItems: Array<{ id: ViewId; label: string; icon: IconName }> = [
   { id: 'cellar', label: 'Cellars', icon: 'cellar' },
@@ -728,92 +727,6 @@ export function Workspace({
     )
     setBatchDialog(null)
     showNotice('Batch details updated.')
-    return null
-  }
-
-  const handleSaveVessel = (
-    draft: VesselDraft,
-    vesselId?: string,
-  ): string | null => {
-    const name = draft.name.trim().toUpperCase()
-    if (!name) return 'Enter a tank number or name.'
-    if (
-      vessels.some(
-        (vessel) =>
-          vessel.id !== vesselId &&
-          vessel.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
-      )
-    ) {
-      return 'Every tank must have a unique number or name.'
-    }
-    if (!Number.isFinite(draft.capacityL) || draft.capacityL <= 0) {
-      return 'Tank capacity must be greater than zero.'
-    }
-    const existing = vesselId
-      ? vessels.find((vessel) => vessel.id === vesselId)
-      : undefined
-    if (existing?.batchId) {
-      const batch = batches.find((item) => item.id === existing.batchId)
-      if (batch && draft.capacityL < batch.currentVolumeL) {
-        return `Capacity cannot be lower than the current ${formatVolume(
-          batch.currentVolumeL,
-        )}.`
-      }
-    }
-
-    if (existing) {
-      setVessels((current) =>
-        current.map((vessel) =>
-          vessel.id === existing.id
-            ? {
-                ...vessel,
-                ...draft,
-                name,
-                description: draft.description.trim(),
-                section: draft.section.trim() || 'Unassigned',
-              }
-            : vessel,
-        ),
-      )
-      showNotice(`${name} updated.`)
-    } else {
-      const id = crypto.randomUUID()
-      const vessel: Vessel = {
-        ...draft,
-        id,
-        name,
-        description: draft.description.trim(),
-        section: draft.section.trim() || 'Unassigned',
-      }
-      setVessels((current) => [...current, vessel])
-      setCellarLayout((current) => ({
-        ...current,
-        [id]: {
-          xPercent: 50 + ((vessels.length * 7) % 30) - 15,
-          yPercent: 50 + ((vessels.length * 11) % 30) - 15,
-          scale: 1,
-        },
-      }))
-      setSelectedCellarId(vessel.cellarId)
-      showNotice(`${name} added to the cellar map.`)
-    }
-    setVesselEditor(null)
-    return null
-  }
-
-  const handleDeleteVessel = (vesselId: string): string | null => {
-    const vessel = vessels.find((item) => item.id === vesselId)
-    if (!vessel) return 'The selected tank no longer exists.'
-    if (vessel.batchId) return 'Occupied tanks cannot be deleted.'
-    if (!window.confirm(`Delete empty tank ${vessel.name}?`)) return null
-    setVessels((current) => current.filter((item) => item.id !== vesselId))
-    setCellarLayout((current) => {
-      const next = { ...current }
-      delete next[vesselId]
-      return next
-    })
-    setVesselEditor(null)
-    showNotice(`${vessel.name} deleted.`)
     return null
   }
 
@@ -1519,12 +1432,13 @@ export function Workspace({
         />
       )}
       {vesselEditor && (
-        <VesselModal
-          cellars={cellars}
+        <TankDialog
+          cellarId={vesselEditor.cellarId ?? selectedCellarId}
           onClose={() => setVesselEditor(null)}
-          onDelete={handleDeleteVessel}
-          onSubmit={handleSaveVessel}
-          selectedCellarId={vesselEditor.cellarId ?? selectedCellarId}
+          onSaved={(cellarId) => {
+            setSelectedCellarId(cellarId)
+            setVesselEditor(null)
+          }}
           vessel={
             vesselEditor.vesselId
               ? vessels.find((item) => item.id === vesselEditor.vesselId)

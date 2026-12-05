@@ -24,6 +24,10 @@ export interface Vessel {
   cleanliness: Cleanliness
   lastSanitizedAt: string
   batchId?: string
+  /** Shown before the number, such as T or Barrel. Spaces at its end are kept. */
+  prefix?: string
+  /** What its card shows of the batch inside. */
+  cardLabel?: 'number' | 'designation'
 }
 
 export interface CellarLayoutPosition {
