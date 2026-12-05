@@ -1,0 +1,536 @@
+import { useState } from 'react'
+import {
+  availableWorkOrderActions,
+  currentActor,
+  formatDateTime,
+  initialsFor,
+  localDateTimeValue,
+  nextWorkOrderCode,
+  workOrderStatus,
+  workOrderStatusLabel,
+  type WorkOrderAction,
+  type WorkOrderEdit,
+} from './domain'
+import { Icon, ModalFrame } from './ui'
+import type { Batch, Vessel, WorkOrder, WorkOrderHistoryEntry, WorkOrderType } from './types'
+import './WorkOrderDialogs.css'
+
+export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'>
+
+interface Member {
+  userId: string
+  displayName: string
+}
+
+const workTypes: WorkOrderType[] = [
+  'General',
+  'Analysis',
+  'Blending',
+  'Cleaning',
+  'Treatment',
+  'Racking',
+  'Splitting',
+  'Volume change',
+]
+
+function parseMinutes(value: string) {
+  if (!value.trim()) return { minutes: undefined }
+  const minutes = Number(value)
+  if (!Number.isFinite(minutes) || minutes < 0 || !Number.isInteger(minutes)) {
+    return { error: 'Estimated time must be a whole number of minutes.' }
+  }
+  return { minutes }
+}
+
+function AssigneeField({
+  currentUserId,
+  extraName,
+  members,
+  name,
+  onName,
+  onUserId,
+  userId,
+}: {
+  currentUserId?: string
+  /** A name already on the order that isn't a member, kept as an option. */
+  extraName?: string
+  members?: Member[]
+  name: string
+  onName: (value: string) => void
+  onUserId: (value: string) => void
+  userId: string
+}) {
+  return (
+    <label>
+      <span>Assigned to</span>
+      {members ? (
+        <select onChange={(event) => onUserId(event.target.value)} required value={userId}>
+          {extraName && <option value="">{extraName} (not a member)</option>}
+          {members.map((member) => (
+            <option key={member.userId} value={member.userId}>
+              {member.displayName}
+              {member.userId === currentUserId ? ' (you)' : ''}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <input onChange={(event) => onName(event.target.value)} required value={name} />
+      )}
+    </label>
+  )
+}
+
+/** Creates one work order, or one per tank for cleaning. */
+export function WorkOrderModal({
+  batch,
+  currentUserId,
+  members,
+  onClose,
+  onSubmit,
+  orders,
+  vessels,
+}: {
+  batch?: Batch
+  currentUserId?: string
+  /** Shared wineries assign to members; the demo uses free text. */
+  members?: Member[]
+  onClose: () => void
+  onSubmit: (drafts: WorkOrderDraft[]) => string | null
+  orders: WorkOrder[]
+  vessels: Vessel[]
+}) {
+  const [type, setType] = useState<WorkOrderType>('General')
+  const [name, setName] = useState(batch ? `Work on ${batch.number}` : '')
+  const [target, setTarget] = useState(batch?.number ?? '')
+  const [assignee, setAssignee] = useState(currentActor())
+  const [assigneeUserId, setAssigneeUserId] = useState(
+    () => members?.find((member) => member.userId === currentUserId)?.userId ?? members?.[0]?.userId ?? '',
+  )
+  const [scheduledAt, setScheduledAt] = useState(() => localDateTimeValue())
+  const [estimate, setEstimate] = useState('')
+  const [comment, setComment] = useState('')
+  const [tankIds, setTankIds] = useState<string[]>([])
+  const [error, setError] = useState<string | null>(null)
+
+  const dirtyTanks = vessels
+    .filter((vessel) => !vessel.batchId && vessel.cleanliness !== 'clean')
+    .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
+  const cleaning = type === 'Cleaning'
+  const assignedMember = members?.find((member) => member.userId === assigneeUserId)
+
+  const changeType = (next: WorkOrderType) => {
+    setType(next)
+    if (next === 'Cleaning' && (!name.trim() || name.startsWith('Work on '))) setName('Clean tank')
+  }
+
+  return (
+    <ModalFrame eyebrow={batch?.number ?? nextWorkOrderCode(orders)} onClose={onClose} title="New work order">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          const { minutes, error: minutesError } = parseMinutes(estimate)
+          if (minutesError) {
+            setError(minutesError)
+            return
+          }
+          if (cleaning && tankIds.length === 0) {
+            setError('Choose at least one tank to clean.')
+            return
+          }
+          const assigneeName = assignedMember?.displayName ?? assignee
+          const common = {
+            type,
+            name,
+            batchId: batch?.id,
+            assignee: assigneeName,
+            assigneeUserId: assignedMember?.userId,
+            assigneeInitials: initialsFor(assigneeName),
+            scheduledAt: new Date(scheduledAt).toISOString(),
+            estimatedMinutes: minutes,
+            comment: comment.trim() || undefined,
+          }
+          setError(
+            onSubmit(
+              cleaning
+                ? dirtyTanks
+                    .filter((vessel) => tankIds.includes(vessel.id))
+                    .map((vessel) => ({ ...common, target: vessel.name, vesselId: vessel.id }))
+                : [{ ...common, target }],
+            ),
+          )
+        }}
+      >
+        <div className="form-stack">
+          <label>
+            <span>Work type</span>
+            <select onChange={(event) => changeType(event.target.value as WorkOrderType)} value={type}>
+              {workTypes.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Name</span>
+            <input onChange={(event) => setName(event.target.value)} required value={name} />
+          </label>
+          {cleaning ? (
+            <fieldset className="tank-checklist">
+              <legend>Tanks to clean · one order each</legend>
+              {dirtyTanks.length === 0 ? (
+                <p>No empty tanks need cleaning right now.</p>
+              ) : (
+                dirtyTanks.map((vessel) => (
+                  <label key={vessel.id}>
+                    <input
+                      checked={tankIds.includes(vessel.id)}
+                      onChange={(event) =>
+                        setTankIds((current) =>
+                          event.target.checked
+                            ? [...current, vessel.id]
+                            : current.filter((id) => id !== vessel.id),
+                        )
+                      }
+                      type="checkbox"
+                    />
+                    <strong>{vessel.name}</strong>
+                    <small>{vessel.section}</small>
+                  </label>
+                ))
+              )}
+            </fieldset>
+          ) : (
+            <label>
+              <span>Target</span>
+              <input onChange={(event) => setTarget(event.target.value)} required value={target} />
+            </label>
+          )}
+          <AssigneeField
+            currentUserId={currentUserId}
+            members={members}
+            name={assignee}
+            onName={setAssignee}
+            onUserId={setAssigneeUserId}
+            userId={assigneeUserId}
+          />
+          <div className="form-grid">
+            <label>
+              <span>Scheduled</span>
+              <input
+                onChange={(event) => setScheduledAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={scheduledAt}
+              />
+            </label>
+            <label>
+              <span>Estimated minutes</span>
+              <input
+                inputMode="numeric"
+                min="0"
+                onChange={(event) => setEstimate(event.target.value)}
+                placeholder="Optional"
+                step="1"
+                type="number"
+                value={estimate}
+              />
+            </label>
+          </div>
+          <label>
+            <span>Description</span>
+            <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" disabled={cleaning && dirtyTanks.length === 0} type="submit">
+            <Icon name="plus" size={16} />
+            {cleaning && tankIds.length > 1 ? `Create ${tankIds.length} work orders` : 'Create work order'}
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+function historyLabel(entry: WorkOrderHistoryEntry) {
+  switch (entry.status) {
+    case 'edited':
+      return entry.comment ?? 'Edited'
+    case 'done':
+      return 'Marked done'
+    case 'blocked':
+      return 'Cannot proceed'
+    case 'cancelled':
+      return 'Cancelled'
+    default:
+      return 'Returned to open'
+  }
+}
+
+const actionButtons: Record<WorkOrderAction, { label: string; className: string }> = {
+  done: { label: 'Mark done', className: 'primary-button' },
+  reopen: { label: 'Reopen', className: 'secondary-button' },
+  unblock: { label: 'Return to open', className: 'secondary-button' },
+  reactivate: { label: 'Reactivate', className: 'secondary-button' },
+  block: { label: 'Cannot proceed…', className: 'secondary-button' },
+  cancel: { label: 'Cancel order…', className: 'secondary-button danger-outline' },
+}
+
+/** Shows a work order, edits its details, and moves it between statuses. */
+export function WorkOrderDialog({
+  batch,
+  canEdit,
+  currentUserId,
+  members,
+  now,
+  onAction,
+  onClose,
+  onOpenBatch,
+  onSave,
+  order,
+  vessel,
+}: {
+  batch?: Batch
+  canEdit: boolean
+  currentUserId?: string
+  members?: Member[]
+  now: number
+  onAction: (action: WorkOrderAction, comment?: string) => string | null
+  onClose: () => void
+  onOpenBatch?: (batchId: string) => void
+  onSave: (changes: WorkOrderEdit) => string | null
+  order: WorkOrder
+  vessel?: Vessel
+}) {
+  const status = workOrderStatus(order, now)
+  const memberIds = new Set(members?.map((member) => member.userId))
+  const assignedToMember = order.assigneeUserId && memberIds.has(order.assigneeUserId)
+  const [name, setName] = useState(order.name)
+  const [target, setTarget] = useState(order.target)
+  const [assignee, setAssignee] = useState(order.assignee)
+  const [assigneeUserId, setAssigneeUserId] = useState(assignedToMember ? order.assigneeUserId! : '')
+  const [scheduledAt, setScheduledAt] = useState(() => localDateTimeValue(new Date(order.scheduledAt)))
+  const [estimate, setEstimate] = useState(order.estimatedMinutes?.toString() ?? '')
+  const [comment, setComment] = useState(order.comment ?? '')
+  const [pending, setPending] = useState<'block' | 'cancel' | null>(null)
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  const selectedMember = members?.find((member) => member.userId === assigneeUserId)
+  const nextAssignee = selectedMember?.displayName ?? (members ? order.assignee : assignee.trim())
+  // An emptied date field must not throw while rendering.
+  const scheduledMs = Date.parse(scheduledAt)
+  const nextScheduled = Number.isFinite(scheduledMs) ? new Date(scheduledMs).toISOString() : null
+  const { minutes, error: minutesError } = parseMinutes(estimate)
+  const dirty =
+    name.trim() !== order.name ||
+    (!order.vesselId && target.trim() !== order.target) ||
+    nextAssignee !== order.assignee ||
+    (selectedMember?.userId ?? order.assigneeUserId) !== order.assigneeUserId ||
+    nextScheduled !== new Date(order.scheduledAt).toISOString() ||
+    minutes !== order.estimatedMinutes ||
+    (comment.trim() || undefined) !== order.comment
+  const history = [...(order.history ?? [])].reverse()
+
+  const run = (action: WorkOrderAction, actionComment?: string) => {
+    const result = onAction(action, actionComment)
+    setError(result)
+    if (!result) {
+      setPending(null)
+      setReason('')
+    }
+  }
+
+  return (
+    <ModalFrame eyebrow={`${order.code} · ${order.type.toUpperCase()}`} onClose={onClose} title={order.name}>
+      <div className="order-dialog">
+        <div className="order-summary">
+          <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
+          {order.planId && <span className="order-plan-tag">Fermentation plan</span>}
+          <dl>
+            <div>
+              <dt>Scheduled</dt>
+              <dd>{formatDateTime(order.scheduledAt)}</dd>
+            </div>
+            <div>
+              <dt>Assigned to</dt>
+              <dd>{order.assignee}</dd>
+            </div>
+            {order.estimatedMinutes !== undefined && (
+              <div>
+                <dt>Estimated</dt>
+                <dd>{order.estimatedMinutes} min</dd>
+              </div>
+            )}
+            <div>
+              <dt>Target</dt>
+              <dd>
+                {batch && onOpenBatch ? (
+                  <button className="text-link" onClick={() => onOpenBatch(batch.id)} type="button">
+                    {order.target}
+                  </button>
+                ) : (
+                  order.target
+                )}
+              </dd>
+            </div>
+          </dl>
+          {order.status === 'blocked' && order.blockedReason && (
+            <p className="order-blocked-reason">
+              <Icon name="alert" size={14} />
+              {order.blockedReason}
+            </p>
+          )}
+          {order.type === 'Cleaning' && vessel && order.status !== 'done' && order.status !== 'cancelled' && (
+            <p className="order-note">Marking this order done records {vessel.name} as cleaned.</p>
+          )}
+          {!canEdit && order.comment && <p className="order-description">{order.comment}</p>}
+        </div>
+
+        {canEdit && (
+          <form
+            className="form-stack order-edit"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (minutesError) {
+                setError(minutesError)
+                return
+              }
+              if (!nextScheduled) {
+                setError('Enter a valid schedule.')
+                return
+              }
+              setError(
+                onSave({
+                  name,
+                  target: order.vesselId ? order.target : target,
+                  assignee: nextAssignee,
+                  assigneeUserId: selectedMember?.userId ?? order.assigneeUserId,
+                  scheduledAt: nextScheduled,
+                  estimatedMinutes: minutes,
+                  comment,
+                }),
+              )
+            }}
+          >
+            <label>
+              <span>Name</span>
+              <input onChange={(event) => setName(event.target.value)} required value={name} />
+            </label>
+            {!order.vesselId && (
+              <label>
+                <span>Target</span>
+                <input onChange={(event) => setTarget(event.target.value)} required value={target} />
+              </label>
+            )}
+            <AssigneeField
+              currentUserId={currentUserId}
+              extraName={members && !assignedToMember ? order.assignee : undefined}
+              members={members}
+              name={assignee}
+              onName={setAssignee}
+              onUserId={setAssigneeUserId}
+              userId={assigneeUserId}
+            />
+            <div className="form-grid">
+              <label>
+                <span>Scheduled</span>
+                <input
+                  onChange={(event) => setScheduledAt(event.target.value)}
+                  required
+                  type="datetime-local"
+                  value={scheduledAt}
+                />
+              </label>
+              <label>
+                <span>Estimated minutes</span>
+                <input
+                  inputMode="numeric"
+                  min="0"
+                  onChange={(event) => setEstimate(event.target.value)}
+                  placeholder="Optional"
+                  step="1"
+                  type="number"
+                  value={estimate}
+                />
+              </label>
+            </div>
+            <label>
+              <span>Description</span>
+              <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
+            </label>
+            <div className="order-save">
+              <button className="secondary-button" disabled={!dirty} type="submit">
+                <Icon name="check" size={15} />
+                Save changes
+              </button>
+            </div>
+          </form>
+        )}
+
+        {canEdit && (
+          <div className="order-actions">
+            {pending ? (
+              <div className="order-reason">
+                <label>
+                  <span>
+                    {pending === 'block' ? "Why can't the work proceed?" : 'Reason for cancelling (optional)'}
+                  </span>
+                  <textarea autoFocus onChange={(event) => setReason(event.target.value)} rows={2} value={reason} />
+                </label>
+                <div>
+                  <button className="secondary-button" onClick={() => setPending(null)} type="button">
+                    Back
+                  </button>
+                  <button
+                    className="danger-button"
+                    disabled={pending === 'block' && !reason.trim()}
+                    onClick={() => run(pending, reason)}
+                    type="button"
+                  >
+                    {pending === 'block' ? 'Mark cannot proceed' : 'Cancel order'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              availableWorkOrderActions(order).map((action) => (
+                <button
+                  className={actionButtons[action].className}
+                  key={action}
+                  onClick={() => (action === 'block' || action === 'cancel' ? setPending(action) : run(action))}
+                  type="button"
+                >
+                  {actionButtons[action].label}
+                </button>
+              ))
+            )}
+          </div>
+        )}
+
+        {error && <p className="form-error">{error}</p>}
+
+        <section className="order-history" aria-label="History">
+          <h3>History</h3>
+          <ol>
+            {history.map((entry, index) => (
+              <li key={`${entry.at}-${index}`}>
+                <strong>{historyLabel(entry)}</strong>
+                <span>
+                  {entry.actor} · {formatDateTime(entry.at)}
+                </span>
+                {entry.comment && entry.status !== 'edited' && <p>{entry.comment}</p>}
+              </li>
+            ))}
+            <li>
+              <strong>Created</strong>
+              <span>{order.createdBy ?? (order.planId ? 'Fermentation plan' : 'Unknown')}</span>
+            </li>
+          </ol>
+        </section>
+      </div>
+    </ModalFrame>
+  )
+}

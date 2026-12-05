@@ -19,7 +19,7 @@ const DAY_MS = 86_400_000
 
 export type NotificationTarget =
   | { type: 'batch'; batchId: string }
-  | { type: 'work-orders' }
+  | { type: 'work-orders'; orderId?: string }
   | { type: 'lot'; lotId: string }
 
 export interface AppNotification {
@@ -117,7 +117,7 @@ export function deriveNotifications(input: {
         title: `${order.code} is overdue`,
         detail: `${order.name} · ${order.target} · ${order.assignee}`,
         at: order.scheduledAt,
-        target: { type: 'work-orders' },
+        target: { type: 'work-orders', orderId: order.id },
       })
     } else if (
       (status === 'open' || status === 'due') &&
@@ -133,7 +133,7 @@ export function deriveNotifications(input: {
           order.scheduledAt,
         )}`,
         at: order.scheduledAt,
-        target: { type: 'work-orders' },
+        target: { type: 'work-orders', orderId: order.id },
       })
     }
   })

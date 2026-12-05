@@ -136,6 +136,15 @@ export type WorkOrderStatus =
   | 'done'
   | 'cancelled'
 
+/** One step in a work order's history. */
+export interface WorkOrderHistoryEntry {
+  at: string
+  actor: string
+  /** The status the order moved to, or "edited" when its details changed. */
+  status: WorkOrderStatus | 'edited'
+  comment?: string
+}
+
 export interface WorkOrder {
   id: string
   code: string
@@ -153,6 +162,12 @@ export interface WorkOrder {
   comment?: string
   createdBy?: string
   planId?: string
+  /** The tank a cleaning order is for; finishing the order cleans it. */
+  vesselId?: string
+  estimatedMinutes?: number
+  /** Why the order can't proceed; set while its status is blocked. */
+  blockedReason?: string
+  history?: WorkOrderHistoryEntry[]
 }
 
 export interface PlannedAddition {

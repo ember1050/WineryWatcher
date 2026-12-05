@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { formatVolume, workOrderStatus } from './domain'
+import { formatVolume, workOrderStatus, workOrderStatusLabel } from './domain'
 import {
   canPromptInstall,
   isInstalled,
@@ -27,7 +27,7 @@ export function SearchDialog({
   onOpenBatch,
   onOpenLot,
   onOpenVessel,
-  onOpenWorkOrders,
+  onOpenWorkOrder,
   vessels,
   workOrders,
 }: {
@@ -38,7 +38,7 @@ export function SearchDialog({
   onOpenBatch: (batchId: string) => void
   onOpenLot: (lotId: string) => void
   onOpenVessel: (vessel: Vessel) => void
-  onOpenWorkOrders: () => void
+  onOpenWorkOrder: (orderId: string) => void
   vessels: Vessel[]
   workOrders: WorkOrder[]
 }) {
@@ -102,10 +102,8 @@ export function SearchDialog({
                 key: `order-${order.id}`,
                 icon: 'clipboard' as const,
                 title: `${order.code} · ${order.name}`,
-                detail: `${order.target} · ${order.assignee} · ${
-                  workOrderStatus(order, now) === 'due' ? 'due today' : workOrderStatus(order, now)
-                }`,
-                open: go(onOpenWorkOrders),
+                detail: `${order.target} · ${order.assignee} · ${workOrderStatusLabel(workOrderStatus(order, now)).toLocaleLowerCase()}`,
+                open: go(() => onOpenWorkOrder(order.id)),
               })),
           },
           {

@@ -110,6 +110,19 @@ export function localDateTimeValue(date = new Date()) {
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16)
 }
 
+const orderStatusLabels: Record<WorkOrderStatus, string> = {
+  open: 'Open',
+  due: 'Due today',
+  overdue: 'Overdue',
+  blocked: 'Cannot proceed',
+  done: 'Done',
+  cancelled: 'Cancelled',
+}
+
+export function workOrderStatusLabel(status: WorkOrderStatus) {
+  return orderStatusLabels[status]
+}
+
 export function formatDate(value: string) {
   return dateFormatter.format(new Date(value))
 }
@@ -142,6 +155,116 @@ export function nextBatchNumber(batches: Batch[]) {
     return match ? Math.max(current, Number(match[1])) : current
   }, 20)
   return `${year}-WW-${String(highest + 1).padStart(3, '0')}`
+}
+
+export type WorkOrderAction = 'done' | 'reopen' | 'block' | 'unblock' | 'cancel' | 'reactivate'
+
+const workOrderActions: Record<
+  WorkOrderAction,
+  { from: Array<WorkOrder['status']>; to: WorkOrder['status']; label: string }
+> = {
+  // Stored "due" and "overdue" predate derived statuses and count as open.
+  done: { from: ['open', 'due', 'overdue', 'blocked'], to: 'done', label: 'Marked done' },
+  reopen: { from: ['done'], to: 'open', label: 'Reopened' },
+  block: { from: ['open', 'due', 'overdue'], to: 'blocked', label: 'Cannot proceed' },
+  unblock: { from: ['blocked'], to: 'open', label: 'Returned to open' },
+  cancel: { from: ['open', 'due', 'overdue', 'blocked'], to: 'cancelled', label: 'Cancelled' },
+  reactivate: { from: ['cancelled'], to: 'open', label: 'Reactivated' },
+}
+
+export function workOrderActionLabel(action: WorkOrderAction) {
+  return workOrderActions[action].label
+}
+
+/** The actions an order's stored status allows. */
+export function availableWorkOrderActions(order: Pick<WorkOrder, 'status'>) {
+  return (Object.keys(workOrderActions) as WorkOrderAction[]).filter((action) =>
+    workOrderActions[action].from.includes(order.status),
+  )
+}
+
+/** Moves an order to a new status and records who did it, when, and why. */
+export function changeWorkOrderStatus(
+  order: WorkOrder,
+  action: WorkOrderAction,
+  options: { at: string; comment?: string },
+): WorkOrder {
+  const rule = workOrderActions[action]
+  if (!rule.from.includes(order.status)) {
+    throw new Error(`${order.code} can't be ${rule.label.toLocaleLowerCase()} from its current status.`)
+  }
+  const comment = options.comment?.trim() || undefined
+  if (action === 'block' && !comment) {
+    throw new Error('Explain why the work cannot proceed.')
+  }
+  return {
+    ...order,
+    status: rule.to,
+    blockedReason: rule.to === 'blocked' ? comment : undefined,
+    history: [
+      ...(order.history ?? []),
+      { at: options.at, actor: ACTOR, status: rule.to, comment },
+    ],
+  }
+}
+
+export type WorkOrderEdit = Partial<
+  Pick<
+    WorkOrder,
+    | 'type'
+    | 'name'
+    | 'target'
+    | 'assignee'
+    | 'assigneeUserId'
+    | 'scheduledAt'
+    | 'estimatedMinutes'
+    | 'comment'
+  >
+>
+
+/** Changes an order's details and records what changed. */
+export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: string): WorkOrder {
+  const next: WorkOrder = { ...order, ...changes }
+  next.name = next.name.trim()
+  next.target = next.target.trim()
+  next.assignee = next.assignee.trim()
+  next.comment = next.comment?.trim() || undefined
+  if (!next.name) throw new Error('Enter a work-order name.')
+  if (!next.target) throw new Error('Enter a target.')
+  if (!next.assignee) throw new Error('Choose who the work is assigned to.')
+  if (!Number.isFinite(Date.parse(next.scheduledAt))) throw new Error('Enter a valid schedule.')
+  if (
+    next.estimatedMinutes !== undefined &&
+    (!Number.isFinite(next.estimatedMinutes) || next.estimatedMinutes < 0)
+  ) {
+    throw new Error('Estimated time must be zero or more minutes.')
+  }
+  next.assigneeInitials = initialsFor(next.assignee)
+  const labels: Partial<Record<keyof WorkOrderEdit, string>> = {
+    type: 'type',
+    name: 'name',
+    target: 'target',
+    assignee: 'assignee',
+    scheduledAt: 'schedule',
+    estimatedMinutes: 'estimated time',
+    comment: 'description',
+  }
+  const changed = (Object.keys(labels) as Array<keyof WorkOrderEdit>).filter(
+    (key) => (order[key] ?? '') !== (next[key] ?? ''),
+  )
+  if (changed.length === 0) return order
+  return {
+    ...next,
+    history: [
+      ...(order.history ?? []),
+      {
+        at,
+        actor: ACTOR,
+        status: 'edited',
+        comment: `Changed ${changed.map((key) => labels[key]).join(', ')}`,
+      },
+    ],
+  }
 }
 
 /** Records that an empty tank was cleaned. */

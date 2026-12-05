@@ -8,11 +8,15 @@ import {
   initialTreatmentApplications,
   initialTreatmentProducts,
   initialVessels,
+  initialWorkOrders,
 } from './data'
 import {
   applyTreatment,
+  availableWorkOrderActions,
   blendBatches,
   changeBatchVolume,
+  changeWorkOrderStatus,
+  editWorkOrder,
   markVesselClean,
   dosageFromQuantity,
   finishBatch,
@@ -25,7 +29,7 @@ import {
   vesselSince,
   workOrderStatus,
 } from './domain'
-import type { StartBatchInput } from './types'
+import type { StartBatchInput, WorkOrder } from './types'
 
 const emptyCleanVessel = initialVessels.find(
   (vessel) => vessel.name === 'A04',
@@ -462,6 +466,43 @@ describe('treatments', () => {
     ).toMatchObject({ kind: 'treatment', title: 'Fermaid O added' })
   })
 })
+
+describe('work-order lifecycle', () => {
+  const at = '2026-10-30T09:00:00.000Z'
+  const order: WorkOrder = { ...initialWorkOrders[0], status: 'open', history: undefined, blockedReason: undefined }
+
+  it('needs a reason before marking work as unable to proceed', () => {
+    expect(() => changeWorkOrderStatus(order, 'block', { at, comment: '  ' })).toThrow(
+      'Explain why the work cannot proceed.',
+    )
+    const blocked = changeWorkOrderStatus(order, 'block', { at, comment: 'Pump is broken' })
+    expect(blocked).toMatchObject({ status: 'blocked', blockedReason: 'Pump is broken' })
+    expect(blocked.history?.at(-1)).toMatchObject({ status: 'blocked', comment: 'Pump is broken', at })
+    expect(availableWorkOrderActions(blocked)).toEqual(['done', 'unblock', 'cancel'])
+
+    const reopened = changeWorkOrderStatus(blocked, 'unblock', { at })
+    expect(reopened).toMatchObject({ status: 'open', blockedReason: undefined })
+    expect(reopened.history).toHaveLength(2)
+  })
+
+  it('cancels and reactivates, and refuses moves the status does not allow', () => {
+    const cancelled = changeWorkOrderStatus(order, 'cancel', { at, comment: 'Duplicate' })
+    expect(cancelled.status).toBe('cancelled')
+    expect(availableWorkOrderActions(cancelled)).toEqual(['reactivate'])
+    expect(changeWorkOrderStatus(cancelled, 'reactivate', { at }).status).toBe('open')
+    expect(() => changeWorkOrderStatus(order, 'reopen', { at })).toThrow("can't be reopened")
+  })
+
+  it('records which details changed, and ignores edits that change nothing', () => {
+    expect(order.assignee).not.toBe('Sam Ortiz')
+    const edited = editWorkOrder(order, { assignee: 'Sam Ortiz', estimatedMinutes: 45 }, at)
+    expect(edited).toMatchObject({ assignee: 'Sam Ortiz', assigneeInitials: 'SO', estimatedMinutes: 45 })
+    expect(edited.history?.at(-1)).toMatchObject({ status: 'edited', comment: 'Changed assignee, estimated time' })
+    expect(editWorkOrder(order, { name: order.name }, at)).toBe(order)
+    expect(() => editWorkOrder(order, { target: ' ' }, at)).toThrow('Enter a target.')
+  })
+})
+
 describe('markVesselClean', () => {
   it('records cleaning for an empty tank and refuses an occupied one', () => {
     const cleaned = markVesselClean(initialVessels, emptyDirtyVessel.id, '2026-10-30T07:30:00.000Z')

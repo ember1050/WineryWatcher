@@ -1611,10 +1611,21 @@ button {
   width: 40px;
 }
 
-.order-type-icon.overdue,
+/* Status colours follow the guide: overdue orange, cannot proceed red. */
+.order-type-icon.overdue {
+  background: var(--orange-50);
+  color: var(--orange-700);
+}
+
 .order-type-icon.blocked {
   background: var(--wine-50);
   color: var(--wine-600);
+}
+
+.order-type-icon.done,
+.order-type-icon.cancelled {
+  background: var(--canvas);
+  color: var(--ink-400);
 }
 
 .order-type-icon.due {
@@ -1651,10 +1662,20 @@ button {
   color: var(--gold-700);
 }
 
-.order-status.overdue,
+.order-status.overdue {
+  background: var(--orange-50);
+  color: var(--orange-700);
+}
+
 .order-status.blocked {
   background: var(--wine-50);
   color: var(--wine-600);
+}
+
+.order-status.cancelled {
+  background: var(--canvas);
+  color: var(--ink-400);
+  text-decoration: line-through;
 }
 
 .order-status.done {
@@ -1662,11 +1683,34 @@ button {
   color: var(--ink-400);
 }
 
-.order-main > strong {
+.order-main > strong,
+.order-main > .order-open {
   color: var(--ink-750);
   display: block;
   font-size: 11px;
   margin-top: 5px;
+}
+
+.order-main > .order-open {
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  padding: 0;
+  text-align: left;
+}
+
+.order-main > .order-open:hover,
+.order-main > .order-open:focus-visible {
+  color: var(--forest-700);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.order-main > .order-blocked {
+  color: var(--wine-600);
+  font-weight: 700;
 }
 
 .order-main > p {
@@ -4651,6 +4695,48 @@ button {
   background: var(--gold-50);
   color: var(--ink-850);
   text-decoration: underline;
+}
+
+.batch-orders {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.batch-orders button {
+  align-items: flex-start;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  font-family: inherit;
+  gap: 3px;
+  padding: 9px 14px;
+  text-align: left;
+  width: 100%;
+}
+
+.batch-orders button:hover,
+.batch-orders button:focus-visible {
+  background: #f0f2eb;
+}
+
+.batch-orders strong {
+  color: var(--ink-750);
+  font-size: 10px;
+}
+
+.batch-orders small {
+  color: var(--ink-450);
+  font-size: 8px;
+}
+
+.batch-orders-panel .empty-list {
+  padding: 4px 14px 14px;
 }
 
 .batch-vessel-graphic.finished {

@@ -1,0 +1,226 @@
+.order-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 15px 16px;
+}
+
+.order-dialog .form-stack {
+  padding: 0;
+}
+
+.order-summary {
+  background: #202420;
+  border: 1px solid #3d433d;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 11px 12px;
+}
+
+.order-summary > .order-status,
+.order-summary > .order-plan-tag {
+  align-self: flex-start;
+}
+
+.order-summary dl {
+  display: grid;
+  gap: 8px 14px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  margin: 0;
+}
+
+.order-summary dt {
+  color: #99a198;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.order-summary dd {
+  color: #eef1eb;
+  font-size: 10px;
+  margin: 2px 0 0;
+}
+
+.text-link {
+  background: none;
+  border: 0;
+  color: var(--gold-300);
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.text-link:hover,
+.text-link:focus-visible {
+  color: var(--gold-200);
+}
+
+.order-blocked-reason {
+  align-items: flex-start;
+  background: rgba(173, 52, 56, 0.16);
+  border-left: 3px solid var(--wine-500);
+  color: #f2d6d7;
+  display: flex;
+  font-size: 10px;
+  gap: 7px;
+  line-height: 1.45;
+  margin: 0;
+  padding: 7px 9px;
+}
+
+.order-note,
+.order-description {
+  color: #cfd5cd;
+  font-size: 10px;
+  line-height: 1.45;
+  margin: 0;
+}
+
+.order-save {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.order-save .secondary-button,
+.order-actions button {
+  gap: 6px;
+}
+
+.order-actions {
+  border-top: 1px solid #3d433d;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 12px;
+}
+
+.order-actions .danger-outline {
+  border-color: #8c3b40;
+  color: #f0b7ba;
+}
+
+.order-reason {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.order-reason label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.order-reason label > span {
+  color: #c9cfc7;
+  font-size: 9px;
+}
+
+.order-reason > div {
+  display: flex;
+  gap: 7px;
+  justify-content: flex-end;
+}
+
+.order-history h3 {
+  color: var(--gold-300);
+  font-size: 8px;
+  letter-spacing: 0.06em;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+}
+
+.order-history ol {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 0;
+}
+
+.order-history li {
+  border-left: 2px solid #464c46;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 1px 0 1px 9px;
+}
+
+.order-history strong {
+  color: #e6eae4;
+  font-size: 10px;
+}
+
+.order-history span {
+  color: #99a198;
+  font-size: 9px;
+}
+
+.order-history p {
+  color: #cfd5cd;
+  font-size: 9px;
+  margin: 2px 0 0;
+}
+
+.tank-checklist {
+  border: 1px solid #454b45;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  max-height: 190px;
+  overflow-y: auto;
+  padding: 6px 8px 8px;
+}
+
+.tank-checklist legend {
+  color: #c9cfc7;
+  font-size: 9px;
+  padding: 0 4px;
+}
+
+.tank-checklist label {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  padding: 4px 2px;
+}
+
+.tank-checklist input[type='checkbox'] {
+  accent-color: var(--gold-400);
+  flex: none;
+  height: 14px;
+  margin: 0;
+  min-height: 0;
+  width: 14px;
+}
+
+.tank-checklist strong {
+  color: #eef1eb;
+  font-size: 10px;
+}
+
+.tank-checklist small {
+  color: #99a198;
+  font-size: 9px;
+}
+
+.tank-checklist p {
+  color: #a7afa6;
+  font-size: 10px;
+  margin: 2px 0;
+}

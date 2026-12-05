@@ -25,6 +25,8 @@ import {
   initialsFor,
   isAssignedTo,
   nextBatchNumber,
+  changeWorkOrderStatus,
+  editWorkOrder,
   localDateTimeValue,
   markVesselClean,
   nextWorkOrderCode,
@@ -35,8 +37,12 @@ import {
   splitBatch,
   startBatch,
   vesselSince,
+  workOrderActionLabel,
   workOrderStatus,
+  workOrderStatusLabel,
   type CurrentUser,
+  type WorkOrderAction,
+  type WorkOrderEdit,
 } from './domain'
 import { BatchReport } from './BatchReport'
 import { downloadCsv, downloadJson } from './export'
@@ -82,13 +88,13 @@ import type {
   VolumeChangeInput,
   WorkOrder,
   WorkOrderStatus,
-  WorkOrderType,
 } from './types'
 import { FullScreenMessage, Icon, ModalFrame, type IconName } from './ui'
 import { JOIN_TOKEN_KEY, roleLabels, type Member, type WineryRole } from './cloud/api'
 import type { SyncStatus } from './cloud/useCloudWinery'
 import { useLocalWinery } from './useLocalWinery'
 import { AccountMenu, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
+import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from './WorkOrderDialogs'
 import { usePersistentState } from './usePersistentState'
 import {
   sampleWineryState,
@@ -271,6 +277,7 @@ export function Workspace({
     : { name: currentActor() }
   const assignableMembers = account?.members.filter((member) => member.role !== 'viewer')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [openOrderId, setOpenOrderId] = useState<string | null>(null)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -332,6 +339,7 @@ export function Workspace({
     : undefined
   const applyPlanBatch = batches.find((batch) => batch.id === applyPlanBatchId)
   const reportBatch = batches.find((batch) => batch.id === reportBatchId)
+  const openOrder = openOrderId ? workOrders.find((order) => order.id === openOrderId) : undefined
   const notifications = deriveNotifications({
     batches,
     vessels,
@@ -604,6 +612,8 @@ export function Workspace({
     } else if (target.type === 'lot') {
       changeView('treatments')
       setSelectedLotId(target.lotId)
+    } else if (target.orderId) {
+      openWorkOrder(target.orderId)
     } else {
       changeView('work-orders')
     }
@@ -891,38 +901,87 @@ export function Workspace({
     return null
   }
 
-  const handleCreateWorkOrder = (
-    draft: Omit<WorkOrder, 'id' | 'code' | 'status'>,
-  ): string | null => {
-    if (!draft.name.trim()) return 'Enter a work-order name.'
-    if (!draft.target.trim()) return 'Enter a target.'
-    const order: WorkOrder = {
-      ...draft,
-      id: crypto.randomUUID(),
-      code: nextWorkOrderCode(workOrders),
-      name: draft.name.trim(),
-      target: draft.target.trim(),
-      status: 'open',
-      createdBy: currentActor(),
+  const handleCreateWorkOrders = (drafts: WorkOrderDraft[]): string | null => {
+    if (drafts.length === 0) return 'Nothing to create.'
+    if (drafts.some((draft) => !draft.name.trim())) return 'Enter a work-order name.'
+    if (drafts.some((draft) => !draft.target.trim())) return 'Enter a target.'
+    const created: WorkOrder[] = []
+    for (const draft of drafts) {
+      created.push({
+        ...draft,
+        id: crypto.randomUUID(),
+        code: nextWorkOrderCode([...workOrders, ...created]),
+        name: draft.name.trim(),
+        target: draft.target.trim(),
+        status: 'open',
+        createdBy: currentActor(),
+      })
     }
-    setWorkOrders((current) => [order, ...current])
+    setWorkOrders((current) => [...created, ...current])
     setNewWorkOrderBatchId(undefined)
     setBatchDialog(null)
-    showNotice(`${order.code} created.`)
+    showNotice(
+      created.length === 1
+        ? `${created[0].code} created.`
+        : `${created.length} work orders created, ${created[0].code} to ${created.at(-1)!.code}.`,
+    )
     return null
   }
 
+  const handleWorkOrderAction = (
+    orderId: string,
+    action: WorkOrderAction,
+    comment?: string,
+  ): string | null => {
+    const order = workOrders.find((item) => item.id === orderId)
+    if (!order) return 'That work order no longer exists.'
+    try {
+      const at = new Date().toISOString()
+      const next = changeWorkOrderStatus(order, action, { at, comment })
+      setWorkOrders((current) => current.map((item) => (item.id === orderId ? next : item)))
+      let message = `${order.code}: ${workOrderActionLabel(action).toLocaleLowerCase()}.`
+      // Finishing a cleaning order records the cleaning, as finishing it in the cellar would.
+      const vessel = order.vesselId ? vessels.find((item) => item.id === order.vesselId) : undefined
+      if (action === 'done' && order.type === 'Cleaning' && vessel) {
+        if (vessel.batchId) {
+          message = `${order.code} done. ${vessel.name} holds a batch, so it wasn't marked as cleaned.`
+        } else if (vessel.cleanliness !== 'clean') {
+          setVessels((current) => markVesselClean(current, vessel.id, at))
+          message = `${order.code} done, and ${vessel.name} is recorded as cleaned.`
+        }
+      }
+      showNotice(message)
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The work order could not be updated.'
+    }
+  }
+
+  const handleWorkOrderEdit = (orderId: string, changes: WorkOrderEdit): string | null => {
+    const order = workOrders.find((item) => item.id === orderId)
+    if (!order) return 'That work order no longer exists.'
+    try {
+      const next = editWorkOrder(order, changes, new Date().toISOString())
+      if (next === order) return null
+      setWorkOrders((current) => current.map((item) => (item.id === orderId ? next : item)))
+      showNotice(`${order.code} updated.`)
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The work order could not be saved.'
+    }
+  }
+
   const toggleWorkOrder = (orderId: string) => {
-    setWorkOrders((current) =>
-      current.map((order) =>
-        order.id === orderId
-          ? {
-              ...order,
-              status: order.status === 'done' ? 'open' : 'done',
-            }
-          : order,
-      ),
-    )
+    const order = workOrders.find((item) => item.id === orderId)
+    if (!order) return
+    const error = handleWorkOrderAction(orderId, order.status === 'done' ? 'reopen' : 'done')
+    if (error) showNotice(error)
+  }
+
+  const openWorkOrder = (orderId: string) => {
+    setSelectedBatchId(null)
+    setActiveView('work-orders')
+    setOpenOrderId(orderId)
   }
 
   const handleExportCurrentView = () => {
@@ -1276,6 +1335,7 @@ export function Workspace({
                 setBatchDialog({ type, batchId: selectedBatch.id })
               }
               onOpenReport={() => setReportBatchId(selectedBatch.id)}
+              onOpenWorkOrder={setOpenOrderId}
               onStopPlan={handleStopPlan}
               plan={selectedPlan}
               products={treatmentProducts}
@@ -1378,6 +1438,7 @@ export function Workspace({
                   currentUser={currentUser}
                   now={now}
                   onCreate={() => setNewWorkOrderBatchId(null)}
+                  onOpen={setOpenOrderId}
                   onToggle={toggleWorkOrder}
                   orders={workOrders}
                 />
@@ -1574,7 +1635,9 @@ export function Workspace({
           onTreatment={handleTreatment}
           onUpdateDetails={handleUpdateBatchDetails}
           onVolumeChange={handleVolumeChange}
-          onWorkOrder={handleCreateWorkOrder}
+          currentUserId={account?.userId}
+          members={assignableMembers}
+          onWorkOrder={handleCreateWorkOrders}
           products={treatmentProducts}
           type={batchDialog.type}
           vessels={vessels}
@@ -1634,8 +1697,9 @@ export function Workspace({
           currentUserId={account?.userId}
           members={assignableMembers}
           onClose={() => setNewWorkOrderBatchId(undefined)}
-          onSubmit={handleCreateWorkOrder}
+          onSubmit={handleCreateWorkOrders}
           orders={workOrders}
+          vessels={vessels}
         />
       )}
       {applyPlanBatch && (
@@ -1685,6 +1749,25 @@ export function Workspace({
           workOrders={workOrders}
         />
       )}
+      {openOrder && (
+        <WorkOrderDialog
+          batch={batches.find((item) => item.id === openOrder.batchId)}
+          canEdit={can.edit}
+          currentUserId={account?.userId}
+          key={`${openOrder.id}:${openOrder.history?.length ?? 0}`}
+          members={assignableMembers}
+          now={now}
+          onAction={(action, comment) => handleWorkOrderAction(openOrder.id, action, comment)}
+          onClose={() => setOpenOrderId(null)}
+          onOpenBatch={(batchId) => {
+            setOpenOrderId(null)
+            setSelectedBatchId(batchId)
+          }}
+          onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
+          order={openOrder}
+          vessel={vessels.find((item) => item.id === openOrder.vesselId)}
+        />
+      )}
       {searchOpen && (
         <SearchDialog
           batches={batches}
@@ -1697,7 +1780,7 @@ export function Workspace({
             setSelectedLotId(lotId)
           }}
           onOpenVessel={openVessel}
-          onOpenWorkOrders={() => changeView('work-orders')}
+          onOpenWorkOrder={openWorkOrder}
           vessels={vessels}
           workOrders={workOrders}
         />
@@ -2708,6 +2791,7 @@ function BatchWorkspace({
   onOpenBatch,
   onOpenDialog,
   onOpenReport,
+  onOpenWorkOrder,
   onStopPlan,
   plan,
   products,
@@ -2728,6 +2812,7 @@ function BatchWorkspace({
   onOpenBatch: (batchId: string) => void
   onOpenDialog: (type: BatchDialogType) => void
   onOpenReport: () => void
+  onOpenWorkOrder: (orderId: string) => void
   onStopPlan: (planId: string) => void
   plan?: FermentationPlan
   products: TreatmentProduct[]
@@ -2786,6 +2871,13 @@ function BatchWorkspace({
       <span key={edge.id}>{label}</span>
     )
   }
+  const batchOrders = workOrders
+    .filter((order) => order.batchId === batch.id && order.status !== 'cancelled')
+    .sort((left, right) => {
+      const leftDone = left.status === 'done' ? 1 : 0
+      const rightDone = right.status === 'done' ? 1 : 0
+      return leftDone - rightDone || Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt)
+    })
 
   return (
     <div className="screen-stack batch-workspace">
@@ -3086,6 +3178,44 @@ function BatchWorkspace({
               </div>
             )}
           </section>
+          <section className="panel batch-orders-panel">
+            <div className="panel-heading">
+              <div>
+                <p>WORK ORDERS</p>
+                <h2>Planned work</h2>
+              </div>
+              {can.edit && batch.status === 'active' && (
+                <button
+                  aria-label="New work order for this batch"
+                  className="small-add-button"
+                  onClick={() => onOpenDialog('work-order')}
+                  type="button"
+                >
+                  <Icon name="plus" size={18} />
+                </button>
+              )}
+            </div>
+            {batchOrders.length === 0 ? (
+              <p className="empty-list">No work orders for this batch.</p>
+            ) : (
+              <ul className="batch-orders">
+                {batchOrders.map((order) => {
+                  const status = workOrderStatus(order, now)
+                  return (
+                    <li key={order.id}>
+                      <button onClick={() => onOpenWorkOrder(order.id)} type="button">
+                        <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
+                        <strong>{order.name}</strong>
+                        <small>
+                          {order.code} · {order.assignee} · {formatDateTime(order.scheduledAt)}
+                        </small>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
         </div>
       </div>
     </div>
@@ -3097,6 +3227,7 @@ function WorkOrdersView({
   currentUser,
   now,
   onCreate,
+  onOpen,
   onToggle,
   orders: allOrders,
 }: {
@@ -3104,6 +3235,7 @@ function WorkOrdersView({
   currentUser: CurrentUser
   now: number
   onCreate: () => void
+  onOpen: (orderId: string) => void
   onToggle: (orderId: string) => void
   orders: WorkOrder[]
 }) {
@@ -3112,8 +3244,15 @@ function WorkOrdersView({
   const statusOf = (order: WorkOrder) => workOrderStatus(order, now)
   const mine = allOrders.filter((order) => isAssignedTo(order, currentUser))
   const orders = mineOnly ? mine : allOrders
+  // Cancelled orders have their own view, as in the guide.
+  const countFor = (id: 'all' | WorkOrderStatus) =>
+    id === 'all'
+      ? orders.filter((order) => order.status !== 'cancelled').length
+      : orders.filter((order) => statusOf(order) === id).length
   const filtered =
-    filter === 'all' ? orders : orders.filter((order) => statusOf(order) === filter)
+    filter === 'all'
+      ? orders.filter((order) => order.status !== 'cancelled')
+      : orders.filter((order) => statusOf(order) === filter)
 
   return (
     <div className="screen-stack">
@@ -3123,8 +3262,9 @@ function WorkOrdersView({
           ['open', 'Open'],
           ['due', 'Due today'],
           ['overdue', 'Overdue'],
-          ['blocked', 'Blocked'],
+          ['blocked', 'Cannot proceed'],
           ['done', 'Done'],
+          ['cancelled', 'Cancelled'],
         ].map(([id, label]) => (
           <button
             className={filter === id ? 'active' : undefined}
@@ -3133,11 +3273,7 @@ function WorkOrdersView({
             type="button"
           >
             {label}
-            <span>
-              {id === 'all'
-                ? orders.length
-                : orders.filter((order) => statusOf(order) === id).length}
-            </span>
+            <span>{countFor(id as 'all' | WorkOrderStatus)}</span>
           </button>
         ))}
         <button
@@ -3147,7 +3283,7 @@ function WorkOrdersView({
           type="button"
         >
           Assigned to me
-          <span>{mine.filter((order) => order.status !== 'done').length}</span>
+          <span>{mine.filter((order) => order.status !== 'done' && order.status !== 'cancelled').length}</span>
         </button>
       </div>
       <section className="panel work-orders-panel">
@@ -3188,13 +3324,19 @@ function WorkOrdersView({
               <div className="order-main">
                 <div>
                   <span className={`order-status ${statusOf(order)}`}>
-                    {statusOf(order) === 'due' ? 'due today' : statusOf(order)}
+                    {workOrderStatusLabel(statusOf(order))}
                   </span>
                   <small>{order.code}</small>
                   {order.planId && <small className="order-plan-tag">Fermentation plan</small>}
+                  {order.estimatedMinutes !== undefined && <small>~{order.estimatedMinutes} min</small>}
                 </div>
-                <strong>{order.name}</strong>
+                <button className="order-open" onClick={() => onOpen(order.id)} type="button">
+                  {order.name}
+                </button>
                 <p>{order.target}</p>
+                {order.status === 'blocked' && order.blockedReason && (
+                  <p className="order-blocked">{order.blockedReason}</p>
+                )}
                 {order.comment && <p className="order-comment">{order.comment}</p>}
               </div>
               <div className="order-assignee">
@@ -3208,7 +3350,7 @@ function WorkOrdersView({
                 <small>Scheduled</small>
                 <strong>{formatDateTime(order.scheduledAt)}</strong>
               </div>
-              {can.edit && (
+              {can.edit && order.status !== 'cancelled' && (
                 <button
                   aria-label={
                     order.status === 'done'
@@ -4264,6 +4406,8 @@ function ObservationModal({
 function BatchOperationModal({
   batch,
   batches,
+  currentUserId,
+  members,
   inventoryLots,
   onBlend,
   onClose,
@@ -4298,9 +4442,9 @@ function BatchOperationModal({
     qualityGrade: string,
   ) => string | null
   onVolumeChange: (input: VolumeChangeInput) => string | null
-  onWorkOrder: (
-    draft: Omit<WorkOrder, 'id' | 'code' | 'status'>,
-  ) => string | null
+  onWorkOrder: (drafts: WorkOrderDraft[]) => string | null
+  currentUserId?: string
+  members?: WorkspaceMember[]
   products: TreatmentProduct[]
   type: BatchDialogType
   vessels: Vessel[]
@@ -4434,9 +4578,12 @@ function BatchOperationModal({
     return (
       <WorkOrderModal
         batch={batch}
+        currentUserId={currentUserId}
+        members={members}
         onClose={onClose}
         onSubmit={onWorkOrder}
         orders={workOrders}
+        vessels={vessels}
       />
     )
   }
@@ -5515,154 +5662,6 @@ function BatchOperationModal({
           </button>
           <button className="danger-button" type="submit">
             Finish batch
-          </button>
-        </div>
-      </form>
-    </ModalFrame>
-  )
-}
-
-function WorkOrderModal({
-  batch,
-  currentUserId,
-  members,
-  onClose,
-  onSubmit,
-  orders,
-}: {
-  batch?: Batch
-  currentUserId?: string
-  /** Shared wineries assign to members; the demo uses free text. */
-  members?: WorkspaceMember[]
-  onClose: () => void
-  onSubmit: (
-    draft: Omit<WorkOrder, 'id' | 'code' | 'status'>,
-  ) => string | null
-  orders: WorkOrder[]
-}) {
-  const [type, setType] = useState<WorkOrderType>('Racking')
-  const [name, setName] = useState(batch ? `Work on ${batch.number}` : '')
-  const [target, setTarget] = useState(batch?.number ?? '')
-  const [assignee, setAssignee] = useState(currentActor())
-  const [assigneeUserId, setAssigneeUserId] = useState(
-    () =>
-      members?.find((member) => member.userId === currentUserId)?.userId ??
-      members?.[0]?.userId ??
-      '',
-  )
-  const assignedMember = members?.find((member) => member.userId === assigneeUserId)
-  const [scheduledAt, setScheduledAt] = useState(localDateTimeValue())
-  const [comment, setComment] = useState('')
-  const [error, setError] = useState<string | null>(null)
-
-  return (
-    <ModalFrame
-      eyebrow={batch?.number ?? nextWorkOrderCode(orders)}
-      onClose={onClose}
-      title="New work order"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          setError(
-            onSubmit({
-              type,
-              name,
-              target,
-              batchId: batch?.id,
-              assignee: assignedMember?.displayName ?? assignee,
-              assigneeUserId: assignedMember?.userId,
-              assigneeInitials: initialsFor(assignedMember?.displayName ?? assignee),
-              scheduledAt: new Date(scheduledAt).toISOString(),
-              comment: comment.trim() || undefined,
-            }),
-          )
-        }}
-      >
-        <div className="form-stack">
-          <label>
-            <span>Work type</span>
-            <select
-              onChange={(event) =>
-                setType(event.target.value as WorkOrderType)
-              }
-              value={type}
-            >
-              <option>General</option>
-              <option>Analysis</option>
-              <option>Treatment</option>
-              <option>Racking</option>
-              <option>Splitting</option>
-              <option>Blending</option>
-              <option>Cleaning</option>
-              <option>Volume change</option>
-            </select>
-          </label>
-          <label>
-            <span>Name</span>
-            <input
-              onChange={(event) => setName(event.target.value)}
-              required
-              value={name}
-            />
-          </label>
-          <label>
-            <span>Target</span>
-            <input
-              onChange={(event) => setTarget(event.target.value)}
-              required
-              value={target}
-            />
-          </label>
-          <label>
-            <span>Assigned to</span>
-            {members ? (
-              <select
-                onChange={(event) => setAssigneeUserId(event.target.value)}
-                required
-                value={assigneeUserId}
-              >
-                {members.map((member) => (
-                  <option key={member.userId} value={member.userId}>
-                    {member.displayName}
-                    {member.userId === currentUserId ? ' (you)' : ''}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                onChange={(event) => setAssignee(event.target.value)}
-                required
-                value={assignee}
-              />
-            )}
-          </label>
-          <label>
-            <span>Scheduled</span>
-            <input
-              onChange={(event) => setScheduledAt(event.target.value)}
-              required
-              type="datetime-local"
-              value={scheduledAt}
-            />
-          </label>
-          <label>
-            <span>Instructions</span>
-            <textarea
-              onChange={(event) => setComment(event.target.value)}
-              rows={3}
-              value={comment}
-            />
-          </label>
-        </div>
-        {error && <p className="form-error">{error}</p>}
-        <div className="modal-footer">
-          <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
-          </button>
-          <button className="primary-button" type="submit">
-            <Icon name="plus" size={16} />
-            Create work order
           </button>
         </div>
       </form>
