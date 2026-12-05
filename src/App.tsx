@@ -4298,14 +4298,22 @@ function StartBatchModal({
 }) {
   const activeCategories = categories.filter((item) => item.active)
   const activeVarieties = varieties.filter((item) => item.active)
+  // Varieties belong to a category; one without its own varieties offers them all.
+  const varietiesFor = (categoryName: string) => {
+    const categoryId = activeCategories.find((item) => item.name === categoryName)?.id
+    const matching = activeVarieties.filter((item) => item.categoryId === categoryId)
+    return matching.length > 0 ? matching : activeVarieties
+  }
   const [category, setCategory] = useState(
     activeCategories[0]?.name ?? 'White',
   )
   const [variety, setVariety] = useState(
-    activeVarieties[0]?.name ?? 'Chardonnay',
+    () => varietiesFor(activeCategories[0]?.name ?? '')[0]?.name ?? 'Chardonnay',
   )
+  const [startedAt, setStartedAt] = useState(() => localDateTimeValue())
   const [startUnclean, setStartUnclean] = useState(false)
   const [uncleanReason, setUncleanReason] = useState('')
+  const varietyOptions = varietiesFor(category)
   const [batchNumber, setBatchNumber] = useState(nextBatchNumber(batches))
   const [startingVolume, setStartingVolume] = useState(
     String(Math.round(vessel.capacityL * 0.9)),
@@ -4316,6 +4324,15 @@ function StartBatchModal({
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
+    const startedMs = Date.parse(startedAt)
+    if (!Number.isFinite(startedMs)) {
+      setError('Enter when the batch started.')
+      return
+    }
+    if (startedMs > Date.now() + 60_000) {
+      setError("The start can't be in the future.")
+      return
+    }
     const result = onSubmit({
       vesselId: vessel.id,
       category,
@@ -4324,7 +4341,7 @@ function StartBatchModal({
       startingVolumeL: Number(startingVolume),
       qualityGrade,
       startingSugarBrix: Number(startingSugar),
-      startedAt: new Date().toISOString(),
+      startedAt: new Date(startedMs).toISOString(),
       confirmClean: false,
       uncleanReason: vessel.cleanliness !== 'clean' && startUnclean ? uncleanReason : undefined,
     })
@@ -4389,7 +4406,13 @@ function StartBatchModal({
             <label>
               <span>Category</span>
               <select
-                onChange={(event) => setCategory(event.target.value)}
+                onChange={(event) => {
+                  setCategory(event.target.value)
+                  const options = varietiesFor(event.target.value)
+                  if (!options.some((option) => option.name === variety)) {
+                    setVariety(options[0]?.name ?? '')
+                  }
+                }}
                 value={category}
               >
                 {activeCategories.map((option) => (
@@ -4403,10 +4426,19 @@ function StartBatchModal({
                 onChange={(event) => setVariety(event.target.value)}
                 value={variety}
               >
-                {activeVarieties.map((option) => (
+                {varietyOptions.map((option) => (
                   <option key={option.id}>{option.name}</option>
                 ))}
               </select>
+            </label>
+            <label>
+              <span>Started</span>
+              <input
+                onChange={(event) => setStartedAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={startedAt}
+              />
             </label>
             <label>
               <span>Batch number</span>
