@@ -7,9 +7,40 @@ import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../..
 import type { Batch, CellarLayoutPosition, Vessel } from '../../domain/types'
 import { initialCellars } from '../../storage/sampleData'
 import { strings } from '../../strings'
+import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/ui'
+import styles from './CellarMap.module.css'
 
 const m = strings.map
+const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+/** Zooms a cellar map out, back to 100%, or in. */
+export function MapZoom({ onZoom, zoom }: { onZoom: (zoom: number) => void; zoom: number }) {
+  const step = zoomSteps.indexOf(zoom)
+  return (
+    <div aria-label={m.zoom} className={styles.zoom} role="group">
+      <Button
+        aria-label={m.zoomOut}
+        disabled={step <= 0}
+        icon="zoom-out"
+        onClick={() => onZoom(zoomSteps[step - 1])}
+        size="small"
+        variant="ghost"
+      />
+      <Button onClick={() => onZoom(1)} size="small" title={m.zoomReset} variant="ghost">
+        {m.zoomLevel(Math.round(zoom * 100))}
+      </Button>
+      <Button
+        aria-label={m.zoomIn}
+        disabled={step >= zoomSteps.length - 1}
+        icon="zoom-in"
+        onClick={() => onZoom(zoomSteps[step + 1])}
+        size="small"
+        variant="ghost"
+      />
+    </div>
+  )
+}
 
 /** The drawn floor plan under the tanks. Only the sample cellar has one; others show the grid. */
 export function CellarFloor({ cellarId }: { cellarId: string }) {

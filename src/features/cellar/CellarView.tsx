@@ -17,7 +17,7 @@ import type {
 } from '../../domain/types'
 import { Icon } from '../../ui/ui'
 import type { Permissions } from '../../systems/winery'
-import { CellarFloor, MapVessel } from './CellarMap'
+import { CellarFloor, MapVessel, MapZoom } from './CellarMap'
 
 export function CellarView({
   batches,
@@ -58,6 +58,7 @@ export function CellarView({
   const [filter, setFilter] = useState<'all' | VesselState>('all')
   const [sectionFilter, setSectionFilter] = useState('all')
   const [showDetails, setShowDetails] = useState(true)
+  const [zoom, setZoom] = useState(1)
   const [isEditingLayout, setIsEditingLayout] = useState(false)
   // Moves stay in a draft until Save; Cancel throws them away.
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
@@ -373,6 +374,7 @@ export function CellarView({
               </div>
             </div>
             <div className="cellar-toolbar">
+              <MapZoom onZoom={setZoom} zoom={zoom} />
               {can.manage && (
               <div className="cellar-layout-actions">
                 <button
@@ -461,6 +463,8 @@ export function CellarView({
                 isEditingLayout ? 'editing' : ''
               }`}
               ref={canvasRef}
+              // Zoom scales sizes in pixels but not percentages, so the width scales too.
+              style={{ width: `${zoom * 100}%`, zoom }}
             >
               <CellarFloor cellarId={selectedCellarId} />
 
