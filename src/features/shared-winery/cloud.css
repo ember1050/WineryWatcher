@@ -1,7 +1,7 @@
 .cloud-screen {
   align-items: flex-start;
   background:
-    radial-gradient(circle at 20% 0%, rgba(169, 202, 45, 0.08), transparent 45%),
+    radial-gradient(circle at 20% 0%, color-mix(in srgb, var(--gold-400) 8%, transparent), transparent 45%),
     var(--canvas);
   display: flex;
   justify-content: center;
@@ -11,19 +11,19 @@
 }
 
 .cloud-card {
-  background: #282c28;
-  border: 1px solid #555c54;
+  background: var(--ink-800);
+  border: 1px solid var(--ink-650);
   border-radius: 4px;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
-  color: #e6eae4;
+  box-shadow: 0 24px 70px color-mix(in srgb, var(--black) 45%, transparent);
+  color: var(--surface-warm);
   max-width: 430px;
   width: 100%;
 }
 
 .cloud-card-header {
   align-items: center;
-  background: #202420;
-  border-bottom: 1px solid #464c46;
+  background: var(--ink-850);
+  border-bottom: 1px solid var(--ink-700);
   display: flex;
   gap: 12px;
   padding: 16px 18px 14px;
@@ -31,22 +31,22 @@
 
 .cloud-card-header p {
   color: var(--gold-300);
-  font-size: 8px;
+  font-size: var(--text-2xs);
   letter-spacing: 1.15px;
   margin: 0 0 3px;
 }
 
 .cloud-card-header h1 {
   color: white;
-  font-size: 19px;
+  font-size: var(--text-2xl);
   font-weight: 700;
   margin: 0;
 }
 
 .cloud-card-header span:not(.brand-mark):not(.brand-mark span) {
-  color: #a8b0a7;
+  color: var(--ink-350);
   display: block;
-  font-size: 10px;
+  font-size: var(--text-sm);
   margin-top: 3px;
 }
 
@@ -58,14 +58,14 @@
 }
 
 .cloud-card-body > p {
-  color: #cfd5cd;
-  font-size: 11px;
+  color: var(--border-soft);
+  font-size: var(--text-md);
   line-height: 1.5;
   margin: 0;
 }
 
 .cloud-card-footer {
-  border-top: 1px solid #3d433d;
+  border-top: 1px solid var(--ink-700);
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
@@ -77,11 +77,11 @@
   align-items: center;
   background: transparent;
   border: 0;
-  color: #b9c2b7;
+  color: var(--sage-300);
   cursor: pointer;
   display: inline-flex;
   font: inherit;
-  font-size: 10px;
+  font-size: var(--text-sm);
   font-weight: 700;
   gap: 5px;
   padding: 4px 0;
@@ -93,8 +93,8 @@
 }
 
 .cloud-tabs {
-  background: #171a17;
-  border: 1px solid #454b45;
+  background: var(--ink-900);
+  border: 1px solid var(--ink-700);
   border-radius: 3px;
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -105,16 +105,16 @@
   background: transparent;
   border: 0;
   border-radius: 2px;
-  color: #a8b0a7;
+  color: var(--ink-350);
   cursor: pointer;
   font: inherit;
-  font-size: 10px;
+  font-size: var(--text-sm);
   font-weight: 750;
   min-height: 30px;
 }
 
 .cloud-tabs button.active {
-  background: #3b433b;
+  background: var(--ink-700);
   color: white;
 }
 
@@ -143,20 +143,20 @@
 }
 
 .cloud-note {
-  background: rgba(169, 202, 45, 0.1);
-  border: 1px solid rgba(169, 202, 45, 0.35);
+  background: color-mix(in srgb, var(--gold-400) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--gold-400) 35%, transparent);
   border-radius: 3px;
-  color: #dfe8c4;
-  font-size: 10px;
+  color: var(--gold-50);
+  font-size: var(--text-sm);
   line-height: 1.5;
   margin: 0;
   padding: 8px 10px;
 }
 
 .cloud-hint {
-  color: #99a198;
+  color: var(--ink-400);
   display: block;
-  font-size: 9px;
+  font-size: var(--text-xs);
   line-height: 1.5;
   margin: 2px 0 0;
 }
@@ -172,16 +172,16 @@
 }
 
 .cloud-choices legend {
-  color: #c9cfc7;
-  font-size: 9px;
+  color: var(--border);
+  font-size: var(--text-xs);
   margin-bottom: 4px;
   padding: 0;
 }
 
 .cloud-choices label {
   align-items: flex-start;
-  background: #1d211d;
-  border: 1px solid #454b45;
+  background: var(--forest-900);
+  border: 1px solid var(--ink-700);
   border-radius: 3px;
   cursor: pointer;
   display: flex;
@@ -214,13 +214,13 @@
 }
 
 .cloud-choices strong {
-  color: #eef1eb;
-  font-size: 10px;
+  color: var(--surface-warm);
+  font-size: var(--text-sm);
 }
 
 .cloud-choices small {
-  color: #a1a9a0;
-  font-size: 9px;
+  color: var(--ink-350);
+  font-size: var(--text-xs);
   line-height: 1.4;
 }
 
@@ -235,10 +235,10 @@
 
 .winery-choices button {
   align-items: center;
-  background: #1d211d;
-  border: 1px solid #454b45;
+  background: var(--forest-900);
+  border: 1px solid var(--ink-700);
   border-radius: 3px;
-  color: #dfe3dc;
+  color: var(--metal);
   cursor: pointer;
   display: flex;
   gap: 10px;
@@ -261,12 +261,12 @@
 }
 
 .winery-choices strong {
-  font-size: 12px;
+  font-size: var(--text-base);
 }
 
 .winery-choices small {
-  color: #a1a9a0;
-  font-size: 9px;
+  color: var(--ink-350);
+  font-size: var(--text-xs);
 }
 
 .cloud-create {
@@ -284,7 +284,7 @@
 
 .member-list li {
   align-items: center;
-  background: #f7f8f4;
+  background: var(--surface);
   border-top: 1px solid var(--border-soft);
   display: grid;
   gap: 10px;
@@ -299,7 +299,7 @@
   border-radius: 50%;
   color: white;
   display: flex;
-  font-size: 9px;
+  font-size: var(--text-xs);
   font-weight: 800;
   height: 28px;
   justify-content: center;
@@ -314,7 +314,7 @@
 
 .member-main strong {
   color: var(--ink-750);
-  font-size: 10px;
+  font-size: var(--text-sm);
 }
 
 .member-main em {
@@ -325,7 +325,7 @@
 
 .member-main small {
   color: var(--ink-450);
-  font-size: 8px;
+  font-size: var(--text-2xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -337,14 +337,14 @@
   border: 1px solid var(--border);
   border-radius: 2px;
   color: var(--ink-700);
-  font-size: 9px;
+  font-size: var(--text-xs);
   min-height: 28px;
   padding: 0 6px;
 }
 
 .member-role {
   color: var(--ink-600);
-  font-size: 9px;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
@@ -384,7 +384,7 @@
 
 .member-name-form label span {
   color: var(--ink-500);
-  font-size: 8px;
+  font-size: var(--text-2xs);
   font-weight: 700;
 }
 
@@ -395,7 +395,7 @@
 
 .invite-section h3 {
   color: var(--ink-750);
-  font-size: 11px;
+  font-size: var(--text-md);
   margin: 0 14px 8px;
 }
 
@@ -406,7 +406,7 @@
 
 .invite-help {
   color: var(--ink-450);
-  font-size: 8px;
+  font-size: var(--text-2xs);
   margin: 0;
   padding: 0 14px 10px;
 }
@@ -423,7 +423,7 @@
 
 .invite-link > span {
   color: var(--ink-650);
-  font-size: 9px;
+  font-size: var(--text-xs);
   line-height: 1.5;
 }
 
@@ -439,7 +439,7 @@
   border-radius: 2px;
   color: var(--ink-700);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 9px;
+  font-size: var(--text-xs);
   min-height: 30px;
   min-width: 0;
   padding: 0 8px;
@@ -473,12 +473,12 @@
 
 .invite-list strong {
   color: var(--ink-750);
-  font-size: 10px;
+  font-size: var(--text-sm);
 }
 
 .invite-list small {
   color: var(--ink-450);
-  font-size: 8px;
+  font-size: var(--text-2xs);
 }
 
 .members-error {

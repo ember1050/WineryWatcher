@@ -4,7 +4,7 @@
 
 .report-toolbar {
   align-items: center;
-  border-bottom: 1px solid #464c46;
+  border-bottom: 1px solid var(--ink-700);
   display: flex;
   gap: 10px;
   justify-content: space-between;
@@ -12,16 +12,16 @@
 }
 
 .report-toolbar span {
-  color: #a7afa6;
-  font-size: 9px;
+  color: var(--ink-350);
+  font-size: var(--text-xs);
 }
 
 .report-toolbar .primary-button {
   align-items: center;
   background: var(--gold-400);
-  color: #202719;
+  color: var(--olive-900);
   display: inline-flex;
-  font-size: 9px;
+  font-size: var(--text-xs);
   gap: 5px;
   min-height: 30px;
   padding: 0 11px;
@@ -29,7 +29,7 @@
 
 .batch-report {
   background: white;
-  color: #1c201c;
+  color: var(--forest-900);
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -39,7 +39,7 @@
 
 .report-header {
   align-items: flex-end;
-  border-bottom: 2px solid #1c201c;
+  border-bottom: 2px solid var(--forest-900);
   display: flex;
   gap: 16px;
   justify-content: space-between;
@@ -47,8 +47,8 @@
 }
 
 .report-header p {
-  color: #5d655d;
-  font-size: 9px;
+  color: var(--ink-600);
+  font-size: var(--text-xs);
   font-weight: 800;
   letter-spacing: 0.08em;
   margin: 0;
@@ -56,13 +56,13 @@
 }
 
 .report-header h1 {
-  font-size: 24px;
+  font-size: var(--text-4xl);
   margin: 2px 0;
 }
 
 .report-header span {
-  color: #4b524b;
-  font-size: 11px;
+  color: var(--ink-650);
+  font-size: var(--text-md);
 }
 
 .report-header dl {
@@ -74,8 +74,8 @@
 .report-header dt,
 .report-facts dt,
 .report-analyses dt {
-  color: #6b736b;
-  font-size: 7.5px;
+  color: var(--ink-500);
+  font-size: var(--text-3xs);
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -84,7 +84,7 @@
 .report-header dd,
 .report-facts dd,
 .report-analyses dd {
-  font-size: 11px;
+  font-size: var(--text-md);
   font-weight: 700;
   margin: 1px 0 0;
 }
@@ -103,8 +103,8 @@
 }
 
 .report-analyses small {
-  color: #7a827a;
-  font-size: 8px;
+  color: var(--ink-450);
+  font-size: var(--text-2xs);
 }
 
 .report-section {
@@ -116,37 +116,37 @@
 
 .report-section h2 {
   align-items: center;
-  border-bottom: 1px solid #c9cdc4;
+  border-bottom: 1px solid var(--border);
   display: flex;
-  font-size: 12px;
+  font-size: var(--text-base);
   gap: 8px;
   margin: 0;
   padding-bottom: 4px;
 }
 
 .report-note {
-  color: #5b635b;
-  font-size: 9px;
+  color: var(--ink-600);
+  font-size: var(--text-xs);
   margin: 0;
 }
 
 .report-table {
   border-collapse: collapse;
-  font-size: 9px;
+  font-size: var(--text-xs);
   width: 100%;
 }
 
 .report-table th {
-  border-bottom: 1px solid #9aa198;
-  color: #4d554d;
-  font-size: 8px;
+  border-bottom: 1px solid var(--ink-400);
+  color: var(--ink-650);
+  font-size: var(--text-2xs);
   padding: 4px 6px;
   text-align: left;
   text-transform: uppercase;
 }
 
 .report-table td {
-  border-bottom: 1px solid #e2e5de;
+  border-bottom: 1px solid var(--metal);
   padding: 4px 6px;
   vertical-align: top;
 }
@@ -156,7 +156,7 @@
 }
 
 .batch-report .mc-summary > div {
-  background: #f4f5f1;
+  background: var(--surface);
 }
 
 @media (max-width: 760px) {

@@ -24,7 +24,14 @@ import type {
 } from '../../domain/types'
 import { Icon, ModalFrame } from '../../ui/ui'
 
-const compositionColours = ['#5f7a3a', '#a9ca2d', '#ad3438', '#c46a14', '#536457', '#829086']
+const compositionColours = [
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'var(--chart-6)',
+]
 
 /** Shows what share of the finished blend each batch makes up. */
 function BlendComposition({ parts }: { parts: Array<{ label: string; volumeL: number }> }) {
