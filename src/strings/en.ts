@@ -205,6 +205,19 @@ export const en = {
     confirmLeave: 'Leave this winery? You will need a new invite to come back.',
   },
 
+  tanks: {
+    eyebrow: 'Tank',
+    history: 'History',
+    historyItem: (name: string) => `History of ${name}`,
+    historyTitle: (name: string) => `${name} history`,
+    historyEmpty: 'No batch has been recorded in this tank yet.',
+    stay: (from: string, to: string) => `${from} to ${to}`,
+    stayNow: (from: string) => `Since ${from}`,
+    batchTitle: (number: string, variety: string) => `${number} · ${variety}`,
+    open: 'Open',
+    openBatch: (number: string) => `Open ${number}`,
+  },
+
   readings: {
     range: (min: number | null | undefined, max: number | null | undefined, unit: string) => {
       const suffix = unit ? ` ${unit}` : ''

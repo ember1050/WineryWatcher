@@ -16,11 +16,14 @@ import {
   blendBatches,
   changeBatchVolume,
   changeWorkOrderStatus,
+  batchLocations,
   editWorkOrder,
   isBatchNumberFormat,
   markVesselClean,
   nextBatchNumbers,
+  placeBatch,
   proposeSplitVolumes,
+  tankHistory,
   dosageFromQuantity,
   finishBatch,
   getVesselState,
@@ -251,6 +254,29 @@ describe('recordObservation', () => {
   })
 })
 
+describe('batch locations', () => {
+  const batch = initialBatches.find((item) => item.vesselId)!
+  const at = '2026-11-01T08:00:00.000Z'
+
+  it('treats a batch from before locations were kept as being in its vessel since it got there', () => {
+    expect(batchLocations({ ...batch, locations: undefined })).toEqual([
+      { vesselId: batch.vesselId, from: vesselSince(batch), to: null },
+    ])
+  })
+
+  it('ends the stay in the old vessel when a batch moves or leaves, and keeps it when it stays', () => {
+    const legacy = { ...batch, locations: undefined }
+    const moved = { ...legacy, ...placeBatch(legacy, 'v-new', at) }
+    expect(moved.locations).toEqual([
+      { vesselId: batch.vesselId, from: vesselSince(batch), to: at },
+      { vesselId: 'v-new', from: at, to: null },
+    ])
+    expect(placeBatch(moved, 'v-new', '2026-12-01T00:00:00.000Z').locations).toBe(moved.locations)
+    expect(placeBatch(moved, null, '2026-12-01T00:00:00.000Z').locations?.at(-1)).toEqual({ vesselId: 'v-new', from: at, to: '2026-12-01T00:00:00.000Z' })
+    expect(placeBatch(null, 'v-x', at)).toEqual({ vesselId: 'v-x', vesselSince: at, locations: [{ vesselId: 'v-x', from: at, to: null }] })
+  })
+})
+
 describe('batch operations', () => {
   it('racks a batch without changing its identity', () => {
     const batch = initialBatches.find(
@@ -270,6 +296,9 @@ describe('batch operations', () => {
     expect(updated.currentVolumeL).toBe(4_600)
     expect(vesselSince(updated)).toBe('2026-10-29T10:00:00.000Z')
     expect(updated.startedAt).toBe(batch.startedAt)
+    const history = tankHistory('v-a03', result.batches).filter((stay) => stay.batch.id === batch.id)
+    expect(history).toEqual([{ batch: updated, from: vesselSince(batch), to: '2026-10-29T10:00:00.000Z' }])
+    expect(tankHistory(emptyCleanVessel.id, result.batches)[0]).toMatchObject({ from: '2026-10-29T10:00:00.000Z', to: null })
     expect(
       result.vessels.find((item) => item.id === 'v-a03'),
     ).toMatchObject({

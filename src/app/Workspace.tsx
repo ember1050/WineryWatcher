@@ -1331,6 +1331,7 @@ export function Workspace({
                       onEditVessel={(vesselId) =>
                         setVesselEditor({ mode: 'edit', vesselId })
                       }
+                      onOpenBatch={setSelectedBatchId}
                       onOpenVessel={openVessel}
                       vessels={vessels}
                     />

@@ -2,6 +2,7 @@ import type {
   AnalysisDefinition,
   Batch,
   BatchLineage,
+  BatchLocation,
   BlendBatchesInput,
   InventoryLot,
   InventoryMovement,
@@ -357,6 +358,35 @@ export function proposeSplitVolumes(sourceVolumeL: number, capacitiesL: number[]
   return capacitiesL.map((capacity) => Math.min(capacity, share))
 }
 
+/** Each vessel a batch has been in. Records from before this was kept list only the current one. */
+export function batchLocations(batch: Batch): BatchLocation[] {
+  if (batch.locations) return batch.locations
+  return batch.vesselId ? [{ vesselId: batch.vesselId, from: vesselSince(batch), to: null }] : []
+}
+
+/**
+ * The vessel fields for a batch moving to a vessel, or out of the cellar with
+ * null. Its stay in the previous vessel ends; a new batch passes null.
+ */
+export function placeBatch(batch: Batch | null, vesselId: string | null, at: string) {
+  const stays = batch ? batchLocations(batch) : []
+  if (batch && batch.vesselId === vesselId) return { vesselId, locations: stays }
+  const ended = stays.map((stay) => (stay.to ? stay : { ...stay, to: at }))
+  if (!vesselId) return { vesselId, locations: ended }
+  return { vesselId, vesselSince: at, locations: [...ended, { vesselId, from: at, to: null }] }
+}
+
+/** The batches a vessel has held, newest first. */
+export function tankHistory(vesselId: string, batches: Batch[]) {
+  return batches
+    .flatMap((batch) =>
+      batchLocations(batch)
+        .filter((stay) => stay.vesselId === vesselId)
+        .map((stay) => ({ batch, from: stay.from, to: stay.to ?? null })),
+    )
+    .sort((left, right) => Date.parse(right.from) - Date.parse(left.from))
+}
+
 /** When the batch entered the vessel it is in now. */
 export function vesselSince(batch: Batch) {
   if (batch.vesselSince) return batch.vesselSince
@@ -492,8 +522,7 @@ export function startBatch(
     initialVolumeL: input.startingVolumeL,
     currentVolumeL: input.startingVolumeL,
     lossVolumeL: 0,
-    vesselId: vessel.id,
-    vesselSince: input.startedAt,
+    ...placeBatch(null, vessel.id, input.startedAt),
     status: 'active',
     startedAt: input.startedAt,
     updatedAt: now,
@@ -650,8 +679,7 @@ export function rackBatch(
     ...batch,
     currentVolumeL: remainingVolume,
     lossVolumeL: batch.lossVolumeL + input.lossVolumeL,
-    vesselId: destination.id,
-    vesselSince: input.occurredAt,
+    ...placeBatch(batch, destination.id, input.occurredAt),
     updatedAt: input.occurredAt,
     events: [
       {
@@ -759,8 +787,7 @@ export function splitBatch(
       initialVolumeL: destination.volumeL,
       currentVolumeL: destination.volumeL,
       lossVolumeL: 0,
-      vesselId: destination.vessel.id,
-      vesselSince: input.occurredAt,
+      ...placeBatch(null, destination.vessel.id, input.occurredAt),
       status: 'active',
       startedAt: input.occurredAt,
       updatedAt: input.occurredAt,
@@ -785,7 +812,7 @@ export function splitBatch(
   const sourceUpdate: Batch = {
     ...sourceBatch,
     currentVolumeL: remainder,
-    vesselId: remainder > 0 ? sourceBatch.vesselId : null,
+    ...placeBatch(sourceBatch, remainder > 0 ? sourceBatch.vesselId : null, input.occurredAt),
     status: remainder > 0 ? 'active' : 'finished',
     updatedAt: input.occurredAt,
     events: [
@@ -981,8 +1008,7 @@ export function blendBatches(
       initialVolumeL: totalVolume,
       currentVolumeL: totalVolume,
       lossVolumeL: 0,
-      vesselId: destination.id,
-      vesselSince: input.occurredAt,
+      ...placeBatch(null, destination.id, input.occurredAt),
       status: 'active',
       startedAt: input.occurredAt,
       updatedAt: input.occurredAt,
@@ -1015,7 +1041,7 @@ export function blendBatches(
     sourceUpdates.set(contribution.batch.id, {
       ...contribution.batch,
       currentVolumeL: remaining,
-      vesselId: remaining > 0 ? contribution.batch.vesselId : null,
+      ...placeBatch(contribution.batch, remaining > 0 ? contribution.batch.vesselId : null, input.occurredAt),
       status: remaining > 0 ? 'active' : 'finished',
       updatedAt: input.occurredAt,
       events: [
@@ -1148,7 +1174,7 @@ export function finishBatch(
       item.id === batch.id
         ? {
             ...item,
-            vesselId: null,
+            ...placeBatch(item, null, occurredAt),
             status: 'finished' as const,
             updatedAt: occurredAt,
             events: [

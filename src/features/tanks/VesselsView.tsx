@@ -3,7 +3,9 @@ import { formatDate, formatVolume, getVesselState, localDateTimeValue } from '..
 import type { Batch, Cellar, Vessel, VesselState } from '../../domain/types'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type { VesselDraft } from '../../app/Workspace'
+import { strings } from '../../strings'
 import type { Permissions } from '../../systems/winery'
+import { TankHistoryDialog } from './TankHistoryDialog'
 
 export function VesselsView({
   batches,
@@ -11,6 +13,7 @@ export function VesselsView({
   onAddVessel,
   onEditVessel,
   onMarkClean,
+  onOpenBatch,
   onOpenVessel,
   vessels,
 }: {
@@ -18,11 +21,13 @@ export function VesselsView({
   can: Permissions
   onAddVessel: () => void
   onEditVessel: (vesselId: string) => void
+  onOpenBatch: (batchId: string) => void
   onMarkClean: (vesselId: string) => void
   onOpenVessel: (vessel: Vessel) => void
   vessels: Vessel[]
 }) {
   const [query, setQuery] = useState('')
+  const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
   const filtered = vessels.filter((vessel) => {
     const batch = batches.find((item) => item.id === vessel.batchId)
     return `${vessel.name} ${vessel.section} ${batch?.number ?? ''} ${batch?.variety ?? ''}`
@@ -111,6 +116,18 @@ export function VesselsView({
                           <Icon name="spark" size={16} />
                         </button>
                       )}
+                      <button
+                        aria-label={strings.tanks.historyItem(vessel.name)}
+                        className="row-button"
+                        onClick={(event) => {
+                          event.stopPropagation()
+                          setHistoryVessel(vessel)
+                        }}
+                        title={strings.tanks.history}
+                        type="button"
+                      >
+                        <Icon name="calendar" size={16} />
+                      </button>
                       {can.manage && (
                         <button
                           aria-label={`Edit ${vessel.name}`}
@@ -143,6 +160,16 @@ export function VesselsView({
           </tbody>
         </table>
       </div>
+      {historyVessel && (
+        <TankHistoryDialog
+          onClose={() => setHistoryVessel(null)}
+          onOpenBatch={(batchId) => {
+            setHistoryVessel(null)
+            onOpenBatch(batchId)
+          }}
+          vessel={historyVessel}
+        />
+      )}
     </section>
   )
 }

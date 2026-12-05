@@ -128,6 +128,8 @@ export interface Batch {
   vesselId: string | null
   /** When the batch entered its current vessel; older records fall back to events. */
   vesselSince?: string
+  /** Each vessel the batch has been in, oldest first. Older records lack it. */
+  locations?: BatchLocation[]
   status: BatchStatus
   startedAt: string
   updatedAt: string
@@ -136,6 +138,13 @@ export interface Batch {
   analyses: AnalysisSnapshot[]
   observations: Observation[]
   events: TimelineEvent[]
+}
+
+export interface BatchLocation {
+  vesselId: string
+  from: string
+  /** Empty while the batch is still there. */
+  to?: string | null
 }
 
 export interface BatchLineage {
