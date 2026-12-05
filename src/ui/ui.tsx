@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { strings } from '../strings'
 
 export type IconName =
   | 'activity'
@@ -216,7 +217,7 @@ export function ModalFrame({
             <h2>{title}</h2>
           </div>
           <button
-            aria-label="Close"
+            aria-label={strings.common.close}
             className="icon-button"
             onClick={onClose}
             type="button"

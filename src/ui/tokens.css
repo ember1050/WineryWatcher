@@ -139,3 +139,77 @@
   /* Layout */
   --sidebar-width: 66px;
 }
+
+/*
+ * Semantic tokens: what shared components use. Dark surfaces, such as
+ * dialogs, redefine them, so the same component suits both.
+ */
+:root {
+  --color-text: var(--ink-700);
+  --color-text-strong: var(--ink-850);
+  --color-text-muted: var(--ink-500);
+  --color-text-subtle: var(--ink-400);
+  --color-eyebrow: var(--gold-700);
+  --color-panel: var(--surface);
+  --color-panel-muted: var(--surface-warm);
+  --color-note: var(--gold-50);
+  --color-panel-border: var(--border);
+  --color-divider: var(--border-soft);
+  --color-control: var(--white);
+  --color-control-border: var(--border);
+  --color-control-text: var(--ink-700);
+  --color-focus: var(--gold-500);
+  --color-label: var(--ink-650);
+  --color-hint: var(--ink-500);
+  --color-error: var(--wine-600);
+  --color-button-primary: var(--gold-400);
+  --color-button-primary-border: var(--gold-500);
+  --color-button-primary-text: var(--olive-900);
+  --color-button-secondary: var(--surface);
+  --color-button-secondary-border: var(--border);
+  --color-button-secondary-text: var(--ink-600);
+  --color-button-danger: var(--wine-900);
+  --color-button-danger-border: var(--wine-750);
+  --color-button-danger-text: var(--white);
+
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-full: 999px;
+  --shadow-panel: 0 2px 7px rgba(0, 0, 0, 0.18);
+  --shadow-dialog: 0 24px 70px rgba(0, 0, 0, 0.5);
+
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 14px;
+  --space-8: 16px;
+  --space-10: 20px;
+  --space-12: 24px;
+
+  --weight-regular: 400;
+  --weight-bold: 750;
+  --weight-heavy: 800;
+  --control-height: 32px;
+}
+
+[data-surface='dark'] {
+  --color-text: var(--surface-warm);
+  --color-text-strong: var(--white);
+  --color-text-muted: var(--ink-350);
+  --color-panel: var(--ink-800);
+  --color-panel-muted: var(--ink-750);
+  --color-panel-border: var(--ink-650);
+  --color-divider: var(--ink-650);
+  --color-control: var(--ink-900);
+  --color-control-border: var(--ink-650);
+  --color-control-text: var(--surface-warm);
+  --color-label: var(--border);
+  --color-hint: var(--ink-350);
+  --color-error: var(--wine-300);
+  --color-button-secondary: var(--ink-750);
+  --color-button-secondary-border: var(--ink-650);
+  --color-button-secondary-text: var(--border-soft);
+}

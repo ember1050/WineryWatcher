@@ -4,5 +4,35 @@
   "rules": {
     "react/rules-of-hooks": "error",
     "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["src/ui/**"],
+      "rules": {
+        "react/jsx-no-literals": [
+          "error",
+          {
+            "noStrings": true,
+            "ignoreProps": true,
+            "restrictedAttributes": [
+              "alt",
+              "aria-label",
+              "description",
+              "detail",
+              "empty",
+              "error",
+              "eyebrow",
+              "hint",
+              "label",
+              "meta",
+              "placeholder",
+              "submitLabel",
+              "title"
+            ],
+            "allowedStrings": ["·", "—", "×"]
+          }
+        ]
+      }
+    }
+  ]
 }

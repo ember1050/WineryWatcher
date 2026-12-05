@@ -1,0 +1,49 @@
+import type { InputHTMLAttributes, ReactNode } from 'react'
+import { cx } from './cx'
+import styles from './Field.module.css'
+
+/** A labelled form control with an optional hint or error underneath. */
+export function Field({
+  children,
+  className,
+  error,
+  hint,
+  label,
+}: {
+  children: ReactNode
+  className?: string
+  error?: ReactNode
+  hint?: ReactNode
+  label: ReactNode
+}) {
+  return (
+    <label className={cx(styles.field, className)}>
+      <span className={styles.label}>{label}</span>
+      {children}
+      {hint && <small className={styles.hint}>{hint}</small>}
+      {error && <small className={styles.error}>{error}</small>}
+    </label>
+  )
+}
+
+/** A checkbox with its label beside it. */
+export function CheckboxField({
+  label,
+  ...input
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: ReactNode }) {
+  return (
+    <label className={styles.check}>
+      <input type="checkbox" {...input} />
+      {label}
+    </label>
+  )
+}
+
+/** A form-level error message. */
+export function FormError({ children }: { children: ReactNode }) {
+  return (
+    <p className={styles.error} role="alert">
+      {children}
+    </p>
+  )
+}

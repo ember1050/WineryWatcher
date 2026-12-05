@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
+import { basename } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 const serviceWorkerSource = new URL('./src/service-worker.js', import.meta.url)
@@ -109,5 +110,12 @@ export default defineConfig(({ mode }) => {
   return {
     base: './',
     plugins: [react(), serviceWorker(), securityHeaders(env.VITE_SUPABASE_URL)],
+    css: {
+      // Readable class names such as Button_primary; module file names are unique.
+      modules: {
+        generateScopedName: (name: string, filename: string) =>
+          `${basename(filename).replace(/\.module\.css(\?.*)?$/, '')}_${name}`,
+      },
+    },
   }
 })

@@ -34,6 +34,13 @@ for (const file of filesIn(join(root, 'src'), /\.tsx?$/)) {
 
 const rawColour = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\b|\b(?:rgba?|hsla?)\(|(?<![\w-])(?:white|black|red|green|blue|gray|grey|orange|yellow)(?![\w-])/gi
 
+// Module class names are the file name plus the class, so file names must be unique.
+const moduleNames = new Map()
+for (const file of cssFiles.filter((path) => path.endsWith('.module.css'))) {
+  const name = file.split('/').pop()
+  if (moduleNames.has(name)) problems.push(`${relative(root, file)} has the same name as ${relative(root, moduleNames.get(name))}`)
+  moduleNames.set(name, file)
+}
 for (const file of cssFiles) {
   if (relative(root, file) === tokensFile) continue
   const text = readFileSync(file, 'utf8')

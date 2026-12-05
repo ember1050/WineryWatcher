@@ -1,0 +1,9 @@
+.note {
+  background: var(--color-note);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  margin: 0;
+  padding: var(--space-4) var(--space-6);
+}
