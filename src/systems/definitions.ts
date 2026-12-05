@@ -115,6 +115,30 @@ export const toggleActive: Command<{ collection: Switchable; id: string }> = (st
   return { changes: { [collection]: next } as Partial<WineryState> }
 }
 
+/** Charts, fermentation plans, and alerts are built on these, so they can only be hidden. */
+const coreAnalyses = ['density', 'temperature']
+
+/** An analysis can be deleted while no reading uses it. */
+export function canDeleteAnalysis(state: WineryState, id: string) {
+  return (
+    !coreAnalyses.includes(id) &&
+    !state.batches.some((batch) => batch.observations.some((reading) => reading.metricId === id))
+  )
+}
+
+export const deleteAnalysisDefinition: Command<string> = (state, id) => {
+  const definition = state.analysisDefinitions.find((item) => item.id === id)
+  if (!definition) throw new CommandError(s.analyses.missing)
+  if (!canDeleteAnalysis(state, id)) throw new CommandError(s.analyses.inUse(definition.name))
+  return {
+    changes: {
+      analysisDefinitions: state.analysisDefinitions.filter((item) => item.id !== id),
+      batches: state.batches.map((batch) => ({ ...batch, analyses: batch.analyses.filter((result) => result.id !== id) })),
+    },
+    notice: s.analyses.deleted(definition.name),
+  }
+}
+
 export const toggleAnalysisHidden: Command<string> = (state, id) => ({
   changes: {
     analysisDefinitions: state.analysisDefinitions.map((item) =>

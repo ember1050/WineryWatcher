@@ -17,6 +17,8 @@ import {
   saveCellar,
   saveCurrency,
   saveGrade,
+  canDeleteAnalysis,
+  deleteAnalysisDefinition,
   saveAnalysisDefinition,
   saveNumbering,
   saveVariety,
@@ -323,22 +325,35 @@ function GradeForm({ item, onDone }: FormProps<QualityGradeDefinition>) {
 }
 
 function AnalysesSection() {
-  const { analysisDefinitions } = useWinery().data.state
+  const { state } = useWinery().data
   const toggleHidden = useCommand(toggleAnalysisHidden)
+  const remove = useCommand(deleteAnalysisDefinition)
   return (
     <Panel description={s.analyses.description} eyebrow={s.eyebrow} title={s.analyses.title}>
       <EditableList
         actions={(item) => (
-          <Button
-            aria-label={item.hidden ? c.showItem(item.name) : c.hideItem(item.name)}
-            onClick={() => toggleHidden.run(item.id)}
-            size="small"
-          >
-            {item.hidden ? c.show : c.hide}
-          </Button>
+          <>
+            <Button
+              aria-label={item.hidden ? c.showItem(item.name) : c.hideItem(item.name)}
+              onClick={() => toggleHidden.run(item.id)}
+              size="small"
+            >
+              {item.hidden ? c.show : c.hide}
+            </Button>
+            {canDeleteAnalysis(state, item.id) && (
+              <Button
+                aria-label={c.deleteItem(item.name)}
+                onClick={() => window.confirm(s.analyses.confirmDelete(item.name)) && remove.run(item.id)}
+                size="small"
+                variant="danger"
+              >
+                {c.delete}
+              </Button>
+            )}
+          </>
         )}
         form={(item, done) => <AnalysisForm item={item} onDone={done} />}
-        items={analysisDefinitions}
+        items={state.analysisDefinitions}
         label={s.analyses.title}
         meta={(item) => {
           const range = strings.readings.range(item.min, item.max, item.unit)

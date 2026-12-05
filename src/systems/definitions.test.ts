@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TreatmentProduct } from '../domain/types'
 import { sampleWineryState } from '../storage/wineryData'
 import {
+  deleteAnalysisDefinition,
   saveAnalysisDefinition,
   saveCellar,
   saveCurrency,
@@ -107,6 +108,19 @@ describe('definition commands', () => {
     const before = state.batches[0].analyses.find((item) => item.id === 'ph')
     expect(changes.batches?.[0].analyses.find((item) => item.id === 'ph')).toEqual({ ...before, label: 'pH value', unit: '' })
     expect(notice).toBe('pH value saved.')
+  })
+
+  it('deletes an analysis no reading uses, with its empty batch results', () => {
+    const added = saveAnalysisDefinition(state, { name: 'Copper', abbreviation: '', unit: '', group: 'analysis', decimals: '1', defaultValue: '', min: '', max: '' }, context)
+    const withCopper = { ...state, ...added.changes }
+    const id = withCopper.analysisDefinitions.at(-1)!.id
+    const { changes, notice } = deleteAnalysisDefinition(withCopper, id, context)
+    expect(changes.analysisDefinitions).toEqual(state.analysisDefinitions)
+    expect(changes.batches?.every((batch) => !batch.analyses.some((result) => result.id === id))).toBe(true)
+    expect(notice).toBe('Copper deleted.')
+    const used = state.batches.flatMap((batch) => batch.observations).find((reading) => reading.metricId !== 'density')!.metricId
+    expect(() => deleteAnalysisDefinition(state, used, context)).toThrow('can only be hidden')
+    expect(() => deleteAnalysisDefinition({ ...state, batches: [] }, 'density', context)).toThrow('can only be hidden')
   })
 
   it('refuses an allowed range that is upside down', () => {
