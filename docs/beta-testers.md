@@ -19,8 +19,9 @@ and tablets, so there's nothing to download.
    8 characters. If you already have one, choose **Sign in**.
 3. Check the name your team will see, then select **Join winery**.
 
-No invite? Select **Sign in** in the banner at the top of the demo, create an
-account, and create your own winery. You can start with sample records, with
+No invite? Open the beta address you were given (the public demo site has no
+sign-in), select **Sign in** in the banner at the top, create an account, and
+create your own winery. You can start with sample records, with
 starter settings and no tanks, or with a backup downloaded from the demo.
 
 ## What each role can do
@@ -29,7 +30,8 @@ starter settings and no tanks, or with a backup downloaded from the demo.
   inviting or removing members.
 - **Cellar worker**: start and finish batches, record readings, rack, split,
   blend, adjust volumes, apply treatments and fermentation plans, receive
-  stock, and create or complete work orders. Not settings, tanks, or the map.
+  stock, clean tanks, and create, update, or complete work orders. Not
+  settings, tank setup, or the map.
 - **Viewer**: see everything and print reports, but change nothing.
 
 ## Things to try
@@ -38,6 +40,10 @@ starter settings and no tanks, or with a backup downloaded from the demo.
   fermentation plan update.
 - Assign a work order to a teammate. They get a notification, and
   **Assigned to me** under **Work orders** shows their list.
+- Open a work order and mark it **Cannot proceed** with a reason. The team
+  sees why, and it can be returned to open, cancelled, or marked done later.
+- Clean an empty tank from **Tanks**, or create a cleaning work order for
+  several dirty tanks; finishing it marks each tank clean.
 - Open the same winery on two devices, or alongside a teammate. Changes
   appear on the other screen within a few seconds.
 - Install the app from the account menu (your initials, top right) when your

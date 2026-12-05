@@ -19,18 +19,27 @@ deliberately outside the product scope.
   an **Assigned to me** filter and a notification for new assignments.
 - Search across tanks, batches, work orders, and supplier lots (Ctrl or
   Cmd+K).
-- Coordinate-based cellar map with sections, operational status, pointer and
-  keyboard tank positioning, and saved layouts. Barrel groups appear as racks
-  of barrels filled in proportion to their contents.
-- Cellar creation plus tank administration, including capacity, sanitation
-  state, tank type, create/edit/delete, and occupancy-aware validation.
+- Coordinate-based cellar map with operational status and pointer or keyboard
+  tank positioning. Layout changes are a draft until saved, and **Arrange in
+  rows** tidies the tanks. Barrel groups appear as racks of barrels filled in
+  proportion to their contents. The sample cellar also shows a drawn floor
+  plan.
+- Cellar creation and editing, plus tank administration, including capacity,
+  tank type, create/edit/delete, and occupancy-aware validation.
+- Tank cleaning: mark an empty tank as cleaned, or create cleaning work orders
+  for dirty tanks that mark each tank clean when done. Starting a batch in a
+  dirty tank asks you to clean it first or record why not.
 - Batch lifecycle operations:
-  - Start and finish batches.
-  - Rack while preserving batch identity.
-  - Split into child batches with lineage.
-  - Blend into a new or existing batch with contribution lineage.
-  - Adjust volume with a recorded reason.
-- Dynamic manual measurements and analyses with timestamped immutable readings,
+  - Start (with its start date) and finish batches, and see how long each
+    batch has been in its tank.
+  - Rack while preserving batch identity, with a summary of what arrives.
+  - Split into child batches with lineage; volumes are proposed by tank
+    capacity.
+  - Blend into a new or existing batch with contribution lineage and a
+    composition breakdown.
+  - Adjust volume with a recorded reason, such as evaporation, spillage, or
+    processing loss.
+- Dynamic manual measurements and analyses with timestamped readings,
   latest-result cards, history, and CSV export.
 - Measurement chart for every batch:
   - Time windows (1–30 days or all), date range, pan, zoom, and jump to
@@ -52,9 +61,16 @@ deliberately outside the product scope.
     on the cellar map and in notifications.
 - In-app notifications for fermentation behind plan, temperature above
   target, overdue or newly assigned work, low stock, and expiring lots.
-- Treatment-product and supplier-lot inventory, dosage calculation, stock
-  movements, batch applications, and recall traceability.
-- Work orders with due-today and overdue status derived from the schedule.
+- Treatment-product and supplier-lot inventory with dosage calculation. Stock
+  is added when a lot is received and deducted by each batch application.
+  Recall traceability lists every batch a lot went into, with links to each
+  batch.
+- Work orders:
+  - Statuses: open, done, cannot proceed (with a required reason), and
+    cancelled, plus due-today and overdue derived from the schedule.
+  - Edit details with a change history, estimated minutes, and an assignee.
+  - Orders created from a batch appear in that batch's **Planned work**, and
+    search and notifications open the order itself.
 - Reports:
   - A printable batch report with the curve, plan, treatments, blend and
     split sources, analyses, work orders, and activity.
@@ -132,6 +148,17 @@ The demo is hosted free on GitHub Pages at
 to `main` deploys automatically. To redeploy without a new commit, run the CI
 workflow manually from the repository's **Actions** tab.
 
+Pages gets the demo build only (`npm run build:demo`, which reads
+`.env.demo`): no sign-in, no backend address, and nothing collected. GitHub
+says Pages sites shouldn't be used for sending passwords, so shared wineries
+need a host of their own before outside testers sign up. Until then, run them
+on your computer with `npm run dev` or `npm run build && npm run preview`.
+
+Every build limits the page to its own files and the Supabase project with a
+content security policy. The build also writes a `_headers` file with the same
+policy and other security headers, for hosts that serve one, such as
+Cloudflare Pages or Netlify; GitHub Pages ignores it.
+
 One-time setup: in the repository, open **Settings → Pages**, and under
 **Build and deployment** set **Source** to **GitHub Actions**.
 
@@ -169,9 +196,9 @@ public registry in CI.
    them as PDF.
 9. Add cellar definitions, analysis fields, treatment products, or tanks from
    Administration, or download a JSON backup.
-10. To try a shared winery, select **Sign in** in the demo banner, create an
-    account and a winery, then invite a second account from **Settings** and
-    open the link in another browser. Assign a work order to that member and
-    complete it from the other browser.
+10. To try a shared winery, run the app locally and select **Sign in** in the
+    demo banner. Create an account and a winery, then invite a second account
+    from **Settings** and open the link in another browser. Assign a work
+    order to that member and complete it from the other browser.
 
 Beta testers can start with [docs/beta-testers.md](docs/beta-testers.md).
