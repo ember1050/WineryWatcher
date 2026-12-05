@@ -12,6 +12,7 @@ import type {
   CategoryDefinition,
   Cellar,
   CellarLayoutPosition,
+  CellarSection,
   FermentationPlan,
   FermentationPlanTemplate,
   InventoryMovement,
@@ -329,6 +330,14 @@ export const initialVessels: Vessel[] = [
     cleanliness: 'clean',
     lastSanitizedAt: demoTime('2026-10-26T09:05:00-07:00'),
   },
+]
+
+/** The sample cellar's floor plan: its rows, small lot bay, and forklift aisle. */
+export const initialCellarSections: CellarSection[] = [
+  { id: 'section-north', cellarId: 'cellar-north', name: 'North processing row', xPercent: 3, yPercent: 5, widthPercent: 61, heightPercent: 36, layer: 1 },
+  { id: 'section-aisle', cellarId: 'cellar-north', name: 'Main forklift aisle', xPercent: 3, yPercent: 42.5, widthPercent: 61, heightPercent: 6, layer: 2 },
+  { id: 'section-south', cellarId: 'cellar-north', name: 'South processing row', xPercent: 3, yPercent: 54, widthPercent: 61, heightPercent: 39, layer: 3 },
+  { id: 'section-small-lots', cellarId: 'cellar-north', name: 'Small lot bay', xPercent: 68, yPercent: 5, widthPercent: 29, heightPercent: 86, layer: 4 },
 ]
 
 export const initialCellarLayout: Record<string, CellarLayoutPosition> = {

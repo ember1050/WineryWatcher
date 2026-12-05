@@ -9,7 +9,7 @@ import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { Select } from '../../ui/Input'
 import { Note } from '../../ui/Note'
-import { CellarFloor, MapVessel } from './CellarMap'
+import { MapSection, MapSections, MapVessel, NorthMark } from './CellarMap'
 import styles from './TankPicker.module.css'
 
 const m = strings.map
@@ -66,7 +66,7 @@ function TankPickerDialog({
   selectedId?: string
   title: string
 }) {
-  const { batches, cellarLayout, cellars, vessels } = useWinery().data.state
+  const { batches, cellarLayout, cellarSections, cellars, vessels } = useWinery().data.state
   const allowedIds = new Set(allowed.map((vessel) => vessel.id))
   const [chosenId, setChosenId] = useState(selectedId && allowedIds.has(selectedId) ? selectedId : '')
   const chosen = allowed.find((vessel) => vessel.id === chosenId)
@@ -90,7 +90,15 @@ function TankPickerDialog({
         )}
         <div className="cellar-map-scroll">
           <div aria-label={m.mapOf(cellarName)} className="cellar-map-canvas" role="group">
-            <CellarFloor cellarId={cellarId} />
+            <NorthMark />
+            <MapSections>
+              {cellarSections
+                .filter((section) => section.cellarId === cellarId)
+                .sort((left, right) => left.layer - right.layer)
+                .map((section) => (
+                  <MapSection key={section.id} section={section} />
+                ))}
+            </MapSections>
             {shown.map((vessel) => (
               <MapVessel
                 action="choose"

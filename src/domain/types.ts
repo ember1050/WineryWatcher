@@ -30,6 +30,20 @@ export interface Vessel {
   cardLabel?: 'number' | 'designation'
 }
 
+/** A named area drawn on a cellar map, such as a row or bay. Tanks sit on top of sections. */
+export interface CellarSection {
+  id: string
+  cellarId: string
+  name: string
+  /** Left edge, top edge, width, and height, in percent of the map. */
+  xPercent: number
+  yPercent: number
+  widthPercent: number
+  heightPercent: number
+  /** Sections on higher layers are drawn over those on lower ones. */
+  layer: number
+}
+
 export interface CellarLayoutPosition {
   xPercent: number
   yPercent: number

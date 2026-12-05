@@ -3,6 +3,7 @@ import {
   initialBatches,
   initialCategories,
   initialCellarLayout,
+  initialCellarSections,
   initialCellars,
   initialFermentationPlans,
   initialInventoryLots,
@@ -23,6 +24,7 @@ import type {
   CategoryDefinition,
   Cellar,
   CellarLayoutPosition,
+  CellarSection,
   FermentationPlan,
   FermentationPlanTemplate,
   InventoryLot,
@@ -42,6 +44,7 @@ export interface WineryState {
   cellars: Cellar[]
   vessels: Vessel[]
   cellarLayout: Record<string, CellarLayoutPosition>
+  cellarSections: CellarSection[]
   categories: CategoryDefinition[]
   varieties: VarietyDefinition[]
   analysisDefinitions: AnalysisDefinition[]
@@ -84,6 +87,7 @@ export const collections: CollectionSpec[] = [
   { key: 'cellars', storage: 'cellars', kind: 'list', order: 'append' },
   { key: 'vessels', storage: 'vessels', kind: 'list', order: 'append' },
   { key: 'cellarLayout', storage: 'layout', kind: 'map', order: 'append' },
+  { key: 'cellarSections', storage: 'cellar-sections', kind: 'list', order: 'append' },
   { key: 'categories', storage: 'categories', kind: 'list', order: 'append' },
   { key: 'varieties', storage: 'varieties', kind: 'list', order: 'append' },
   {
@@ -140,6 +144,7 @@ export function emptyWineryState(): WineryState {
     cellars: [],
     vessels: [],
     cellarLayout: {},
+    cellarSections: [],
     categories: [],
     varieties: [],
     analysisDefinitions: [],
@@ -163,6 +168,7 @@ export function sampleWineryState(): WineryState {
     cellars: initialCellars,
     vessels: initialVessels,
     cellarLayout: initialCellarLayout,
+    cellarSections: initialCellarSections,
     categories: initialCategories,
     varieties: initialVarieties,
     analysisDefinitions: initialAnalysisDefinitions,

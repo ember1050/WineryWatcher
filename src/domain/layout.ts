@@ -1,10 +1,15 @@
-import type { CellarLayoutPosition, Vessel } from './types'
+import type { CellarLayoutPosition, CellarSection, Vessel } from './types'
 
 type Positions = Record<string, CellarLayoutPosition>
 
 /** Tanks keep clear of the map's edges, in percent of its width and height. */
 export const mapBounds = { left: 5, right: 95, top: 9, bottom: 91 }
 export const tankSizes = { smallest: 0.6, largest: 1.8, step: 0.1 }
+export const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2]
+
+/** The largest zoom step that still fits a section's width on screen, and at least 100%. */
+export const fitZoom = (widthPercent: number) =>
+  Math.max(1, ...zoomSteps.filter((step) => step * widthPercent <= 100))
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const round = (value: number) => Math.round(value * 100) / 100
@@ -50,6 +55,20 @@ export function spaceEvenly(positions: Positions, direction?: 'row' | 'column'):
   const gap = (order[order.length - 1][1][axis] - start) / (order.length - 1)
   return Object.fromEntries(order.map(([id, position], index) => [id, { ...position, [axis]: round(start + gap * index) }]))
 }
+
+type SectionBox = Pick<CellarSection, 'xPercent' | 'yPercent' | 'widthPercent' | 'heightPercent'>
+
+/** Moves a section, keeping all of it on the map. */
+export const moveSection = (section: SectionBox, dx: number, dy: number) => ({
+  xPercent: round(clamp(section.xPercent + dx, 0, 100 - section.widthPercent)),
+  yPercent: round(clamp(section.yPercent + dy, 0, 100 - section.heightPercent)),
+})
+
+/** Resizes a section from its bottom right corner: at least 5% each way, and within the map. */
+export const resizeSection = (section: SectionBox, dx: number, dy: number) => ({
+  widthPercent: round(clamp(section.widthPercent + dx, 5, 100 - section.xPercent)),
+  heightPercent: round(clamp(section.heightPercent + dy, 5, 100 - section.yPercent)),
+})
 
 /** Lays a cellar's tanks out in rows, six to a row, with each map section starting a new row. */
 export function arrangeInRows(vessels: Vessel[], positions: Positions): Positions {

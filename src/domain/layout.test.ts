@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { initialVessels } from '../storage/sampleData'
-import { arrangeInRows, lineUp, matchSize, moveTanks, resizeTanks, spaceEvenly } from './layout'
+import { arrangeInRows, fitZoom, lineUp, matchSize, moveSection, moveTanks, resizeSection, resizeTanks, spaceEvenly } from './layout'
 
 describe('layout tools', () => {
   it('moves tanks together and stops the group at the edge', () => {
@@ -26,6 +26,16 @@ describe('layout tools', () => {
     expect([spaced.a.xPercent, spaced.b.xPercent, spaced.c.xPercent]).toEqual([10, 30, 50])
     const down = spaceEvenly({ a: { xPercent: 50, yPercent: 10 }, b: { xPercent: 51, yPercent: 15 }, c: { xPercent: 50, yPercent: 70 } })
     expect(down.b.yPercent).toBe(40)
+  })
+
+  it('keeps sections on the map as they move and resize', () => {
+    const section = { xPercent: 60, yPercent: 10, widthPercent: 30, heightPercent: 20 }
+    expect(moveSection(section, 20, -15)).toEqual({ xPercent: 70, yPercent: 0 })
+    expect(resizeSection(section, 30, -40)).toEqual({ widthPercent: 40, heightPercent: 5 })
+  })
+
+  it('zooms in as far as a section still fits across the screen', () => {
+    expect([fitZoom(29), fitZoom(61), fitZoom(90)]).toEqual([2, 1.5, 1])
   })
 
   it('arranges tanks in rows, one or more per map section', () => {

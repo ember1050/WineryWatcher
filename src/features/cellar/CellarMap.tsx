@@ -1,19 +1,20 @@
 import type {
   CSSProperties,
+  ReactNode,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react'
 import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
-import type { Batch, CellarLayoutPosition, Vessel } from '../../domain/types'
-import { initialCellars } from '../../storage/sampleData'
+import { zoomSteps } from '../../domain/layout'
+import type { Batch, CellarLayoutPosition, CellarSection, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
+import { cx } from '../../ui/cx'
 import { Icon } from '../../ui/ui'
 import styles from './CellarMap.module.css'
 
 const m = strings.map
-const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
 /** Zooms a cellar map out, back to 100%, or in. */
 export function MapZoom({ onZoom, zoom }: { onZoom: (zoom: number) => void; zoom: number }) {
@@ -43,38 +44,99 @@ export function MapZoom({ onZoom, zoom }: { onZoom: (zoom: number) => void; zoom
   )
 }
 
-/** The drawn floor plan under the tanks. Only the sample cellar has one; others show the grid. */
-export function CellarFloor({ cellarId }: { cellarId: string }) {
+/** Marks north on a cellar map. */
+export function NorthMark() {
   return (
-    <>
-      {cellarId === initialCellars[0].id && (
-        <>
-          <div className="map-zone north-zone">
-            <strong>{m.floor.north}</strong>
-            <span>{m.floor.northUse}</span>
-          </div>
-          <div className="map-zone south-zone">
-            <strong>{m.floor.south}</strong>
-            <span>{m.floor.southUse}</span>
-          </div>
-          <div className="map-zone small-lot-zone">
-            <strong>{m.floor.smallLots}</strong>
-            <span>{m.floor.smallLotsUse}</span>
-          </div>
-          <div className="map-aisle main-aisle">
-            <span>{m.floor.aisle}</span>
-          </div>
-          <div className="map-receiving">
-            <Icon name="arrow-left" size={14} />
-            {m.floor.receiving}
-          </div>
-        </>
+    <div className="map-north-arrow" aria-hidden="true">
+      <span>{m.northMark}</span>
+      <i />
+    </div>
+  )
+}
+
+/** Holds a map's sections under its tanks; later children are drawn on top. */
+export function MapSections({ children }: { children: ReactNode }) {
+  return <div className={styles.sections}>{children}</div>
+}
+
+/** A section drawn on a cellar map. While editing it can be chosen and moved. */
+export function MapSection({
+  editing = false,
+  onKeyDown,
+  onPointerDown,
+  onZoomTo,
+  section,
+  selected = false,
+}: {
+  editing?: boolean
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+  /** Starts moving the section. */
+  onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  onZoomTo?: () => void
+  section: CellarSection
+  selected?: boolean
+}) {
+  const s = m.sections
+  return (
+    <div
+      className={cx(styles.section, editing && styles.editing, selected && styles.selected)}
+      data-section={section.id}
+      style={{
+        height: `${section.heightPercent}%`,
+        left: `${section.xPercent}%`,
+        top: `${section.yPercent}%`,
+        width: `${section.widthPercent}%`,
+      }}
+    >
+      <span className={styles.sectionName}>{section.name}</span>
+      {editing ? (
+        <button
+          aria-label={s.move(section.name)}
+          aria-pressed={selected}
+          className={styles.sectionBody}
+          onKeyDown={onKeyDown}
+          onPointerDown={onPointerDown}
+          type="button"
+        />
+      ) : (
+        onZoomTo && (
+          <Button
+            aria-label={s.zoomTo(section.name)}
+            className={styles.zoomTo}
+            icon="zoom-in"
+            onClick={onZoomTo}
+            size="small"
+            title={s.zoomTo(section.name)}
+            variant="ghost"
+          />
+        )
       )}
-      <div className="map-north-arrow" aria-hidden="true">
-        <span>{m.floor.northMark}</span>
-        <i />
-      </div>
-    </>
+    </div>
+  )
+}
+
+/** The chosen section's corner handle, drawn over the tanks so it can always be reached. */
+export function SectionHandle({
+  onKeyDown,
+  onPointerDown,
+  section,
+}: {
+  onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+  onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  section: CellarSection
+}) {
+  return (
+    <button
+      aria-label={m.sections.resize(section.name)}
+      className={styles.handle}
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      style={{
+        left: `${section.xPercent + section.widthPercent}%`,
+        top: `${section.yPercent + section.heightPercent}%`,
+      }}
+      type="button"
+    />
   )
 }
 

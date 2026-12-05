@@ -4,22 +4,36 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { initialCellarLayout } from '../../storage/sampleData'
+import { initialCellarLayout, initialCellarSections } from '../../storage/sampleData'
 import { getVesselState, mapPosition } from '../../domain/domain'
-import { arrangeInRows as arrangeRows, lineUp, matchSize, moveTanks, resizeTanks, spaceEvenly, tankSizes } from '../../domain/layout'
+import {
+  arrangeInRows as arrangeRows,
+  fitZoom,
+  lineUp,
+  matchSize,
+  moveSection,
+  moveTanks,
+  resizeSection,
+  resizeTanks,
+  spaceEvenly,
+  tankSizes,
+} from '../../domain/layout'
 import { planProgress } from '../../domain/fermentation'
 import type {
   Batch,
   Cellar,
   CellarLayoutPosition,
+  CellarSection,
   FermentationPlan,
   Vessel,
   VesselState,
 } from '../../domain/types'
 import { Icon } from '../../ui/ui'
+import { saveSections } from '../../systems/sections'
 import { copyTank } from '../../systems/tanks'
-import { useCommand, type Permissions } from '../../systems/winery'
-import { CellarFloor, MapVessel, MapZoom } from './CellarMap'
+import { useCommand, useWinery, type Permissions } from '../../systems/winery'
+import { strings } from '../../strings'
+import { MapSection, MapSections, MapVessel, MapZoom, NorthMark, SectionHandle } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
 
@@ -66,7 +80,17 @@ export function CellarView({
   const [isEditingLayout, setIsEditingLayout] = useState(false)
   // Moves stay in a draft until Save; Cancel throws them away.
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
-  const hasUnsavedLayout = Object.keys(draftLayout).length > 0
+  // Section changes are drafts too, kept per cellar.
+  const { cellarSections } = useWinery().data.state
+  const [draftSections, setDraftSections] = useState<Record<string, CellarSection[]>>({})
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null)
+  const sectionsSave = useCommand(saveSections)
+  const savedSections = (cellarId: string) => cellarSections.filter((section) => section.cellarId === cellarId)
+  const sections = [...(draftSections[selectedCellarId] ?? savedSections(selectedCellarId))].sort(
+    (left, right) => left.layer - right.layer,
+  )
+  const selectedSection = sections.find((section) => section.id === selectedSectionId)
+  const hasUnsavedLayout = Object.keys(draftLayout).length > 0 || Object.keys(draftSections).length > 0
   const positionOf = (vesselId: string) => draftLayout[vesselId] ?? mapPosition(layoutPositions, vesselId)
   const [draggingVesselId, setDraggingVesselId] = useState<string | null>(null)
   // Tanks chosen in the layout editor, in the order they were chosen.
@@ -127,6 +151,10 @@ export function CellarView({
     return getVesselState(vessel, batches) === filter
   })
 
+  const chooseTank = (vesselId: string) => {
+    setSelectedSectionId(null)
+    setSelectedIds([vesselId])
+  }
   const toggleSelected = (vesselId: string) =>
     setSelectedIds((current) =>
       current.includes(vesselId) ? current.filter((id) => id !== vesselId) : [...current, vesselId],
@@ -153,6 +181,7 @@ export function CellarView({
       return
     }
     if (!selectedIds.includes(vesselId)) setSelectedIds([vesselId])
+    setSelectedSectionId(null)
     dragged.current = false
     event.currentTarget.setPointerCapture(event.pointerId)
     setDraggingVesselId(vesselId)
@@ -208,6 +237,7 @@ export function CellarView({
     event.preventDefault()
     const ids = selectedIds.includes(vesselId) ? selectedIds : [vesselId]
     if (!selectedIds.includes(vesselId)) setSelectedIds(ids)
+    setSelectedSectionId(null)
     const step = event.shiftKey ? 5 : 1
     changeTanks(
       (positions) =>
@@ -216,20 +246,110 @@ export function CellarView({
     )
   }
 
+  const changeSections = (change: (current: CellarSection[]) => CellarSection[]) =>
+    setDraftSections((drafts) => ({
+      ...drafts,
+      [selectedCellarId]: change(drafts[selectedCellarId] ?? savedSections(selectedCellarId)),
+    }))
+  const changeSection = (id: string, patch: Partial<CellarSection>) =>
+    changeSections((current) => current.map((section) => (section.id === id ? { ...section, ...patch } : section)))
+  const chooseSection = (id: string | null) => {
+    setSelectedIds([])
+    setSelectedSectionId(id)
+  }
+
+  const addSection = () => {
+    const id = crypto.randomUUID()
+    changeSections((current) => [
+      ...current,
+      {
+        id,
+        cellarId: selectedCellarId,
+        name: strings.map.sections.newName(current.length + 1),
+        xPercent: 35,
+        yPercent: 35,
+        widthPercent: 30,
+        heightPercent: 25,
+        layer: Math.max(0, ...current.map((section) => section.layer)) + 1,
+      },
+    ])
+    chooseSection(id)
+  }
+
+  /** Where the pointer is, in percent of the map. */
+  const pointerOnMap = (event: { clientX: number; clientY: number }) => {
+    const bounds = canvasRef.current!.getBoundingClientRect()
+    return { x: ((event.clientX - bounds.left) / bounds.width) * 100, y: ((event.clientY - bounds.top) / bounds.height) * 100 }
+  }
+
+  /**
+   * Moves or resizes a section with the pointer until it's let go. The window
+   * follows the pointer, because a section loses pointer capture as it redraws.
+   */
+  const startSectionDrag = (event: ReactPointerEvent<HTMLButtonElement>, part: 'move' | 'resize', section: CellarSection) => {
+    event.preventDefault()
+    event.currentTarget.focus({ preventScroll: true })
+    chooseSection(section.id)
+    const start = pointerOnMap(event)
+    const change = part === 'move' ? moveSection : resizeSection
+    const follow = (move: PointerEvent) => {
+      const at = pointerOnMap(move)
+      changeSection(section.id, change(section, at.x - start.x, at.y - start.y))
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', follow)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', follow)
+    window.addEventListener('pointerup', stop)
+  }
+
+  /** Enter chooses a section; arrow keys move it, or resize it from its corner handle. */
+  const editSectionFromKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>, part: 'move' | 'resize', section: CellarSection) => {
+    const direction = { ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1] }[event.key]
+    if (!direction && event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    chooseSection(section.id)
+    if (!direction) return
+    const step = event.shiftKey ? 5 : 1
+    const change = part === 'move' ? moveSection : resizeSection
+    changeSection(section.id, change(section, direction[0] * step, direction[1] * step))
+  }
+
+  const layerSection = (front: boolean) => {
+    if (!selectedSection) return
+    const layers = sections.map((section) => section.layer)
+    changeSection(selectedSection.id, { layer: front ? Math.max(...layers) + 1 : Math.min(...layers) - 1 })
+  }
+
+  /** Zooms in on a section as far as it still fits across the screen, and scrolls to it. */
+  const zoomTo = (section: CellarSection) => {
+    setZoom(fitZoom(section.widthPercent))
+    requestAnimationFrame(() =>
+      canvasRef.current
+        ?.querySelector(`[data-section="${section.id}"]`)
+        ?.scrollIntoView({ block: 'start', inline: 'start' }),
+    )
+  }
+
   const finishEditing = () => {
     setDraggingVesselId(null)
     setIsEditingLayout(false)
     setSelectedIds([])
+    setSelectedSectionId(null)
     setCopiedId(null)
     setDraftLayout({})
+    setDraftSections({})
   }
 
   const saveLayout = () => {
-    const changes = draftLayout
-    if (Object.keys(changes).length > 0) {
-      onLayoutChange((current) => ({ ...current, ...changes }))
-      onNotice('Cellar map saved.')
+    // A section that can't be saved keeps the editor open with the reason shown.
+    for (const [cellarId, list] of Object.entries(draftSections)) {
+      if (!sectionsSave.run({ cellarId, sections: list })) return
     }
+    const changes = draftLayout
+    if (Object.keys(changes).length > 0) onLayoutChange((current) => ({ ...current, ...changes }))
+    if (hasUnsavedLayout) onNotice('Cellar map saved.')
     finishEditing()
   }
 
@@ -239,14 +359,16 @@ export function CellarView({
   }
 
   // Only the sample cellar has a drawn layout to go back to.
-  const canResetLayout = cellarVessels.some((vessel) => initialCellarLayout[vessel.id])
+  const sampleSections = initialCellarSections.filter((section) => section.cellarId === selectedCellarId)
+  const canResetLayout = cellarVessels.some((vessel) => initialCellarLayout[vessel.id]) || sampleSections.length > 0
   const resetLayout = () => {
     const next: Record<string, CellarLayoutPosition> = {}
     cellarVessels.forEach((vessel) => {
       if (initialCellarLayout[vessel.id]) next[vessel.id] = initialCellarLayout[vessel.id]
     })
     setDraftLayout((current) => ({ ...current, ...next }))
-    setSelectedIds([])
+    if (sampleSections.length > 0) changeSections(() => sampleSections)
+    chooseSection(null)
   }
 
   const arrangeInRows = () => {
@@ -487,7 +609,20 @@ export function CellarView({
                 // Zoom scales sizes in pixels but not percentages, so the width scales too.
                 style={{ width: `${zoom * 100}%`, zoom }}
               >
-                <CellarFloor cellarId={selectedCellarId} />
+                <NorthMark />
+                <MapSections>
+                  {sections.map((section) => (
+                    <MapSection
+                      editing={isEditingLayout}
+                      key={section.id}
+                      onKeyDown={(event) => editSectionFromKeyboard(event, 'move', section)}
+                      onPointerDown={(event) => startSectionDrag(event, 'move', section)}
+                      onZoomTo={() => zoomTo(section)}
+                      section={section}
+                      selected={section.id === selectedSectionId}
+                    />
+                  ))}
+                </MapSections>
 
                 {filteredVessels.map((vessel) => (
                   <MapVessel
@@ -503,7 +638,7 @@ export function CellarView({
                       // Presses choose tanks as they start; this is Enter or Space.
                       else if (event.detail === 0) {
                         if (event.shiftKey) toggleSelected(vessel.id)
-                        else setSelectedIds([vessel.id])
+                        else chooseTank(vessel.id)
                       }
                     }}
                     onKeyDown={(event) => editFromKeyboard(event, vessel.id)}
@@ -515,6 +650,13 @@ export function CellarView({
                     vessel={vessel}
                   />
                 ))}
+                {isEditingLayout && selectedSection && (
+                  <SectionHandle
+                    onKeyDown={(event) => editSectionFromKeyboard(event, 'resize', selectedSection)}
+                    onPointerDown={(event) => startSectionDrag(event, 'resize', selectedSection)}
+                    section={selectedSection}
+                  />
+                )}
                 {filteredVessels.length === 0 && (
                   <div className="empty-map-state">
                     <strong>No tanks match this view.</strong>
@@ -529,7 +671,15 @@ export function CellarView({
           {isEditingLayout && (
             <LayoutTools
               copied={vessels.find((vessel) => vessel.id === copiedId)}
-              error={copy.error}
+              error={sectionsSave.error ?? copy.error}
+              onAddSection={addSection}
+              onDeleteSection={() => {
+                changeSections((current) => current.filter((section) => section.id !== selectedSectionId))
+                chooseSection(null)
+              }}
+              onLayerSection={layerSection}
+              onRenameSection={(name) => selectedSection && changeSection(selectedSection.id, { name })}
+              section={selectedSection}
               onCopy={setCopiedId}
               onEditTank={onEditVessel}
               onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}

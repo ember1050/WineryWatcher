@@ -19,7 +19,7 @@ the commit that ships it, and add anything new that's found missing.
 11. [x] Product type, packing, documents, procedures, and price.
 12. [x] Picking destination tanks on the cellar map.
 13. [x] Starting a blend from the receiving batch.
-14. [ ] Layout tools: resize, copy, multi-select, align, layers, drawn
+14. [x] Layout tools: resize, copy, multi-select, align, layers, drawn
         sections, and zoom.
 15. [x] Tank prefix, and batch number or designation on tank cards.
 16. [x] Chart hour windows, several lab series at once, and time of day.
