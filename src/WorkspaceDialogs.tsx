@@ -8,7 +8,7 @@ import {
   subscribeInstall,
 } from './install'
 import { Icon, ModalFrame, type IconName } from './ui'
-import type { Batch, InventoryLot, Vessel, WorkOrder } from './types'
+import type { Batch, Cellar, InventoryLot, Vessel, WorkOrder } from './types'
 import './WorkspaceDialogs.css'
 
 interface SearchResult {
@@ -167,6 +167,67 @@ export function SearchDialog({
           </section>
         ))}
       </form>
+    </ModalFrame>
+  )
+}
+
+/** Picks an empty tank to start a batch in. */
+export function ChooseTankDialog({
+  cellars,
+  onChoose,
+  onClose,
+  vessels,
+}: {
+  cellars: Cellar[]
+  onChoose: (vessel: Vessel) => void
+  onClose: () => void
+  vessels: Vessel[]
+}) {
+  const byName = (left: Vessel, right: Vessel) =>
+    left.name.localeCompare(right.name, undefined, { numeric: true })
+  const groups = cellars
+    .map((cellar) => ({
+      cellar,
+      tanks: vessels
+        .filter((vessel) => vessel.cellarId === cellar.id && !vessel.batchId)
+        .sort((left, right) =>
+          left.cleanliness === right.cleanliness
+            ? byName(left, right)
+            : left.cleanliness === 'clean'
+              ? -1
+              : 1,
+        ),
+    }))
+    .filter((group) => group.tanks.length > 0)
+
+  return (
+    <ModalFrame eyebrow="START A BATCH" onClose={onClose} title="Choose an empty tank">
+      <div className="tank-chooser">
+        {groups.length === 0 && (
+          <p className="search-empty">Every tank holds a batch. Rack or finish one to free a tank.</p>
+        )}
+        {groups.map(({ cellar, tanks }) => (
+          <section className="search-group" key={cellar.id}>
+            <h3>{cellar.name}</h3>
+            <ul>
+              {tanks.map((vessel) => (
+                <li key={vessel.id}>
+                  <button onClick={() => onChoose(vessel)} type="button">
+                    <Icon name="vessels" size={15} />
+                    <span>
+                      <strong>{vessel.name}</strong>
+                      <small>
+                        {vessel.section} · {formatVolume(vessel.capacityL)} ·{' '}
+                        {vessel.cleanliness === 'clean' ? 'ready' : 'needs cleaning'}
+                      </small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </ModalFrame>
   )
 }

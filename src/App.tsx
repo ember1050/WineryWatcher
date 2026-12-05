@@ -93,7 +93,7 @@ import { FullScreenMessage, Icon, ModalFrame, type IconName } from './ui'
 import { JOIN_TOKEN_KEY, roleLabels, type Member, type WineryRole } from './cloud/api'
 import type { SyncStatus } from './cloud/useCloudWinery'
 import { useLocalWinery } from './useLocalWinery'
-import { AccountMenu, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
+import { AccountMenu, ChooseTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from './WorkOrderDialogs'
 import { usePersistentState } from './usePersistentState'
 import {
@@ -278,6 +278,7 @@ export function Workspace({
   const assignableMembers = account?.members.filter((member) => member.role !== 'viewer')
   const [searchOpen, setSearchOpen] = useState(false)
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
+  const [choosingTank, setChoosingTank] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -1198,7 +1199,7 @@ export function Workspace({
             >
               <Icon name="download" size={16} />
             </button>
-            {can.edit && (
+            {can.edit && (selectedBatch || activeView !== 'settings') && (
             <button
               aria-label="Create a new record"
               className="context-create"
@@ -1222,10 +1223,10 @@ export function Workspace({
                       cellarId: selectedCellarId,
                     })
                   } else {
-                    showNotice('Choose an empty tank to start a new batch.')
+                    setChoosingTank(true)
                   }
                 } else {
-                  showNotice('Choose an empty tank to start a new batch.')
+                  setChoosingTank(true)
                 }
               }}
               title="Create"
@@ -1778,6 +1779,17 @@ export function Workspace({
           onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
           order={openOrder}
           vessel={vessels.find((item) => item.id === openOrder.vesselId)}
+        />
+      )}
+      {choosingTank && (
+        <ChooseTankDialog
+          cellars={cellars}
+          onChoose={(vessel) => {
+            setChoosingTank(false)
+            setStartVesselId(vessel.id)
+          }}
+          onClose={() => setChoosingTank(false)}
+          vessels={vessels}
         />
       )}
       {searchOpen && (
