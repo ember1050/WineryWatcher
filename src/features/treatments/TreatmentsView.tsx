@@ -1,17 +1,16 @@
 import { useState } from 'react'
-import { formatDate, formatDateTime, localDateTimeValue } from '../../domain/domain'
+import { formatDate, formatDateTime, formatMoney, winerySettings } from '../../domain/domain'
 import { downloadCsv } from '../../app/export'
 import type {
   Batch,
   InventoryMovement,
   InventoryLot,
   TreatmentApplication,
-  TreatmentProduct,
 } from '../../domain/types'
 import { Icon, ModalFrame } from '../../ui/ui'
-import type { InventoryLotDraft } from '../../app/Workspace'
 import { strings } from '../../strings'
 import { LinkList } from '../../ui/LinkList'
+import { LotActions } from './LotActions'
 import { useWinery, type Permissions } from '../../systems/winery'
 
 export function TreatmentsView({
@@ -165,145 +164,6 @@ export function TreatmentsView({
   )
 }
 
-export function ReceiveLotModal({
-  onClose,
-  onSubmit,
-  products,
-}: {
-  onClose: () => void
-  onSubmit: (draft: InventoryLotDraft) => string | null
-  products: TreatmentProduct[]
-}) {
-  const activeProducts = products.filter((product) => product.active)
-  const [productId, setProductId] = useState(activeProducts[0]?.id ?? '')
-  const [lotNumber, setLotNumber] = useState('')
-  const [quantity, setQuantity] = useState('10')
-  const [lowStockAt, setLowStockAt] = useState('2')
-  const [receivedAt, setReceivedAt] = useState(localDateTimeValue())
-  const [expiresAt, setExpiresAt] = useState(() =>
-    new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .slice(0, 10),
-  )
-  const [comment, setComment] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const product = products.find((item) => item.id === productId)
-
-  return (
-    <ModalFrame
-      eyebrow="TREATMENT INVENTORY"
-      onClose={onClose}
-      title="Receive supplier lot"
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault()
-          setError(
-            onSubmit({
-              productId,
-              lotNumber,
-              startingQuantity: Number(quantity),
-              lowStockAt: Number(lowStockAt),
-              receivedAt: new Date(receivedAt).toISOString(),
-              expiresAt: new Date(`${expiresAt}T12:00:00`).toISOString(),
-              comment: comment.trim() || undefined,
-            }),
-          )
-        }}
-      >
-        <div className="form-stack">
-          <label>
-            <span>Product</span>
-            <select
-              onChange={(event) => setProductId(event.target.value)}
-              value={productId}
-            >
-              {activeProducts.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} · {item.producer}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Supplier lot number</span>
-            <input
-              onChange={(event) => setLotNumber(event.target.value)}
-              required
-              value={lotNumber}
-            />
-          </label>
-          <div className="form-grid">
-            <label>
-              <span>Received quantity</span>
-              <div className="input-suffix">
-                <input
-                  min="0.001"
-                  onChange={(event) => setQuantity(event.target.value)}
-                  required
-                  step="any"
-                  type="number"
-                  value={quantity}
-                />
-                <b>{product?.inventoryUnit ?? ''}</b>
-              </div>
-            </label>
-            <label>
-              <span>Low-stock threshold</span>
-              <div className="input-suffix">
-                <input
-                  min="0"
-                  onChange={(event) => setLowStockAt(event.target.value)}
-                  required
-                  step="any"
-                  type="number"
-                  value={lowStockAt}
-                />
-                <b>{product?.inventoryUnit ?? ''}</b>
-              </div>
-            </label>
-            <label>
-              <span>Received at</span>
-              <input
-                onChange={(event) => setReceivedAt(event.target.value)}
-                required
-                type="datetime-local"
-                value={receivedAt}
-              />
-            </label>
-            <label>
-              <span>Expires</span>
-              <input
-                onChange={(event) => setExpiresAt(event.target.value)}
-                required
-                type="date"
-                value={expiresAt}
-              />
-            </label>
-          </div>
-          <label>
-            <span>Comment</span>
-            <textarea
-              onChange={(event) => setComment(event.target.value)}
-              rows={3}
-              value={comment}
-            />
-          </label>
-        </div>
-        {error && <p className="form-error">{error}</p>}
-        <div className="modal-footer">
-          <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
-          </button>
-          <button className="primary-button" type="submit">
-            Receive lot
-          </button>
-        </div>
-      </form>
-    </ModalFrame>
-  )
-}
-
 export function LotDetailModal({
   applications,
   batches,
@@ -319,7 +179,9 @@ export function LotDetailModal({
   onClose: () => void
   onOpenBatch: (batchId: string) => void
 }) {
-  const product = useWinery().data.state.treatmentProducts.find((item) => item.id === lot?.productId)
+  const { settings, treatmentProducts } = useWinery().data.state
+  const product = treatmentProducts.find((item) => item.id === lot?.productId)
+  const { currency } = winerySettings(settings)
   if (!lot) {
     return (
       <ModalFrame
@@ -376,6 +238,18 @@ export function LotDetailModal({
           <small>Producer</small>
           <strong>{lot.producer || '—'}</strong>
         </span>
+        {lot.price !== null && lot.price !== undefined && (
+          <>
+            <span>
+              <small>{strings.stock.priceLabel}</small>
+              <strong>{strings.stock.pricePerUnit(formatMoney(lot.price, currency), lot.unit)}</strong>
+            </span>
+            <span>
+              <small>{strings.stock.stockValue}</small>
+              <strong>{formatMoney(lot.price * lot.currentQuantity, currency)}</strong>
+            </span>
+          </>
+        )}
         {product?.packSize && (
           <span>
             <small>{strings.treatments.pack}</small>
@@ -393,6 +267,7 @@ export function LotDetailModal({
       </div>
       {lot.comment && <p className="lot-comment">{lot.comment}</p>}
       <LinkList label={strings.treatments.documents} links={product?.documents ?? []} />
+      <LotActions lot={lot} />
       <div className="modal-toolbar">
         <span>{lotMovements.length} inventory movements</span>
         <button

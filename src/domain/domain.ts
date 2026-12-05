@@ -132,6 +132,15 @@ export function formatDateTime(value: string) {
   return dateTimeFormatter.format(new Date(value))
 }
 
+/** True for a currency the browser knows, such as EUR. */
+export function isCurrencyCode(code: string) {
+  return Intl.supportedValuesOf('currency').includes(code)
+}
+
+export function formatMoney(value: number, currency: string) {
+  return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value)
+}
+
 export function getVesselState(
   vessel: Vessel,
   batches: Batch[],
@@ -152,6 +161,7 @@ export function getVesselState(
 export const defaultSettings: Omit<WinerySettings, 'id'> = {
   batchNumberFormat: '{YYYY}-WW-{NNN}',
   autoBatchNumbers: true,
+  currency: 'USD',
 }
 
 /** The winery's settings, with defaults for anything not set yet. */

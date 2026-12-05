@@ -46,6 +46,8 @@ export interface WinerySettings {
   batchNumberFormat: string
   /** When off, new batch numbers are left for people to fill in. */
   autoBatchNumbers: boolean
+  /** ISO 4217 code for prices, such as USD. */
+  currency: string
 }
 
 export interface QualityGradeDefinition {
@@ -277,6 +279,8 @@ export interface InventoryLot {
   receivedAt: string
   expiresAt: string
   comment?: string
+  /** What one unit cost, in the winery's currency. */
+  price?: number | null
 }
 
 export interface InventoryMovement {

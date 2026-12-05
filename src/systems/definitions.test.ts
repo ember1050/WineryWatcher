@@ -4,15 +4,17 @@ import { sampleWineryState } from '../storage/wineryData'
 import {
   saveAnalysisDefinition,
   saveCellar,
+  saveCurrency,
   saveNumbering,
   saveProduct,
   saveVariety,
   toggleActive,
   type ProductInput,
 } from './definitions'
-import { CommandError } from './winery'
+import { CommandError, type CommandContext } from './winery'
 
 const state = sampleWineryState()
+const context: CommandContext = { actor: 'Tester', at: '2026-05-01T10:00:00.000Z' }
 
 const newProduct: ProductInput = {
   name: 'Tannin X',
@@ -41,14 +43,14 @@ const editOf = (product: TreatmentProduct) => ({
 
 describe('definition commands', () => {
   it('refuses a blank name and one already used, ignoring case', () => {
-    expect(() => saveCellar(state, { name: '  ', description: '' })).toThrow(CommandError)
+    expect(() => saveCellar(state, { name: '  ', description: '' }, context)).toThrow(CommandError)
     const taken = state.cellars[0].name.toUpperCase()
-    expect(() => saveCellar(state, { name: taken, description: '' })).toThrow('already exists')
+    expect(() => saveCellar(state, { name: taken, description: '' }, context)).toThrow('already exists')
   })
 
   it('edits an item in place, keeping its id, and confirms the save', () => {
     const cellar = state.cellars[0]
-    const { changes, notice } = saveCellar(state, { id: cellar.id, name: ' Barrel hall ', description: '' })
+    const { changes, notice } = saveCellar(state, { id: cellar.id, name: ' Barrel hall ', description: '' }, context)
     expect(changes.cellars?.[0]).toEqual({ id: cellar.id, name: 'Barrel hall', description: '' })
     expect(changes.cellars).toHaveLength(state.cellars.length)
     expect(notice).toBe('Barrel hall saved.')
@@ -57,13 +59,13 @@ describe('definition commands', () => {
   it('keeps a disabled variety disabled when it is edited', () => {
     const variety = { ...state.varieties[0], active: false }
     const disabled = { ...state, varieties: [variety, ...state.varieties.slice(1)] }
-    const { changes } = saveVariety(disabled, { ...variety, abbreviation: '' })
+    const { changes } = saveVariety(disabled, { ...variety, abbreviation: '' }, context)
     expect(changes.varieties?.[0]).toMatchObject({ active: false, abbreviation: variety.name.slice(0, 3).toUpperCase() })
   })
 
   it('switches only the chosen item on or off', () => {
     const [first, second] = state.categories
-    const { changes } = toggleActive(state, { collection: 'categories', id: first.id })
+    const { changes } = toggleActive(state, { collection: 'categories', id: first.id }, context)
     expect(changes.categories?.[0].active).toBe(!first.active)
     expect(changes.categories?.[1]).toBe(second)
   })
@@ -76,7 +78,7 @@ describe('definition commands', () => {
       group: 'analysis',
       decimals: '1.7',
       defaultValue: '',
-    })
+    }, context)
     const definition = changes.analysisDefinitions?.at(-1)
     expect(definition).toMatchObject({ name: 'Copper', abbreviation: 'Copp', decimals: 1, defaultValue: null })
     for (const batch of changes.batches ?? []) {
@@ -95,7 +97,7 @@ describe('definition commands', () => {
       group: 'analysis',
       decimals: '2',
       defaultValue: '',
-    })
+    }, context)
     expect(changes.analysisDefinitions?.find((item) => item.id === 'ph')).toMatchObject({ name: 'pH value', hidden: true })
     expect(changes.analysisDefinitions).toHaveLength(state.analysisDefinitions.length)
     const before = state.batches[0].analyses.find((item) => item.id === 'ph')
@@ -104,8 +106,8 @@ describe('definition commands', () => {
   })
 
   it('refuses a product without a standard dosage', () => {
-    expect(() => saveProduct(state, { ...newProduct, standardDosage: '' })).toThrow('dosage')
-    expect(saveProduct(state, newProduct).changes.treatmentProducts?.at(-1)).toMatchObject({
+    expect(() => saveProduct(state, { ...newProduct, standardDosage: '' }, context)).toThrow('dosage')
+    expect(saveProduct(state, newProduct, context).changes.treatmentProducts?.at(-1)).toMatchObject({
       name: 'Tannin X',
       standardDosage: 5,
     })
@@ -113,45 +115,50 @@ describe('definition commands', () => {
 
   it('keeps a product\'s type, pack, and procedure, and refuses an empty pack', () => {
     const input = { ...newProduct, type: 'Tannin', packSize: '2.5', procedureName: 'Dissolve', procedure: 'Mix in water.\nAdd slowly.' }
-    expect(saveProduct(state, input).changes.treatmentProducts?.at(-1)).toMatchObject({
+    expect(saveProduct(state, input, context).changes.treatmentProducts?.at(-1)).toMatchObject({
       type: 'Tannin',
       packSize: 2.5,
       packUnit: 'kg',
       procedureName: 'Dissolve',
       procedure: 'Mix in water.\nAdd slowly.',
     })
-    expect(saveProduct(state, newProduct).changes.treatmentProducts?.at(-1)?.packSize).toBeNull()
-    expect(() => saveProduct(state, { ...input, packSize: '0' })).toThrow('pack size')
+    expect(saveProduct(state, newProduct, context).changes.treatmentProducts?.at(-1)?.packSize).toBeNull()
+    expect(() => saveProduct(state, { ...input, packSize: '0' }, context)).toThrow('pack size')
   })
 
   it('keeps document links, drops empty rows, and refuses anything but a web address', () => {
     const link = (id: string, name: string, url: string) => ({ id, name, url })
     const documents = [link('a', ' SDS ', ' https://example.com/sds.pdf '), link('b', '', ''), link('c', '', 'http://example.com/tds')]
-    expect(saveProduct(state, { ...newProduct, documents }).changes.treatmentProducts?.at(-1)?.documents).toEqual([
+    expect(saveProduct(state, { ...newProduct, documents }, context).changes.treatmentProducts?.at(-1)?.documents).toEqual([
       link('a', 'SDS', 'https://example.com/sds.pdf'),
       link('c', 'http://example.com/tds', 'http://example.com/tds'),
     ])
-    expect(() => saveProduct(state, { ...newProduct, documents: [link('x', 'Bad', 'javascript:alert(1)')] })).toThrow('Bad')
-    expect(() => saveProduct(state, { ...newProduct, documents: [link('y', 'Typo', 'example.com/sds')] })).toThrow('https://')
+    expect(() => saveProduct(state, { ...newProduct, documents: [link('x', 'Bad', 'javascript:alert(1)')] }, context)).toThrow('Bad')
+    expect(() => saveProduct(state, { ...newProduct, documents: [link('y', 'Typo', 'example.com/sds')] }, context)).toThrow('https://')
   })
 
   it('renames a product on its lots, but keeps its stock unit once lots exist', () => {
     const lot = state.inventoryLots[0]
     const product = state.treatmentProducts.find((item) => item.id === lot.productId)!
     const input = { ...editOf(product), name: 'Renamed', producer: 'Maker' }
-    const { changes } = saveProduct(state, input)
+    const { changes } = saveProduct(state, input, context)
     expect(changes.inventoryLots?.find((item) => item.id === lot.id)).toMatchObject({ product: 'Renamed', producer: 'Maker' })
     expect(changes.treatmentProducts?.find((item) => item.id === product.id)).toMatchObject({ type: product.type, active: product.active })
     const otherUnit = product.inventoryUnit === 'kg' ? 'L' : 'kg'
-    expect(() => saveProduct(state, { ...input, inventoryUnit: otherUnit })).toThrow('stock unit')
+    expect(() => saveProduct(state, { ...input, inventoryUnit: otherUnit }, context)).toThrow('stock unit')
+  })
+
+  it('accepts a known currency in any case and refuses others', () => {
+    expect(saveCurrency(state, ' eur ', context).changes.settings?.[0]).toMatchObject({ currency: 'EUR' })
+    expect(() => saveCurrency(state, 'XYZ', context)).toThrow('currency code')
   })
 
   it('refuses a batch number format without exactly one running number', () => {
-    expect(() => saveNumbering(state, { batchNumberFormat: '{YYYY}-WW', autoBatchNumbers: true })).toThrow(
+    expect(() => saveNumbering(state, { batchNumberFormat: '{YYYY}-WW', autoBatchNumbers: true }, context)).toThrow(
       'running number',
     )
-    expect(saveNumbering(state, { batchNumberFormat: ' WW-{NN} ', autoBatchNumbers: false }).changes.settings).toEqual([
-      { id: 'winery', batchNumberFormat: 'WW-{NN}', autoBatchNumbers: false },
+    expect(saveNumbering(state, { batchNumberFormat: ' WW-{NN} ', autoBatchNumbers: false }, context).changes.settings).toEqual([
+      { id: 'winery', batchNumberFormat: 'WW-{NN}', autoBatchNumbers: false, currency: 'USD' },
     ])
   })
 })

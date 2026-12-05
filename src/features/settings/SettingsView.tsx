@@ -15,6 +15,7 @@ import { strings } from '../../strings'
 import {
   saveCategory,
   saveCellar,
+  saveCurrency,
   saveGrade,
   saveAnalysisDefinition,
   saveNumbering,
@@ -58,6 +59,7 @@ export function SettingsView({
       {!can.manage && <Note>{s.ownersOnly}</Note>}
       <fieldset className={styles.fieldset} disabled={!can.manage}>
         <NumberingSection />
+        <PricesSection />
         <CellarsSection />
         <WineSection />
         <GradesSection />
@@ -121,6 +123,32 @@ function NumberingForm({ batches, settings }: { batches: Batch[]; settings: Wine
         {s.numbering.save}
       </Button>
     </form>
+  )
+}
+
+function PricesSection() {
+  const { currency } = winerySettings(useWinery().data.state.settings)
+  return (
+    <Panel description={s.prices.description} eyebrow={s.eyebrow} padded title={s.prices.title}>
+      <CurrencyForm currency={currency} key={currency} />
+    </Panel>
+  )
+}
+
+function CurrencyForm({ currency }: { currency: string }) {
+  const save = useCommand(saveCurrency)
+  const [value, setValue] = useState(currency)
+  return (
+    <InlineForm
+      error={save.error}
+      onSubmit={() => save.run(value)}
+      submitDisabled={value.trim().toUpperCase() === currency}
+      submitLabel={s.prices.save}
+    >
+      <Field label={s.prices.currency}>
+        <Input maxLength={3} onChange={(event) => setValue(event.target.value)} value={value} />
+      </Field>
+    </InlineForm>
   )
 }
 

@@ -30,6 +30,13 @@ export function useWinery(): WinerySession {
 /** Why a command refused to run, worded for the person using the app. */
 export class CommandError extends Error {}
 
+/** Who is making a change, and when. */
+export interface CommandContext {
+  actor: string
+  /** ISO time the command runs. */
+  at: string
+}
+
 /**
  * A change to the winery. Commands are pure: they read the current state and
  * return only the collections they change, with an optional confirmation.
@@ -38,16 +45,17 @@ export class CommandError extends Error {}
 export type Command<Input> = (
   state: WineryState,
   input: Input,
+  context: CommandContext,
 ) => { changes: Partial<WineryState>; notice?: string }
 
 /** Runs a command against the open winery and saves what it changes. `error` says why the last run was refused. */
 export function useCommand<Input>(command: Command<Input>) {
-  const { data, notify } = useWinery()
+  const { data, notify, user } = useWinery()
   const [error, setError] = useState<string | null>(null)
   const run = (input: Input) => {
     let outcome: ReturnType<Command<Input>>
     try {
-      outcome = command(data.state, input)
+      outcome = command(data.state, input, { actor: user.name, at: new Date().toISOString() })
     } catch (caught) {
       if (!(caught instanceof CommandError)) throw caught
       setError(caught.message)

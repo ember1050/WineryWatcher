@@ -41,7 +41,6 @@ import type {
   Batch,
   BlendBatchesInput,
   FermentationPlanTemplate,
-  InventoryLot,
   MetricId,
   RackBatchInput,
   SplitBatchInput,
@@ -72,7 +71,8 @@ import { VesselsView, VesselModal } from '../features/tanks/VesselsView'
 import { BatchesView } from '../features/batches/BatchesView'
 import { BatchWorkspace } from '../features/batches/BatchWorkspace'
 import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
-import { TreatmentsView, ReceiveLotModal, LotDetailModal } from '../features/treatments/TreatmentsView'
+import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
+import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
 import { SettingsView } from '../features/settings/SettingsView'
 import { WineryContext, type Permissions } from '../systems/winery'
 import {
@@ -100,11 +100,6 @@ export type BatchDialogType =
   | 'work-order'
 
 export type VesselDraft = Omit<Vessel, 'id' | 'batchId'>
-
-export type InventoryLotDraft = Omit<
-  InventoryLot,
-  'id' | 'product' | 'producer' | 'unit' | 'currentQuantity'
->
 
 const navItems: Array<{ id: ViewId; label: string; icon: IconName }> = [
   { id: 'cellar', label: 'Cellars', icon: 'cellar' },
@@ -732,54 +727,6 @@ export function Workspace({
     )
     setBatchDialog(null)
     showNotice('Batch details updated.')
-    return null
-  }
-
-  const handleReceiveLot = (draft: InventoryLotDraft): string | null => {
-    const product = treatmentProducts.find(
-      (item) => item.id === draft.productId,
-    )
-    if (!product) return 'Choose a product.'
-    if (!draft.lotNumber.trim()) return 'Enter a supplier lot number.'
-    if (
-      inventoryLots.some(
-        (lot) =>
-          lot.lotNumber.toLocaleLowerCase() ===
-          draft.lotNumber.trim().toLocaleLowerCase(),
-      )
-    ) {
-      return 'That supplier lot number already exists.'
-    }
-    if (
-      !Number.isFinite(draft.startingQuantity) ||
-      draft.startingQuantity <= 0
-    ) {
-      return 'Received quantity must be greater than zero.'
-    }
-    const lot: InventoryLot = {
-      ...draft,
-      id: crypto.randomUUID(),
-      lotNumber: draft.lotNumber.trim(),
-      currentQuantity: draft.startingQuantity,
-      product: product.name,
-      producer: product.producer,
-      unit: product.inventoryUnit,
-    }
-    setInventoryLots((current) => [lot, ...current])
-    setInventoryMovements((current) => [
-      {
-        id: crypto.randomUUID(),
-        lotId: lot.id,
-        kind: 'receipt',
-        quantity: lot.startingQuantity,
-        occurredAt: lot.receivedAt,
-        actor: currentActor(),
-        comment: lot.comment,
-      },
-      ...current,
-    ])
-    setReceiveLotOpen(false)
-    showNotice(`${lot.product} lot ${lot.lotNumber} received.`)
     return null
   }
 
@@ -1554,11 +1501,7 @@ export function Workspace({
         />
       )}
       {receiveLotOpen && (
-        <ReceiveLotModal
-          onClose={() => setReceiveLotOpen(false)}
-          onSubmit={handleReceiveLot}
-          products={treatmentProducts}
-        />
+        <ReceiveLotDialog onClose={() => setReceiveLotOpen(false)} />
       )}
       {selectedLotId && (
         <LotDetailModal

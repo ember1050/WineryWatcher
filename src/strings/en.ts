@@ -30,6 +30,15 @@ export const en = {
     name: 'Name',
     abbreviation: 'Abbreviation',
 
+    prices: {
+      title: 'Prices',
+      description: 'The currency for lot prices and stock values, as a three-letter code such as USD or EUR.',
+      currency: 'Currency',
+      currencyInvalid: 'Enter a currency code such as USD or EUR.',
+      save: 'Save currency',
+      saved: 'Currency saved.',
+    },
+
     numbering: {
       title: 'Batch numbers',
       description: 'How new batches are numbered when they start, split, or blend.',
@@ -182,6 +191,36 @@ export const en = {
     cancelInviteFor: (name: string) => `Cancel the invite for ${name}`,
     leave: 'Leave winery',
     confirmLeave: 'Leave this winery? You will need a new invite to come back.',
+  },
+
+  stock: {
+    eyebrow: 'Treatment inventory',
+    receiveTitle: 'Receive supplier lot',
+    receive: 'Receive lot',
+    product: 'Product',
+    noProducts: 'Add a treatment product in Settings before receiving stock.',
+    lotNumber: 'Supplier lot number',
+    quantity: 'Received quantity',
+    lowStockAt: 'Low-stock level',
+    receivedAt: 'Received at',
+    expiresAt: 'Expires',
+    price: (unit: string, currency: string) => `Price per ${unit} (${currency})`,
+    priceHint: 'Optional. Gives the value of the stock left.',
+    comment: 'Comment',
+    editDetails: 'Edit details',
+    priceLabel: 'Price',
+    pricePerUnit: (price: string, unit: string) => `${price} per ${unit}`,
+    stockValue: 'Stock value',
+    productRequired: 'Choose a product.',
+    lotNumberRequired: 'Enter a supplier lot number.',
+    lotNumberTaken: 'That supplier lot number already exists.',
+    quantityPositive: 'Received quantity must be greater than zero.',
+    lowStockInvalid: 'Enter a low-stock level of zero or more.',
+    priceInvalid: 'Enter a price of zero or more, or leave it empty.',
+    dateInvalid: 'Enter valid dates.',
+    lotMissing: 'This lot no longer exists.',
+    received: (product: string, lot: string) => `${product} lot ${lot} received.`,
+    saved: (lot: string) => `Lot ${lot} saved.`,
   },
 
   treatments: {

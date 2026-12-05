@@ -1,4 +1,4 @@
-import { isBatchNumberFormat, isWebAddress, winerySettings } from '../domain/domain'
+import { isBatchNumberFormat, isCurrencyCode, isWebAddress, winerySettings } from '../domain/domain'
 import type {
   AnalysisDefinition,
   CategoryDefinition,
@@ -57,6 +57,12 @@ export const saveNumbering: Command<Pick<WinerySettings, 'batchNumberFormat' | '
     changes: { settings: [{ ...winerySettings(state.settings), ...input, batchNumberFormat }] },
     notice: s.numbering.saved,
   }
+}
+
+export const saveCurrency: Command<string> = (state, input) => {
+  const currency = input.trim().toUpperCase()
+  if (!isCurrencyCode(currency)) throw new CommandError(s.prices.currencyInvalid)
+  return { changes: { settings: [{ ...winerySettings(state.settings), currency }] }, notice: s.prices.saved }
 }
 
 export const saveCellar: Command<{ id?: string; name: string; description: string }> = (state, input) => {
