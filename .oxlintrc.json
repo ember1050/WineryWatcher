@@ -7,7 +7,18 @@
   },
   "overrides": [
     {
-      "files": ["src/ui/**", "src/features/settings/**", "src/features/shared-winery/MembersPanel.tsx"],
+      "files": [
+        "src/ui/**",
+        "src/features/settings/**",
+        "src/features/shared-winery/MembersPanel.tsx",
+        "src/features/batches/CorrectReading.tsx",
+        "src/features/tanks/TankDialog.tsx",
+        "src/features/tanks/TankHistoryDialog.tsx",
+        "src/features/treatments/LotActions.tsx",
+        "src/features/treatments/ReceiveLotDialog.tsx",
+        "src/features/work-orders/FinalizeOperation.tsx",
+        "src/features/work-orders/PrintOrdersDialog.tsx"
+      ],
       "rules": {
         "react/jsx-no-literals": [
           "error",

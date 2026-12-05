@@ -42,9 +42,9 @@ a function, and sentences stay whole so another language can reorder them.
 Records store codes (roles, statuses, units); their labels come from
 strings. Another language would be a second file of the same shape.
 
-In migrated folders, lint (`react/jsx-no-literals` in `.oxlintrc.json`)
-rejects literal text and literal labels, titles, and placeholders. Add a
-folder to that list when it moves over. Older screens and some domain rules
+In migrated folders and files, lint (`react/jsx-no-literals` in
+`.oxlintrc.json`) rejects literal text and literal labels, titles, and
+placeholders. Add a folder or file to that list when it moves over. Older screens and some domain rules
 still hold English text until then.
 
 ## Styling: tokens and shared components
