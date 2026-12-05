@@ -847,6 +847,7 @@ export function Workspace({
   const toggleWorkOrder = (orderId: string) => {
     const order = workOrders.find((item) => item.id === orderId)
     if (!order) return
+    if (order.status !== 'done' && finalizesOperation(order)) return startFinalizing(order)
     const error = handleWorkOrderAction(orderId, order.status === 'done' ? 'reopen' : 'done')
     if (error) showNotice(error)
   }

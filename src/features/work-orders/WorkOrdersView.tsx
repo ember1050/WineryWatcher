@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  finalizesOperation,
   formatDateTime,
   isAssignedTo,
   workOrderStatus,
@@ -106,71 +107,75 @@ export function WorkOrdersView({
               {mineOnly ? 'Nothing is assigned to you here.' : 'No work orders match this filter.'}
             </p>
           )}
-          {filtered.map((order) => (
-            <article key={order.id}>
-              <span className={`order-type-icon ${statusOf(order)}`}>
-                <Icon
-                  name={
-                    order.type === 'Analysis'
-                      ? 'flask'
-                      : order.type === 'Treatment'
-                        ? 'treatment'
-                        : order.type === 'Cleaning'
-                          ? 'spark'
-                          : 'activity'
-                  }
-                  size={19}
-                />
-              </span>
-              <div className="order-main">
-                <div>
-                  <span className={`order-status ${statusOf(order)}`}>
-                    {workOrderStatusLabel(statusOf(order))}
-                  </span>
-                  <small>{order.code}</small>
-                  {order.planId && <small className="order-plan-tag">Fermentation plan</small>}
-                  {order.estimatedMinutes !== undefined && <small>~{order.estimatedMinutes} min</small>}
-                </div>
-                <button className="order-open" onClick={() => onOpen(order.id)} type="button">
-                  {order.name}
-                </button>
-                <p>{order.target}</p>
-                {order.status === 'blocked' && order.blockedReason && (
-                  <p className="order-blocked">{order.blockedReason}</p>
-                )}
-                {order.comment && <p className="order-comment">{order.comment}</p>}
-              </div>
-              <div className="order-assignee">
-                <span>{order.assigneeInitials}</span>
-                <div>
-                  <small>Assigned to</small>
-                  <strong>{order.assignee}</strong>
-                </div>
-              </div>
-              <div className="order-date">
-                <small>Scheduled</small>
-                <strong>{formatDateTime(order.scheduledAt)}</strong>
-              </div>
-              {can.edit && order.status !== 'cancelled' && (
-                <button
-                  aria-label={
-                    order.status === 'done'
-                      ? `Reopen ${order.name}`
-                      : `Complete ${order.name}`
-                  }
-                  className="work-order-toggle"
-                  onClick={() => onToggle(order.id)}
-                  type="button"
-                >
+          {filtered.map((order) => {
+            const done = order.status === 'done'
+            // Orders that plan work open it to carry out, as in the order dialog.
+            const finalizes = !done && finalizesOperation(order)
+            return (
+              <article key={order.id}>
+                <span className={`order-type-icon ${statusOf(order)}`}>
                   <Icon
-                    name={order.status === 'done' ? 'activity' : 'check'}
-                    size={16}
+                    name={
+                      order.type === 'Analysis'
+                        ? 'flask'
+                        : order.type === 'Treatment'
+                          ? 'treatment'
+                          : order.type === 'Cleaning'
+                            ? 'spark'
+                            : 'activity'
+                    }
+                    size={19}
                   />
-                  {order.status === 'done' ? 'Reopen' : 'Done'}
-                </button>
-              )}
-            </article>
-          ))}
+                </span>
+                <div className="order-main">
+                  <div>
+                    <span className={`order-status ${statusOf(order)}`}>
+                      {workOrderStatusLabel(statusOf(order))}
+                    </span>
+                    <small>{order.code}</small>
+                    {order.planId && <small className="order-plan-tag">Fermentation plan</small>}
+                    {order.estimatedMinutes !== undefined && <small>~{order.estimatedMinutes} min</small>}
+                  </div>
+                  <button className="order-open" onClick={() => onOpen(order.id)} type="button">
+                    {order.name}
+                  </button>
+                  <p>{order.target}</p>
+                  {order.status === 'blocked' && order.blockedReason && (
+                    <p className="order-blocked">{order.blockedReason}</p>
+                  )}
+                  {order.comment && <p className="order-comment">{order.comment}</p>}
+                </div>
+                <div className="order-assignee">
+                  <span>{order.assigneeInitials}</span>
+                  <div>
+                    <small>Assigned to</small>
+                    <strong>{order.assignee}</strong>
+                  </div>
+                </div>
+                <div className="order-date">
+                  <small>Scheduled</small>
+                  <strong>{formatDateTime(order.scheduledAt)}</strong>
+                </div>
+                {can.edit && order.status !== 'cancelled' && (
+                  <button
+                    aria-label={
+                      done
+                        ? `Reopen ${order.name}`
+                        : finalizes
+                          ? strings.workOrders.finalize(order.name)
+                          : `Complete ${order.name}`
+                    }
+                    className="work-order-toggle"
+                    onClick={() => onToggle(order.id)}
+                    type="button"
+                  >
+                    <Icon name={done ? 'activity' : 'check'} size={16} />
+                    {done ? 'Reopen' : finalizes ? strings.workOrders.finalizeAction : 'Done'}
+                  </button>
+                )}
+              </article>
+            )
+          })}
         </div>
       </section>
     </div>
