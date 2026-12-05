@@ -1490,6 +1490,18 @@ export function Workspace({
                   onAddCellar={(cellar) =>
                     setCellars((current) => [...current, cellar])
                   }
+                  onUpdateCellar={(cellar) => {
+                    setCellars((current) => current.map((item) => (item.id === cellar.id ? cellar : item)))
+                    showNotice(`${cellar.name} saved.`)
+                  }}
+                  onUpdateCategory={(category) => {
+                    setCategories((current) => current.map((item) => (item.id === category.id ? category : item)))
+                    showNotice(`${category.name} saved.`)
+                  }}
+                  onUpdateVariety={(variety) => {
+                    setVarieties((current) => current.map((item) => (item.id === variety.id ? variety : item)))
+                    showNotice(`${variety.name} saved.`)
+                  }}
                   onAddProduct={(product) =>
                     setTreatmentProducts((current) => [...current, product])
                   }
@@ -3537,6 +3549,9 @@ function SettingsView({
   onAddAnalysisDefinition,
   onAddCategory,
   onAddCellar,
+  onUpdateCategory,
+  onUpdateCellar,
+  onUpdateVariety,
   onAddProduct,
   onAddVariety,
   onBackup,
@@ -3560,6 +3575,9 @@ function SettingsView({
   onAddAnalysisDefinition: (definition: AnalysisDefinition) => void
   onAddCategory: (category: CategoryDefinition) => void
   onAddCellar: (cellar: Cellar) => void
+  onUpdateCellar: (cellar: Cellar) => void
+  onUpdateCategory: (category: CategoryDefinition) => void
+  onUpdateVariety: (variety: VarietyDefinition) => void
   onAddProduct: (product: TreatmentProduct) => void
   onAddVariety: (variety: VarietyDefinition) => void
   onBackup: () => void
@@ -3579,6 +3597,11 @@ function SettingsView({
   const [categoryName, setCategoryName] = useState('')
   const [categoryAbbreviation, setCategoryAbbreviation] = useState('')
   const [varietyName, setVarietyName] = useState('')
+  const [varietyCategoryId, setVarietyCategoryId] = useState(
+    () => categories.find((item) => item.active)?.id ?? categories[0]?.id ?? '',
+  )
+  const [editingCellarId, setEditingCellarId] = useState<string | null>(null)
+  const [cellarDraft, setCellarDraft] = useState({ name: '', description: '' })
   const [varietyAbbreviation, setVarietyAbbreviation] = useState('')
   const [analysisName, setAnalysisName] = useState('')
   const [analysisAbbreviation, setAnalysisAbbreviation] = useState('')
@@ -3630,15 +3653,71 @@ function SettingsView({
         title="Cellars"
       >
         <div className="definition-list">
-          {cellars.map((cellar) => (
-            <article key={cellar.id}>
-              <div>
-                <strong>{cellar.name}</strong>
-                <span>{cellar.description}</span>
-              </div>
-              <span className="stock-label">Active</span>
-            </article>
-          ))}
+          {cellars.map((cellar) =>
+            editingCellarId === cellar.id ? (
+              <form
+                className="inline-admin-form definition-edit"
+                key={cellar.id}
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  const name = cellarDraft.name.trim()
+                  if (
+                    !ensureUnique(
+                      name,
+                      cellars.filter((item) => item.id !== cellar.id).map((item) => item.name),
+                      'cellar name',
+                    )
+                  ) {
+                    return
+                  }
+                  onUpdateCellar({
+                    ...cellar,
+                    name,
+                    description: cellarDraft.description.trim() || 'Location not specified',
+                  })
+                  setEditingCellarId(null)
+                }}
+              >
+                <input
+                  aria-label="Cellar name"
+                  onChange={(event) => setCellarDraft((current) => ({ ...current, name: event.target.value }))}
+                  value={cellarDraft.name}
+                />
+                <input
+                  aria-label="Location"
+                  onChange={(event) =>
+                    setCellarDraft((current) => ({ ...current, description: event.target.value }))
+                  }
+                  value={cellarDraft.description}
+                />
+                <div className="definition-edit-actions">
+                  <button className="definition-toggle" onClick={() => setEditingCellarId(null)} type="button">
+                    Cancel
+                  </button>
+                  <button className="primary-button" type="submit">
+                    Save
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <article key={cellar.id}>
+                <div>
+                  <strong>{cellar.name}</strong>
+                  <span>{cellar.description}</span>
+                </div>
+                <button
+                  className="definition-toggle"
+                  onClick={() => {
+                    setEditingCellarId(cellar.id)
+                    setCellarDraft({ name: cellar.name, description: cellar.description })
+                  }}
+                  type="button"
+                >
+                  Edit
+                </button>
+              </article>
+            ),
+          )}
         </div>
         <form
           className="inline-admin-form"
@@ -3712,6 +3791,20 @@ function SettingsView({
               setCategoryAbbreviation('')
             }}
             onToggle={onToggleCategory}
+            onUpdate={(item) => {
+              if (
+                !ensureUnique(
+                  item.name,
+                  categories.filter((other) => other.id !== item.id).map((other) => other.name),
+                  'category',
+                )
+              ) {
+                return false
+              }
+              onUpdateCategory(item as CategoryDefinition)
+              return true
+            }}
+            itemLabel="category"
             title="Categories"
           />
           <DefinitionEditor
@@ -3733,10 +3826,7 @@ function SettingsView({
               onAddVariety({
                 id: `${slugify(varietyName)}-${Date.now()}`,
                 name: varietyName.trim(),
-                categoryId:
-                  categories.find((item) => item.active)?.id ??
-                  categories[0]?.id ??
-                  'category-other',
+                categoryId: varietyCategoryId || categories[0]?.id || 'category-other',
                 abbreviation:
                   varietyAbbreviation.trim().toUpperCase() ||
                   varietyName.trim().slice(0, 3).toUpperCase(),
@@ -3745,7 +3835,24 @@ function SettingsView({
               setVarietyName('')
               setVarietyAbbreviation('')
             }}
+            categories={categories}
+            categoryId={varietyCategoryId}
+            onCategoryChange={setVarietyCategoryId}
             onToggle={onToggleVariety}
+            onUpdate={(item) => {
+              if (
+                !ensureUnique(
+                  item.name,
+                  varieties.filter((other) => other.id !== item.id).map((other) => other.name),
+                  'variety',
+                )
+              ) {
+                return false
+              }
+              onUpdateVariety(item as VarietyDefinition)
+              return true
+            }}
+            itemLabel="variety"
             title="Varieties"
           />
         </div>
@@ -4028,45 +4135,125 @@ function AdminSection({
 
 function DefinitionEditor({
   abbreviation,
+  categories,
+  categoryId,
   items,
   name,
   onAbbreviationChange,
+  onCategoryChange,
   onNameChange,
   onSubmit,
   onToggle,
+  onUpdate,
+  itemLabel,
   title,
 }: {
   abbreviation: string
+  /** Varieties belong to a category; categories don't. */
+  categories?: CategoryDefinition[]
+  categoryId?: string
   items: Array<CategoryDefinition | VarietyDefinition>
   name: string
   onAbbreviationChange: (value: string) => void
+  onCategoryChange?: (value: string) => void
   onNameChange: (value: string) => void
   onSubmit: () => void
   onToggle: (id: string) => void
+  /** Returns false when the change was refused. */
+  onUpdate: (item: CategoryDefinition | VarietyDefinition) => boolean
+  /** Singular, lower-case name of one item, such as "variety". */
+  itemLabel: string
   title: string
 }) {
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draft, setDraft] = useState({ name: '', abbreviation: '', categoryId: '' })
+  const categoryName = (id: string) => categories?.find((item) => item.id === id)?.name ?? 'No category'
+  const categorySelect = (value: string, onChange: (next: string) => void) => (
+    <select aria-label="Category" onChange={(event) => onChange(event.target.value)} value={value}>
+      {categories?.map((item) => (
+        <option key={item.id} value={item.id}>
+          {item.name}
+        </option>
+      ))}
+    </select>
+  )
+
   return (
     <div className="definition-editor">
       <h3>{title}</h3>
       <div className="definition-list compact">
-        {items.map((item) => (
-          <article key={item.id}>
-            <div>
-              <strong>{item.name}</strong>
-              <span>{item.abbreviation}</span>
-            </div>
-            <button
-              className="definition-toggle"
-              onClick={() => onToggle(item.id)}
-              type="button"
+        {items.map((item) =>
+          editingId === item.id ? (
+            <form
+              className={`inline-admin-form compact definition-edit${categories ? ' with-category' : ''}`}
+              key={item.id}
+              onSubmit={(event) => {
+                event.preventDefault()
+                const next = {
+                  ...item,
+                  name: draft.name.trim(),
+                  abbreviation: draft.abbreviation.trim().toUpperCase() || draft.name.trim().slice(0, 3).toUpperCase(),
+                  ...(categories ? { categoryId: draft.categoryId } : {}),
+                }
+                if (onUpdate(next)) setEditingId(null)
+              }}
             >
-              {item.active ? 'Disable' : 'Enable'}
-            </button>
-          </article>
-        ))}
+              <input
+                aria-label="Name"
+                onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
+                value={draft.name}
+              />
+              <input
+                aria-label="Abbreviation"
+                maxLength={8}
+                onChange={(event) => setDraft((current) => ({ ...current, abbreviation: event.target.value }))}
+                value={draft.abbreviation}
+              />
+              {categories &&
+                categorySelect(draft.categoryId, (next) => setDraft((current) => ({ ...current, categoryId: next })))}
+              <div className="definition-edit-actions">
+                <button className="definition-toggle" onClick={() => setEditingId(null)} type="button">
+                  Cancel
+                </button>
+                <button className="primary-button" type="submit">
+                  Save
+                </button>
+              </div>
+            </form>
+          ) : (
+            <article key={item.id}>
+              <div>
+                <strong>{item.name}</strong>
+                <span>
+                  {item.abbreviation}
+                  {'categoryId' in item && categories ? ` · ${categoryName(item.categoryId)}` : ''}
+                </span>
+              </div>
+              <div className="definition-row-actions">
+                <button
+                  className="definition-toggle"
+                  onClick={() => {
+                    setEditingId(item.id)
+                    setDraft({
+                      name: item.name,
+                      abbreviation: item.abbreviation,
+                      categoryId: 'categoryId' in item ? item.categoryId : '',
+                    })
+                  }}
+                  type="button"
+                >
+                  Edit
+                </button>
+                <button className="definition-toggle" onClick={() => onToggle(item.id)} type="button">
+                  {item.active ? 'Disable' : 'Enable'}
+                </button>
+              </div>
+            </article>
+          ),
+        )}
       </div>
       <form
-        className="inline-admin-form compact"
+        className={`inline-admin-form compact${categories ? ' with-category' : ''}`}
         onSubmit={(event) => {
           event.preventDefault()
           onSubmit()
@@ -4074,7 +4261,7 @@ function DefinitionEditor({
       >
         <input
           onChange={(event) => onNameChange(event.target.value)}
-          placeholder={`New ${title.slice(0, -1).toLocaleLowerCase()}`}
+          placeholder={`New ${itemLabel}`}
           value={name}
         />
         <input
@@ -4083,6 +4270,7 @@ function DefinitionEditor({
           placeholder="Abbrev."
           value={abbreviation}
         />
+        {categories && onCategoryChange && categorySelect(categoryId ?? '', onCategoryChange)}
         <button className="primary-button" type="submit">
           Add
         </button>

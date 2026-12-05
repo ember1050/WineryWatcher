@@ -5505,6 +5505,47 @@ button {
   margin: 0 15px 10px;
 }
 
+/* Editing definitions and cellars in place */
+.definition-row-actions,
+.definition-edit-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.definition-list .definition-edit {
+  border-top: 1px solid var(--border-soft);
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) auto;
+}
+
+.definition-list .definition-edit.compact {
+  grid-template-columns: minmax(100px, 1fr) 70px auto;
+}
+
+.inline-admin-form.compact.with-category,
+.definition-list .definition-edit.compact.with-category {
+  grid-template-columns: minmax(100px, 1fr) 70px minmax(90px, 0.8fr) auto;
+}
+
+.inline-admin-form select {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--ink-700);
+  font-size: 9px;
+  min-height: 31px;
+  min-width: 0;
+  padding: 0 6px;
+}
+
+@media (max-width: 760px) {
+  .inline-admin-form.compact.with-category,
+  .definition-list .definition-edit,
+  .definition-list .definition-edit.compact,
+  .definition-list .definition-edit.compact.with-category {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .secondary-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
