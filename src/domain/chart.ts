@@ -6,7 +6,8 @@ import type {
   Observation,
 } from './types'
 
-export const HOUR_MS = 3_600_000
+const MINUTE_MS = 60_000
+export const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
 
 export interface ChartReading extends Observation {
@@ -20,9 +21,12 @@ export interface SeriesPoint {
   inheritedFrom?: string
 }
 
-export type WindowPreset = '1d' | '3d' | '7d' | '14d' | '30d' | 'all'
+export type WindowPreset = '1h' | '6h' | '12h' | '1d' | '3d' | '7d' | '14d' | '30d' | 'all'
 
 export const windowPresets: Array<{ id: WindowPreset; label: string; ms: number }> = [
+  { id: '1h', label: '1h', ms: HOUR_MS },
+  { id: '6h', label: '6h', ms: 6 * HOUR_MS },
+  { id: '12h', label: '12h', ms: 12 * HOUR_MS },
   { id: '1d', label: '1d', ms: DAY_MS },
   { id: '3d', label: '3d', ms: 3 * DAY_MS },
   { id: '7d', label: '7d', ms: 7 * DAY_MS },
@@ -191,6 +195,8 @@ export function niceScale(min: number, max: number, tickCount = 5) {
 }
 
 const tickSteps = [
+  { ms: 15 * MINUTE_MS, unit: 'minute' as const, count: 15 },
+  { ms: 30 * MINUTE_MS, unit: 'minute' as const, count: 30 },
   { ms: HOUR_MS, unit: 'hour' as const, count: 1 },
   { ms: 3 * HOUR_MS, unit: 'hour' as const, count: 3 },
   { ms: 6 * HOUR_MS, unit: 'hour' as const, count: 6 },
@@ -205,6 +211,7 @@ const tickSteps = [
 
 const dayLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
 const hourLabel = new Intl.DateTimeFormat('en-US', { hour: 'numeric' })
+const minuteLabel = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
 const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
 
 /** Local-time axis ticks with at most maxTicks labels. */
@@ -214,7 +221,12 @@ export function timeTicks(start: number, end: number, maxTicks = 7) {
     tickSteps.find((candidate) => span / candidate.ms <= maxTicks) ??
     tickSteps[tickSteps.length - 1]
   const cursor = new Date(start)
-  if (step.unit === 'hour') {
+  if (step.unit === 'minute') {
+    cursor.setSeconds(0, 0)
+    while (cursor.getMinutes() % step.count !== 0 || cursor.getTime() < start) {
+      cursor.setMinutes(cursor.getMinutes() + 1)
+    }
+  } else if (step.unit === 'hour') {
     cursor.setMinutes(0, 0, 0)
     while (cursor.getHours() % step.count !== 0 || cursor.getTime() < start) {
       cursor.setHours(cursor.getHours() + 1)
@@ -238,9 +250,12 @@ export function timeTicks(start: number, end: number, maxTicks = 7) {
           ? monthLabel.format(cursor)
           : step.unit === 'day' || midnight
             ? dayLabel.format(cursor)
-            : hourLabel.format(cursor),
+            : step.unit === 'minute'
+              ? minuteLabel.format(cursor)
+              : hourLabel.format(cursor),
     })
-    if (step.unit === 'hour') cursor.setHours(cursor.getHours() + step.count)
+    if (step.unit === 'minute') cursor.setMinutes(cursor.getMinutes() + step.count)
+    else if (step.unit === 'hour') cursor.setHours(cursor.getHours() + step.count)
     else if (step.unit === 'day') cursor.setDate(cursor.getDate() + step.count)
     else cursor.setMonth(cursor.getMonth() + step.count)
   }

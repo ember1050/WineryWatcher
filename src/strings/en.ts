@@ -205,6 +205,13 @@ export const en = {
     confirmLeave: 'Leave this winery? You will need a new invite to come back.',
   },
 
+  chart: {
+    start: 'Chart start',
+    end: 'Chart end',
+    alsoShow: 'Also show',
+    extraLimit: 'Up to four extra series at once',
+  },
+
   tanks: {
     eyebrow: 'Tank',
     history: 'History',

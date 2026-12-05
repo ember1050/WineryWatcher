@@ -567,3 +567,69 @@
   height: auto;
   width: 100%;
 }
+
+/* Extra lab series, each on its own scale */
+.mc-extras-label {
+  color: var(--ink-500);
+  font-size: var(--text-2xs);
+  font-weight: 750;
+  margin-right: 2px;
+  text-transform: uppercase;
+}
+
+.mc-chip.extra > span {
+  background: transparent;
+  border: 1px solid var(--border);
+}
+
+.mc-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.mc-chip.extra-1 > span,
+.mc-tooltip-row.extra-1 i {
+  background: var(--series-extra-1);
+}
+
+.mc-chip.extra-2 > span,
+.mc-tooltip-row.extra-2 i {
+  background: var(--series-extra-2);
+}
+
+.mc-chip.extra-3 > span,
+.mc-tooltip-row.extra-3 i {
+  background: var(--series-extra-3);
+}
+
+.mc-chip.extra-4 > span,
+.mc-tooltip-row.extra-4 i {
+  background: var(--series-extra-4);
+}
+
+.mc-line.extra-1,
+.mc-line.extra-2,
+.mc-line.extra-3,
+.mc-line.extra-4 {
+  stroke-width: 2;
+}
+
+.mc-line.extra-1,
+.mc-dot.extra-1 {
+  stroke: var(--series-extra-1);
+}
+
+.mc-line.extra-2,
+.mc-dot.extra-2 {
+  stroke: var(--series-extra-2);
+}
+
+.mc-line.extra-3,
+.mc-dot.extra-3 {
+  stroke: var(--series-extra-3);
+}
+
+.mc-line.extra-4,
+.mc-dot.extra-4 {
+  stroke: var(--series-extra-4);
+}

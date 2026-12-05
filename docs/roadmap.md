@@ -22,7 +22,7 @@ the commit that ships it, and add anything new that's found missing.
 14. [ ] Layout tools: resize, copy, multi-select, align, layers, drawn
         sections, and zoom.
 15. [x] Tank prefix, and batch number or designation on tank cards.
-16. [ ] Chart hour windows, several lab series at once, and time of day.
+16. [x] Chart hour windows, several lab series at once, and time of day.
 17. [ ] Email or push alerts.
 18. [ ] A winery-wide audit screen.
 19. [ ] A web address for each screen, so links work and Back stays in the

@@ -23,6 +23,7 @@ import {
 import { formatDateTime } from '../../domain/domain'
 import { downloadCsv } from '../../app/export'
 import { fermentationDay, planProgress, planStateLabels } from '../../domain/fermentation'
+import { strings } from '../../strings'
 import { Icon } from '../../ui/ui'
 import type {
   AnalysisDefinition,
@@ -54,21 +55,16 @@ interface ChartMarker {
 }
 
 const SNAP_TOLERANCE_MS = 30 * 60_000
-const MIN_WINDOW_MS = 2 * HOUR_MS
+const MIN_WINDOW_MS = HOUR_MS
+/** Extra lab series each get their own scale and colour; more would be unreadable. */
+const MAX_EXTRAS = 4
 const REPORT_WIDTH = 720
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
-function toDateInput(ms: number) {
+function toTimeInput(ms: number) {
   const date = new Date(ms)
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
-
-function fromDateInput(value: string, endOfDay: boolean) {
-  const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
-  if (endOfDay) date.setHours(23, 59, 59, 999)
-  return date.getTime()
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 function formatAmount(value: number) {
@@ -123,6 +119,14 @@ export function MeasurementChart({
     metricOptions.find((definition) => definition.id === metricChoice) ??
     metricOptions[0]
   const metricId = metricDefinition?.id ?? 'density'
+  const [extraIds, setExtraIds] = useState<string[]>([])
+  const extraOptions = metricOptions.filter((definition) => definition.id !== metricId)
+  const extras = extraOptions
+    .filter((definition) => extraIds.includes(definition.id))
+    .slice(0, MAX_EXTRAS)
+    .map((definition, index) => ({ definition, series: metricSeries(readings, definition.id), tone: `extra-${index + 1}` }))
+  const toggleExtra = (id: string) =>
+    setExtraIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
 
   const temperature = metricSeries(readings, 'temperature')
   const metric = metricSeries(readings, metricId)
@@ -274,6 +278,13 @@ export function MeasurementChart({
     ((value - rightScale.min) / Math.max(1e-9, rightScale.max - rightScale.min)) *
       plotHeight
   const metricDecimals = metricDefinition?.decimals ?? 2
+  const extraLines = (isReport ? [] : extras).map((extra) => {
+    const values = inViewValues(extra.series)
+    const scale = niceScale(Math.min(...values), Math.max(...values), 5)
+    const y = (value: number) =>
+      plotBottom - ((value - scale.min) / Math.max(1e-9, scale.max - scale.min)) * plotHeight
+    return { ...extra, y }
+  })
 
   const ticks = timeTicks(view.start, view.end, compact ? 4 : 7)
 
@@ -289,6 +300,7 @@ export function MeasurementChart({
     const times = new Set<number>()
     if (showTemperature) temperature.forEach((point) => times.add(point.at))
     if (showMetric) metric.forEach((point) => times.add(point.at))
+    extraLines.forEach((extra) => extra.series.forEach((point) => times.add(point.at)))
     viewAdditions.forEach((marker) => times.add(marker.at))
     viewOperations.forEach((marker) => times.add(marker.at))
     return Array.from(times)
@@ -456,6 +468,10 @@ export function MeasurementChart({
       )
       if (value) rows.push({ key: 'metric', label: metricDefinition.name, value, tone: 'metric' })
     }
+    extraLines.forEach(({ definition, series, tone }) => {
+      const value = describe(valueAt(series, activeHover, SNAP_TOLERANCE_MS), definition.decimals, definition.unit)
+      if (value) rows.push({ key: definition.id, label: definition.name, value, tone })
+    })
     if (showPlan) {
       const result = valueAt(planCurve, activeHover, 0)
       if (result) {
@@ -548,35 +564,57 @@ export function MeasurementChart({
               </label>
             )}
           </div>
+          {extraOptions.length > 0 && (
+            <div aria-label={strings.chart.alsoShow} className="mc-series mc-extras" role="group">
+              <span className="mc-extras-label">{strings.chart.alsoShow}</span>
+              {extraOptions.map((definition) => {
+                const shown = extras.find((extra) => extra.definition.id === definition.id)
+                return (
+                  <button
+                    aria-pressed={Boolean(shown)}
+                    className={`mc-chip ${shown?.tone ?? 'extra'}`}
+                    disabled={!shown && extras.length >= MAX_EXTRAS}
+                    key={definition.id}
+                    onClick={() => toggleExtra(definition.id)}
+                    title={!shown && extras.length >= MAX_EXTRAS ? strings.chart.extraLimit : undefined}
+                    type="button"
+                  >
+                    <span aria-hidden="true" />
+                    {definition.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
           <div className="mc-time">
             <label>
               From
               <input
-                aria-label="Chart start date"
-                max={toDateInput(view.end)}
-                min={toDateInput(extent.start)}
+                aria-label={strings.chart.start}
+                max={toTimeInput(view.end)}
+                min={toTimeInput(extent.start)}
                 onChange={(event) => {
-                  if (!event.target.value) return
-                  const start = fromDateInput(event.target.value, false)
+                  const start = Date.parse(event.target.value)
+                  if (Number.isNaN(start)) return
                   setWindow(start, Math.max(view.end, start + MIN_WINDOW_MS))
                 }}
-                type="date"
-                value={toDateInput(view.start)}
+                type="datetime-local"
+                value={toTimeInput(view.start)}
               />
             </label>
             <label>
               To
               <input
-                aria-label="Chart end date"
-                max={toDateInput(extent.end)}
-                min={toDateInput(view.start)}
+                aria-label={strings.chart.end}
+                max={toTimeInput(extent.end)}
+                min={toTimeInput(view.start)}
                 onChange={(event) => {
-                  if (!event.target.value) return
-                  const end = fromDateInput(event.target.value, true)
+                  const end = Date.parse(event.target.value)
+                  if (Number.isNaN(end)) return
                   setWindow(Math.min(view.start, end - MIN_WINDOW_MS), end)
                 }}
-                type="date"
-                value={toDateInput(view.end)}
+                type="datetime-local"
+                value={toTimeInput(view.end)}
               />
             </label>
             <div className="quick-range" role="group" aria-label="Chart window">
@@ -754,6 +792,20 @@ export function MeasurementChart({
                   ))}
                 </>
               )}
+              {extraLines.map(({ definition, series, tone, y }) => (
+                <g key={definition.id}>
+                  <polyline className={`mc-line ${tone}`} points={pointsAttribute(series, x, y)} />
+                  {series.filter((point) => inView(point.at)).map((point) => (
+                    <circle
+                      className={`mc-dot ${tone} ${point.inheritedFrom ? 'inherited' : ''}`}
+                      cx={x(point.at)}
+                      cy={y(point.value)}
+                      key={`${definition.id}-${point.at}`}
+                      r={2.6}
+                    />
+                  ))}
+                </g>
+              ))}
             </g>
 
             {viewAdditions.map((marker, index) => {

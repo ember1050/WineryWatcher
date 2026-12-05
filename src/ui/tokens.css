@@ -102,6 +102,11 @@
   --chart-4: var(--orange-500);
   --chart-5: var(--forest-600);
   --chart-6: var(--forest-400);
+  /* Extra lab series drawn beside the main one in measurement charts. */
+  --series-extra-1: var(--blue-500);
+  --series-extra-2: var(--orange-500);
+  --series-extra-3: var(--green-500);
+  --series-extra-4: var(--oak-500);
 
   /* Surfaces */
   --canvas: #2d302c;
