@@ -4629,12 +4629,28 @@ button {
   text-transform: uppercase;
 }
 
-.lineage-list span {
+.lineage-list span,
+.lineage-list button {
   background: #f0f2eb;
+  border: 0;
   border-left: 3px solid var(--gold-500);
   color: var(--ink-600);
+  font-family: inherit;
   font-size: 8px;
   padding: 6px 8px;
+  text-align: left;
+}
+
+.lineage-list button {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.lineage-list button:hover,
+.lineage-list button:focus-visible {
+  background: var(--gold-50);
+  color: var(--ink-850);
+  text-decoration: underline;
 }
 
 .batch-vessel-graphic.finished {
@@ -4947,7 +4963,7 @@ button {
   background: #f0f2eb;
   display: grid;
   gap: 1px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
 }
 
 .lot-summary > span {
@@ -5377,6 +5393,30 @@ button {
 .toast.toast-warning > span {
   background: var(--wine-800);
   flex: 0 0 auto;
+}
+
+/* Links inside tables and the lot comment */
+.table-link {
+  background: none;
+  border: 0;
+  color: var(--forest-700);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.modal .table-link {
+  color: var(--gold-300);
+}
+
+.lot-comment {
+  color: #cfd5cd;
+  font-size: 10px;
+  line-height: 1.45;
+  margin: 0 15px 10px;
 }
 
 .secondary-button:disabled {

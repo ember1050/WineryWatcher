@@ -1271,6 +1271,7 @@ export function Workspace({
                   metricId,
                 })
               }
+              onOpenBatch={setSelectedBatchId}
               onOpenDialog={(type) =>
                 setBatchDialog({ type, batchId: selectedBatch.id })
               }
@@ -1603,6 +1604,10 @@ export function Workspace({
           lot={inventoryLots.find((item) => item.id === selectedLotId)}
           movements={inventoryMovements}
           onClose={() => setSelectedLotId(null)}
+          onOpenBatch={(batchId) => {
+            setSelectedLotId(null)
+            setSelectedBatchId(batchId)
+          }}
         />
       )}
       {vesselEditor && (
@@ -2700,6 +2705,7 @@ function BatchWorkspace({
   onAddObservation,
   onApplyPlan,
   onOpenAnalysis,
+  onOpenBatch,
   onOpenDialog,
   onOpenReport,
   onStopPlan,
@@ -2719,6 +2725,7 @@ function BatchWorkspace({
   onAddObservation: () => void
   onApplyPlan: () => void
   onOpenAnalysis: (metricId: string) => void
+  onOpenBatch: (batchId: string) => void
   onOpenDialog: (type: BatchDialogType) => void
   onOpenReport: () => void
   onStopPlan: (planId: string) => void
@@ -2767,19 +2774,17 @@ function BatchWorkspace({
     batch.status === 'active' ? 'Active batch' : 'Finished batch'
   const statusClass = batch.status === 'active' ? 'active' : 'ready'
 
-  const openBatch = (id: string) => {
-    const target = batches.find((item) => item.id === id)
-    return target?.number ?? 'Unknown batch'
-  }
-
-  const lineLabel = (
-    edge: BatchLineage,
-    side: 'parent' | 'child',
-  ) => {
-    const otherId =
-      side === 'parent' ? edge.sourceBatchId : edge.targetBatchId
-    const contribution = formatVolume(edge.volumeL)
-    return `${openBatch(otherId)} · ${edge.kind} · ${contribution}`
+  const lineLink = (edge: BatchLineage, side: 'parent' | 'child') => {
+    const otherId = side === 'parent' ? edge.sourceBatchId : edge.targetBatchId
+    const other = batches.find((item) => item.id === otherId)
+    const label = `${other?.number ?? 'Unknown batch'} · ${edge.kind} · ${formatVolume(edge.volumeL)}`
+    return other ? (
+      <button key={edge.id} onClick={() => onOpenBatch(other.id)} type="button">
+        {label}
+      </button>
+    ) : (
+      <span key={edge.id}>{label}</span>
+    )
   }
 
   return (
@@ -3069,17 +3074,13 @@ function BatchWorkspace({
                 {parentLinks.length > 0 && (
                   <div>
                     <strong>Created from</strong>
-                    {parentLinks.map((edge) => (
-                      <span key={edge.id}>{lineLabel(edge, 'parent')}</span>
-                    ))}
+                    {parentLinks.map((edge) => lineLink(edge, 'parent'))}
                   </div>
                 )}
                 {childLinks.length > 0 && (
                   <div>
                     <strong>Contributed to</strong>
-                    {childLinks.map((edge) => (
-                      <span key={edge.id}>{lineLabel(edge, 'child')}</span>
-                    ))}
+                    {childLinks.map((edge) => lineLink(edge, 'child'))}
                   </div>
                 )}
               </div>
@@ -6080,12 +6081,14 @@ function LotDetailModal({
   lot,
   movements,
   onClose,
+  onOpenBatch,
 }: {
   applications: TreatmentApplication[]
   batches: Batch[]
   lot?: InventoryLot
   movements: InventoryMovement[]
   onClose: () => void
+  onOpenBatch: (batchId: string) => void
 }) {
   if (!lot) {
     return (
@@ -6131,7 +6134,17 @@ function LotDetailModal({
         </span>
         <span>
           <small>Received</small>
-          <strong>{formatDate(lot.receivedAt)}</strong>
+          <strong>
+            {formatDate(lot.receivedAt)} · {lot.startingQuantity.toLocaleString()} {lot.unit}
+          </strong>
+        </span>
+        <span>
+          <small>Expires</small>
+          <strong>{formatDate(lot.expiresAt)}</strong>
+        </span>
+        <span>
+          <small>Producer</small>
+          <strong>{lot.producer || '—'}</strong>
         </span>
         <span>
           <small>Affected batches</small>
@@ -6140,6 +6153,7 @@ function LotDetailModal({
           </strong>
         </span>
       </div>
+      {lot.comment && <p className="lot-comment">{lot.comment}</p>}
       <div className="modal-toolbar">
         <span>{lotMovements.length} inventory movements</span>
         <button
@@ -6157,6 +6171,8 @@ function LotDetailModal({
                   Quantity: movement.quantity,
                   Unit: lot.unit,
                   Batch: batch?.number ?? '',
+                  Category: batch?.category ?? '',
+                  Variety: batch?.variety ?? '',
                   Actor: movement.actor,
                   Comment: movement.comment ?? '',
                 }
@@ -6177,6 +6193,8 @@ function LotDetailModal({
               <th>Movement</th>
               <th>Quantity</th>
               <th>Batch</th>
+              <th>Category</th>
+              <th>Variety</th>
               <th>Actor</th>
             </tr>
           </thead>
@@ -6193,7 +6211,17 @@ function LotDetailModal({
                     {movement.quantity > 0 ? '+' : ''}
                     {movement.quantity.toLocaleString()} {lot.unit}
                   </td>
-                  <td>{batch?.number ?? '—'}</td>
+                  <td>
+                    {batch ? (
+                      <button className="table-link" onClick={() => onOpenBatch(batch.id)} type="button">
+                        {batch.number}
+                      </button>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td>{batch?.category ?? '—'}</td>
+                  <td>{batch?.variety ?? '—'}</td>
                   <td>{movement.actor}</td>
                 </tr>
               )
