@@ -5552,6 +5552,50 @@ button {
   }
 }
 
+.blend-composition {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  width: 100%;
+}
+
+.blend-bar {
+  border-radius: 2px;
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.blend-bar span {
+  display: block;
+  height: 100%;
+}
+
+.blend-composition ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.blend-composition li {
+  align-items: center;
+  display: flex;
+  font-size: 9px;
+  gap: 5px;
+}
+
+.blend-composition i {
+  border-radius: 2px;
+  display: inline-block;
+  height: 8px;
+  width: 8px;
+}
+
 .secondary-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;

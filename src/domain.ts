@@ -277,6 +277,23 @@ export function markVesselClean(vessels: Vessel[], vesselId: string, at: string)
   )
 }
 
+/**
+ * Proposes split volumes by filling destinations in order up to their
+ * capacity. When earlier tanks would take all the wine, it is shared out so
+ * every destination gets some.
+ */
+export function proposeSplitVolumes(sourceVolumeL: number, capacitiesL: number[]): number[] {
+  let remaining = sourceVolumeL
+  const sequential = capacitiesL.map((capacity) => {
+    const volume = Math.floor(Math.max(0, Math.min(capacity, remaining)))
+    remaining -= volume
+    return volume
+  })
+  if (sequential.every((volume) => volume > 0)) return sequential
+  const share = Math.floor(sourceVolumeL / Math.max(1, capacitiesL.length))
+  return capacitiesL.map((capacity) => Math.min(capacity, share))
+}
+
 /** When the batch entered the vessel it is in now. */
 export function vesselSince(batch: Batch) {
   if (batch.vesselSince) return batch.vesselSince

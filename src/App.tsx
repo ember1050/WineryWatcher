@@ -30,6 +30,7 @@ import {
   localDateTimeValue,
   markVesselClean,
   nextWorkOrderCode,
+  proposeSplitVolumes,
   quantityFromDosage,
   rackBatch,
   recordObservation,
@@ -4670,6 +4671,38 @@ function ObservationModal({
   )
 }
 
+const compositionColours = ['#5f7a3a', '#a9ca2d', '#ad3438', '#c46a14', '#536457', '#829086']
+
+/** Shows what share of the finished blend each batch makes up. */
+function BlendComposition({ parts }: { parts: Array<{ label: string; volumeL: number }> }) {
+  const total = parts.reduce((sum, part) => sum + part.volumeL, 0)
+  if (total <= 0) return null
+  const shares = parts
+    .filter((part) => part.volumeL > 0)
+    .map((part, index) => ({
+      ...part,
+      colour: compositionColours[index % compositionColours.length],
+      percent: (part.volumeL / total) * 100,
+    }))
+  return (
+    <div className="blend-composition">
+      <div aria-hidden="true" className="blend-bar">
+        {shares.map((share, index) => (
+          <span key={index} style={{ background: share.colour, width: `${share.percent}%` }} />
+        ))}
+      </div>
+      <ul>
+        {shares.map((share, index) => (
+          <li key={index}>
+            <i style={{ background: share.colour }} />
+            {share.label} · {share.percent.toFixed(1)}%
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function BatchOperationModal({
   batch,
   batches,
@@ -4740,8 +4773,10 @@ function BatchOperationModal({
   )
 
   const firstChildNumber = nextBatchNumber(batches)
-  const defaultSplitVolume = Math.floor(
-    batch.currentVolumeL / Math.max(1, Math.min(2, emptyVessels.length)),
+  const initialSplitVessels = emptyVessels.slice(0, Math.min(2, emptyVessels.length))
+  const initialSplitVolumes = proposeSplitVolumes(
+    batch.currentVolumeL,
+    initialSplitVessels.map((vessel) => vessel.capacityL),
   )
   const [splitRows, setSplitRows] = useState<
     Array<{
@@ -4753,11 +4788,11 @@ function BatchOperationModal({
       confirmClean: boolean
     }>
   >(() =>
-    emptyVessels.slice(0, Math.min(2, emptyVessels.length)).map(
+    initialSplitVessels.map(
       (vessel, index) => ({
         key: crypto.randomUUID(),
         destinationVesselId: vessel.id,
-        volumeL: String(defaultSplitVolume),
+        volumeL: String(initialSplitVolumes[index]),
         childBatchNumber:
           index === 0 ? firstChildNumber : `${firstChildNumber}-${index + 1}`,
         designation: `${batch.designation} split ${index + 1}`,
@@ -4977,6 +5012,10 @@ function BatchOperationModal({
                   />
                   <b>L</b>
                 </div>
+                <small>
+                  {formatVolume(Math.max(0, batch.currentVolumeL - (Number(rackLoss) || 0)))} arrives in{' '}
+                  {rackDestination?.name ?? 'the destination'}
+                </small>
               </label>
               <label>
                 <span>Occurred at</span>
@@ -5203,7 +5242,7 @@ function BatchOperationModal({
                       {
                         key: crypto.randomUUID(),
                         destinationVesselId: destination.id,
-                        volumeL: '0',
+                        volumeL: String(Math.floor(Math.max(0, Math.min(destination.capacityL, remainder)))),
                         childBatchNumber: `${firstChildNumber}-${index + 1}`,
                         designation: `${batch.designation} split ${index + 1}`,
                         confirmClean:
@@ -5217,6 +5256,23 @@ function BatchOperationModal({
                   Add destination
                 </button>
               )}
+              <button
+                className="secondary-button add-row-button"
+                onClick={() => {
+                  const volumes = proposeSplitVolumes(
+                    batch.currentVolumeL,
+                    splitRows.map(
+                      (row) => vessels.find((vessel) => vessel.id === row.destinationVesselId)?.capacityL ?? 0,
+                    ),
+                  )
+                  setSplitRows((current) =>
+                    current.map((row, index) => ({ ...row, volumeL: String(volumes[index] ?? 0) })),
+                  )
+                }}
+                type="button"
+              >
+                Propose volumes by capacity
+              </button>
             </div>
           )}
           <div className="form-grid operation-meta-grid">
@@ -5570,6 +5626,17 @@ function BatchOperationModal({
               {formatVolume(resultingVolume)} final in{' '}
               {targetVessel?.name ?? '—'}
             </span>
+            {resultingVolume > 0 && (
+              <BlendComposition
+                parts={[
+                  ...(targetBatch ? [{ label: targetBatch.number, volumeL: targetBatch.currentVolumeL }] : []),
+                  ...blendContributions.map((contribution) => ({
+                    label: batches.find((candidate) => candidate.id === contribution.batchId)?.number ?? 'Source',
+                    volumeL: Number(contribution.volumeL) || 0,
+                  })),
+                ]}
+              />
+            )}
           </div>
           {error && <p className="form-error">{error}</p>}
           <div className="modal-footer">

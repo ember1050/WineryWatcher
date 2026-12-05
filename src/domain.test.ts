@@ -18,6 +18,7 @@ import {
   changeWorkOrderStatus,
   editWorkOrder,
   markVesselClean,
+  proposeSplitVolumes,
   dosageFromQuantity,
   finishBatch,
   getVesselState,
@@ -500,6 +501,18 @@ describe('work-order lifecycle', () => {
     expect(edited.history?.at(-1)).toMatchObject({ status: 'edited', comment: 'Changed assignee, estimated time' })
     expect(editWorkOrder(order, { name: order.name }, at)).toBe(order)
     expect(() => editWorkOrder(order, { target: ' ' }, at)).toThrow('Enter a target.')
+  })
+})
+
+describe('proposeSplitVolumes', () => {
+  it('fills tanks in order up to capacity and leaves the rest in the source', () => {
+    expect(proposeSplitVolumes(9_000, [5_000, 2_500])).toEqual([5_000, 2_500])
+    expect(proposeSplitVolumes(3_000, [1_000, 1_000, 5_000])).toEqual([1_000, 1_000, 1_000])
+  })
+
+  it('shares the wine out when the first tank could take it all', () => {
+    expect(proposeSplitVolumes(4_700, [5_000, 2_500])).toEqual([2_350, 2_350])
+    expect(proposeSplitVolumes(4_700, [5_000, 1_000])).toEqual([2_350, 1_000])
   })
 })
 
