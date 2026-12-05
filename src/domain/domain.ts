@@ -171,6 +171,12 @@ export function winerySettings(records: WinerySettings[]): WinerySettings {
 
 const runningNumber = /\{(N+)\}/
 
+/** True when a reading falls outside its analysis's allowed range. */
+export function isOutsideRange(value: number, definition: Pick<AnalysisDefinition, 'min' | 'max'>) {
+  const { min, max } = definition
+  return (min !== null && min !== undefined && value < min) || (max !== null && max !== undefined && value > max)
+}
+
 /** True for http and https addresses, the only links the app opens. */
 export function isWebAddress(url: string) {
   try {

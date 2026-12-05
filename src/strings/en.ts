@@ -90,9 +90,13 @@ export const en = {
       group: 'Group',
       decimals: 'Decimals',
       defaultValue: 'Default value',
+      min: 'Lowest allowed',
+      max: 'Highest allowed',
+      rangeInvalid: 'The lowest allowed value must be below the highest.',
+      numberInvalid: 'Enter numbers for the allowed range, or leave them empty.',
       groups: { measurement: 'Measurement', analysis: 'Analysis' },
-      summary: (abbreviation: string, group: string, unit: string, decimals: number) =>
-        `${abbreviation} · ${group} · ${unit} · ${decimals === 1 ? '1 decimal' : `${decimals} decimals`}`,
+      summary: (abbreviation: string, group: string, unit: string, decimals: number, range: string) =>
+        [abbreviation, group, unit, decimals === 1 ? '1 decimal' : `${decimals} decimals`, range].filter(Boolean).join(' · '),
       add: 'Add analysis',
     },
 
@@ -191,6 +195,20 @@ export const en = {
     cancelInviteFor: (name: string) => `Cancel the invite for ${name}`,
     leave: 'Leave winery',
     confirmLeave: 'Leave this winery? You will need a new invite to come back.',
+  },
+
+  readings: {
+    range: (min: number | null | undefined, max: number | null | undefined, unit: string) => {
+      const suffix = unit ? ` ${unit}` : ''
+      if (min !== null && min !== undefined && max !== null && max !== undefined) return `${min} to ${max}${suffix}`
+      if (min !== null && min !== undefined) return `at least ${min}${suffix}`
+      if (max !== null && max !== undefined) return `at most ${max}${suffix}`
+      return ''
+    },
+    allowed: (range: string) => `allowed ${range}`,
+    outsideRange: (name: string, range: string) =>
+      `That's outside the allowed range for ${name}, ${range}. Check the value before saving.`,
+    flagged: (value: string) => `${value} (outside range)`,
   },
 
   stock: {

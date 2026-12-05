@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { formatDateTime, formatVolume, localDateTimeValue, nextBatchNumber, startBatch } from '../../domain/domain'
+import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch } from '../../domain/domain'
 import { downloadCsv } from '../../app/export'
 import type {
   AnalysisDefinition,
@@ -12,6 +12,8 @@ import type {
   WinerySettings,
 } from '../../domain/types'
 import { GradeOptions } from './OperationDialogs'
+import { strings } from '../../strings'
+import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 
 export function StartBatchModal({
@@ -300,6 +302,7 @@ export function ObservationModal({
         aria-labelledby="observation-title"
         aria-modal="true"
         className="modal modal-compact"
+        data-surface="dark"
         role="dialog"
       >
         <div className="modal-header">
@@ -341,6 +344,14 @@ export function ObservationModal({
                 <b>{selectedMetric?.unit ?? ''}</b>
               </div>
             </label>
+            {selectedMetric && value !== '' && isOutsideRange(Number(value), selectedMetric) && (
+              <Note>
+                {strings.readings.outsideRange(
+                  selectedMetric.name,
+                  strings.readings.range(selectedMetric.min, selectedMetric.max, selectedMetric.unit),
+                )}
+              </Note>
+            )}
             <label>
               <span>Observed at</span>
               <input
@@ -444,7 +455,11 @@ export function AnalysisHistoryModal({
             {observations.map((observation) => (
               <tr key={observation.id}>
                 <td>{formatDateTime(observation.observedAt)}</td>
-                <td>{observation.value.toFixed(definition.decimals)}</td>
+                <td>
+                  {isOutsideRange(observation.value, definition)
+                    ? strings.readings.flagged(observation.value.toFixed(definition.decimals))
+                    : observation.value.toFixed(definition.decimals)}
+                </td>
                 <td>{definition.unit || '—'}</td>
                 <td>{observation.actor}</td>
               </tr>

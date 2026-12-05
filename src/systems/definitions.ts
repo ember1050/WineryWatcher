@@ -130,6 +130,15 @@ export interface AnalysisInput {
   group: AnalysisDefinition['group']
   decimals: string
   defaultValue: string
+  min: string
+  max: string
+}
+
+function rangeEnd(value: string) {
+  if (value.trim() === '') return null
+  const number = Number(value)
+  if (!Number.isFinite(number)) throw new CommandError(s.analyses.numberInvalid)
+  return number
 }
 
 /**
@@ -139,6 +148,9 @@ export interface AnalysisInput {
 export const saveAnalysisDefinition: Command<AnalysisInput & { id?: string }> = (state, input) => {
   const name = uniqueName(input.name, state.analysisDefinitions, input.id, s.analyses.thing)
   const existing = state.analysisDefinitions.find((item) => item.id === input.id)
+  const min = rangeEnd(input.min)
+  const max = rangeEnd(input.max)
+  if (min !== null && max !== null && min >= max) throw new CommandError(s.analyses.rangeInvalid)
   const definition: AnalysisDefinition = {
     id: existing?.id ?? newId(name),
     name,
@@ -148,6 +160,8 @@ export const saveAnalysisDefinition: Command<AnalysisInput & { id?: string }> = 
     decimals: Math.max(0, Math.floor(Number(input.decimals)) || 0),
     defaultValue: input.defaultValue.trim() === '' ? null : Number(input.defaultValue),
     hidden: existing?.hidden ?? false,
+    min,
+    max,
   }
   const label = { label: definition.name, abbreviation: definition.abbreviation, unit: definition.unit }
   const batches = existing

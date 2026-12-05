@@ -73,6 +73,9 @@ export interface AnalysisDefinition {
   decimals: number
   defaultValue: number | null
   hidden: boolean
+  /** Readings outside these are flagged for checking, not refused. */
+  min?: number | null
+  max?: number | null
 }
 
 export interface AnalysisSnapshot {

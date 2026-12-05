@@ -78,6 +78,8 @@ describe('definition commands', () => {
       group: 'analysis',
       decimals: '1.7',
       defaultValue: '',
+      min: '',
+      max: '',
     }, context)
     const definition = changes.analysisDefinitions?.at(-1)
     expect(definition).toMatchObject({ name: 'Copper', abbreviation: 'Copp', decimals: 1, defaultValue: null })
@@ -97,12 +99,20 @@ describe('definition commands', () => {
       group: 'analysis',
       decimals: '2',
       defaultValue: '',
+      min: '2.8',
+      max: '4',
     }, context)
-    expect(changes.analysisDefinitions?.find((item) => item.id === 'ph')).toMatchObject({ name: 'pH value', hidden: true })
+    expect(changes.analysisDefinitions?.find((item) => item.id === 'ph')).toMatchObject({ name: 'pH value', hidden: true, min: 2.8, max: 4 })
     expect(changes.analysisDefinitions).toHaveLength(state.analysisDefinitions.length)
     const before = state.batches[0].analyses.find((item) => item.id === 'ph')
     expect(changes.batches?.[0].analyses.find((item) => item.id === 'ph')).toEqual({ ...before, label: 'pH value', unit: '' })
     expect(notice).toBe('pH value saved.')
+  })
+
+  it('refuses an allowed range that is upside down', () => {
+    const input = { name: 'Copper', abbreviation: '', unit: 'mg/L', group: 'analysis', decimals: '1', defaultValue: '', min: '5', max: '1' } as const
+    expect(() => saveAnalysisDefinition(state, input, context)).toThrow('below the highest')
+    expect(saveAnalysisDefinition(state, { ...input, max: '' }, context).changes.analysisDefinitions?.at(-1)).toMatchObject({ min: 5, max: null })
   })
 
   it('refuses a product without a standard dosage', () => {

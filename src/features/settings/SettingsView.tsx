@@ -340,9 +340,16 @@ function AnalysesSection() {
         form={(item, done) => <AnalysisForm item={item} onDone={done} />}
         items={analysisDefinitions}
         label={s.analyses.title}
-        meta={(item) =>
-          s.analyses.summary(item.abbreviation, s.analyses.groups[item.group], item.unit || s.analyses.unitless, item.decimals)
-        }
+        meta={(item) => {
+          const range = strings.readings.range(item.min, item.max, item.unit)
+          return s.analyses.summary(
+            item.abbreviation,
+            s.analyses.groups[item.group],
+            item.unit || s.analyses.unitless,
+            item.decimals,
+            range && strings.readings.allowed(range),
+          )
+        }}
       />
     </Panel>
   )
@@ -357,6 +364,8 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
     group: item?.group ?? ('analysis' as AnalysisDefinition['group']),
     decimals: String(item?.decimals ?? 2),
     defaultValue: item?.defaultValue === null || item === undefined ? '' : String(item.defaultValue),
+    min: item?.min === null || item?.min === undefined ? '' : String(item.min),
+    max: item?.max === null || item?.max === undefined ? '' : String(item.max),
   })
   return (
     <InlineForm
@@ -388,6 +397,12 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
       </Field>
       <Field label={s.analyses.defaultValue}>
         <Input step="any" type="number" {...bind('defaultValue')} />
+      </Field>
+      <Field label={s.analyses.min}>
+        <Input step="any" type="number" {...bind('min')} />
+      </Field>
+      <Field label={s.analyses.max}>
+        <Input step="any" type="number" {...bind('max')} />
       </Field>
     </InlineForm>
   )
