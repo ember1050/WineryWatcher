@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { formatDateTime, quantityFromDosage, workOrderStatus } from './domain'
+import { formatDateTime, localDateTimeValue, quantityFromDosage, workOrderStatus } from './domain'
 import {
   densityReadings,
   expectedCurve,
@@ -22,11 +22,6 @@ import type {
 import './FermentationPlans.css'
 
 const sg = (value: number) => value.toFixed(3)
-
-function localDateTimeValue(date: Date) {
-  const offset = date.getTimezoneOffset()
-  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16)
-}
 
 function additionLabel(
   addition: { productId: string; dosage: number },

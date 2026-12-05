@@ -104,6 +104,12 @@ export function formatVolume(volumeL: number) {
   return `${volumeFormatter.format(volumeL)} L`
 }
 
+/** A date in the format datetime-local inputs use, in local time. */
+export function localDateTimeValue(date = new Date()) {
+  const offset = date.getTimezoneOffset()
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 16)
+}
+
 export function formatDate(value: string) {
   return dateFormatter.format(new Date(value))
 }
