@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sampleWineryState } from '../storage/wineryData'
 import {
   addAnalysisDefinition,
+  addProduct,
   saveCellar,
   saveNumbering,
   saveVariety,
@@ -54,6 +55,15 @@ describe('definition commands', () => {
     for (const batch of changes.batches ?? []) {
       expect(batch.analyses.at(-1)).toMatchObject({ id: definition?.id, label: 'Copper', value: null })
     }
+  })
+
+  it('refuses a product without a standard dosage', () => {
+    const input = { name: 'Tannin X', producer: '', dosageUnit: 'g/hL', inventoryUnit: 'kg' } as const
+    expect(() => addProduct(state, { ...input, standardDosage: '' })).toThrow('dosage')
+    expect(addProduct(state, { ...input, standardDosage: '5' }).changes.treatmentProducts?.at(-1)).toMatchObject({
+      name: 'Tannin X',
+      standardDosage: 5,
+    })
   })
 
   it('refuses a batch number format without exactly one running number', () => {

@@ -94,6 +94,7 @@ export const en = {
       producer: 'Producer',
       producerMissing: 'Unspecified producer',
       dosage: 'Standard dosage',
+      dosageRequired: 'Enter a standard dosage above zero.',
       dosageUnit: 'Dosage unit',
       inventoryUnit: 'Stock unit',
       defaultType: 'Winemaking treatment',

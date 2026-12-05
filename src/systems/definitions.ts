@@ -165,6 +165,7 @@ export interface ProductInput {
 export const addProduct: Command<ProductInput> = (state, input) => {
   const name = uniqueName(input.name, state.treatmentProducts, undefined, s.products.thing)
   const standardDosage = Number(input.standardDosage)
+  if (!(standardDosage > 0)) throw new CommandError(s.products.dosageRequired)
   const product: TreatmentProduct = {
     id: newId(name),
     name,
