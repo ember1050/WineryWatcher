@@ -15,6 +15,7 @@ import type {
   Vessel,
   VesselState,
   VolumeChangeInput,
+  WinerySettings,
   WorkOrder,
   WorkOrderStatus,
 } from './types'
@@ -148,13 +149,53 @@ export function getVesselState(
   return vessel.cleanliness === 'clean' ? 'ready' : 'needs-cleaning'
 }
 
-export function nextBatchNumber(batches: Batch[]) {
-  const year = new Date().getFullYear()
+export const defaultSettings: Omit<WinerySettings, 'id'> = {
+  batchNumberFormat: '{YYYY}-WW-{NNN}',
+  autoBatchNumbers: true,
+}
+
+/** The winery's settings, with defaults for anything not set yet. */
+export function winerySettings(records: WinerySettings[]): WinerySettings {
+  return { ...defaultSettings, ...records.find((item) => item.id === 'winery'), id: 'winery' }
+}
+
+const runningNumber = /\{(N+)\}/
+
+/** Why a batch number format can't be used, or null when it's fine. */
+export function batchNumberFormatError(format: string) {
+  if ((format.match(/\{N+\}/g) ?? []).length !== 1) {
+    return 'Include one running number, such as {NNN}.'
+  }
+  return null
+}
+
+/** The next batch numbers in a format, counting on from the highest one already used. */
+export function nextBatchNumbers(
+  batches: Batch[],
+  format = defaultSettings.batchNumberFormat,
+  count = 1,
+  now = new Date(),
+) {
+  const year = String(now.getFullYear())
+  const filled = format.replaceAll('{YYYY}', year).replaceAll('{YY}', year.slice(2))
+  const match = filled.match(runningNumber)
+  if (!match || match.index === undefined) return Array.from({ length: count }, () => '')
+  const before = filled.slice(0, match.index)
+  const after = filled.slice(match.index + match[0].length)
+  const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const pattern = new RegExp(`^${literal(before)}(\\d+)${literal(after)}$`, 'i')
   const highest = batches.reduce((current, batch) => {
-    const match = batch.number.match(new RegExp(`^${year}-WW-(\\d+)$`))
-    return match ? Math.max(current, Number(match[1])) : current
-  }, 20)
-  return `${year}-WW-${String(highest + 1).padStart(3, '0')}`
+    const found = batch.number.match(pattern)
+    return found ? Math.max(current, Number(found[1])) : current
+  }, 0)
+  return Array.from(
+    { length: count },
+    (_, index) => `${before}${String(highest + 1 + index).padStart(match[1].length, '0')}${after}`,
+  )
+}
+
+export function nextBatchNumber(batches: Batch[], format?: string) {
+  return nextBatchNumbers(batches, format)[0]
 }
 
 export type WorkOrderAction = 'done' | 'reopen' | 'block' | 'unblock' | 'cancel' | 'reactivate'

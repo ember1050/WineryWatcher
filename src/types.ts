@@ -37,6 +37,15 @@ export interface CategoryDefinition {
   active: boolean
 }
 
+/** Winery-wide preferences, kept as one record. */
+export interface WinerySettings {
+  id: 'winery'
+  /** {YYYY} or {YY} is the year and {NNN} the running number, one N per digit. */
+  batchNumberFormat: string
+  /** When off, new batch numbers are left for people to fill in. */
+  autoBatchNumbers: boolean
+}
+
 export interface VarietyDefinition {
   id: string
   name: string

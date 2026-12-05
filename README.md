@@ -24,6 +24,8 @@ deliberately outside the product scope.
   rows** tidies the tanks. Barrel groups appear as racks of barrels filled in
   proportion to their contents. The sample cellar also shows a drawn floor
   plan.
+- Batch numbering set by the winery, such as `{YYYY}-WW-{NNN}`, filled in
+  automatically or left for people to enter.
 - Cellar creation and editing, plus tank administration, including capacity,
   tank type, create/edit/delete, and occupancy-aware validation.
 - Tank cleaning: mark an empty tank as cleaned, or create cleaning work orders

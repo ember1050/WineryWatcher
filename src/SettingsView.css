@@ -1,0 +1,58 @@
+.numbering-form {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px 14px;
+}
+
+.numbering-form label {
+  display: grid;
+  gap: 4px;
+  max-width: 420px;
+}
+
+.numbering-form label > span,
+.numbering-preview {
+  color: var(--ink-650);
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.numbering-form input[type='text'] {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  color: var(--ink-700);
+  font-size: 11px;
+  min-height: 31px;
+  padding: 0 8px;
+}
+
+.numbering-form small {
+  color: var(--ink-500);
+  font-size: 9px;
+}
+
+.numbering-form .check-row {
+  align-items: center;
+  color: var(--ink-700);
+  display: flex;
+  font-size: 10px;
+  gap: 7px;
+}
+
+.numbering-preview {
+  margin: 0;
+}
+
+.numbering-preview strong {
+  color: var(--ink-800);
+  font-size: 11px;
+}
+
+.numbering-form .form-error {
+  margin: 0;
+}
+
+.numbering-form .primary-button {
+  justify-self: start;
+}

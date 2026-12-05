@@ -18,6 +18,7 @@ import {
   workOrderActionLabel,
   workOrderStatus,
   workOrderStatusLabel,
+  winerySettings,
   type CurrentUser,
   type WorkOrderAction,
   type WorkOrderEdit,
@@ -228,6 +229,7 @@ export function Workspace({
     vessels: setVessels,
     workOrders: setWorkOrders,
   } = set
+  const settings = winerySettings(state.settings)
   const [readNotificationIds, setReadNotificationIds] = usePersistentState<
     string[]
   >(`${storagePrefix}.notifications-read`, [])
@@ -1477,6 +1479,7 @@ export function Workspace({
           onClose={() => setStartVesselId(null)}
           onMarkClean={handleMarkClean}
           onSubmit={handleStartBatch}
+          settings={settings}
           varieties={varieties}
           vessel={startVessel}
         />
@@ -1496,10 +1499,24 @@ export function Workspace({
         <RackDialog batch={dialogBatch} onClose={closeBatchDialog} onRack={handleRack} vessels={vessels} />
       )}
       {dialogBatch && batchDialog?.type === 'split' && (
-        <SplitDialog batch={dialogBatch} batches={batches} onClose={closeBatchDialog} onSplit={handleSplit} vessels={vessels} />
+        <SplitDialog
+          batch={dialogBatch}
+          batches={batches}
+          onClose={closeBatchDialog}
+          onSplit={handleSplit}
+          settings={settings}
+          vessels={vessels}
+        />
       )}
       {dialogBatch && batchDialog?.type === 'blend' && (
-        <BlendDialog batch={dialogBatch} batches={batches} onBlend={handleBlend} onClose={closeBatchDialog} vessels={vessels} />
+        <BlendDialog
+          batch={dialogBatch}
+          batches={batches}
+          onBlend={handleBlend}
+          onClose={closeBatchDialog}
+          settings={settings}
+          vessels={vessels}
+        />
       )}
       {dialogBatch && batchDialog?.type === 'volume' && (
         <VolumeDialog batch={dialogBatch} onClose={closeBatchDialog} onVolumeChange={handleVolumeChange} vessels={vessels} />

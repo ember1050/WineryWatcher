@@ -30,6 +30,7 @@ import type {
   TreatmentProduct,
   VarietyDefinition,
   Vessel,
+  WinerySettings,
   WorkOrder,
 } from './types'
 import type { Dispatch, SetStateAction } from 'react'
@@ -51,6 +52,7 @@ export interface WineryState {
   treatmentApplications: TreatmentApplication[]
   planTemplates: FermentationPlanTemplate[]
   fermentationPlans: FermentationPlan[]
+  settings: WinerySettings[]
 }
 
 export type WineryKey = keyof WineryState
@@ -126,6 +128,7 @@ export const collections: CollectionSpec[] = [
     kind: 'list',
     order: 'prepend',
   },
+  { key: 'settings', storage: 'settings', kind: 'list', order: 'append' },
 ]
 
 export function emptyWineryState(): WineryState {
@@ -145,6 +148,7 @@ export function emptyWineryState(): WineryState {
     treatmentApplications: [],
     planTemplates: [],
     fermentationPlans: [],
+    settings: [],
   }
 }
 
@@ -166,6 +170,7 @@ export function sampleWineryState(): WineryState {
     treatmentApplications: initialTreatmentApplications,
     planTemplates: initialPlanTemplates,
     fermentationPlans: initialFermentationPlans,
+    settings: [],
   })
 }
 

@@ -11,7 +11,7 @@ the commit that ships it, and add anything new that's found missing.
 4. [ ] Tank history: the batches a tank has held, and when.
 5. [ ] Table filters, sorting, column choice, bulk selection, and Excel
        export.
-6. [ ] Batch-number prefix and automatic numbering settings.
+6. [x] Batch-number prefix and automatic numbering settings.
 7. [ ] Quality-grade administration.
 8. [ ] Stock adjustments, disposal, and closing lots.
 9. [ ] Reading corrections, deleting definitions, and allowed ranges.

@@ -8,6 +8,7 @@ import type {
   MetricId,
   VarietyDefinition,
   Vessel,
+  WinerySettings,
 } from './types'
 import { Icon, ModalFrame } from './ui'
 
@@ -17,6 +18,7 @@ export function StartBatchModal({
   onClose,
   onMarkClean,
   onSubmit,
+  settings,
   varieties,
   vessel,
 }: {
@@ -25,6 +27,7 @@ export function StartBatchModal({
   onClose: () => void
   onMarkClean: (vesselId: string) => string | null
   onSubmit: (values: Parameters<typeof startBatch>[2]) => string | null
+  settings: WinerySettings
   varieties: VarietyDefinition[]
   vessel: Vessel
 }) {
@@ -46,7 +49,9 @@ export function StartBatchModal({
   const [startUnclean, setStartUnclean] = useState(false)
   const [uncleanReason, setUncleanReason] = useState('')
   const varietyOptions = varietiesFor(category)
-  const [batchNumber, setBatchNumber] = useState(nextBatchNumber(batches))
+  const [batchNumber, setBatchNumber] = useState(() =>
+    settings.autoBatchNumbers ? nextBatchNumber(batches, settings.batchNumberFormat) : '',
+  )
   const [startingVolume, setStartingVolume] = useState(
     String(Math.round(vessel.capacityL * 0.9)),
   )
@@ -179,7 +184,11 @@ export function StartBatchModal({
                 required
                 value={batchNumber}
               />
-              <small>Generated automatically; you can override it.</small>
+              <small>
+                {settings.autoBatchNumbers
+                  ? 'Generated automatically; you can override it.'
+                  : 'Enter this batch’s number.'}
+              </small>
             </label>
             <label>
               <span>Starting volume</span>

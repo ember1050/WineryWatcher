@@ -1,16 +1,20 @@
 import { useState, type ReactNode } from 'react'
+import { batchNumberFormatError, nextBatchNumber, winerySettings } from './domain'
 import { PlanTemplateList } from './FermentationPlans'
 import type {
   AnalysisDefinition,
+  Batch,
   CategoryDefinition,
   Cellar,
   TreatmentProduct,
   VarietyDefinition,
+  WinerySettings,
 } from './types'
 import { Icon } from './ui'
 import type { Permissions } from './Workspace'
 import { downloadJson } from './export'
 import type { WineryData } from './wineryData'
+import './SettingsView.css'
 
 function replaceById<T extends { id: string }>(items: T[], item: T) {
   return items.map((existing) => (existing.id === item.id ? item : existing))
@@ -54,6 +58,11 @@ export function SettingsView({
     treatmentProducts: products,
     varieties,
   } = data.state
+  const settings = winerySettings(data.state.settings)
+  const saveSettings = (next: WinerySettings) => {
+    set.settings(() => [next])
+    onNotice('Batch number settings saved.')
+  }
   const addCellar = (cellar: Cellar) => set.cellars((current) => [...current, cellar])
   const updateCellar = (cellar: Cellar) => {
     set.cellars((current) => replaceById(current, cellar))
@@ -154,6 +163,18 @@ export function SettingsView({
       )}
       {error && <p className="form-error admin-error">{error}</p>}
       <fieldset className="admin-fieldset" disabled={!can.manage}>
+
+      <AdminSection
+        copy="How new batches are numbered when they start, split, or blend."
+        title="Batch numbers"
+      >
+        <NumberingSettings
+          batches={data.state.batches}
+          key={`${settings.batchNumberFormat}|${settings.autoBatchNumbers}`}
+          onSave={saveSettings}
+          settings={settings}
+        />
+      </AdminSection>
 
       <AdminSection
         copy="Create the physical cellar destinations used by tanks and maps."
@@ -614,6 +635,52 @@ export function SettingsView({
         </div>
       </AdminSection>
     </div>
+  )
+}
+
+function NumberingSettings({
+  batches,
+  onSave,
+  settings,
+}: {
+  batches: Batch[]
+  onSave: (next: WinerySettings) => void
+  settings: WinerySettings
+}) {
+  const [format, setFormat] = useState(settings.batchNumberFormat)
+  const [auto, setAuto] = useState(settings.autoBatchNumbers)
+  const trimmed = format.trim()
+  const formatError = batchNumberFormatError(trimmed)
+  const dirty = trimmed !== settings.batchNumberFormat || auto !== settings.autoBatchNumbers
+
+  return (
+    <form
+      className="numbering-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!formatError) onSave({ ...settings, batchNumberFormat: trimmed, autoBatchNumbers: auto })
+      }}
+    >
+      <label>
+        <span>Number format</span>
+        <input onChange={(event) => setFormat(event.target.value)} type="text" value={format} />
+        <small>{'{YYYY}'} or {'{YY}'} is the year, and {'{NNN}'} the running number, one N per digit.</small>
+      </label>
+      <label className="check-row">
+        <input checked={auto} onChange={(event) => setAuto(event.target.checked)} type="checkbox" />
+        Fill in the next number automatically
+      </label>
+      {formatError ? (
+        <p className="form-error">{formatError}</p>
+      ) : (
+        <p className="numbering-preview">
+          Next number: <strong>{nextBatchNumber(batches, trimmed)}</strong>
+        </p>
+      )}
+      <button className="primary-button" disabled={!dirty || Boolean(formatError)} type="submit">
+        Save numbering
+      </button>
+    </form>
   )
 }
 

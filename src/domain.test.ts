@@ -13,11 +13,13 @@ import {
 import {
   applyTreatment,
   availableWorkOrderActions,
+  batchNumberFormatError,
   blendBatches,
   changeBatchVolume,
   changeWorkOrderStatus,
   editWorkOrder,
   markVesselClean,
+  nextBatchNumbers,
   proposeSplitVolumes,
   dosageFromQuantity,
   finishBatch,
@@ -529,5 +531,30 @@ describe('markVesselClean', () => {
     expect(() => markVesselClean(initialVessels, occupiedVessel.id, '2026-10-30T07:30:00.000Z')).toThrow(
       "A01 holds a batch, so it can't be cleaned now.",
     )
+  })
+})
+
+describe('batch numbers', () => {
+  const now = new Date('2026-05-01T12:00:00Z')
+  const numbered = (...numbers: string[]) => numbers.map((number) => ({ ...initialBatches[0], number }))
+
+  it('continues from the highest number this year in the same format', () => {
+    const batches = numbered('2026-WW-007', '2026-ww-012', '2025-WW-040', '2026-PN-006')
+    expect(nextBatchNumbers(batches, undefined, 1, now)).toEqual(['2026-WW-013'])
+  })
+
+  it('fills a custom format and hands out several numbers in a row', () => {
+    expect(nextBatchNumbers(numbered('B-260009'), 'B-{YY}{NNNN}', 3, now)).toEqual(['B-260010', 'B-260011', 'B-260012'])
+  })
+
+  it('treats the rest of the format as literal text', () => {
+    const batches = numbered('Lot (A).07', 'Lot (A)x08')
+    expect(nextBatchNumbers(batches, 'Lot (A).{NN}', 1, now)).toEqual(['Lot (A).08'])
+  })
+
+  it('needs exactly one running number', () => {
+    expect(batchNumberFormatError('{YYYY}-WW')).toMatch('running number')
+    expect(batchNumberFormatError('{NN}-{NNN}')).toMatch('running number')
+    expect(batchNumberFormatError('{YYYY}-{NNN}')).toBeNull()
   })
 })

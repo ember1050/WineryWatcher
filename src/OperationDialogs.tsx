@@ -5,6 +5,7 @@ import {
   formatVolume,
   localDateTimeValue,
   nextBatchNumber,
+  nextBatchNumbers,
   proposeSplitVolumes,
   quantityFromDosage,
 } from './domain'
@@ -18,6 +19,7 @@ import type {
   TreatmentProduct,
   Vessel,
   VolumeChangeInput,
+  WinerySettings,
 } from './types'
 import { Icon, ModalFrame } from './ui'
 
@@ -281,12 +283,14 @@ export function SplitDialog({
   batches,
   onClose,
   onSplit,
+  settings,
   vessels,
 }: {
   batch: Batch
   batches: Batch[]
   onClose: () => void
   onSplit: (input: SplitBatchInput) => string | null
+  settings: WinerySettings
   vessels: Vessel[]
 }) {
   const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
@@ -296,7 +300,10 @@ export function SplitDialog({
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const firstChildNumber = nextBatchNumber(batches)
+  // One number for every tank that could take part, so added rows always get a free one.
+  const childNumbers = settings.autoBatchNumbers
+    ? nextBatchNumbers(batches, settings.batchNumberFormat, emptyVessels.length)
+    : []
   const initialSplitVessels = emptyVessels.slice(0, Math.min(2, emptyVessels.length))
   const initialSplitVolumes = proposeSplitVolumes(
     batch.currentVolumeL,
@@ -317,8 +324,7 @@ export function SplitDialog({
         key: crypto.randomUUID(),
         destinationVesselId: vessel.id,
         volumeL: String(initialSplitVolumes[index]),
-        childBatchNumber:
-          index === 0 ? firstChildNumber : `${firstChildNumber}-${index + 1}`,
+        childBatchNumber: childNumbers[index] ?? '',
         designation: `${batch.designation} split ${index + 1}`,
         confirmClean: vessel.cleanliness === 'clean',
       }),
@@ -494,7 +500,8 @@ export function SplitDialog({
                       key: crypto.randomUUID(),
                       destinationVesselId: destination.id,
                       volumeL: String(Math.floor(Math.max(0, Math.min(destination.capacityL, remainder)))),
-                      childBatchNumber: `${firstChildNumber}-${index + 1}`,
+                      childBatchNumber:
+                        childNumbers.find((number) => !splitRows.some((row) => row.childBatchNumber === number)) ?? '',
                       designation: `${batch.designation} split ${index + 1}`,
                       confirmClean:
                         destination.cleanliness === 'clean',
@@ -579,12 +586,14 @@ export function BlendDialog({
   batches,
   onBlend,
   onClose,
+  settings,
   vessels,
 }: {
   batch: Batch
   batches: Batch[]
   onBlend: (input: BlendBatchesInput) => string | null
   onClose: () => void
+  settings: WinerySettings
   vessels: Vessel[]
 }) {
   const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
@@ -620,8 +629,8 @@ export function BlendDialog({
       volumeL: String(batch.currentVolumeL),
     },
   ])
-  const [blendBatchNumber, setBlendBatchNumber] = useState(
-    nextBatchNumber(batches),
+  const [blendBatchNumber, setBlendBatchNumber] = useState(() =>
+    settings.autoBatchNumbers ? nextBatchNumber(batches, settings.batchNumberFormat) : '',
   )
   const [blendCategory, setBlendCategory] = useState(batch.category)
   const [blendVariety, setBlendVariety] = useState('Blend')
