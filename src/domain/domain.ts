@@ -161,6 +161,15 @@ export function winerySettings(records: WinerySettings[]): WinerySettings {
 
 const runningNumber = /\{(N+)\}/
 
+/** True for http and https addresses, the only links the app opens. */
+export function isWebAddress(url: string) {
+  try {
+    return ['http:', 'https:'].includes(new URL(url).protocol)
+  } catch {
+    return false
+  }
+}
+
 /** A usable format has exactly one running number, such as {NNN}. */
 export function isBatchNumberFormat(format: string) {
   return (format.match(/\{N+\}/g) ?? []).length === 1

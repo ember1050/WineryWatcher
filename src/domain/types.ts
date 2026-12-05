@@ -254,6 +254,14 @@ export interface TreatmentProduct {
   /** How the crew adds the product, shown when it's applied. */
   procedureName?: string
   procedure?: string
+  /** Links to safety data sheets and other files. */
+  documents?: ProductDocument[]
+}
+
+export interface ProductDocument {
+  id: string
+  name: string
+  url: string
 }
 
 export interface InventoryLot {

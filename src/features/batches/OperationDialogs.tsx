@@ -23,6 +23,7 @@ import type {
   WinerySettings,
 } from '../../domain/types'
 import { strings } from '../../strings'
+import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 
@@ -1279,6 +1280,7 @@ export function TreatmentDialog({
                 {selectedProduct.procedure}
               </Note>
             )}
+            <LinkList label={strings.treatments.documents} links={selectedProduct?.documents ?? []} />
             <div className="form-grid">
               <label>
                 <span>Dosage</span>

@@ -37,3 +37,6 @@ the commit that ships it, and add anything new that's found missing.
 25. [ ] Archiving cellars, per-user batch layouts, and saved views.
 26. [ ] Catch a missed live update sooner. In one test run an owner didn't
         see a new member until the next one-minute refresh.
+27. [ ] Upload product documents to a shared winery. Products link to
+        documents on the web today; uploads would need file storage, with
+        its own backups and clean-up.

@@ -107,10 +107,24 @@ export const en = {
       procedureName: 'Procedure name',
       procedure: 'Procedure',
       procedureHint: 'Shown to the crew when they apply the product.',
+      documents: 'Documents',
+      documentsHint: 'Links to safety data sheets, technical sheets, and other files.',
+      documentName: 'Document name',
+      documentUrl: 'Web address',
+      documentUrlPlaceholder: 'https://',
+      addDocument: 'Add document',
+      removeDocument: (name: string) => `Remove ${name}`,
+      documentUrlInvalid: (name: string) => `Enter a web address starting with https:// for ${name}.`,
       summary: (type: string, producer: string, dosage: number, unit: string) =>
         [type, producer, `${dosage} ${unit}`].filter(Boolean).join(' · '),
-      details: (pack: string, procedureName: string) =>
-        [pack && `Pack of ${pack}`, procedureName && `Procedure: ${procedureName}`].filter(Boolean).join(' · '),
+      details: (pack: string, procedureName: string, documents: number) =>
+        [
+          pack && `Pack of ${pack}`,
+          procedureName && `Procedure: ${procedureName}`,
+          documents > 0 && (documents === 1 ? '1 document' : `${documents} documents`),
+        ]
+          .filter(Boolean)
+          .join(' · '),
       add: 'Add product',
     },
 
@@ -173,6 +187,7 @@ export const en = {
   treatments: {
     pack: 'Pack',
     procedure: 'Procedure',
+    documents: 'Product documents',
   },
 
   plans: {

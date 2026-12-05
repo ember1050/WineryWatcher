@@ -8,12 +8,13 @@ import {
   saveProduct,
   saveVariety,
   toggleActive,
+  type ProductInput,
 } from './definitions'
 import { CommandError } from './winery'
 
 const state = sampleWineryState()
 
-const newProduct = {
+const newProduct: ProductInput = {
   name: 'Tannin X',
   type: '',
   producer: '',
@@ -24,7 +25,8 @@ const newProduct = {
   packUnit: 'kg',
   procedureName: '',
   procedure: '',
-} as const
+  documents: [],
+}
 
 const editOf = (product: TreatmentProduct) => ({
   ...newProduct,
@@ -34,6 +36,7 @@ const editOf = (product: TreatmentProduct) => ({
   packUnit: product.packUnit ?? product.inventoryUnit,
   procedureName: product.procedureName ?? '',
   procedure: product.procedure ?? '',
+  documents: product.documents ?? [],
 })
 
 describe('definition commands', () => {
@@ -119,6 +122,17 @@ describe('definition commands', () => {
     })
     expect(saveProduct(state, newProduct).changes.treatmentProducts?.at(-1)?.packSize).toBeNull()
     expect(() => saveProduct(state, { ...input, packSize: '0' })).toThrow('pack size')
+  })
+
+  it('keeps document links, drops empty rows, and refuses anything but a web address', () => {
+    const link = (id: string, name: string, url: string) => ({ id, name, url })
+    const documents = [link('a', ' SDS ', ' https://example.com/sds.pdf '), link('b', '', ''), link('c', '', 'http://example.com/tds')]
+    expect(saveProduct(state, { ...newProduct, documents }).changes.treatmentProducts?.at(-1)?.documents).toEqual([
+      link('a', 'SDS', 'https://example.com/sds.pdf'),
+      link('c', 'http://example.com/tds', 'http://example.com/tds'),
+    ])
+    expect(() => saveProduct(state, { ...newProduct, documents: [link('x', 'Bad', 'javascript:alert(1)')] })).toThrow('Bad')
+    expect(() => saveProduct(state, { ...newProduct, documents: [link('y', 'Typo', 'example.com/sds')] })).toThrow('https://')
   })
 
   it('renames a product on its lots, but keeps its stock unit once lots exist', () => {

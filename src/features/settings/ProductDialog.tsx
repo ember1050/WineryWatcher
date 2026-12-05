@@ -1,5 +1,5 @@
-import { useId } from 'react'
-import { dosageUnits, inventoryUnits, type TreatmentProduct } from '../../domain/types'
+import { useId, useState } from 'react'
+import { dosageUnits, inventoryUnits, type ProductDocument, type TreatmentProduct } from '../../domain/types'
 import { strings } from '../../strings'
 import { saveProduct } from '../../systems/definitions'
 import { useCommand, useWinery } from '../../systems/winery'
@@ -9,6 +9,7 @@ import { Field, FormError } from '../../ui/Field'
 import { FormGrid } from '../../ui/FormGrid'
 import { Input, Select, TextArea } from '../../ui/Input'
 import { useDraft } from '../../ui/useDraft'
+import styles from './ProductDialog.module.css'
 
 const s = strings.settings
 
@@ -31,12 +32,15 @@ export function ProductDialog({ onClose, product }: { onClose: () => void; produ
     procedureName: product?.procedureName ?? '',
     procedure: product?.procedure ?? '',
   })
+  const [documents, setDocuments] = useState<ProductDocument[]>(product?.documents ?? [])
+  const changeDocument = (id: string, change: Partial<ProductDocument>) =>
+    setDocuments((current) => current.map((item) => (item.id === id ? { ...item, ...change } : item)))
   return (
     <Dialog eyebrow={s.products.dialogEyebrow} onClose={onClose} title={product?.name ?? s.products.newTitle} wide>
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (save.run({ ...draft, id: product?.id })) onClose()
+          if (save.run({ ...draft, documents, id: product?.id })) onClose()
         }}
       >
         <FormGrid>
@@ -88,6 +92,39 @@ export function ProductDialog({ onClose, product }: { onClose: () => void; produ
             <TextArea rows={4} {...bind('procedure')} />
           </Field>
         </FormGrid>
+        <fieldset className={styles.documents}>
+          <legend className={styles.legend}>{s.products.documents}</legend>
+          {documents.map((document) => (
+            <div className={styles.document} key={document.id}>
+              <Field label={s.products.documentName}>
+                <Input onChange={(event) => changeDocument(document.id, { name: event.target.value })} value={document.name} />
+              </Field>
+              <Field label={s.products.documentUrl}>
+                <Input
+                  inputMode="url"
+                  onChange={(event) => changeDocument(document.id, { url: event.target.value })}
+                  placeholder={s.products.documentUrlPlaceholder}
+                  value={document.url}
+                />
+              </Field>
+              <Button
+                aria-label={s.products.removeDocument(document.name || document.url || s.products.documents)}
+                icon="close"
+                onClick={() => setDocuments((current) => current.filter((item) => item.id !== document.id))}
+                variant="ghost"
+              />
+            </div>
+          ))}
+          <Button
+            className={styles.add}
+            icon="plus"
+            onClick={() => setDocuments((current) => [...current, { id: crypto.randomUUID(), name: '', url: '' }])}
+            size="small"
+          >
+            {s.products.addDocument}
+          </Button>
+          <p className={styles.hint}>{s.products.documentsHint}</p>
+        </fieldset>
         {save.error && <FormError>{save.error}</FormError>}
         <DialogFooter>
           <Button onClick={onClose}>{strings.common.cancel}</Button>

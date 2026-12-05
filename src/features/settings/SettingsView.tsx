@@ -391,6 +391,7 @@ function ProductsSection() {
               s.products.details(
                 product.packSize ? `${product.packSize} ${product.packUnit ?? product.inventoryUnit}` : '',
                 product.procedureName ?? '',
+                product.documents?.length ?? 0,
               ) || undefined
             }
             meta={s.products.summary(product.type, product.producer, product.standardDosage, product.dosageUnit)}

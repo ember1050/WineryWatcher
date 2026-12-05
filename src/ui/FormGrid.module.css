@@ -1,4 +1,5 @@
 .grid {
+  align-items: start;
   display: grid;
   gap: var(--space-6);
   grid-template-columns: repeat(2, minmax(0, 1fr));

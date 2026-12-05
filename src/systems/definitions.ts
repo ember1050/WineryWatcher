@@ -1,8 +1,9 @@
-import { isBatchNumberFormat, winerySettings } from '../domain/domain'
+import { isBatchNumberFormat, isWebAddress, winerySettings } from '../domain/domain'
 import type {
   AnalysisDefinition,
   CategoryDefinition,
   Cellar,
+  ProductDocument,
   QualityGradeDefinition,
   TreatmentProduct,
   VarietyDefinition,
@@ -170,6 +171,18 @@ export interface ProductInput {
   packUnit: TreatmentProduct['inventoryUnit']
   procedureName: string
   procedure: string
+  documents: ProductDocument[]
+}
+
+/** Drops empty rows; each other document needs a web address. */
+function cleanDocuments(documents: ProductDocument[]) {
+  return documents
+    .map((document) => ({ ...document, name: document.name.trim(), url: document.url.trim() }))
+    .filter((document) => document.name || document.url)
+    .map((document) => {
+      if (!isWebAddress(document.url)) throw new CommandError(s.products.documentUrlInvalid(document.name || document.url))
+      return { ...document, name: document.name || document.url }
+    })
 }
 
 /**
@@ -200,6 +213,7 @@ export const saveProduct: Command<ProductInput> = (state, input) => {
     packUnit: input.packUnit,
     procedureName: input.procedureName.trim(),
     procedure: input.procedure.trim(),
+    documents: cleanDocuments(input.documents),
   }
   const changes: Partial<WineryState> = { treatmentProducts: upsert(state.treatmentProducts, product) }
   if (hasLots) {

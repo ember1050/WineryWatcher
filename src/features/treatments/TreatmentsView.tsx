@@ -11,6 +11,7 @@ import type {
 import { Icon, ModalFrame } from '../../ui/ui'
 import type { InventoryLotDraft } from '../../app/Workspace'
 import { strings } from '../../strings'
+import { LinkList } from '../../ui/LinkList'
 import { useWinery, type Permissions } from '../../systems/winery'
 
 export function TreatmentsView({
@@ -391,6 +392,7 @@ export function LotDetailModal({
         </span>
       </div>
       {lot.comment && <p className="lot-comment">{lot.comment}</p>}
+      <LinkList label={strings.treatments.documents} links={product?.documents ?? []} />
       <div className="modal-toolbar">
         <span>{lotMovements.length} inventory movements</span>
         <button

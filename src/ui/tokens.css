@@ -154,6 +154,7 @@
   --color-panel: var(--surface);
   --color-panel-muted: var(--surface-warm);
   --color-note: var(--gold-50);
+  --color-link: var(--forest-700);
   --color-avatar: var(--forest-700);
   --color-avatar-text: var(--white);
   --color-panel-border: var(--border);
@@ -205,6 +206,7 @@
   --color-panel: var(--ink-800);
   --color-panel-muted: var(--ink-850);
   --color-note: var(--olive-800);
+  --color-link: var(--gold-400);
   --color-panel-border: var(--ink-650);
   --color-divider: var(--ink-650);
   --color-control: var(--ink-900);
