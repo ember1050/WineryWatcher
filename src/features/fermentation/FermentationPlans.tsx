@@ -9,6 +9,11 @@ import {
   stageIndexForDensity,
   validatePlanTemplate,
 } from '../../domain/fermentation'
+import { strings } from '../../strings'
+import { toggleActive } from '../../systems/definitions'
+import { useCommand, useWinery } from '../../systems/winery'
+import { ActiveToggle, Button } from '../../ui/Button'
+import { List, ListItem } from '../../ui/List'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type {
   Batch,
@@ -798,58 +803,42 @@ export function PlanTemplateModal({
   )
 }
 
-export function PlanTemplateList({
-  onEdit,
-  onToggle,
-  products,
-  templates,
-}: {
-  onEdit: (templateId: string) => void
-  onToggle: (templateId: string) => void
-  products: TreatmentProduct[]
-  templates: FermentationPlanTemplate[]
-}) {
+/** The winery's plan templates, as listed in Settings. */
+export function PlanTemplateList({ onEdit }: { onEdit: (templateId: string) => void }) {
+  const { planTemplates, treatmentProducts } = useWinery().data.state
+  const toggle = useCommand(toggleActive)
+  const p = strings.plans
   return (
-    <div className="definition-list plan-template-list">
-      {templates.map((template) => (
-        <article key={template.id}>
-          <div>
-            <strong>
-              {template.name}
-              {!template.active && <em> · disabled</em>}
-            </strong>
-            <span>
-              {template.stages.length} stage{template.stages.length === 1 ? '' : 's'} · ends at{' '}
-              {sg(template.endDensity)} SG · behind after {sg(template.toleranceSg)} SG
-            </span>
-            <small>
-              {template.stages
-                .map((stage) => {
-                  const additions = stage.additions
-                    .map((addition) => additionLabel(addition, products))
-                    .join(', ')
-                  return `${stage.name}${
-                    stage.startsAtDensity === null ? '' : ` ≤ ${sg(stage.startsAtDensity)}`
-                  }${stage.targetTemperatureC !== null ? ` · ${stage.targetTemperatureC} °C` : ''}${
-                    additions ? ` · ${additions}` : ''
-                  }`
-                })
-                .join('  →  ')}
-            </small>
-          </div>
-          <div className="plan-template-actions">
-            <button className="definition-toggle" onClick={() => onEdit(template.id)} type="button">
-              Edit
-            </button>
-            <button className="definition-toggle" onClick={() => onToggle(template.id)} type="button">
-              {template.active ? 'Disable' : 'Enable'}
-            </button>
-          </div>
-        </article>
+    <List empty={p.empty} label={p.templates}>
+      {planTemplates.map((template) => (
+        <ListItem
+          actions={
+            <>
+              <Button aria-label={strings.common.editItem(template.name)} onClick={() => onEdit(template.id)} size="small">
+                {strings.common.edit}
+              </Button>
+              <ActiveToggle
+                active={template.active}
+                name={template.name}
+                onToggle={() => toggle.run({ collection: 'planTemplates', id: template.id })}
+              />
+            </>
+          }
+          detail={p.stages(
+            template.stages.map((stage) =>
+              p.stage(
+                stage.name,
+                stage.startsAtDensity === null ? null : sg(stage.startsAtDensity),
+                stage.targetTemperatureC,
+                stage.additions.map((addition) => additionLabel(addition, treatmentProducts)).join(', '),
+              ),
+            ),
+          )}
+          key={template.id}
+          meta={p.summary(template.stages.length, sg(template.endDensity), sg(template.toleranceSg))}
+          title={template.active ? template.name : p.disabledName(template.name)}
+        />
       ))}
-      {templates.length === 0 && (
-        <p className="plan-empty">No plan templates yet.</p>
-      )}
-    </div>
+    </List>
   )
 }

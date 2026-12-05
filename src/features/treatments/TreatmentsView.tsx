@@ -9,7 +9,8 @@ import type {
   TreatmentProduct,
 } from '../../domain/types'
 import { Icon, ModalFrame } from '../../ui/ui'
-import type { InventoryLotDraft, Permissions } from '../../app/Workspace'
+import type { InventoryLotDraft } from '../../app/Workspace'
+import type { Permissions } from '../../systems/winery'
 
 export function TreatmentsView({
   applications,

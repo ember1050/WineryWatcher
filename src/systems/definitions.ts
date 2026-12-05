@@ -1,0 +1,179 @@
+import { isBatchNumberFormat, winerySettings } from '../domain/domain'
+import type {
+  AnalysisDefinition,
+  CategoryDefinition,
+  Cellar,
+  QualityGradeDefinition,
+  TreatmentProduct,
+  VarietyDefinition,
+  WinerySettings,
+} from '../domain/types'
+import { strings } from '../strings'
+import type { WineryState } from '../storage/wineryData'
+import { CommandError, type Command } from './winery'
+
+const s = strings.settings
+
+const slugify = (value: string) =>
+  value
+    .trim()
+    .toLocaleLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+const newId = (name: string) => `${slugify(name) || 'item'}-${crypto.randomUUID().slice(0, 8)}`
+
+/** The trimmed name, provided no other item in the list uses it. */
+function uniqueName(name: string, items: Array<{ id: string; name: string }>, id: string | undefined, thing: string) {
+  const trimmed = name.trim()
+  if (!trimmed) throw new CommandError(s.nameRequired(thing))
+  const lower = trimmed.toLocaleLowerCase()
+  if (items.some((item) => item.id !== id && item.name.toLocaleLowerCase() === lower)) {
+    throw new CommandError(s.nameTaken(thing))
+  }
+  return trimmed
+}
+
+const abbreviate = (abbreviation: string, name: string) =>
+  abbreviation.trim().toUpperCase() || name.slice(0, 3).toUpperCase()
+
+function upsert<T extends { id: string }>(items: T[], item: T) {
+  return items.some((existing) => existing.id === item.id)
+    ? items.map((existing) => (existing.id === item.id ? item : existing))
+    : [...items, item]
+}
+
+/** Saving an edit confirms it; a new item shows up in its list instead. */
+const savedNotice = (id: string | undefined, name: string) => (id ? strings.common.saved(name) : undefined)
+
+export const saveNumbering: Command<Pick<WinerySettings, 'batchNumberFormat' | 'autoBatchNumbers'>> = (
+  state,
+  input,
+) => {
+  const batchNumberFormat = input.batchNumberFormat.trim()
+  if (!isBatchNumberFormat(batchNumberFormat)) throw new CommandError(s.numbering.needsRunningNumber)
+  return {
+    changes: { settings: [{ ...winerySettings(state.settings), ...input, batchNumberFormat }] },
+    notice: s.numbering.saved,
+  }
+}
+
+export const saveCellar: Command<{ id?: string; name: string; description: string }> = (state, input) => {
+  const name = uniqueName(input.name, state.cellars, input.id, s.cellars.thing)
+  const cellar: Cellar = { id: input.id ?? newId(name), name, description: input.description.trim() }
+  return { changes: { cellars: upsert(state.cellars, cellar) }, notice: savedNotice(input.id, name) }
+}
+
+type DefinitionInput = { id?: string; name: string; abbreviation: string }
+
+export const saveCategory: Command<DefinitionInput> = (state, input) => {
+  const name = uniqueName(input.name, state.categories, input.id, s.wine.category)
+  const category: CategoryDefinition = {
+    id: input.id ?? newId(name),
+    name,
+    abbreviation: abbreviate(input.abbreviation, name),
+    active: state.categories.find((item) => item.id === input.id)?.active ?? true,
+  }
+  return { changes: { categories: upsert(state.categories, category) }, notice: savedNotice(input.id, name) }
+}
+
+export const saveVariety: Command<DefinitionInput & { categoryId: string }> = (state, input) => {
+  const name = uniqueName(input.name, state.varieties, input.id, s.wine.variety)
+  const variety: VarietyDefinition = {
+    id: input.id ?? newId(name),
+    name,
+    categoryId: input.categoryId,
+    abbreviation: abbreviate(input.abbreviation, name),
+    active: state.varieties.find((item) => item.id === input.id)?.active ?? true,
+  }
+  return { changes: { varieties: upsert(state.varieties, variety) }, notice: savedNotice(input.id, name) }
+}
+
+export const saveGrade: Command<{ id?: string; name: string }> = (state, input) => {
+  const name = uniqueName(input.name, state.qualityGrades, input.id, s.grades.grade)
+  const grade: QualityGradeDefinition = {
+    id: input.id ?? newId(name),
+    name,
+    active: state.qualityGrades.find((item) => item.id === input.id)?.active ?? true,
+  }
+  return { changes: { qualityGrades: upsert(state.qualityGrades, grade) }, notice: savedNotice(input.id, name) }
+}
+
+/** Collections whose items are switched off rather than deleted. */
+export type Switchable = 'categories' | 'varieties' | 'qualityGrades' | 'treatmentProducts' | 'planTemplates'
+
+export const toggleActive: Command<{ collection: Switchable; id: string }> = (state, { collection, id }) => {
+  const items = state[collection] as Array<{ id: string; active: boolean }>
+  const next = items.map((item) => (item.id === id ? { ...item, active: !item.active } : item))
+  return { changes: { [collection]: next } as Partial<WineryState> }
+}
+
+export const toggleAnalysisHidden: Command<string> = (state, id) => ({
+  changes: {
+    analysisDefinitions: state.analysisDefinitions.map((item) =>
+      item.id === id ? { ...item, hidden: !item.hidden } : item,
+    ),
+  },
+})
+
+export interface AnalysisInput {
+  name: string
+  abbreviation: string
+  unit: string
+  group: AnalysisDefinition['group']
+  decimals: string
+  defaultValue: string
+}
+
+/** Adds an analysis, with an empty result for it on every batch. */
+export const addAnalysisDefinition: Command<AnalysisInput> = (state, input) => {
+  const name = uniqueName(input.name, state.analysisDefinitions, undefined, s.analyses.thing)
+  const definition: AnalysisDefinition = {
+    id: newId(name),
+    name,
+    abbreviation: input.abbreviation.trim() || name.slice(0, 4),
+    unit: input.unit.trim(),
+    group: input.group,
+    decimals: Math.max(0, Math.floor(Number(input.decimals)) || 0),
+    defaultValue: input.defaultValue.trim() === '' ? null : Number(input.defaultValue),
+    hidden: false,
+  }
+  const result = {
+    id: definition.id,
+    label: definition.name,
+    abbreviation: definition.abbreviation,
+    unit: definition.unit,
+    value: null,
+    observedAt: null,
+  }
+  return {
+    changes: {
+      analysisDefinitions: [...state.analysisDefinitions, definition],
+      batches: state.batches.map((batch) => ({ ...batch, analyses: [...batch.analyses, result] })),
+    },
+  }
+}
+
+export interface ProductInput {
+  name: string
+  producer: string
+  standardDosage: string
+  dosageUnit: TreatmentProduct['dosageUnit']
+  inventoryUnit: TreatmentProduct['inventoryUnit']
+}
+
+export const addProduct: Command<ProductInput> = (state, input) => {
+  const name = uniqueName(input.name, state.treatmentProducts, undefined, s.products.thing)
+  const standardDosage = Number(input.standardDosage)
+  const product: TreatmentProduct = {
+    id: newId(name),
+    name,
+    type: s.products.defaultType,
+    producer: input.producer.trim() || s.products.producerMissing,
+    standardDosage,
+    dosageUnit: input.dosageUnit,
+    inventoryUnit: input.inventoryUnit,
+    active: true,
+  }
+  return { changes: { treatmentProducts: [...state.treatmentProducts, product] } }
+}

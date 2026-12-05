@@ -278,30 +278,6 @@
   color: var(--border-soft);
 }
 
-.definition-list.plan-template-list article {
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.plan-template-list article small {
-  color: var(--ink-450);
-  font-size: var(--text-2xs);
-  line-height: 1.5;
-  margin-top: 2px;
-}
-
-.plan-template-list strong em {
-  color: var(--ink-400);
-  font-style: normal;
-  font-weight: 600;
-}
-
-.plan-template-actions {
-  display: flex;
-  flex: 0 0 auto;
-  gap: 4px;
-}
-
 @media (max-width: 760px) {
   .template-form .form-grid,
   .template-stage-grid {

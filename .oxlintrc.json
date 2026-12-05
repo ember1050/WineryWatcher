@@ -7,7 +7,7 @@
   },
   "overrides": [
     {
-      "files": ["src/ui/**"],
+      "files": ["src/ui/**", "src/features/settings/**"],
       "rules": {
         "react/jsx-no-literals": [
           "error",

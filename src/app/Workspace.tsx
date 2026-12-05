@@ -73,6 +73,7 @@ import { BatchWorkspace } from '../features/batches/BatchWorkspace'
 import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
 import { TreatmentsView, ReceiveLotModal, LotDetailModal } from '../features/treatments/TreatmentsView'
 import { SettingsView } from '../features/settings/SettingsView'
+import { WineryContext, type Permissions } from '../systems/winery'
 import {
   StartBatchModal,
   ObservationModal,
@@ -173,13 +174,6 @@ export interface WorkspaceProps {
   onSignOut?: () => void
   onSwitchWinery?: () => void
   onSendFeedback?: (message: string, context: Record<string, unknown>) => Promise<void>
-}
-
-export interface Permissions {
-  /** Change settings, tanks, and the cellar map. */
-  manage: boolean
-  /** Record cellar work. */
-  edit: boolean
 }
 
 export function Workspace({
@@ -1068,6 +1062,7 @@ export function Workspace({
       }
 
   return (
+    <WineryContext.Provider value={{ can, data, mode, notify: showNotice, user: currentUser }}>
     <div className="app-shell">
       <aside className="sidebar">
         <button
@@ -1431,12 +1426,8 @@ export function Workspace({
               )}
               {activeView === 'settings' && (
                 <SettingsView
-                  can={can}
-                  data={data}
                   membersPanel={membersPanel}
-                  mode={mode}
                   onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
-                  onNotice={showNotice}
                   onReset={mode === 'demo' ? resetDemoData : undefined}
                 />
               )}
@@ -1727,5 +1718,6 @@ export function Workspace({
         </div>
       )}
     </div>
+    </WineryContext.Provider>
   )
 }

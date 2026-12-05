@@ -4563,8 +4563,7 @@ button {
 }
 
 .danger-button,
-.work-order-toggle,
-.definition-toggle {
+.work-order-toggle {
   align-items: center;
   border: 1px solid transparent;
   display: inline-flex;
@@ -4751,89 +4750,11 @@ button {
   cursor: pointer;
 }
 
-.admin-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
 .admin-section {
   overflow: hidden;
 }
 
-.admin-error {
-  margin: 0;
-}
-
-.definition-list {
-  display: grid;
-  gap: 1px;
-}
-
-.definition-list article {
-  align-items: center;
-  background: var(--surface);
-  border-top: 1px solid var(--border-soft);
-  display: flex;
-  justify-content: space-between;
-  min-height: 46px;
-  padding: 8px 14px;
-}
-
-.definition-list article > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.definition-list article strong {
-  color: var(--ink-750);
-  font-size: var(--text-sm);
-}
-
-.definition-list article span {
-  color: var(--ink-400);
-  font-size: var(--text-2xs);
-  margin-top: 2px;
-}
-
-.definition-list.compact {
-  max-height: 270px;
-  overflow-y: auto;
-}
-
-.definition-toggle {
-  background: var(--surface-warm);
-  border-color: var(--border);
-  border-radius: 2px;
-  color: var(--forest-700);
-  font-size: var(--text-2xs);
-  min-height: 26px;
-  padding: 0 8px;
-}
-
-.admin-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.definition-editor {
-  min-width: 0;
-}
-
-.definition-editor + .definition-editor {
-  border-left: 1px solid var(--border-soft);
-}
-
-.definition-editor h3 {
-  color: var(--ink-750);
-  font-size: var(--text-sm);
-  margin: 0;
-  padding: 10px 14px;
-}
-
-.inline-admin-form,
-.analysis-definition-form {
+.inline-admin-form {
   background: var(--surface-warm);
   border-top: 1px solid var(--border);
   display: grid;
@@ -4845,17 +4766,7 @@ button {
   grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) auto;
 }
 
-.inline-admin-form.compact {
-  grid-template-columns: minmax(130px, 1fr) 86px auto;
-}
-
-.analysis-definition-form {
-  grid-template-columns: repeat(6, minmax(90px, 1fr)) auto;
-}
-
-.inline-admin-form input,
-.analysis-definition-form input,
-.analysis-definition-form select {
+.inline-admin-form input {
   background: var(--white);
   border: 1px solid var(--border);
   border-radius: 2px;
@@ -4864,12 +4775,6 @@ button {
   min-height: 31px;
   min-width: 0;
   padding: 0 8px;
-}
-
-.data-actions {
-  display: flex;
-  gap: 8px;
-  padding: 12px 14px 14px;
 }
 
 .modal-wide {
@@ -5070,15 +4975,6 @@ button {
 }
 
 @media (max-width: 1000px) {
-  .analysis-definition-form {
-    grid-template-columns: repeat(3, minmax(110px, 1fr));
-  }
-
-  .analysis-definition-form .primary-button {
-    grid-column: span 3;
-    justify-self: start;
-  }
-
   .inventory-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -5089,24 +4985,8 @@ button {
     min-width: 104px;
   }
 
-  .admin-columns {
+  .inline-admin-form {
     grid-template-columns: 1fr;
-  }
-
-  .definition-editor + .definition-editor {
-    border-left: 0;
-    border-top: 1px solid var(--border-soft);
-  }
-
-  .inline-admin-form,
-  .inline-admin-form.compact,
-  .analysis-definition-form {
-    grid-template-columns: 1fr;
-  }
-
-  .analysis-definition-form .primary-button {
-    grid-column: auto;
-    justify-self: stretch;
   }
 
   .modal-wide {
@@ -5432,33 +5312,6 @@ button {
   padding: 3px 8px;
 }
 
-.admin-fieldset {
-  border: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  min-width: 0;
-  padding: 0;
-}
-
-.admin-fieldset:disabled button,
-.admin-fieldset:disabled input,
-.admin-fieldset:disabled select {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.admin-readonly-note {
-  background: var(--gold-50);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  color: var(--ink-650);
-  font-size: var(--text-sm);
-  margin: 0;
-  padding: 8px 12px;
-}
-
 .empty-list {
   color: var(--ink-450);
   font-size: var(--text-sm);
@@ -5510,32 +5363,6 @@ button {
   opacity: 0.45;
 }
 
-/* Editing definitions and cellars in place */
-.definition-row-actions,
-.definition-edit-actions {
-  display: flex;
-  gap: 5px;
-}
-
-.definition-list .definition-edit {
-  border-top: 1px solid var(--border-soft);
-  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) auto;
-}
-
-.definition-list .definition-edit.compact {
-  grid-template-columns: minmax(100px, 1fr) 70px auto;
-}
-
-.inline-admin-form.compact.with-category,
-.definition-list .definition-edit.compact.with-category {
-  grid-template-columns: minmax(100px, 1fr) 70px minmax(90px, 0.8fr) auto;
-}
-
-.inline-admin-form.compact.name-only,
-.definition-list .definition-edit.compact.name-only {
-  grid-template-columns: minmax(100px, 1fr) auto;
-}
-
 .inline-admin-form select {
   background: var(--white);
   border: 1px solid var(--border);
@@ -5545,15 +5372,6 @@ button {
   min-height: 31px;
   min-width: 0;
   padding: 0 6px;
-}
-
-@media (max-width: 760px) {
-  .inline-admin-form.compact.with-category,
-  .definition-list .definition-edit,
-  .definition-list .definition-edit.compact,
-  .definition-list .definition-edit.compact.with-category {
-    grid-template-columns: 1fr 1fr;
-  }
 }
 
 .blend-composition {

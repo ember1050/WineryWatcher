@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { formatDate, formatVolume, getVesselState, localDateTimeValue } from '../../domain/domain'
 import type { Batch, Cellar, Vessel, VesselState } from '../../domain/types'
 import { Icon, ModalFrame } from '../../ui/ui'
-import type { VesselDraft, Permissions } from '../../app/Workspace'
+import type { VesselDraft } from '../../app/Workspace'
+import type { Permissions } from '../../systems/winery'
 
 export function VesselsView({
   batches,

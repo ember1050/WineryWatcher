@@ -2,8 +2,10 @@ export type Cleanliness = 'clean' | 'needs-cleaning' | 'unknown'
 export type VesselState = 'active' | 'attention' | 'ready' | 'needs-cleaning'
 export type BatchStatus = 'active' | 'finished'
 export type MetricId = string
-export type InventoryUnit = 'kg' | 'g' | 'L'
-export type DosageUnit = 'g/hL' | 'mL/hL'
+export const inventoryUnits = ['kg', 'g', 'L'] as const
+export type InventoryUnit = (typeof inventoryUnits)[number]
+export const dosageUnits = ['g/hL', 'mL/hL'] as const
+export type DosageUnit = (typeof dosageUnits)[number]
 
 export interface Cellar {
   id: string

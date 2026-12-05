@@ -8,7 +8,7 @@ import {
 } from '../../domain/domain'
 import type { WorkOrder, WorkOrderStatus } from '../../domain/types'
 import { Icon } from '../../ui/ui'
-import type { Permissions } from '../../app/Workspace'
+import type { Permissions } from '../../systems/winery'
 
 export function WorkOrdersView({
   can,

@@ -13,11 +13,11 @@ import {
 import {
   applyTreatment,
   availableWorkOrderActions,
-  batchNumberFormatError,
   blendBatches,
   changeBatchVolume,
   changeWorkOrderStatus,
   editWorkOrder,
+  isBatchNumberFormat,
   markVesselClean,
   nextBatchNumbers,
   proposeSplitVolumes,
@@ -553,8 +553,8 @@ describe('batch numbers', () => {
   })
 
   it('needs exactly one running number', () => {
-    expect(batchNumberFormatError('{YYYY}-WW')).toMatch('running number')
-    expect(batchNumberFormatError('{NN}-{NNN}')).toMatch('running number')
-    expect(batchNumberFormatError('{YYYY}-{NNN}')).toBeNull()
+    expect(isBatchNumberFormat('{YYYY}-WW')).toBe(false)
+    expect(isBatchNumberFormat('{NN}-{NNN}')).toBe(false)
+    expect(isBatchNumberFormat('{YYYY}-{NNN}')).toBe(true)
   })
 })

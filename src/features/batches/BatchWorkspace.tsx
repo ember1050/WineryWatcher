@@ -20,7 +20,8 @@ import type {
   WorkOrder,
 } from '../../domain/types'
 import { Icon } from '../../ui/ui'
-import type { BatchDialogType, Permissions } from '../../app/Workspace'
+import type { BatchDialogType } from '../../app/Workspace'
+import type { Permissions } from '../../systems/winery'
 
 export function BatchWorkspace({
   analysisDefinitions,

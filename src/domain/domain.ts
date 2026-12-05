@@ -161,12 +161,9 @@ export function winerySettings(records: WinerySettings[]): WinerySettings {
 
 const runningNumber = /\{(N+)\}/
 
-/** Why a batch number format can't be used, or null when it's fine. */
-export function batchNumberFormatError(format: string) {
-  if ((format.match(/\{N+\}/g) ?? []).length !== 1) {
-    return 'Include one running number, such as {NNN}.'
-  }
-  return null
+/** A usable format has exactly one running number, such as {NNN}. */
+export function isBatchNumberFormat(format: string) {
+  return (format.match(/\{N+\}/g) ?? []).length === 1
 }
 
 /** The next batch numbers in a format, counting on from the highest one already used. */
