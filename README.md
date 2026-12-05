@@ -19,17 +19,24 @@ deliberately outside the product scope.
   an **Assigned to me** filter and a notification for new assignments.
 - Search across tanks, batches, work orders, and supplier lots (Ctrl or
   Cmd+K).
-- Coordinate-based cellar map with operational status and pointer or keyboard
-  tank positioning. Layout changes are a draft until saved, and **Arrange in
-  rows** tidies the tanks. Barrel groups appear as racks of barrels filled in
-  proportion to their contents. The sample cellar also shows a drawn floor
-  plan.
+- Coordinate-based cellar map with operational status, zoom, and zoom to a
+  section. Barrel groups appear as racks of barrels filled in proportion to
+  their contents.
+- Layout editor, with changes kept as a draft until saved:
+  - Move tanks by pointer or keyboard, resize them, and copy and paste them
+    with the next free number.
+  - Shift-click several tanks to move, size, line up, or space them
+    together; **Arrange in rows** tidies a whole cellar.
+  - Draw named sections, such as rows and bays, under the tanks; move,
+    resize, and layer them. The sample cellar's floor plan is sections.
 - Quality grades the winery maintains, offered when batches start, blend, or
   have their details edited.
 - Batch numbering set by the winery, such as `{YYYY}-WW-{NNN}`, filled in
   automatically or left for people to enter.
-- Cellar creation and editing, plus tank administration, including capacity,
-  tank type, create/edit/delete, and occupancy-aware validation.
+- Cellar creation and editing, plus tank administration: prefix and number,
+  capacity, tank type, whether the card shows the batch number or
+  designation, create/edit/delete, occupancy-aware validation, and each
+  tank's history of the batches it held.
 - Tank cleaning: mark an empty tank as cleaned, or create cleaning work orders
   for dirty tanks that mark each tank clean when done. Starting a batch in a
   dirty tank asks you to clean it first or record why not.
@@ -39,15 +46,19 @@ deliberately outside the product scope.
   - Rack while preserving batch identity, with a summary of what arrives.
   - Split into child batches with lineage; volumes are proposed by tank
     capacity.
-  - Blend into a new or existing batch with contribution lineage and a
-    composition breakdown.
+  - Blend into a new or existing batch, including the open one, with
+    contribution lineage and a composition breakdown.
+  - Choose destination tanks on the cellar map; tanks that can't be used are
+    dimmed.
   - Adjust volume with a recorded reason, such as evaporation, spillage, or
     processing loss.
 - Dynamic manual measurements and analyses with timestamped readings,
-  latest-result cards, history, and CSV export.
+  allowed ranges, owner corrections with a visible trail, latest-result
+  cards, history, and Excel export.
 - Measurement chart for every batch:
-  - Time windows (1–30 days or all), date range, pan, zoom, and jump to
-    start or latest.
+  - Time windows (1 hour to 30 days, or all), date and time range, pan,
+    zoom, and jump to start or latest.
+  - Several lab series at once, each on its own scale.
   - Toggle chips for temperature, target, any recorded measurement, the
     plan's expected curve, additions, and operations.
   - Separate °C and measurement axes, with addition labels on the curve.
@@ -69,18 +80,28 @@ deliberately outside the product scope.
   is added when a lot is received and deducted by each batch application.
   Recall traceability lists every batch a lot went into, with links to each
   batch.
+  - Products have a type, pack size, procedure, and links to documents.
+  - Lots have a price in the winery's currency; they can be counted, written
+    off, and closed.
 - Work orders:
   - Statuses: open, done, cannot proceed (with a required reason), and
     cancelled, plus due-today and overdue derived from the schedule.
   - Edit details with a change history, estimated minutes, and an assignee.
   - Orders created from a batch appear in that batch's **Planned work**, and
     search and notifications open the order itself.
+  - A rack, split, blend, volume change, or treatment can be planned as an
+    order; **Finalize** carries the work out. Fermentation plan additions
+    finalize as treatments.
+  - Print one order or the whole list, with each treatment product's
+    procedure and documents.
 - Reports:
   - A printable batch report with the curve, plan, treatments, blend and
     split sources, analyses, work orders, and activity.
   - A cellar stock report by tank, variety, vintage, category, or cellar,
-    with CSV export.
-- CSV exports for operational registers and traceability, and a complete
+    with Excel export.
+- Tank, batch, and lot lists sort, filter by column, choose columns (kept
+  on the device), select rows, and export what's selected or shown to Excel.
+- Excel exports for operational registers and traceability, and a complete
   JSON backup.
 - Responsive desktop/mobile UI with six bottom tabs on phones, a chart-first
   batch screen, and an install option in the account menu.
@@ -112,13 +133,14 @@ where records are kept differs (`src/storage/wineryData.ts`).
 - `src/domain/types.ts` is the authoritative domain contract.
 - `src/storage/sampleData.ts` supplies the resettable demo fixtures. Their dates move with
   the current day, so the demo always shows recent activity.
-- `src/app/export.ts` provides CSV and JSON downloads.
+- `src/lib/download.ts` and `src/lib/xlsx.ts` provide Excel and JSON downloads.
 
 Source files are grouped by role: `src/app` is the workspace shell,
 `src/features/<area>` holds each screen and its dialogs, `src/domain` the
 pure rules and types, `src/storage` the demo and shared-winery data stores,
 `src/systems` the commands that change a winery, `src/strings` the text,
-and `src/ui` design tokens and shared components. See
+`src/lib` general tools such as file downloads, and `src/ui` design tokens and
+shared components. See
 [docs/architecture.md](docs/architecture.md) for the rules each follows.
 
 Use **Administration → Reset demo data** to restore the original fixtures.

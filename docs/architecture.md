@@ -45,8 +45,8 @@ strings. Another language would be a second file of the same shape.
 
 In migrated folders and files, lint (`react/jsx-no-literals` in
 `.oxlintrc.json`) rejects literal text and literal labels, titles, and
-placeholders. Add a folder or file to that list when it moves over. Older screens and some domain rules
-still hold English text until then.
+placeholders. Add a folder or file to that list when it moves over. Older
+screens and some domain rules still hold English text until then.
 
 ## Styling: tokens and shared components
 
@@ -55,10 +55,16 @@ still hold English text until then.
   (`--color-text`), which components use. `[data-surface='dark']`
   redefines the semantic tokens, so the same component suits dark surfaces.
 - Each shared component in `src/ui` (Button, Field, Input, Select, Panel,
-  List, EditableList, InlineForm, Note, Avatar) owns its look in a CSS module
-  beside it. Module class names read as `File_class`, such as
-  `Button_primary`, so the browser inspector shows where a style comes from.
+  List, EditableList, InlineForm, FormGrid, Note, LinkList, Avatar, Dialog,
+  DataTable) owns its look in a CSS module beside it. Module class names
+  read as `File_class`, such as `Button_primary`, so the browser
+  inspector shows where a style comes from.
 - A screen's CSS module only arranges components (grid, gaps, padding).
+- Lists of records use `DataTable`: header sorting, a filter under each
+  column, a Columns menu kept on the device, row selection, and Excel export
+  of the selected or shown rows.
+- Dialogs print as plain content. Their header, and anything marked
+  `data-print="hide"`, is left off, and dark surfaces print light.
 - `npm run lint` runs `scripts/check-styles.mjs`, which fails on raw
   colours or font sizes outside `tokens.css`, undefined variables, and two
   module files with the same name.
