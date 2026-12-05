@@ -202,3 +202,5 @@ public registry in CI.
     order to that member and complete it from the other browser.
 
 Beta testers can start with [docs/beta-testers.md](docs/beta-testers.md).
+
+Features that aren't built yet are listed in [docs/roadmap.md](docs/roadmap.md).

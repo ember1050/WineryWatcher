@@ -1,0 +1,37 @@
+# Roadmap
+
+Features that aren't built yet, most important first. Tick an item off in
+the commit that ships it, and add anything new that's found missing.
+
+1. [ ] Finishing a work order carries out its operation (rack, split, blend,
+       treatment, analysis), and orders hold the planned details.
+2. [ ] A direct rack, split, blend, or treatment can be planned as a work
+       order instead.
+3. [ ] Print work orders, one or many, with treatment procedures.
+4. [ ] Tank history: the batches a tank has held, and when.
+5. [ ] Table filters, sorting, column choice, bulk selection, and Excel
+       export.
+6. [ ] Batch-number prefix and automatic numbering settings.
+7. [ ] Quality-grade administration.
+8. [ ] Stock adjustments, disposal, and closing lots.
+9. [ ] Reading corrections, deleting definitions, and allowed ranges.
+10. [ ] Editing treatment products and analysis definitions.
+11. [ ] Product type, packing, documents, procedures, and price.
+12. [ ] Picking destination tanks on the cellar map.
+13. [ ] Starting a blend from the receiving batch.
+14. [ ] Layout tools: resize, copy, multi-select, align, layers, drawn
+        sections, and zoom.
+15. [ ] Tank prefix, and batch number or designation on tank cards.
+16. [ ] Chart hour windows, several lab series at once, and time of day.
+17. [ ] Email or push alerts.
+18. [ ] A winery-wide audit screen.
+19. [ ] A web address for each screen, so links work and Back stays in the
+        app on phones.
+20. [ ] Languages, regional formats, and units.
+21. [ ] Finishing a batch with a final volume and disposition, and reopening
+        it.
+22. [ ] Batch history that a cellar worker's save can't rewrite (enforced by
+        the server).
+23. [ ] Barrel group members, sanitation history, and attachments.
+24. [ ] Install checks on a real iPhone and Android phone.
+25. [ ] Archiving cellars, per-user batch layouts, and saved views.
