@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { formatDate, formatDateTime, formatMoney, winerySettings } from '../../domain/domain'
-import { lotStatus } from '../../domain/inventory'
 import { downloadWorkbook } from '../../lib/download'
 import type {
   Batch,
@@ -12,6 +11,7 @@ import { Icon, ModalFrame } from '../../ui/ui'
 import { strings } from '../../strings'
 import { LinkList } from '../../ui/LinkList'
 import { LotActions } from './LotActions'
+import { LotsTable } from './LotsTable'
 import { useWinery, type Permissions } from '../../systems/winery'
 
 export function TreatmentsView({
@@ -64,104 +64,14 @@ export function TreatmentsView({
           <p>{strings.stock.movementsSummary}</p>
         </article>
       </section>
-      <section className="panel inventory-panel">
-        <div className="panel-heading list-heading">
-          <div>
-            <p>PRODUCT LOTS</p>
-            <h2>Inventory and traceability</h2>
-          </div>
-          {can.edit && (
-            <button className="primary-button" onClick={onReceiveLot} type="button">
-              <Icon name="plus" size={17} />
-              Receive lot
-            </button>
-          )}
-        </div>
-        <div className="table-scroll">
-          <table className="inventory-table">
-            <thead>
-              <tr>
-                <th scope="col">Product</th>
-                <th scope="col">Producer</th>
-                <th scope="col">Lot</th>
-                <th scope="col">Stock</th>
-                <th scope="col">Expires</th>
-                <th scope="col">Batches</th>
-                <th scope="col">Status</th>
-                <th scope="col" aria-label="Open" />
-              </tr>
-            </thead>
-            <tbody>
-              {lots.map((lot) => {
-                const percent = Math.round(
-                  (lot.currentQuantity / lot.startingQuantity) * 100,
-                )
-                const status = lotStatus(lot, referenceNow)
-                const affectedBatchIds = new Set(
-                  applications
-                    .filter((application) => application.lotId === lot.id)
-                    .map((application) => application.batchId),
-                )
-                return (
-                  <tr key={lot.id} onClick={() => onOpenLot(lot.id)}>
-                    <td>
-                      <span className="product-cell">
-                        <span className="product-mark">
-                          <Icon name="treatment" size={17} />
-                        </span>
-                        <strong>{lot.product}</strong>
-                      </span>
-                    </td>
-                    <td>{lot.producer}</td>
-                    <td>{lot.lotNumber}</td>
-                    <td>
-                      <div className="table-stock">
-                        <span>
-                          <i style={{ width: `${percent}%` }} />
-                        </span>
-                        <small>
-                          {lot.currentQuantity.toLocaleString()} {lot.unit} /{' '}
-                          {lot.startingQuantity.toLocaleString()} {lot.unit}
-                        </small>
-                      </div>
-                    </td>
-                    <td>{formatDate(lot.expiresAt)}</td>
-                    <td>
-                      {affectedBatchIds.size
-                        ? Array.from(affectedBatchIds)
-                            .map(
-                              (batchId) =>
-                                batches.find((batch) => batch.id === batchId)
-                                  ?.number ?? 'Unknown',
-                            )
-                            .join(', ')
-                        : '—'}
-                    </td>
-                    <td>
-                      <span className={`stock-label ${['low', 'empty', 'expired'].includes(status) ? 'low' : ''}`}>
-                        {lot.closedAt ? strings.stock.closedOn(formatDate(lot.closedAt)) : strings.stock.status[status]}
-                      </span>
-                    </td>
-                    <td>
-                      <button
-                        aria-label={`View batches affected by ${lot.lotNumber}`}
-                        className="row-action"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onOpenLot(lot.id)
-                        }}
-                        type="button"
-                      >
-                        <Icon name="chevron-right" size={15} />
-                      </button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <LotsTable
+        applications={applications}
+        batches={batches}
+        lots={lots}
+        now={referenceNow}
+        onOpenLot={onOpenLot}
+        onReceiveLot={can.edit ? onReceiveLot : undefined}
+      />
     </div>
   )
 }

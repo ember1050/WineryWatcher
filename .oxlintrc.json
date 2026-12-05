@@ -11,6 +11,7 @@
         "src/ui/**",
         "src/features/settings/**",
         "src/features/shared-winery/MembersPanel.tsx",
+        "src/features/batches/BatchesView.tsx",
         "src/features/batches/CorrectReading.tsx",
         "src/features/cellar/CellarMap.tsx",
         "src/features/cellar/TankPicker.tsx",
@@ -18,6 +19,7 @@
         "src/features/tanks/TankHistoryDialog.tsx",
         "src/features/tanks/VesselsView.tsx",
         "src/features/treatments/LotActions.tsx",
+        "src/features/treatments/LotsTable.tsx",
         "src/features/treatments/ReceiveLotDialog.tsx",
         "src/features/work-orders/FinalizeOperation.tsx",
         "src/features/work-orders/PrintOrdersDialog.tsx"

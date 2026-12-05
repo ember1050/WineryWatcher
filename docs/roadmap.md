@@ -9,7 +9,7 @@ the commit that ships it, and add anything new that's found missing.
        order instead.
 3. [x] Print work orders, one or many, with treatment procedures.
 4. [x] Tank history: the batches a tank has held, and when.
-5. [ ] Table filters, sorting, column choice, bulk selection, and Excel
+5. [x] Table filters, sorting, column choice, bulk selection, and Excel
        export.
 6. [x] Batch-number prefix and automatic numbering settings.
 7. [x] Quality-grade administration.
@@ -40,3 +40,6 @@ the commit that ships it, and add anything new that's found missing.
 27. [ ] Upload product documents to a shared winery. Products link to
         documents on the web today; uploads would need file storage, with
         its own backups and clean-up.
+28. [ ] Work orders as a selectable table, so the chosen orders can be
+        printed or exported, and one work order per selected tank from the
+        tank list. Today Print list prints the orders the filter shows.

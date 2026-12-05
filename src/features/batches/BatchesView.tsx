@@ -1,7 +1,12 @@
 import { useState } from 'react'
-import { formatDate, formatVolume, vesselLabel, vesselSince } from '../../domain/domain'
+import { formatVolume, vesselLabel, vesselSince } from '../../domain/domain'
 import type { Batch, Vessel } from '../../domain/types'
-import { Icon } from '../../ui/ui'
+import { strings } from '../../strings'
+import { Button } from '../../ui/Button'
+import { DataTable, type Column } from '../../ui/DataTable'
+
+const l = strings.batches.list
+const c = strings.batches.columns
 
 export function BatchesView({
   batches,
@@ -13,91 +18,90 @@ export function BatchesView({
   vessels: Vessel[]
 }) {
   const [status, setStatus] = useState<'active' | 'finished'>('active')
+  const active = status === 'active'
   const filtered = batches.filter((batch) => batch.status === status)
+  const vesselOf = (batch: Batch) => vessels.find((item) => item.id === batch.vesselId)
+  const columns: Column<Batch>[] = [
+    {
+      id: 'batch',
+      label: c.batch,
+      value: (batch) => batch.number,
+      render: (batch) => (
+        <button className="table-link" onClick={() => onOpenBatch(batch.id)} type="button">
+          <strong>{batch.number}</strong>
+          <small>{batch.designation}</small>
+        </button>
+      ),
+    },
+    { id: 'designation', label: c.designation, value: (batch) => batch.designation, hidden: true },
+    { id: 'prefix', label: c.prefix, value: (batch) => vesselOf(batch)?.prefix, hidden: true },
+    {
+      id: 'tank',
+      label: c.tank,
+      value: (batch) => {
+        const vessel = vesselOf(batch)
+        return vessel ? vesselLabel(vessel) : undefined
+      },
+    },
+    { id: 'year', label: c.year, value: (batch) => batch.productionYear },
+    {
+      id: 'volume',
+      label: c.volume,
+      value: (batch) => batch.currentVolumeL,
+      render: (batch) => formatVolume(batch.currentVolumeL),
+    },
+    { id: 'category', label: c.category, value: (batch) => batch.category },
+    { id: 'variety', label: c.variety, value: (batch) => batch.variety },
+    {
+      id: 'since',
+      label: active ? c.inTankSince : c.started,
+      value: (batch) => new Date(active ? vesselSince(batch) : batch.startedAt),
+    },
+  ]
 
   return (
     <div className="screen-stack">
       <div className="segmented-control">
-        <button
-          className={status === 'active' ? 'active' : undefined}
-          onClick={() => setStatus('active')}
-          type="button"
-        >
-          Active
-          <span>{batches.filter((batch) => batch.status === 'active').length}</span>
-        </button>
-        <button
-          className={status === 'finished' ? 'active' : undefined}
-          onClick={() => setStatus('finished')}
-          type="button"
-        >
-          Finished
-          <span>
-            {batches.filter((batch) => batch.status === 'finished').length}
-          </span>
-        </button>
+        {(['active', 'finished'] as const).map((option) => (
+          <button
+            className={status === option ? 'active' : undefined}
+            key={option}
+            onClick={() => setStatus(option)}
+            type="button"
+          >
+            {l[option]}
+            <span>{batches.filter((batch) => batch.status === option).length}</span>
+          </button>
+        ))}
       </div>
       <section className="panel table-panel batches-table-panel">
         <div className="panel-heading">
           <div>
-            <p>BATCH REGISTER</p>
-            <h2>{status === 'active' ? 'Active batches' : 'Finished batches'}</h2>
-            <span>
-              {filtered.length} records · select a batch number to open
-            </span>
+            <p>{l.eyebrow}</p>
+            <h2>{active ? l.activeTitle : l.finishedTitle}</h2>
+            <span>{l.count(filtered.length)}</span>
           </div>
         </div>
-        <div className="table-scroll">
-          <table className="batch-register-table">
-            <thead>
-              <tr>
-                <th scope="col">Batch</th>
-                <th scope="col">Tank</th>
-                <th scope="col">Year</th>
-                <th scope="col">Volume</th>
-                <th scope="col">Category</th>
-                <th scope="col">Variety</th>
-                <th scope="col">{status === 'active' ? 'In tank since' : 'Started'}</th>
-                <th scope="col" aria-label="Open" />
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((batch) => {
-                const vessel = vessels.find((item) => item.id === batch.vesselId)
-                return (
-                  <tr key={batch.id}>
-                    <td>
-                      <button
-                        className="table-link"
-                        onClick={() => onOpenBatch(batch.id)}
-                        type="button"
-                      >
-                        <strong>{batch.number}</strong>
-                        <small>{batch.designation}</small>
-                      </button>
-                    </td>
-                    <td>{vessel ? vesselLabel(vessel) : '—'}</td>
-                    <td>{batch.productionYear}</td>
-                    <td>{formatVolume(batch.currentVolumeL)}</td>
-                    <td>{batch.category}</td>
-                    <td>{batch.variety}</td>
-                    <td>{formatDate(status === 'active' ? vesselSince(batch) : batch.startedAt)}</td>
-                    <td>
-                      <button
-                        aria-label={`Open ${batch.number}`}
-                        className="row-action"
-                        onClick={() => onOpenBatch(batch.id)}
-                        type="button"
-                      >
-                        <Icon name="chevron-right" size={15} />
-                      </button>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          actions={(batch) => (
+            <Button
+              aria-label={l.open(batch.number)}
+              icon="chevron-right"
+              onClick={() => onOpenBatch(batch.id)}
+              size="small"
+              variant="ghost"
+            />
+          )}
+          columns={columns}
+          empty={active ? l.noneActive : l.noneFinished}
+          id="batches"
+          // Filters and selections belong to one list; switching starts afresh.
+          key={status}
+          label={active ? l.activeTitle : l.finishedTitle}
+          rowKey={(batch) => batch.id}
+          rowLabel={(batch) => batch.number}
+          rows={filtered}
+        />
       </section>
     </div>
   )
