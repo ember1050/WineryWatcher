@@ -29,6 +29,13 @@ describe('deriveNotifications', () => {
     expect(kinds.indexOf('behind-plan')).toBeLessThan(kinds.indexOf('low-stock'))
   })
 
+  it('leaves closed lots out of stock alerts', () => {
+    const closed = initialInventoryLots.map((lot) => ({ ...lot, closedAt: '2026-01-01T00:00:00.000Z' }))
+    const kinds = deriveNotifications({ ...base, lots: closed, workOrders: [] }).map((notification) => notification.kind)
+    expect(kinds).not.toContain('low-stock')
+    expect(kinds).not.toContain('expiring')
+  })
+
   it('reports work assigned by someone else, not self-assigned work', () => {
     const order: WorkOrder = {
       ...initialWorkOrders[0],

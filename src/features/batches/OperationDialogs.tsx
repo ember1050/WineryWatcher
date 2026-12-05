@@ -22,6 +22,7 @@ import type {
   VolumeChangeInput,
   WinerySettings,
 } from '../../domain/types'
+import { isLotUsable } from '../../domain/inventory'
 import { strings } from '../../strings'
 import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
@@ -1135,13 +1136,11 @@ export function TreatmentDialog({
   const availableProducts = products.filter(
     (product) =>
       product.active &&
-      inventoryLots.some(
-        (lot) => lot.productId === product.id && lot.currentQuantity > 0,
-      ),
+      inventoryLots.some((lot) => lot.productId === product.id && isLotUsable(lot)),
   )
   const initialProduct = availableProducts[0]
   const initialLot = inventoryLots.find(
-    (lot) => lot.productId === initialProduct?.id && lot.currentQuantity > 0,
+    (lot) => lot.productId === initialProduct?.id && isLotUsable(lot),
   )
   const [treatmentProductId, setTreatmentProductId] = useState(
     initialProduct?.id ?? '',
@@ -1167,8 +1166,7 @@ export function TreatmentDialog({
     (product) => product.id === treatmentProductId,
   )
   const productLots = inventoryLots.filter(
-    (lot) =>
-      lot.productId === treatmentProductId && lot.currentQuantity > 0,
+    (lot) => lot.productId === treatmentProductId && isLotUsable(lot),
   )
   const selectedLot = inventoryLots.find(
     (lot) => lot.id === treatmentLotId,
@@ -1224,9 +1222,7 @@ export function TreatmentDialog({
                     (item) => item.id === event.target.value,
                   )
                   const lot = inventoryLots.find(
-                    (item) =>
-                      item.productId === product?.id &&
-                      item.currentQuantity > 0,
+                    (item) => item.productId === product?.id && isLotUsable(item),
                   )
                   setTreatmentProductId(product?.id ?? '')
                   setTreatmentLotId(lot?.id ?? '')

@@ -2,38 +2,124 @@ import { useState } from 'react'
 import { winerySettings } from '../../domain/domain'
 import type { InventoryLot } from '../../domain/types'
 import { strings } from '../../strings'
-import { editLot } from '../../systems/stock'
+import { closeLot, countLot, editLot, reopenLot, writeOffLot } from '../../systems/stock'
 import { useCommand, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
-import { Field } from '../../ui/Field'
+import { Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
 import { Input, TextArea } from '../../ui/Input'
+import { Note } from '../../ui/Note'
 import { useDraft } from '../../ui/useDraft'
 import styles from './LotActions.module.css'
 
 const t = strings.stock
 
+type FormName = 'count' | 'write-off' | 'close' | 'details'
+type FormProps = { lot: InventoryLot; onDone: () => void }
+
 /** What the crew can do to a lot from its detail. */
 export function LotActions({ lot }: { lot: InventoryLot }) {
   const { can } = useWinery()
-  const [form, setForm] = useState<'details' | null>(null)
+  const reopen = useCommand(reopenLot)
+  const [form, setForm] = useState<FormName | null>(null)
   if (!can.edit) return null
   const close = () => setForm(null)
+  const button = (name: FormName, label: string) => (
+    <Button onClick={() => setForm(name)} size="small">
+      {label}
+    </Button>
+  )
   return (
     <div className={styles.actions}>
       {form === null && (
         <div className={styles.buttons}>
-          <Button onClick={() => setForm('details')} size="small">
-            {t.editDetails}
-          </Button>
+          {lot.closedAt ? (
+            <Button onClick={() => reopen.run(lot.id)} size="small">
+              {t.reopen}
+            </Button>
+          ) : (
+            <>
+              {button('count', t.count)}
+              {lot.currentQuantity > 0 && button('write-off', t.writeOff)}
+              {button('close', t.close)}
+            </>
+          )}
+          {button('details', t.editDetails)}
         </div>
       )}
+      {reopen.error && <FormError>{reopen.error}</FormError>}
+      {form === 'count' && <CountForm lot={lot} onDone={close} />}
+      {form === 'write-off' && <WriteOffForm lot={lot} onDone={close} />}
+      {form === 'close' && <CloseForm lot={lot} onDone={close} />}
       {form === 'details' && <DetailsForm lot={lot} onDone={close} />}
     </div>
   )
 }
 
-function DetailsForm({ lot, onDone }: { lot: InventoryLot; onDone: () => void }) {
+function CountForm({ lot, onDone }: FormProps) {
+  const count = useCommand(countLot)
+  const [draft, bind] = useDraft({ counted: String(lot.currentQuantity), reason: '' })
+  return (
+    <InlineForm
+      error={count.error}
+      onCancel={onDone}
+      onSubmit={() => count.run({ ...draft, lotId: lot.id }) && onDone()}
+      submitLabel={t.saveCount}
+    >
+      <Field label={t.counted(lot.unit)}>
+        <Input min="0" step="any" type="number" {...bind('counted')} />
+      </Field>
+      <Field label={t.reason}>
+        <Input {...bind('reason')} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function WriteOffForm({ lot, onDone }: FormProps) {
+  const writeOff = useCommand(writeOffLot)
+  const [draft, bind] = useDraft({ quantity: '', reason: '' })
+  return (
+    <InlineForm
+      error={writeOff.error}
+      onCancel={onDone}
+      onSubmit={() => writeOff.run({ ...draft, lotId: lot.id }) && onDone()}
+      submitLabel={t.writeOff}
+    >
+      <Field label={t.writeOffAmount(lot.unit)}>
+        <Input min="0" step="any" type="number" {...bind('quantity')} />
+      </Field>
+      <Field label={t.reason}>
+        <Input {...bind('reason')} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function CloseForm({ lot, onDone }: FormProps) {
+  const closeIt = useCommand(closeLot)
+  const [reason, setReason] = useState('')
+  const left = lot.currentQuantity > 0
+  return (
+    <div className={styles.actions}>
+      <Note>{left ? t.closeLeft(lot.currentQuantity.toLocaleString(), lot.unit) : t.closeEmpty}</Note>
+      <InlineForm
+        error={closeIt.error}
+        onCancel={onDone}
+        onSubmit={() => closeIt.run({ lotId: lot.id, reason }) && onDone()}
+        submitLabel={t.close}
+      >
+        {left && (
+          <Field label={t.reason}>
+            <Input onChange={(event) => setReason(event.target.value)} value={reason} />
+          </Field>
+        )}
+      </InlineForm>
+    </div>
+  )
+}
+
+function DetailsForm({ lot, onDone }: FormProps) {
   const { currency } = winerySettings(useWinery().data.state.settings)
   const save = useCommand(editLot)
   const [draft, bind] = useDraft({

@@ -107,3 +107,83 @@ export const editLot: Command<EditLotInput> = (state, input) => {
     notice: t.saved(lot.lotNumber),
   }
 }
+
+function openLot(lots: InventoryLot[], lotId: string) {
+  const lot = lots.find((item) => item.id === lotId)
+  if (!lot) throw new CommandError(t.lotMissing)
+  if (lot.closedAt) throw new CommandError(t.lotClosed)
+  return lot
+}
+
+function reasonFrom(value: string) {
+  const reason = value.trim()
+  if (!reason) throw new CommandError(t.reasonRequired)
+  return reason
+}
+
+/** The lot's new stock, and the movement that explains it. */
+function moveStock(
+  state: { inventoryLots: InventoryLot[]; inventoryMovements: InventoryMovement[] },
+  lot: InventoryLot,
+  movement: Omit<InventoryMovement, 'id' | 'lotId'>,
+  change: Partial<InventoryLot> = {},
+) {
+  const next = { ...lot, ...change, currentQuantity: round(lot.currentQuantity + movement.quantity) }
+  return {
+    inventoryLots: state.inventoryLots.map((item) => (item.id === lot.id ? next : item)),
+    inventoryMovements: [{ id: crypto.randomUUID(), lotId: lot.id, ...movement }, ...state.inventoryMovements],
+  }
+}
+
+/** Sets stock to what was counted, recording the difference as an adjustment. */
+export const countLot: Command<{ lotId: string; counted: string; reason: string }> = (state, input, { actor, at }) => {
+  const lot = openLot(state.inventoryLots, input.lotId)
+  const counted = input.counted.trim() === '' ? Number.NaN : Number(input.counted)
+  if (!Number.isFinite(counted) || counted < 0) throw new CommandError(t.countInvalid)
+  const difference = round(counted - lot.currentQuantity)
+  if (difference === 0) throw new CommandError(t.countUnchanged)
+  const comment = reasonFrom(input.reason)
+  return {
+    changes: moveStock(state, lot, { kind: 'adjustment', quantity: difference, occurredAt: at, actor, comment }),
+    notice: t.countSaved(lot.lotNumber),
+  }
+}
+
+/** Removes spoiled, spilt, or expired stock. */
+export const writeOffLot: Command<{ lotId: string; quantity: string; reason: string }> = (state, input, { actor, at }) => {
+  const lot = openLot(state.inventoryLots, input.lotId)
+  const quantity = round(Number(input.quantity))
+  if (!(quantity > 0) || quantity > lot.currentQuantity) {
+    throw new CommandError(t.writeOffInvalid(lot.currentQuantity.toLocaleString(), lot.unit))
+  }
+  const comment = reasonFrom(input.reason)
+  return {
+    changes: moveStock(state, lot, { kind: 'disposal', quantity: -quantity, occurredAt: at, actor, comment }),
+    notice: t.wroteOff(quantity.toLocaleString(), lot.unit, lot.lotNumber),
+  }
+}
+
+/** Finishes a lot. Any stock left is written off, so the reason is needed then. */
+export const closeLot: Command<{ lotId: string; reason: string }> = (state, input, { actor, at }) => {
+  const lot = openLot(state.inventoryLots, input.lotId)
+  const notice = t.closed(lot.lotNumber)
+  if (lot.currentQuantity === 0) {
+    const closed = { ...lot, closedAt: at }
+    return { changes: { inventoryLots: state.inventoryLots.map((item) => (item.id === lot.id ? closed : item)) }, notice }
+  }
+  const comment = reasonFrom(input.reason)
+  const movement = { kind: 'disposal' as const, quantity: -lot.currentQuantity, occurredAt: at, actor, comment }
+  return { changes: moveStock(state, lot, movement, { closedAt: at }), notice }
+}
+
+/** Opens a closed lot again. Stock written off on closing stays written off. */
+export const reopenLot: Command<string> = (state, lotId) => {
+  const lot = state.inventoryLots.find((item) => item.id === lotId)
+  if (!lot) throw new CommandError(t.lotMissing)
+  if (!lot.closedAt) throw new CommandError(t.lotOpen)
+  const reopened = { ...lot, closedAt: null }
+  return {
+    changes: { inventoryLots: state.inventoryLots.map((item) => (item.id === lot.id ? reopened : item)) },
+    notice: t.reopened(lot.lotNumber),
+  }
+}

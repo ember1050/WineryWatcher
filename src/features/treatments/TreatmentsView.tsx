@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatDate, formatDateTime, formatMoney, winerySettings } from '../../domain/domain'
+import { lotStatus } from '../../domain/inventory'
 import { downloadCsv } from '../../app/export'
 import type {
   Batch,
@@ -32,7 +33,8 @@ export function TreatmentsView({
 }) {
   const [referenceNow] = useState(() => Date.now())
   const sixtyDaysFromNow = referenceNow + 60 * 24 * 60 * 60 * 1000
-  const expiringSoon = lots.filter(
+  const openLots = lots.filter((lot) => !lot.closedAt)
+  const expiringSoon = openLots.filter(
     (lot) =>
       new Date(lot.expiresAt).getTime() <= sixtyDaysFromNow &&
       new Date(lot.expiresAt).getTime() >= referenceNow,
@@ -43,12 +45,12 @@ export function TreatmentsView({
       <section className="inventory-summary">
         <article>
           <span>Active lots</span>
-          <strong>{lots.length}</strong>
-          <p>Across {new Set(lots.map((lot) => lot.product)).size} products</p>
+          <strong>{openLots.length}</strong>
+          <p>Across {new Set(openLots.map((lot) => lot.product)).size} products</p>
         </article>
         <article>
           <span>Low stock</span>
-          <strong>{lots.filter((lot) => lot.currentQuantity <= lot.lowStockAt).length}</strong>
+          <strong>{openLots.filter((lot) => lot.currentQuantity <= lot.lowStockAt).length}</strong>
           <p>Review before the next treatment</p>
         </article>
         <article>
@@ -59,7 +61,7 @@ export function TreatmentsView({
         <article>
           <span>Movement records</span>
           <strong>{movements.length}</strong>
-          <p>Receipts and applications</p>
+          <p>{strings.stock.movementsSummary}</p>
         </article>
       </section>
       <section className="panel inventory-panel">
@@ -94,7 +96,7 @@ export function TreatmentsView({
                 const percent = Math.round(
                   (lot.currentQuantity / lot.startingQuantity) * 100,
                 )
-                const isLow = lot.currentQuantity <= lot.lowStockAt
+                const status = lotStatus(lot, referenceNow)
                 const affectedBatchIds = new Set(
                   applications
                     .filter((application) => application.lotId === lot.id)
@@ -136,8 +138,8 @@ export function TreatmentsView({
                         : '—'}
                     </td>
                     <td>
-                      <span className={`stock-label ${isLow ? 'low' : ''}`}>
-                        {isLow ? 'Low stock' : 'In stock'}
+                      <span className={`stock-label ${['low', 'empty', 'expired'].includes(status) ? 'low' : ''}`}>
+                        {lot.closedAt ? strings.stock.closedOn(formatDate(lot.closedAt)) : strings.stock.status[status]}
                       </span>
                     </td>
                     <td>
@@ -234,6 +236,12 @@ export function LotDetailModal({
           <small>Expires</small>
           <strong>{formatDate(lot.expiresAt)}</strong>
         </span>
+        {lot.closedAt && (
+          <span>
+            <small>{strings.stock.closedLabel}</small>
+            <strong>{formatDate(lot.closedAt)}</strong>
+          </span>
+        )}
         <span>
           <small>Producer</small>
           <strong>{lot.producer || '—'}</strong>
@@ -281,7 +289,7 @@ export function LotDetailModal({
                   : undefined
                 return {
                   Date: movement.occurredAt,
-                  Kind: movement.kind,
+                  Kind: strings.stock.movements[movement.kind],
                   Quantity: movement.quantity,
                   Unit: lot.unit,
                   Batch: batch?.number ?? '',
@@ -310,6 +318,7 @@ export function LotDetailModal({
               <th>Category</th>
               <th>Variety</th>
               <th>Actor</th>
+              <th>{strings.stock.note}</th>
             </tr>
           </thead>
           <tbody>
@@ -320,7 +329,7 @@ export function LotDetailModal({
               return (
                 <tr key={movement.id}>
                   <td>{formatDateTime(movement.occurredAt)}</td>
-                  <td>{movement.kind}</td>
+                  <td>{strings.stock.movements[movement.kind]}</td>
                   <td>
                     {movement.quantity > 0 ? '+' : ''}
                     {movement.quantity.toLocaleString()} {lot.unit}
@@ -337,6 +346,7 @@ export function LotDetailModal({
                   <td>{batch?.category ?? '—'}</td>
                   <td>{batch?.variety ?? '—'}</td>
                   <td>{movement.actor}</td>
+                  <td>{movement.comment ?? '—'}</td>
                 </tr>
               )
             })}

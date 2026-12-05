@@ -675,6 +675,7 @@ export function Workspace({
   const handleTreatment = (
     input: TreatmentApplicationInput,
   ): string | null => {
+    if (inventoryLots.find((lot) => lot.id === input.lotId)?.closedAt) return strings.stock.lotClosed
     try {
       const result = applyTreatment(
         batches,

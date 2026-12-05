@@ -139,6 +139,7 @@ export function deriveNotifications(input: {
   })
 
   input.lots.forEach((lot) => {
+    if (lot.closedAt) return
     if (lot.currentQuantity <= lot.lowStockAt) {
       notifications.push({
         id: `low-stock:${lot.id}`,

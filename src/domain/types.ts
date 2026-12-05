@@ -281,6 +281,8 @@ export interface InventoryLot {
   comment?: string
   /** What one unit cost, in the winery's currency. */
   price?: number | null
+  /** When the lot was closed; it then can't be applied or adjusted. */
+  closedAt?: string | null
 }
 
 export interface InventoryMovement {
