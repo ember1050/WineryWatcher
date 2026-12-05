@@ -4750,33 +4750,6 @@ button {
   cursor: pointer;
 }
 
-.admin-section {
-  overflow: hidden;
-}
-
-.inline-admin-form {
-  background: var(--surface-warm);
-  border-top: 1px solid var(--border);
-  display: grid;
-  gap: 7px;
-  padding: 10px 14px;
-}
-
-.inline-admin-form {
-  grid-template-columns: minmax(150px, 1fr) minmax(150px, 1fr) auto;
-}
-
-.inline-admin-form input {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  color: var(--ink-700);
-  font-size: var(--text-xs);
-  min-height: 31px;
-  min-width: 0;
-  padding: 0 8px;
-}
-
 .modal-wide {
   max-width: 980px;
 }
@@ -4983,10 +4956,6 @@ button {
 @media (max-width: 760px) {
   .analysis-grid button {
     min-width: 104px;
-  }
-
-  .inline-admin-form {
-    grid-template-columns: 1fr;
   }
 
   .modal-wide {
@@ -5361,17 +5330,6 @@ button {
 .layout-reset-button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
-}
-
-.inline-admin-form select {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 2px;
-  color: var(--ink-700);
-  font-size: var(--text-xs);
-  min-height: 31px;
-  min-width: 0;
-  padding: 0 6px;
 }
 
 .blend-composition {

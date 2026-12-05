@@ -28,17 +28,21 @@ export function ListItem({
   actions,
   children,
   detail,
+  leading,
   meta,
   title,
 }: {
   actions?: ReactNode
   children?: ReactNode
   detail?: ReactNode
+  /** Shown before the text, such as an avatar. */
+  leading?: ReactNode
   meta?: ReactNode
   title?: ReactNode
 }) {
   return (
     <li className={styles.item}>
+      {leading}
       {children ?? (
         <div className={styles.text}>
           <strong className={styles.title}>{title}</strong>

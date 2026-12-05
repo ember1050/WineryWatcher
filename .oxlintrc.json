@@ -7,7 +7,7 @@
   },
   "overrides": [
     {
-      "files": ["src/ui/**", "src/features/settings/**"],
+      "files": ["src/ui/**", "src/features/settings/**", "src/features/shared-winery/MembersPanel.tsx"],
       "rules": {
         "react/jsx-no-literals": [
           "error",

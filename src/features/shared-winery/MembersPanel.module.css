@@ -1,0 +1,66 @@
+.form {
+  padding: var(--space-5) var(--space-7);
+}
+
+.role {
+  width: 130px;
+}
+
+.roleLabel {
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}
+
+.invite {
+  border-top: 1px solid var(--color-panel-border);
+  padding-top: var(--space-6);
+}
+
+.subtitle {
+  color: var(--color-text-strong);
+  font-size: var(--text-md);
+  margin: 0 var(--space-7);
+}
+
+.help {
+  color: var(--color-text-subtle);
+  font-size: var(--text-2xs);
+  margin: 0;
+  padding: 0 var(--space-7) var(--space-5);
+}
+
+.link {
+  background: var(--color-note);
+  border-block: 1px solid var(--color-divider);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-7);
+}
+
+.link p {
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.linkRow {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.url {
+  font-family: var(--mono);
+}
+
+.error {
+  padding: var(--space-4) var(--space-7);
+}
+
+.leave {
+  border-top: 1px solid var(--color-divider);
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-5) var(--space-7) var(--space-6);
+}

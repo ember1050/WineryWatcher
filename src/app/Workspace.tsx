@@ -51,7 +51,8 @@ import type {
   WorkOrder,
 } from '../domain/types'
 import { Icon, type IconName } from '../ui/ui'
-import { roleLabels, type Member, type WineryRole } from '../storage/cloud/api'
+import type { Member, WineryRole } from '../storage/cloud/api'
+import { strings } from '../strings'
 import type { SyncStatus } from '../storage/cloud/useCloudWinery'
 import { AccountMenu, ChooseTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
@@ -1245,7 +1246,7 @@ export function Workspace({
                   onSignIn={onSignIn}
                   onSignOut={onSignOut}
                   onSwitchWinery={onSwitchWinery}
-                  roleLabel={account ? roleLabels[account.role] : undefined}
+                  roleLabel={account ? strings.members.roles[account.role] : undefined}
                   wineryName={wineryName}
                 />
               )}

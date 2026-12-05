@@ -116,6 +116,7 @@
     'Avenir Next', Avenir, 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont,
     sans-serif;
   --serif: var(--sans);
+  --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --text-3xs: 7px;
   --text-2xs: 8px;
   --text-xs: 9px;
@@ -153,6 +154,8 @@
   --color-panel: var(--surface);
   --color-panel-muted: var(--surface-warm);
   --color-note: var(--gold-50);
+  --color-avatar: var(--forest-700);
+  --color-avatar-text: var(--white);
   --color-panel-border: var(--border);
   --color-divider: var(--border-soft);
   --color-control: var(--white);

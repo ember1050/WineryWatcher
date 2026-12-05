@@ -19,7 +19,6 @@ import {
   listMyWineries,
   previewInvitation,
   reportClientError,
-  roleLabels,
   sendFeedback,
   toCloudError,
   type InvitationPreview,
@@ -30,6 +29,7 @@ import { MembersPanel } from './MembersPanel'
 import { PasswordDialog } from './PasswordDialog'
 import { diffState, type RecordChange } from '../../storage/cloud/records'
 import { useCloudWinery } from '../../storage/cloud/useCloudWinery'
+import { strings } from '../../strings'
 import './cloud.css'
 
 export default function CloudApp({ onExitToDemo }: { onExitToDemo: () => void }) {
@@ -414,7 +414,7 @@ function JoinScreen({
   return (
     <CloudScreen
       footer={later}
-      subtitle={`You're invited as ${roleLabels[preview.role].toLocaleLowerCase()}.`}
+      subtitle={`You're invited as ${strings.members.roles[preview.role].toLocaleLowerCase()}.`}
       title={`Join ${preview.wineryName}`}
     >
       <form
@@ -582,7 +582,7 @@ function WineryPicker({
               <span>
                 <strong>{winery.name}</strong>
                 <small>
-                  {roleLabels[winery.role]} · as {winery.displayName}
+                  {strings.members.roles[winery.role]} · as {winery.displayName}
                 </small>
               </span>
               <Icon name="chevron-right" size={16} />
@@ -839,7 +839,7 @@ function CloudWorkspace({
       storagePrefix={`winerywatcher.cloud.${wineryId}`}
       syncStatus={cloud.status}
       wineryName={cloud.wineryName}
-      winerySubtitle={`${roleLabels[cloud.role]} · ${memberCount} member${memberCount === 1 ? '' : 's'}`}
+      winerySubtitle={`${strings.members.roles[cloud.role]} · ${memberCount} member${memberCount === 1 ? '' : 's'}`}
     />
     {changingPassword && (
       <PasswordDialog

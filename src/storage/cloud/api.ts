@@ -3,12 +3,6 @@ import type { RecordChange, StoredRecord } from './records'
 
 export type WineryRole = 'owner' | 'cellar_worker' | 'viewer'
 
-export const roleLabels: Record<WineryRole, string> = {
-  owner: 'Owner',
-  cellar_worker: 'Cellar worker',
-  viewer: 'Viewer',
-}
-
 export interface MyWinery {
   wineryId: string
   name: string

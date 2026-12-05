@@ -1,7 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useState } from 'react'
-import { initialsFor } from '../../domain/domain'
-import { Icon } from '../../ui/ui'
 import {
   createInvitation,
   inviteLink,
@@ -9,24 +7,33 @@ import {
   removeMember,
   renameWinery,
   revokeInvitation,
-  roleLabels,
   toCloudError,
   updateMember,
   type Invitation,
   type Member,
   type WineryRole,
 } from '../../storage/cloud/api'
+import { strings } from '../../strings'
+import { Avatar } from '../../ui/Avatar'
+import { Button } from '../../ui/Button'
+import { Field, FormError } from '../../ui/Field'
+import { InlineForm } from '../../ui/InlineForm'
+import { Input, Select } from '../../ui/Input'
+import { List, ListItem } from '../../ui/List'
+import { Panel } from '../../ui/Panel'
+import styles from './MembersPanel.module.css'
 
-const roleHelp: Record<WineryRole, string> = {
-  owner: 'Everything, including settings, tanks, and members',
-  cellar_worker: 'Records cellar work; cannot change settings or tanks',
-  viewer: 'Can look at records but not change them',
-}
-
+const m = strings.members
 const roles: WineryRole[] = ['owner', 'cellar_worker', 'viewer']
 
-function formatDay(value: string) {
-  return new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+const formatDay = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
+function RoleOptions() {
+  return roles.map((role) => (
+    <option key={role} value={role}>
+      {m.roles[role]}
+    </option>
+  ))
 }
 
 export function MembersPanel({
@@ -99,232 +106,187 @@ export function MembersPanel({
     (invite) => !invite.acceptedAt && !invite.revokedAt && Date.parse(invite.expiresAt) > now,
   )
   const ownerCount = members.filter((member) => member.role === 'owner').length
+  const newWineryName = nameDraft.trim()
+  const canRename = Boolean(newWineryName) && newWineryName !== wineryName
+  const newName = myName.trim()
+  const canSaveName = Boolean(newName) && newName !== me?.displayName
 
   return (
-    <section className="panel admin-section members-panel">
-      <div className="panel-heading">
-        <div>
-          <p>SHARED WINERY</p>
-          <h2>Members</h2>
-          <span>
-            {isOwner
-              ? 'Invite people, choose what they can do, and remove access.'
-              : 'Everyone who can open this winery.'}
-          </span>
-        </div>
-      </div>
-
+    <Panel description={isOwner ? m.ownerDescription : m.memberDescription} eyebrow={m.eyebrow} title={m.title}>
       {isOwner && (
-        <form
-          className="inline-admin-form member-name-form winery-rename-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            const name = nameDraft.trim()
-            if (!name || name === wineryName) return
-            void run(() => renameWinery(client, wineryId, name))
-          }}
-        >
-          <label>
-            <span>Winery name</span>
-            <input maxLength={120} onChange={(event) => setNameDraft(event.target.value)} value={nameDraft} />
-          </label>
-          <button className="secondary-button" disabled={busy || !nameDraft.trim() || nameDraft.trim() === wineryName} type="submit">
-            Rename winery
-          </button>
-        </form>
+        <div className={styles.form}>
+          <InlineForm
+            onSubmit={() => canRename && void run(() => renameWinery(client, wineryId, newWineryName))}
+            submitDisabled={busy || !canRename}
+            submitLabel={m.rename}
+          >
+            <Field label={m.wineryName}>
+              <Input maxLength={120} onChange={(event) => setNameDraft(event.target.value)} value={nameDraft} />
+            </Field>
+          </InlineForm>
+        </div>
       )}
 
-      <ul className="member-list">
+      <List label={m.title} scroll={false}>
         {members.map((member) => {
           const isMe = member.userId === currentUserId
           const lastOwner = member.role === 'owner' && ownerCount === 1
           return (
-            <li key={member.userId}>
-              <span className="member-avatar">{initialsFor(member.displayName)}</span>
-              <div className="member-main">
-                <strong>
-                  {member.displayName}
-                  {isMe && <em> · you</em>}
-                </strong>
-                <small>{member.email ?? 'No email'}</small>
-              </div>
-              {isOwner && !isMe ? (
-                <select
-                  aria-label={`Role for ${member.displayName}`}
-                  disabled={busy}
-                  onChange={(event) =>
-                    void run(() =>
-                      updateMember(
-                        client,
-                        wineryId,
-                        member.userId,
-                        event.target.value as WineryRole,
-                        member.displayName,
-                      ),
-                    )
-                  }
-                  title={roleHelp[member.role]}
-                  value={member.role}
-                >
-                  {roles.map((item) => (
-                    <option key={item} value={item}>
-                      {roleLabels[item]}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <span className="member-role" title={roleHelp[member.role]}>
-                  {roleLabels[member.role]}
-                </span>
-              )}
-              {isOwner && !isMe && (
-                <button
-                  aria-label={`Remove ${member.displayName}`}
-                  className="member-remove"
-                  disabled={busy || lastOwner}
-                  onClick={() => {
-                    if (window.confirm(`Remove ${member.displayName} from this winery?`)) {
-                      void run(() => removeMember(client, wineryId, member.userId))
-                    }
-                  }}
-                  title="Remove from winery"
-                  type="button"
-                >
-                  <Icon name="close" size={14} />
-                </button>
-              )}
-            </li>
+            <ListItem
+              actions={
+                isOwner && !isMe ? (
+                  <>
+                    <Select
+                      aria-label={m.roleFor(member.displayName)}
+                      className={styles.role}
+                      disabled={busy}
+                      onChange={(event) =>
+                        void run(() =>
+                          updateMember(client, wineryId, member.userId, event.target.value as WineryRole, member.displayName),
+                        )
+                      }
+                      title={m.roleHelp[member.role]}
+                      value={member.role}
+                    >
+                      <RoleOptions />
+                    </Select>
+                    <Button
+                      aria-label={m.remove(member.displayName)}
+                      disabled={busy || lastOwner}
+                      icon="close"
+                      onClick={() => {
+                        if (window.confirm(m.confirmRemove(member.displayName))) {
+                          void run(() => removeMember(client, wineryId, member.userId))
+                        }
+                      }}
+                      size="small"
+                      variant="ghost"
+                    />
+                  </>
+                ) : (
+                  <span className={styles.roleLabel} title={m.roleHelp[member.role]}>
+                    {m.roles[member.role]}
+                  </span>
+                )
+              }
+              key={member.userId}
+              leading={<Avatar name={member.displayName} />}
+              meta={member.email ?? m.noEmail}
+              title={isMe ? m.you(member.displayName) : member.displayName}
+            />
           )
         })}
-      </ul>
+      </List>
 
       {me && (
-        <form
-          className="inline-admin-form member-name-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!myName.trim() || myName.trim() === me.displayName) return
-            void run(() => updateMember(client, wineryId, me.userId, me.role, myName.trim()))
-          }}
-        >
-          <label>
-            <span>Your name on records</span>
-            <input maxLength={80} onChange={(event) => setMyName(event.target.value)} value={myName} />
-          </label>
-          <button
-            className="secondary-button"
-            disabled={busy || !myName.trim() || myName.trim() === me.displayName}
-            type="submit"
+        <div className={styles.form}>
+          <InlineForm
+            onSubmit={() => canSaveName && void run(() => updateMember(client, wineryId, me.userId, me.role, newName))}
+            submitDisabled={busy || !canSaveName}
+            submitLabel={m.saveName}
           >
-            Save name
-          </button>
-        </form>
+            <Field label={m.myName}>
+              <Input maxLength={80} onChange={(event) => setMyName(event.target.value)} value={myName} />
+            </Field>
+          </InlineForm>
+        </div>
       )}
 
       {isOwner && (
-        <div className="invite-section">
-          <h3>Invite someone</h3>
-          <form
-            className="inline-admin-form invite-form"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const name = inviteName.trim()
-              if (!name) {
-                setError('Enter who the invite is for.')
-                return
-              }
-              void run(async () => {
-                const token = await createInvitation(client, wineryId, inviteRole, name)
-                setLink({ name, url: inviteLink(token) })
-                setCopied(false)
-                setInviteName('')
-              })
-            }}
-          >
-            <input
-              aria-label="Name of the person to invite"
-              maxLength={80}
-              onChange={(event) => setInviteName(event.target.value)}
-              placeholder="Their name"
-              value={inviteName}
-            />
-            <select
-              aria-label="Role for the invite"
-              onChange={(event) => setInviteRole(event.target.value as WineryRole)}
-              title={roleHelp[inviteRole]}
-              value={inviteRole}
+        <div className={styles.invite}>
+          <h3 className={styles.subtitle}>{m.inviteTitle}</h3>
+          <div className={styles.form}>
+            <InlineForm
+              onSubmit={() => {
+                const name = inviteName.trim()
+                if (!name) {
+                  setError(m.inviteNameRequired)
+                  return
+                }
+                void run(async () => {
+                  const token = await createInvitation(client, wineryId, inviteRole, name)
+                  setLink({ name, url: inviteLink(token) })
+                  setCopied(false)
+                  setInviteName('')
+                })
+              }}
+              submitDisabled={busy}
+              submitLabel={m.createLink}
             >
-              {roles.map((item) => (
-                <option key={item} value={item}>
-                  {roleLabels[item]}
-                </option>
-              ))}
-            </select>
-            <button className="primary-button" disabled={busy} type="submit">
-              Create link
-            </button>
-          </form>
-          <p className="invite-help">{roleHelp[inviteRole]}.</p>
+              <Field label={m.inviteName}>
+                <Input maxLength={80} onChange={(event) => setInviteName(event.target.value)} value={inviteName} />
+              </Field>
+              <Field label={m.inviteRole}>
+                <Select onChange={(event) => setInviteRole(event.target.value as WineryRole)} value={inviteRole}>
+                  <RoleOptions />
+                </Select>
+              </Field>
+            </InlineForm>
+          </div>
+          <p className={styles.help}>{m.roleHelp[inviteRole]}</p>
           {link && (
-            <div className="invite-link" role="status">
-              <span>
-                Send this link to {link.name}. It works once and expires in 14 days. It won't be shown
-                again.
-              </span>
-              <div>
-                <input aria-label="Invite link" onFocus={(event) => event.target.select()} readOnly value={link.url} />
-                <button
-                  className="secondary-button"
+            <div className={styles.link} role="status">
+              <p>{m.sendLink(link.name)}</p>
+              <div className={styles.linkRow}>
+                <Input
+                  aria-label={m.inviteLink}
+                  className={styles.url}
+                  onFocus={(event) => event.target.select()}
+                  readOnly
+                  value={link.url}
+                />
+                <Button
+                  icon={copied ? 'check' : 'file'}
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(link.url)
                       setCopied(true)
                     } catch {
-                      setError('Copying was blocked. Select the link and copy it yourself.')
+                      setError(m.copyBlocked)
                     }
                   }}
-                  type="button"
                 >
-                  <Icon name={copied ? 'check' : 'file'} size={14} />
-                  {copied ? 'Copied' : 'Copy'}
-                </button>
+                  {copied ? m.copied : m.copy}
+                </Button>
               </div>
             </div>
           )}
           {openInvites.length > 0 && (
-            <ul className="invite-list">
+            <List label={m.openInvites} scroll={false}>
               {openInvites.map((invite) => (
-                <li key={invite.id}>
-                  <span>
-                    <strong>{invite.displayName}</strong>
-                    <small>
-                      {roleLabels[invite.role]} · expires {formatDay(invite.expiresAt)}
-                    </small>
-                  </span>
-                  <button
-                    className="secondary-button"
-                    disabled={busy}
-                    onClick={() => void run(() => revokeInvitation(client, invite.id))}
-                    type="button"
-                  >
-                    Cancel invite
-                  </button>
-                </li>
+                <ListItem
+                  actions={
+                    <Button
+                      aria-label={m.cancelInviteFor(invite.displayName)}
+                      disabled={busy}
+                      onClick={() => void run(() => revokeInvitation(client, invite.id))}
+                      size="small"
+                    >
+                      {m.cancelInvite}
+                    </Button>
+                  }
+                  key={invite.id}
+                  meta={m.inviteMeta(m.roles[invite.role], formatDay(invite.expiresAt))}
+                  title={invite.displayName}
+                />
               ))}
-            </ul>
+            </List>
           )}
         </div>
       )}
 
-      {error && <p className="form-error members-error">{error}</p>}
+      {error && (
+        <div className={styles.error}>
+          <FormError>{error}</FormError>
+        </div>
+      )}
 
       {me && !(me.role === 'owner' && ownerCount === 1) && (
-        <div className="leave-row">
-          <button
-            className="danger-button"
+        <div className={styles.leave}>
+          <Button
             disabled={busy}
             onClick={() => {
-              if (!window.confirm('Leave this winery? You will need a new invite to come back.')) return
+              if (!window.confirm(m.confirmLeave)) return
               setBusy(true)
               removeMember(client, wineryId, me.userId)
                 .then(onLeft)
@@ -333,12 +295,12 @@ export function MembersPanel({
                   setBusy(false)
                 })
             }}
-            type="button"
+            variant="danger"
           >
-            Leave winery
-          </button>
+            {m.leave}
+          </Button>
         </div>
       )}
-    </section>
+    </Panel>
   )
 }

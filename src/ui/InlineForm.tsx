@@ -10,6 +10,7 @@ export function InlineForm({
   error,
   onCancel,
   onSubmit,
+  submitDisabled = false,
   submitLabel,
 }: {
   children: ReactNode
@@ -17,6 +18,7 @@ export function InlineForm({
   /** Shows a Cancel button. */
   onCancel?: () => void
   onSubmit: () => void
+  submitDisabled?: boolean
   submitLabel: string
 }) {
   return (
@@ -30,7 +32,7 @@ export function InlineForm({
       {children}
       <div className={styles.buttons}>
         {onCancel && <Button onClick={onCancel}>{strings.common.cancel}</Button>}
-        <Button type="submit" variant="primary">
+        <Button disabled={submitDisabled} type="submit" variant="primary">
           {submitLabel}
         </Button>
       </div>
