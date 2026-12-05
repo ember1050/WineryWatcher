@@ -34,7 +34,7 @@ export function describeOperation(operation: PlannedOperation, state: WineryStat
       return w.describe.treatment(
         product?.name ?? w.unknown,
         `${operation.input.dosage} ${product?.dosageUnit ?? ''}`.trim(),
-        lot?.lotNumber ?? w.unknown,
+        lot?.lotNumber,
       )
     }
   }

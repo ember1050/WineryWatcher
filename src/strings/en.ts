@@ -229,7 +229,8 @@ export const en = {
       split: (parts: string) => `Split into ${parts}`,
       blend: (sources: string, tank: string) => `Blend ${sources} into ${tank}`,
       volume: (volume: string) => `Change the volume to ${volume}`,
-      treatment: (product: string, dosage: string, lot: string) => `Add ${product} at ${dosage}, from lot ${lot}`,
+      treatment: (product: string, dosage: string, lot?: string) =>
+        lot ? `Add ${product} at ${dosage}, from lot ${lot}` : `Add ${product} at ${dosage}`,
     },
     part: (tank: string, volume: string) => `${tank} ${volume}`,
     unknown: 'unknown',

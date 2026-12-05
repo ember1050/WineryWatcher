@@ -470,6 +470,7 @@ export function Workspace({
           vessel: vessels.find((vessel) => vessel.id === recorded.vesselId),
           reading: { value, observedAt },
           products: treatmentProducts,
+          lots: inventoryLots,
           workOrders,
           actor: currentActor(),
         })
@@ -526,6 +527,7 @@ export function Workspace({
         vessel: vessels.find((vessel) => vessel.id === applyPlanBatch.vesselId),
         plans: fermentationPlans,
         products: treatmentProducts,
+        lots: inventoryLots,
         workOrders,
         startedAt: input.startedAt,
         startDensity: input.startDensity,

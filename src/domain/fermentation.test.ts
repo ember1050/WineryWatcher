@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialBatches, initialTreatmentProducts, initialVessels } from '../storage/sampleData'
+import { initialBatches, initialInventoryLots, initialTreatmentProducts, initialVessels } from '../storage/sampleData'
 import {
   DAY_MS,
   advanceFermentationPlan,
@@ -65,6 +65,7 @@ function startPlan(startDensity = 1.1) {
     vessel,
     plans: [],
     products: initialTreatmentProducts,
+    lots: initialInventoryLots,
     workOrders: [],
     startedAt: T0,
     startDensity,
@@ -123,6 +124,24 @@ describe('applyFermentationPlan', () => {
     expect(updated.events[0].title).toBe('Fermentation plan started')
   })
 
+  it('plans each addition as a treatment from the first usable lot', () => {
+    const { createdOrders } = startPlan()
+    const addition = createdOrders.find((order) => order.type === 'Treatment')
+    const lot = initialInventoryLots.find((item) => item.productId === 'product-go-ferm')!
+    expect(addition?.operation).toEqual({
+      kind: 'treatment',
+      input: {
+        batchId: batch.id,
+        productId: 'product-go-ferm',
+        lotId: lot.id,
+        dosage: 30,
+        quantity: expect.closeTo(2.535, 6), // 8,450 L at 30 g/hL, in kg
+        appliedAt: T0,
+        comment: 'Start',
+      },
+    })
+  })
+
   it('marks earlier stages as passed when the batch is already past them', () => {
     const { plan, createdOrders } = startPlan(1.05)
     expect(plan.stages.map((stage) => Boolean(stage.reachedAt))).toEqual([
@@ -145,6 +164,7 @@ describe('applyFermentationPlan', () => {
         batch,
         plans: [plan],
         products: initialTreatmentProducts,
+        lots: initialInventoryLots,
         workOrders: [],
         startedAt: T0,
         startDensity: 1.1,
@@ -165,6 +185,7 @@ describe('advanceFermentationPlan', () => {
       vessel,
       reading: { value: 1.075, observedAt: at(3) },
       products: initialTreatmentProducts,
+      lots: initialInventoryLots,
       workOrders: started.createdOrders,
       actor: 'Emma Pinnell',
     })
@@ -187,6 +208,7 @@ describe('advanceFermentationPlan', () => {
       batch: started.batch,
       reading: { value: 0.995, observedAt: at(9) },
       products: initialTreatmentProducts,
+      lots: initialInventoryLots,
       workOrders: started.createdOrders,
       actor: 'Emma Pinnell',
     })
@@ -203,6 +225,7 @@ describe('advanceFermentationPlan', () => {
       batch: started.batch,
       reading: { value: 1.0, observedAt: at(-1) },
       products: initialTreatmentProducts,
+      lots: initialInventoryLots,
       workOrders: [],
       actor: 'Emma Pinnell',
     })
@@ -221,6 +244,7 @@ describe('advanceFermentationPlan', () => {
         batch: { ...started.batch, observations: [...observations] },
         reading: { value, observedAt: at(days) },
         products: initialTreatmentProducts,
+        lots: initialInventoryLots,
         workOrders: [],
         actor: 'Emma Pinnell',
       })

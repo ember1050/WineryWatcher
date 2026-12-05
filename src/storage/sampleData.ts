@@ -1144,6 +1144,7 @@ const pinotStageOrders = (stageIndex: number, scheduledAt: string, volumeL: numb
     batch: { ...pinotBatch, currentVolumeL: volumeL },
     vessel: pinotVessel,
     products: initialTreatmentProducts,
+    lots: initialInventoryLots,
     workOrders: [],
     scheduledAt,
     actor: 'Emma Pinnell',

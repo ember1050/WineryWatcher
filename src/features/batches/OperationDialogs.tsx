@@ -1213,13 +1213,17 @@ export function TreatmentDialog({
       inventoryLots.some((lot) => lot.productId === product.id && isLotUsable(lot)),
   )
   const initialProduct = availableProducts[0]
-  const initialLot = inventoryLots.find(
-    (lot) => lot.productId === initialProduct?.id && isLotUsable(lot),
-  )
+  const usableLotOf = (productId?: string) =>
+    inventoryLots.find((lot) => lot.productId === productId && isLotUsable(lot))
+  const initialLot = usableLotOf(initialProduct?.id)
+  // A planned lot may have been used up or closed since; offer the next usable one.
+  const plannedLot = inventoryLots.find((lot) => lot.id === initial?.lotId && isLotUsable(lot))
   const [treatmentProductId, setTreatmentProductId] = useState(
     initial?.productId ?? initialProduct?.id ?? '',
   )
-  const [treatmentLotId, setTreatmentLotId] = useState(initial?.lotId ?? initialLot?.id ?? '')
+  const [treatmentLotId, setTreatmentLotId] = useState(
+    (initial ? (plannedLot ?? usableLotOf(initial.productId)) : initialLot)?.id ?? '',
+  )
   const [dosage, setDosage] = useState(
     initial ? String(initial.dosage) : (initialProduct?.standardDosage.toString() ?? ''),
   )
@@ -1295,9 +1299,7 @@ export function TreatmentDialog({
                   const product = products.find(
                     (item) => item.id === event.target.value,
                   )
-                  const lot = inventoryLots.find(
-                    (item) => item.productId === product?.id && isLotUsable(item),
-                  )
+                  const lot = usableLotOf(product?.id)
                   setTreatmentProductId(product?.id ?? '')
                   setTreatmentLotId(lot?.id ?? '')
                   const nextDosage =

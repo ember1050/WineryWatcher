@@ -4,12 +4,14 @@ import {
   nextWorkOrderCode,
   quantityFromDosage,
 } from './domain'
+import { isLotUsable } from './inventory'
 import type {
   Batch,
   FermentationPlan,
   FermentationPlanTemplate,
   FermentationStage,
   FermentationStageTemplate,
+  InventoryLot,
   Observation,
   TimelineEvent,
   TreatmentProduct,
@@ -272,12 +274,17 @@ interface StageOrdersInput {
   batch: Batch
   vessel?: Vessel
   products: TreatmentProduct[]
+  lots: InventoryLot[]
   workOrders: WorkOrder[]
   scheduledAt: string
   actor: string
 }
 
-/** One treatment order per planned addition, plus a general order for the target temperature and instructions. */
+/**
+ * One treatment order per planned addition, plus a general order for the
+ * target temperature and instructions. Addition orders plan the treatment
+ * from the first usable lot, so finalizing them records it.
+ */
 export function stageWorkOrders(input: StageOrdersInput): WorkOrder[] {
   const target = input.vessel
     ? `${input.batch.number} · Tank ${input.vessel.name}`
@@ -319,22 +326,24 @@ export function stageWorkOrders(input: StageOrdersInput): WorkOrder[] {
       (item) => item.id === addition.productId,
     )
     if (!product) return
-    let maths = ''
+    const lot = input.lots.find((item) => item.productId === product.id && isLotUsable(item))
+    let quantity: number | undefined
     try {
-      const quantity = quantityFromDosage(
+      quantity = quantityFromDosage(
         input.batch.currentVolumeL,
         addition.dosage,
         product.dosageUnit,
-        product.inventoryUnit,
+        lot?.unit ?? product.inventoryUnit,
       )
-      maths = ` ${formatVolume(input.batch.currentVolumeL)} × ${formatAmount(
-        addition.dosage,
-      )} ${product.dosageUnit} = ${formatAmount(quantity)} ${
-        product.inventoryUnit
-      }.`
     } catch {
-      maths = ''
+      quantity = undefined
     }
+    const maths =
+      quantity === undefined
+        ? ''
+        : ` ${formatVolume(input.batch.currentVolumeL)} × ${formatAmount(addition.dosage)} ${
+            product.dosageUnit
+          } = ${formatAmount(quantity)} ${lot?.unit ?? product.inventoryUnit}.`
     add({
       type: 'Treatment',
       name: `Add ${product.name} · ${formatAmount(addition.dosage)} ${
@@ -348,6 +357,18 @@ export function stageWorkOrders(input: StageOrdersInput): WorkOrder[] {
       comment: `${input.stage.name}.${maths}`,
       createdBy: input.actor,
       planId: input.planId,
+      operation: {
+        kind: 'treatment',
+        input: {
+          batchId: input.batch.id,
+          productId: product.id,
+          lotId: lot?.id ?? '',
+          dosage: addition.dosage,
+          quantity: quantity ?? 0,
+          appliedAt: input.scheduledAt,
+          comment: input.stage.name,
+        },
+      },
     })
   })
 
@@ -375,6 +396,7 @@ export interface ApplyPlanInput {
   vessel?: Vessel
   plans: FermentationPlan[]
   products: TreatmentProduct[]
+  lots: InventoryLot[]
   workOrders: WorkOrder[]
   startedAt: string
   startDensity: number
@@ -426,6 +448,7 @@ export function applyFermentationPlan(input: ApplyPlanInput) {
     batch,
     vessel: input.vessel,
     products: input.products,
+    lots: input.lots,
     workOrders: input.workOrders,
     scheduledAt: input.startedAt,
     actor: input.actor,
@@ -484,6 +507,7 @@ export interface AdvancePlanInput {
   vessel?: Vessel
   reading: { value: number; observedAt: string }
   products: TreatmentProduct[]
+  lots: InventoryLot[]
   workOrders: WorkOrder[]
   actor: string
 }
@@ -520,6 +544,7 @@ export function advanceFermentationPlan(input: AdvancePlanInput) {
       batch: input.batch,
       vessel: input.vessel,
       products: input.products,
+      lots: input.lots,
       workOrders: [...input.workOrders, ...createdOrders],
       scheduledAt: reading.observedAt,
       actor: input.actor,
