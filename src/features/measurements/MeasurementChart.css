@@ -291,7 +291,7 @@
 
 .mc-callout-dot {
   fill: var(--amber-400);
-  stroke: white;
+  stroke: var(--white);
   stroke-width: 1.5;
 }
 

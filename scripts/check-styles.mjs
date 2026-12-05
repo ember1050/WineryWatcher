@@ -32,7 +32,8 @@ for (const file of filesIn(join(root, 'src'), /\.tsx?$/)) {
   for (const match of readFileSync(file, 'utf8').matchAll(/['"](--[a-z0-9-]+)['"]\s*:/gi)) defined.add(match[1])
 }
 
-const rawColour = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\b|\b(?:rgba?|hsla?)\(/gi
+const rawColour = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3})\b|\b(?:rgba?|hsla?)\(|(?<![\w-])(?:white|black|red|green|blue|gray|grey|orange|yellow)(?![\w-])/gi
+
 for (const file of cssFiles) {
   if (relative(root, file) === tokensFile) continue
   const text = readFileSync(file, 'utf8')

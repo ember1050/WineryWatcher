@@ -37,7 +37,7 @@
 }
 
 .cloud-card-header h1 {
-  color: white;
+  color: var(--white);
   font-size: var(--text-2xl);
   font-weight: 700;
   margin: 0;
@@ -89,7 +89,7 @@
 
 .cloud-link:hover,
 .cloud-link:focus-visible {
-  color: white;
+  color: var(--white);
 }
 
 .cloud-tabs {
@@ -115,7 +115,7 @@
 
 .cloud-tabs button.active {
   background: var(--ink-700);
-  color: white;
+  color: var(--white);
 }
 
 .cloud-form {
@@ -297,7 +297,7 @@
   align-items: center;
   background: var(--forest-700);
   border-radius: 50%;
-  color: white;
+  color: var(--white);
   display: flex;
   font-size: var(--text-xs);
   font-weight: 800;
@@ -333,7 +333,7 @@
 
 .member-list select,
 .invite-form select {
-  background: white;
+  background: var(--white);
   border: 1px solid var(--border);
   border-radius: 2px;
   color: var(--ink-700);
@@ -434,7 +434,7 @@
 }
 
 .invite-link input {
-  background: white;
+  background: var(--white);
   border: 1px solid var(--border);
   border-radius: 2px;
   color: var(--ink-700);

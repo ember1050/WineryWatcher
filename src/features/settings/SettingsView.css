@@ -18,7 +18,7 @@
 }
 
 .numbering-form input[type='text'] {
-  background: white;
+  background: var(--white);
   border: 1px solid var(--border);
   border-radius: 2px;
   color: var(--ink-700);

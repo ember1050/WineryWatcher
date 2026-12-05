@@ -70,7 +70,7 @@
 .plan-stage.done .plan-stage-marker {
   background: var(--forest-600);
   border-color: var(--forest-600);
-  color: white;
+  color: var(--white);
 }
 
 .plan-stage.current .plan-stage-marker {

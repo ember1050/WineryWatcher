@@ -28,7 +28,7 @@
 }
 
 .batch-report {
-  background: white;
+  background: var(--white);
   color: var(--forest-900);
   display: flex;
   flex-direction: column;
@@ -181,7 +181,7 @@
 
 @media print {
   body.printing-report {
-    background: white !important;
+    background: var(--white) !important;
   }
 
   body.printing-report .app-shell > *:not(.report-backdrop) {
@@ -197,10 +197,10 @@
   }
 
   body.printing-report .report-backdrop .modal {
-    background: white !important;
+    background: var(--white) !important;
     border: 0 !important;
     box-shadow: none !important;
-    color: black !important;
+    color: var(--black) !important;
     max-height: none !important;
     max-width: none !important;
     overflow: visible !important;
