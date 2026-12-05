@@ -67,7 +67,7 @@ import {
   TreatmentDialog,
   VolumeDialog,
 } from '../features/batches/OperationDialogs'
-import { usePersistentState } from '../storage/usePersistentState'
+import { usePersistentState } from '../lib/usePersistentState'
 import { sampleWineryState, type WineryData } from '../storage/wineryData'
 import { CellarView } from '../features/cellar/CellarView'
 import { TankDialog } from '../features/tanks/TankDialog'

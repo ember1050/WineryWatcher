@@ -4,7 +4,7 @@ import { Workspace } from '../../app/Workspace'
 import { setActorName } from '../../domain/domain'
 import { setErrorReporter } from '../../app/errorReporting'
 import { FullScreenMessage, Icon } from '../../ui/ui'
-import { usePersistentState } from '../../storage/usePersistentState'
+import { usePersistentState } from '../../lib/usePersistentState'
 import {
   sampleWineryState,
   starterWineryState,
