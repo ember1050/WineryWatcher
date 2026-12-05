@@ -6,10 +6,12 @@ import type {
   Batch,
   CategoryDefinition,
   MetricId,
+  QualityGradeDefinition,
   VarietyDefinition,
   Vessel,
   WinerySettings,
 } from './types'
+import { GradeOptions } from './OperationDialogs'
 import { Icon, ModalFrame } from './ui'
 
 export function StartBatchModal({
@@ -18,6 +20,7 @@ export function StartBatchModal({
   onClose,
   onMarkClean,
   onSubmit,
+  qualityGrades,
   settings,
   varieties,
   vessel,
@@ -27,6 +30,7 @@ export function StartBatchModal({
   onClose: () => void
   onMarkClean: (vesselId: string) => string | null
   onSubmit: (values: Parameters<typeof startBatch>[2]) => string | null
+  qualityGrades: QualityGradeDefinition[]
   settings: WinerySettings
   varieties: VarietyDefinition[]
   vessel: Vessel
@@ -55,7 +59,9 @@ export function StartBatchModal({
   const [startingVolume, setStartingVolume] = useState(
     String(Math.round(vessel.capacityL * 0.9)),
   )
-  const [qualityGrade, setQualityGrade] = useState('Estate')
+  const [qualityGrade, setQualityGrade] = useState(
+    () => qualityGrades.find((grade) => grade.active)?.name ?? '',
+  )
   const [startingSugar, setStartingSugar] = useState('22.4')
   const [error, setError] = useState<string | null>(null)
 
@@ -211,10 +217,7 @@ export function StartBatchModal({
                 onChange={(event) => setQualityGrade(event.target.value)}
                 value={qualityGrade}
               >
-                <option>Estate</option>
-                <option>Reserve</option>
-                <option>Single vineyard</option>
-                <option>Cellar selection</option>
+                <GradeOptions current={qualityGrade} grades={qualityGrades} />
               </select>
             </label>
             <label>

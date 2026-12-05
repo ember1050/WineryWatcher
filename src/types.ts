@@ -46,6 +46,12 @@ export interface WinerySettings {
   autoBatchNumbers: boolean
 }
 
+export interface QualityGradeDefinition {
+  id: string
+  name: string
+  active: boolean
+}
+
 export interface VarietyDefinition {
   id: string
   name: string

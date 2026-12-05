@@ -12,7 +12,7 @@ the commit that ships it, and add anything new that's found missing.
 5. [ ] Table filters, sorting, column choice, bulk selection, and Excel
        export.
 6. [x] Batch-number prefix and automatic numbering settings.
-7. [ ] Quality-grade administration.
+7. [x] Quality-grade administration.
 8. [ ] Stock adjustments, disposal, and closing lots.
 9. [ ] Reading corrections, deleting definitions, and allowed ranges.
 10. [ ] Editing treatment products and analysis definitions.

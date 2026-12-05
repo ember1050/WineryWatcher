@@ -17,6 +17,7 @@ import type {
   InventoryMovement,
   InventoryLot,
   Observation,
+  QualityGradeDefinition,
   TreatmentApplication,
   TreatmentProduct,
   VarietyDefinition,
@@ -104,6 +105,13 @@ export const initialVarieties: VarietyDefinition[] = [
     abbreviation: 'CF',
     active: true,
   },
+]
+
+export const initialQualityGrades: QualityGradeDefinition[] = [
+  { id: 'grade-estate', name: 'Estate', active: true },
+  { id: 'grade-reserve', name: 'Reserve', active: true },
+  { id: 'grade-single-vineyard', name: 'Single vineyard', active: true },
+  { id: 'grade-cellar-selection', name: 'Cellar selection', active: true },
 ]
 
 export const varietyOptions = initialVarieties.map((variety) => variety.name)

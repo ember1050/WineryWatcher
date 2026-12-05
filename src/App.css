@@ -5541,6 +5541,11 @@ button {
   grid-template-columns: minmax(100px, 1fr) 70px minmax(90px, 0.8fr) auto;
 }
 
+.inline-admin-form.compact.name-only,
+.definition-list .definition-edit.compact.name-only {
+  grid-template-columns: minmax(100px, 1fr) auto;
+}
+
 .inline-admin-form select {
   background: white;
   border: 1px solid var(--border);

@@ -9,6 +9,7 @@ import {
   initialInventoryMovements,
   initialLineage,
   initialPlanTemplates,
+  initialQualityGrades,
   initialTreatmentApplications,
   initialTreatmentProducts,
   initialVarieties,
@@ -26,6 +27,7 @@ import type {
   FermentationPlanTemplate,
   InventoryLot,
   InventoryMovement,
+  QualityGradeDefinition,
   TreatmentApplication,
   TreatmentProduct,
   VarietyDefinition,
@@ -53,6 +55,7 @@ export interface WineryState {
   planTemplates: FermentationPlanTemplate[]
   fermentationPlans: FermentationPlan[]
   settings: WinerySettings[]
+  qualityGrades: QualityGradeDefinition[]
 }
 
 export type WineryKey = keyof WineryState
@@ -129,6 +132,7 @@ export const collections: CollectionSpec[] = [
     order: 'prepend',
   },
   { key: 'settings', storage: 'settings', kind: 'list', order: 'append' },
+  { key: 'qualityGrades', storage: 'quality-grades', kind: 'list', order: 'append' },
 ]
 
 export function emptyWineryState(): WineryState {
@@ -149,6 +153,7 @@ export function emptyWineryState(): WineryState {
     planTemplates: [],
     fermentationPlans: [],
     settings: [],
+    qualityGrades: [],
   }
 }
 
@@ -171,6 +176,7 @@ export function sampleWineryState(): WineryState {
     planTemplates: initialPlanTemplates,
     fermentationPlans: initialFermentationPlans,
     settings: [],
+    qualityGrades: initialQualityGrades,
   })
 }
 
@@ -190,6 +196,7 @@ export function starterWineryState(): WineryState {
     varieties: sample.varieties,
     analysisDefinitions: sample.analysisDefinitions,
     treatmentProducts: sample.treatmentProducts,
+    qualityGrades: sample.qualityGrades,
     planTemplates: sample.planTemplates,
   }
 }
@@ -224,5 +231,7 @@ export function wineryStateFromBackup(value: unknown): WineryState {
   for (const batch of state.batches) {
     batch.observations ??= []
   }
+  // Backups made before grades could be edited used these four.
+  if (source.qualityGrades === undefined) state.qualityGrades = structuredClone(initialQualityGrades)
   return state
 }

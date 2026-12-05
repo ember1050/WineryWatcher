@@ -24,6 +24,8 @@ deliberately outside the product scope.
   rows** tidies the tanks. Barrel groups appear as racks of barrels filled in
   proportion to their contents. The sample cellar also shows a drawn floor
   plan.
+- Quality grades the winery maintains, offered when batches start, blend, or
+  have their details edited.
 - Batch numbering set by the winery, such as `{YYYY}-WW-{NNN}`, filled in
   automatically or left for people to enter.
 - Cellar creation and editing, plus tank administration, including capacity,

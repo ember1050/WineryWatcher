@@ -211,6 +211,7 @@ export function Workspace({
     inventoryMovements,
     lineage,
     planTemplates,
+    qualityGrades,
     treatmentApplications,
     treatmentProducts,
     varieties,
@@ -1479,6 +1480,7 @@ export function Workspace({
           onClose={() => setStartVesselId(null)}
           onMarkClean={handleMarkClean}
           onSubmit={handleStartBatch}
+          qualityGrades={qualityGrades}
           settings={settings}
           varieties={varieties}
           vessel={startVessel}
@@ -1493,7 +1495,12 @@ export function Workspace({
         />
       )}
       {dialogBatch && batchDialog?.type === 'details' && (
-        <BatchDetailsDialog batch={dialogBatch} onClose={closeBatchDialog} onUpdateDetails={handleUpdateBatchDetails} />
+        <BatchDetailsDialog
+          batch={dialogBatch}
+          onClose={closeBatchDialog}
+          onUpdateDetails={handleUpdateBatchDetails}
+          qualityGrades={qualityGrades}
+        />
       )}
       {dialogBatch && batchDialog?.type === 'rack' && (
         <RackDialog batch={dialogBatch} onClose={closeBatchDialog} onRack={handleRack} vessels={vessels} />
@@ -1514,6 +1521,7 @@ export function Workspace({
           batches={batches}
           onBlend={handleBlend}
           onClose={closeBatchDialog}
+          qualityGrades={qualityGrades}
           settings={settings}
           vessels={vessels}
         />

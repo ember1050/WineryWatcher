@@ -13,6 +13,7 @@ import type {
   Batch,
   BlendBatchesInput,
   InventoryLot,
+  QualityGradeDefinition,
   RackBatchInput,
   SplitBatchInput,
   TreatmentApplicationInput,
@@ -55,15 +56,25 @@ function BlendComposition({ parts }: { parts: Array<{ label: string; volumeL: nu
   )
 }
 
+/** The active quality grades, plus `current` if it has since been switched off. */
+export function GradeOptions({ current, grades }: { current?: string; grades: QualityGradeDefinition[] }) {
+  const names = grades.filter((grade) => grade.active).map((grade) => grade.name)
+  if (current && !names.includes(current)) names.push(current)
+  if (names.length === 0) return <option value="">No grades set up</option>
+  return names.map((name) => <option key={name}>{name}</option>)
+}
+
 /** Edits a batch's designation and quality grade. */
 export function BatchDetailsDialog({
   batch,
   onClose,
   onUpdateDetails,
+  qualityGrades,
 }: {
   batch: Batch
   onClose: () => void
   onUpdateDetails: (batchId: string, designation: string, qualityGrade: string) => string | null
+  qualityGrades: QualityGradeDefinition[]
 }) {
   const [designation, setDesignation] = useState(batch.designation)
   const [qualityGrade, setQualityGrade] = useState(batch.qualityGrade)
@@ -102,10 +113,7 @@ export function BatchDetailsDialog({
               onChange={(event) => setQualityGrade(event.target.value)}
               value={qualityGrade}
             >
-              <option>Estate</option>
-              <option>Reserve</option>
-              <option>Single vineyard</option>
-              <option>Cellar selection</option>
+              <GradeOptions current={qualityGrade} grades={qualityGrades} />
             </select>
           </label>
         </div>
@@ -586,6 +594,7 @@ export function BlendDialog({
   batches,
   onBlend,
   onClose,
+  qualityGrades,
   settings,
   vessels,
 }: {
@@ -593,6 +602,7 @@ export function BlendDialog({
   batches: Batch[]
   onBlend: (input: BlendBatchesInput) => string | null
   onClose: () => void
+  qualityGrades: QualityGradeDefinition[]
   settings: WinerySettings
   vessels: Vessel[]
 }) {
@@ -792,13 +802,14 @@ export function BlendDialog({
                   </label>
                   <label>
                     <span>Quality grade</span>
-                    <input
+                    <select
                       onChange={(event) =>
                         setBlendQualityGrade(event.target.value)
                       }
-                      required
                       value={blendQualityGrade}
-                    />
+                    >
+                      <GradeOptions current={blendQualityGrade} grades={qualityGrades} />
+                    </select>
                   </label>
                 </div>
               </fieldset>

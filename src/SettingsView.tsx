@@ -6,6 +6,7 @@ import type {
   Batch,
   CategoryDefinition,
   Cellar,
+  QualityGradeDefinition,
   TreatmentProduct,
   VarietyDefinition,
   WinerySettings,
@@ -55,6 +56,7 @@ export function SettingsView({
     categories,
     cellars,
     planTemplates,
+    qualityGrades,
     treatmentProducts: products,
     varieties,
   } = data.state
@@ -80,6 +82,12 @@ export function SettingsView({
     onNotice(`${variety.name} saved.`)
   }
   const toggleVariety = (id: string) => set.varieties((current) => toggleActive(current, id))
+  const addGrade = (grade: QualityGradeDefinition) => set.qualityGrades((current) => [...current, grade])
+  const updateGrade = (grade: QualityGradeDefinition) => {
+    set.qualityGrades((current) => replaceById(current, grade))
+    onNotice(`${grade.name} saved.`)
+  }
+  const toggleGrade = (id: string) => set.qualityGrades((current) => toggleActive(current, id))
   const addAnalysisDefinition = (definition: AnalysisDefinition) => {
     set.analysisDefinitions((current) => [...current, definition])
     set.batches((current) =>
@@ -119,6 +127,7 @@ export function SettingsView({
   const [editingCellarId, setEditingCellarId] = useState<string | null>(null)
   const [cellarDraft, setCellarDraft] = useState({ name: '', description: '' })
   const [varietyAbbreviation, setVarietyAbbreviation] = useState('')
+  const [gradeName, setGradeName] = useState('')
   const [analysisName, setAnalysisName] = useState('')
   const [analysisAbbreviation, setAnalysisAbbreviation] = useState('')
   const [analysisUnit, setAnalysisUnit] = useState('')
@@ -384,6 +393,30 @@ export function SettingsView({
             title="Varieties"
           />
         </div>
+      </AdminSection>
+
+      <AdminSection
+        copy="The grades offered when a batch starts, when its details are edited, and for new blends."
+        title="Quality grades"
+      >
+        <DefinitionEditor
+          itemLabel="grade"
+          items={qualityGrades}
+          name={gradeName}
+          onNameChange={setGradeName}
+          onSubmit={() => {
+            if (!ensureUnique(gradeName, qualityGrades.map((item) => item.name), 'grade')) return
+            addGrade({ id: `${slugify(gradeName)}-${Date.now()}`, name: gradeName.trim(), active: true })
+            setGradeName('')
+          }}
+          onToggle={toggleGrade}
+          onUpdate={(item) => {
+            const others = qualityGrades.filter((other) => other.id !== item.id).map((other) => other.name)
+            if (!ensureUnique(item.name, others, 'grade')) return false
+            updateGrade(item as QualityGradeDefinition)
+            return true
+          }}
+        />
       </AdminSection>
 
       <AdminSection
@@ -707,6 +740,14 @@ function AdminSection({
   )
 }
 
+interface DefinitionItem {
+  id: string
+  name: string
+  active: boolean
+  abbreviation?: string
+  categoryId?: string
+}
+
 function DefinitionEditor({
   abbreviation,
   categories,
@@ -722,23 +763,26 @@ function DefinitionEditor({
   itemLabel,
   title,
 }: {
-  abbreviation: string
+  /** Leave out, with onAbbreviationChange, for items that only have a name. */
+  abbreviation?: string
   /** Varieties belong to a category; categories don't. */
   categories?: CategoryDefinition[]
   categoryId?: string
-  items: Array<CategoryDefinition | VarietyDefinition>
+  items: DefinitionItem[]
   name: string
-  onAbbreviationChange: (value: string) => void
+  onAbbreviationChange?: (value: string) => void
   onCategoryChange?: (value: string) => void
   onNameChange: (value: string) => void
   onSubmit: () => void
   onToggle: (id: string) => void
   /** Returns false when the change was refused. */
-  onUpdate: (item: CategoryDefinition | VarietyDefinition) => boolean
+  onUpdate: (item: DefinitionItem) => boolean
   /** Singular, lower-case name of one item, such as "variety". */
   itemLabel: string
-  title: string
+  title?: string
 }) {
+  const withAbbreviation = onAbbreviationChange !== undefined
+  const layout = `${categories ? ' with-category' : ''}${withAbbreviation ? '' : ' name-only'}`
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState({ name: '', abbreviation: '', categoryId: '' })
   const categoryName = (id: string) => categories?.find((item) => item.id === id)?.name ?? 'No category'
@@ -754,19 +798,21 @@ function DefinitionEditor({
 
   return (
     <div className="definition-editor">
-      <h3>{title}</h3>
+      {title && <h3>{title}</h3>}
       <div className="definition-list compact">
         {items.map((item) =>
           editingId === item.id ? (
             <form
-              className={`inline-admin-form compact definition-edit${categories ? ' with-category' : ''}`}
+              className={`inline-admin-form compact definition-edit${layout}`}
               key={item.id}
               onSubmit={(event) => {
                 event.preventDefault()
                 const next = {
                   ...item,
                   name: draft.name.trim(),
-                  abbreviation: draft.abbreviation.trim().toUpperCase() || draft.name.trim().slice(0, 3).toUpperCase(),
+                  ...(withAbbreviation
+                    ? { abbreviation: draft.abbreviation.trim().toUpperCase() || draft.name.trim().slice(0, 3).toUpperCase() }
+                    : {}),
                   ...(categories ? { categoryId: draft.categoryId } : {}),
                 }
                 if (onUpdate(next)) setEditingId(null)
@@ -777,12 +823,14 @@ function DefinitionEditor({
                 onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
                 value={draft.name}
               />
-              <input
-                aria-label="Abbreviation"
-                maxLength={8}
-                onChange={(event) => setDraft((current) => ({ ...current, abbreviation: event.target.value }))}
-                value={draft.abbreviation}
-              />
+              {withAbbreviation && (
+                <input
+                  aria-label="Abbreviation"
+                  maxLength={8}
+                  onChange={(event) => setDraft((current) => ({ ...current, abbreviation: event.target.value }))}
+                  value={draft.abbreviation}
+                />
+              )}
               {categories &&
                 categorySelect(draft.categoryId, (next) => setDraft((current) => ({ ...current, categoryId: next })))}
               <div className="definition-edit-actions">
@@ -798,10 +846,12 @@ function DefinitionEditor({
             <article key={item.id}>
               <div>
                 <strong>{item.name}</strong>
-                <span>
-                  {item.abbreviation}
-                  {'categoryId' in item && categories ? ` · ${categoryName(item.categoryId)}` : ''}
-                </span>
+                {withAbbreviation && (
+                  <span>
+                    {item.abbreviation}
+                    {item.categoryId && categories ? ` · ${categoryName(item.categoryId)}` : ''}
+                  </span>
+                )}
               </div>
               <div className="definition-row-actions">
                 <button
@@ -810,8 +860,8 @@ function DefinitionEditor({
                     setEditingId(item.id)
                     setDraft({
                       name: item.name,
-                      abbreviation: item.abbreviation,
-                      categoryId: 'categoryId' in item ? item.categoryId : '',
+                      abbreviation: item.abbreviation ?? '',
+                      categoryId: item.categoryId ?? '',
                     })
                   }}
                   type="button"
@@ -827,7 +877,7 @@ function DefinitionEditor({
         )}
       </div>
       <form
-        className={`inline-admin-form compact${categories ? ' with-category' : ''}`}
+        className={`inline-admin-form compact${layout}`}
         onSubmit={(event) => {
           event.preventDefault()
           onSubmit()
@@ -838,12 +888,14 @@ function DefinitionEditor({
           placeholder={`New ${itemLabel}`}
           value={name}
         />
-        <input
-          maxLength={8}
-          onChange={(event) => onAbbreviationChange(event.target.value)}
-          placeholder="Abbrev."
-          value={abbreviation}
-        />
+        {withAbbreviation && (
+          <input
+            maxLength={8}
+            onChange={(event) => onAbbreviationChange(event.target.value)}
+            placeholder="Abbrev."
+            value={abbreviation}
+          />
+        )}
         {categories && onCategoryChange && categorySelect(categoryId ?? '', onCategoryChange)}
         <button className="primary-button" type="submit">
           Add
