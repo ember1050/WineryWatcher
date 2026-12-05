@@ -673,8 +673,13 @@ export function BlendDialog({
   const emptyVessels = vessels.filter(
     (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
   )
-  const transferTargets = vessels.filter(
-    (vessel) => vessel.id !== sourceVessel?.id,
+  // The batch's own tank comes first: choosing it blends other batches into this one.
+  const transferTargets = [
+    ...(sourceVessel ? [sourceVessel] : []),
+    ...vessels.filter((vessel) => vessel.id !== sourceVessel?.id),
+  ]
+  const otherSource = batches.find(
+    (candidate) => candidate.status === 'active' && candidate.id !== batch.id && candidate.vesselId,
   )
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
   const [comment, setComment] = useState(initial?.comment ?? '')
@@ -796,6 +801,14 @@ export function BlendDialog({
                   onChange={(event) => {
                     const id = event.target.value
                     setBlendTargetVesselId(id)
+                    if (id === sourceVessel?.id) {
+                      // This batch receives the blend, so it can't also be a source.
+                      setBlendContributions((current) => {
+                        const others = current.filter((item) => item.batchId !== batch.id)
+                        if (others.length > 0 || !otherSource) return others
+                        return [{ key: crypto.randomUUID(), batchId: otherSource.id, volumeL: String(otherSource.currentVolumeL) }]
+                      })
+                    }
                     setBlendCleanConfirmed(
                       vessels.find((vessel) => vessel.id === id)
                         ?.cleanliness === 'clean',
@@ -807,6 +820,13 @@ export function BlendDialog({
                     const existing = batches.find(
                       (candidate) => candidate.id === vessel.batchId,
                     )
+                    if (vessel.id === sourceVessel?.id) {
+                      return (
+                        <option key={vessel.id} value={vessel.id}>
+                          {strings.blend.receive(vessel.name, batch.number)}
+                        </option>
+                      )
+                    }
                     return (
                       <option key={vessel.id} value={vessel.id}>
                         {vessel.name} ·{' '}

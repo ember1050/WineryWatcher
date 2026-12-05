@@ -18,7 +18,7 @@ the commit that ships it, and add anything new that's found missing.
 10. [x] Editing treatment products and analysis definitions.
 11. [x] Product type, packing, documents, procedures, and price.
 12. [ ] Picking destination tanks on the cellar map.
-13. [ ] Starting a blend from the receiving batch.
+13. [x] Starting a blend from the receiving batch.
 14. [ ] Layout tools: resize, copy, multi-select, align, layers, drawn
         sections, and zoom.
 15. [x] Tank prefix, and batch number or designation on tank cards.

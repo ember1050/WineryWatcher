@@ -205,6 +205,10 @@ export const en = {
     confirmLeave: 'Leave this winery? You will need a new invite to come back.',
   },
 
+  blend: {
+    receive: (tank: string, batch: string) => `${tank} · ${batch} (this batch receives the others)`,
+  },
+
   workOrders: {
     planInstead: 'Plan as work order',
     planName: {
