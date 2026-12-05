@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch } from '../../domain/domain'
-import { downloadCsv } from '../../app/export'
+import { downloadWorkbook } from '../../app/export'
 import type {
   AnalysisDefinition,
   Batch,
@@ -439,14 +439,15 @@ export function AnalysisHistoryModal({
         <button
           className="secondary-button"
           onClick={() =>
-            downloadCsv(
-              `${batch.number}-${definition.id}.csv`,
+            downloadWorkbook(
+              `${batch.number}-${definition.id}.xlsx`,
+              strings.exports.sheets.readings,
               observations.map((observation) => ({
                 Batch: batch.number,
                 Measurement: definition.name,
                 Value: observation.value,
                 Unit: definition.unit,
-                ObservedAt: observation.observedAt,
+                'Observed at': new Date(observation.observedAt),
                 Actor: observation.actor,
                 Corrections: (observation.corrections ?? [])
                   .map((correction) => `${correction.from} by ${correction.actor}: ${correction.reason}`)
@@ -457,7 +458,7 @@ export function AnalysisHistoryModal({
           type="button"
         >
           <Icon name="download" size={16} />
-          Export CSV
+          {strings.exports.button}
         </button>
       </div>
       {correcting && (

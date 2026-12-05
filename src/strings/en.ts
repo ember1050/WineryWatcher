@@ -310,6 +310,25 @@ export const en = {
     deleted: (name: string) => `${name} deleted.`,
   },
 
+  exports: {
+    button: 'Export to Excel',
+    recall: 'Export recall to Excel',
+    readings: 'Export readings to Excel',
+    excel: 'Excel',
+    batchActivity: 'Batch activity exported to Excel.',
+    register: 'Current register exported to Excel.',
+    sheets: {
+      activity: 'Activity',
+      batches: 'Batches',
+      lots: 'Treatment lots',
+      workOrders: 'Work orders',
+      tanks: 'Tanks',
+      readings: 'Readings',
+      traceability: 'Traceability',
+      stock: 'Stock',
+    },
+  },
+
   map: {
     states: { active: 'Active', attention: 'Attention', ready: 'Ready', 'needs-cleaning': 'Needs cleaning' },
     vessel: (tank: string, state: string, behindPlan: boolean) =>

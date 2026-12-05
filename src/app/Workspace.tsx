@@ -17,6 +17,7 @@ import {
   splitBatch,
   startBatch,
   workOrderActionLabel,
+  vesselLabel,
   workOrderStatus,
   workOrderStatusLabel,
   winerySettings,
@@ -25,7 +26,7 @@ import {
   type WorkOrderEdit,
 } from '../domain/domain'
 import { BatchReport } from '../features/batches/BatchReport'
-import { downloadCsv } from './export'
+import { downloadWorkbook } from './export'
 import { ApplyPlanModal, PlanTemplateModal } from '../features/fermentation/FermentationPlans'
 import {
   advanceFermentationPlan,
@@ -861,81 +862,86 @@ export function Workspace({
   }
 
   const handleExportCurrentView = () => {
+    const e = strings.exports
+    const at = (iso?: string) => (iso ? new Date(iso) : undefined)
     if (selectedBatch) {
-      downloadCsv(`${selectedBatch.number}-activity.csv`, [
-        ...selectedBatch.events.map((event) => ({
-          Date: event.occurredAt,
+      downloadWorkbook(
+        `${selectedBatch.number}-activity.xlsx`,
+        e.sheets.activity,
+        selectedBatch.events.map((event) => ({
+          Date: at(event.occurredAt),
           Type: event.kind,
           Event: event.title,
           Detail: event.detail,
           Actor: event.actor,
         })),
-      ])
-      showNotice('Batch activity exported as CSV.')
+      )
+      showNotice(e.batchActivity)
       return
     }
     if (activeView === 'batches') {
-      downloadCsv(
-        'winerywatcher-batches.csv',
+      downloadWorkbook(
+        'winerywatcher-batches.xlsx',
+        e.sheets.batches,
         batches.map((batch) => ({
           Batch: batch.number,
           Status: batch.status,
           Category: batch.category,
           Variety: batch.variety,
           Designation: batch.designation,
-          VolumeL: batch.currentVolumeL,
-          Vessel:
-            vessels.find((vessel) => vessel.id === batch.vesselId)?.name ?? '',
-          StartedAt: batch.startedAt,
+          'Volume (L)': batch.currentVolumeL,
+          Tank: vessels.find((vessel) => vessel.id === batch.vesselId)?.name ?? '',
+          Started: at(batch.startedAt),
         })),
       )
     } else if (activeView === 'treatments') {
-      downloadCsv(
-        'winerywatcher-treatment-lots.csv',
+      downloadWorkbook(
+        'winerywatcher-treatment-lots.xlsx',
+        e.sheets.lots,
         inventoryLots.map((lot) => ({
           Product: lot.product,
           Producer: lot.producer,
           Lot: lot.lotNumber,
-          CurrentQuantity: lot.currentQuantity,
+          'Current quantity': lot.currentQuantity,
           Unit: lot.unit,
-          ReceivedAt: lot.receivedAt,
-          ExpiresAt: lot.expiresAt,
+          Received: at(lot.receivedAt),
+          Expires: at(lot.expiresAt),
         })),
       )
     } else if (activeView === 'work-orders') {
-      downloadCsv(
-        'winerywatcher-work-orders.csv',
+      downloadWorkbook(
+        'winerywatcher-work-orders.xlsx',
+        e.sheets.workOrders,
         workOrders.map((order) => ({
           Code: order.code,
           Type: order.type,
           Name: order.name,
           Target: order.target,
           Assignee: order.assignee,
-          ScheduledAt: order.scheduledAt,
+          Scheduled: at(order.scheduledAt),
           Status: workOrderStatusLabel(workOrderStatus(order, now)),
           Instructions: order.comment ?? '',
         })),
       )
     } else {
-      downloadCsv(
-        'winerywatcher-vessels.csv',
+      downloadWorkbook(
+        'winerywatcher-tanks.xlsx',
+        e.sheets.tanks,
         vessels.map((vessel) => {
           const batch = batches.find((item) => item.id === vessel.batchId)
           return {
-            Vessel: vessel.name,
-            Cellar:
-              cellars.find((cellar) => cellar.id === vessel.cellarId)?.name ??
-              '',
+            Tank: vesselLabel(vessel),
+            Cellar: cellars.find((cellar) => cellar.id === vessel.cellarId)?.name ?? '',
             Section: vessel.section,
-            CapacityL: vessel.capacityL,
-            Cleanliness: vessel.cleanliness,
+            'Capacity (L)': vessel.capacityL,
+            Sanitation: vessel.cleanliness,
             Batch: batch?.number ?? '',
-            VolumeL: batch?.currentVolumeL ?? 0,
+            'Volume (L)': batch?.currentVolumeL ?? 0,
           }
         }),
       )
     }
-    showNotice('Current register exported as CSV.')
+    showNotice(e.register)
   }
 
   const resetDemoData = () => {

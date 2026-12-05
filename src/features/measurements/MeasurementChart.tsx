@@ -21,7 +21,7 @@ import {
   type WindowPreset,
 } from '../../domain/chart'
 import { formatDateTime } from '../../domain/domain'
-import { downloadCsv } from '../../app/export'
+import { downloadWorkbook } from '../../app/export'
 import { fermentationDay, planProgress, planStateLabels } from '../../domain/fermentation'
 import { strings } from '../../strings'
 import { Icon } from '../../ui/ui'
@@ -422,13 +422,14 @@ export function MeasurementChart({
   const stageName = plan ? plan.stages[progress!.stageIndex]?.name : undefined
 
   const exportReadings = () =>
-    downloadCsv(
-      `${batch.number}-readings.csv`,
+    downloadWorkbook(
+      `${batch.number}-readings.xlsx`,
+      strings.exports.sheets.readings,
       readings.map((reading) => {
         const definition = definitions.find((item) => item.id === reading.metricId)
         return {
           Batch: batch.number,
-          ObservedAt: reading.observedAt,
+          'Observed at': new Date(reading.observedAt),
           Measurement: definition?.name ?? reading.metricId,
           Value: reading.value,
           Unit: definition?.unit ?? '',
@@ -663,7 +664,7 @@ export function MeasurementChart({
               <button aria-label="Zoom out" disabled={!movesView(zoomWindow(2))} onClick={() => zoom(2)} title="Zoom out" type="button">
                 <Icon name="zoom-out" size={14} />
               </button>
-              <button aria-label="Export readings as CSV" onClick={exportReadings} title="Export readings" type="button">
+              <button aria-label={strings.exports.readings} onClick={exportReadings} title={strings.exports.readings} type="button">
                 <Icon name="download" size={14} />
               </button>
             </div>

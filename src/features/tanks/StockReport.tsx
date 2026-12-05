@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatVolume } from '../../domain/domain'
-import { downloadCsv } from '../../app/export'
+import { downloadWorkbook } from '../../app/export'
+import { strings } from '../../strings'
 import { stockGroups, stockRows, stockTotals, type StockGrouping } from '../../domain/stock'
 import { Icon } from '../../ui/ui'
 import type { Batch, Cellar, Vessel } from '../../domain/types'
@@ -38,9 +39,10 @@ export function StockReport({
   const largest = Math.max(1, ...groups.map((group) => group.volumeL))
   const groupingLabel = groupings.find((item) => item.id === grouping)!.label
 
-  const exportCsv = () =>
-    downloadCsv(
-      'winerywatcher-stock.csv',
+  const exportStock = () =>
+    downloadWorkbook(
+      'winerywatcher-stock.xlsx',
+      strings.exports.sheets.stock,
       rows.map((row) => ({
         Tank: row.vessel.name,
         Cellar: row.cellarName,
@@ -49,10 +51,10 @@ export function StockReport({
         Variety: row.batch?.variety ?? '',
         Vintage: row.batch?.productionYear ?? '',
         Category: row.batch?.category ?? '',
-        VolumeL: row.volumeL,
-        CapacityL: row.capacityL,
-        FillPercent: row.fillPercent,
-        FreeL: row.freeL,
+        'Volume (L)': row.volumeL,
+        'Capacity (L)': row.capacityL,
+        'Fill (%)': row.fillPercent,
+        'Free (L)': row.freeL,
       })),
     )
 
@@ -115,9 +117,9 @@ export function StockReport({
                 </button>
               ))}
             </div>
-            <button className="secondary-button" onClick={exportCsv} type="button">
+            <button className="secondary-button" onClick={exportStock} type="button">
               <Icon name="download" size={15} />
-              CSV
+              {strings.exports.excel}
             </button>
             <button className="secondary-button" onClick={() => window.print()} type="button">
               <Icon name="file" size={15} />

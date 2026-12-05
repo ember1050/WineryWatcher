@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatDate, formatDateTime, formatMoney, winerySettings } from '../../domain/domain'
 import { lotStatus } from '../../domain/inventory'
-import { downloadCsv } from '../../app/export'
+import { downloadWorkbook } from '../../app/export'
 import type {
   Batch,
   InventoryMovement,
@@ -281,14 +281,15 @@ export function LotDetailModal({
         <button
           className="secondary-button"
           onClick={() =>
-            downloadCsv(
-              `${lot.lotNumber}-traceability.csv`,
+            downloadWorkbook(
+              `${lot.lotNumber}-traceability.xlsx`,
+              strings.exports.sheets.traceability,
               lotMovements.map((movement) => {
                 const batch = movement.batchId
                   ? batches.find((item) => item.id === movement.batchId)
                   : undefined
                 return {
-                  Date: movement.occurredAt,
+                  Date: new Date(movement.occurredAt),
                   Kind: strings.stock.movements[movement.kind],
                   Quantity: movement.quantity,
                   Unit: lot.unit,
@@ -304,7 +305,7 @@ export function LotDetailModal({
           type="button"
         >
           <Icon name="download" size={16} />
-          Export recall CSV
+          {strings.exports.recall}
         </button>
       </div>
       <div className="table-scroll modal-table">

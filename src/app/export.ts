@@ -1,40 +1,27 @@
-function csvValue(value: unknown) {
-  const text = value === null || value === undefined ? '' : String(value)
-  return `"${text.replaceAll('"', '""')}"`
-}
+import { workbook, type Cell } from './xlsx'
 
-export function downloadCsv(
-  filename: string,
-  rows: Array<Record<string, unknown>>,
-) {
-  if (rows.length === 0) return
-  const headers = Array.from(
-    rows.reduce((keys, row) => {
-      Object.keys(row).forEach((key) => keys.add(key))
-      return keys
-    }, new Set<string>()),
-  )
-  const contents = [
-    headers.map(csvValue).join(','),
-    ...rows.map((row) => headers.map((header) => csvValue(row[header])).join(',')),
-  ].join('\n')
-  const blob = new Blob([contents], { type: 'text/csv;charset=utf-8' })
+function download(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
   anchor.click()
   URL.revokeObjectURL(url)
+}
+
+/** Saves records as an Excel workbook; each record is a row and its keys are the columns. */
+export function downloadWorkbook(filename: string, sheet: string, records: Array<Record<string, Cell>>) {
+  if (records.length === 0) return
+  const header = [...new Set(records.flatMap((record) => Object.keys(record)))]
+  const rows = records.map((record) => header.map((key) => record[key]))
+  download(
+    filename,
+    new Blob([workbook(sheet, header, rows)], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    }),
+  )
 }
 
 export function downloadJson(filename: string, value: unknown) {
-  const blob = new Blob([JSON.stringify(value, null, 2)], {
-    type: 'application/json',
-  })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.click()
-  URL.revokeObjectURL(url)
+  download(filename, new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }))
 }
