@@ -1,0 +1,1405 @@
+import { useState } from 'react'
+import {
+  currentActor,
+  dosageFromQuantity,
+  formatVolume,
+  localDateTimeValue,
+  nextBatchNumber,
+  proposeSplitVolumes,
+  quantityFromDosage,
+} from './domain'
+import type {
+  Batch,
+  BlendBatchesInput,
+  InventoryLot,
+  RackBatchInput,
+  SplitBatchInput,
+  TreatmentApplicationInput,
+  TreatmentProduct,
+  Vessel,
+  VolumeChangeInput,
+} from './types'
+import { Icon, ModalFrame } from './ui'
+
+const compositionColours = ['#5f7a3a', '#a9ca2d', '#ad3438', '#c46a14', '#536457', '#829086']
+
+/** Shows what share of the finished blend each batch makes up. */
+function BlendComposition({ parts }: { parts: Array<{ label: string; volumeL: number }> }) {
+  const total = parts.reduce((sum, part) => sum + part.volumeL, 0)
+  if (total <= 0) return null
+  const shares = parts
+    .filter((part) => part.volumeL > 0)
+    .map((part, index) => ({
+      ...part,
+      colour: compositionColours[index % compositionColours.length],
+      percent: (part.volumeL / total) * 100,
+    }))
+  return (
+    <div className="blend-composition">
+      <div aria-hidden="true" className="blend-bar">
+        {shares.map((share, index) => (
+          <span key={index} style={{ background: share.colour, width: `${share.percent}%` }} />
+        ))}
+      </div>
+      <ul>
+        {shares.map((share, index) => (
+          <li key={index}>
+            <i style={{ background: share.colour }} />
+            {share.label} · {share.percent.toFixed(1)}%
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Edits a batch's designation and quality grade. */
+export function BatchDetailsDialog({
+  batch,
+  onClose,
+  onUpdateDetails,
+}: {
+  batch: Batch
+  onClose: () => void
+  onUpdateDetails: (batchId: string, designation: string, qualityGrade: string) => string | null
+}) {
+  const [designation, setDesignation] = useState(batch.designation)
+  const [qualityGrade, setQualityGrade] = useState(batch.qualityGrade)
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <ModalFrame
+      eyebrow={batch.number}
+      onClose={onClose}
+      title="Edit batch details"
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onUpdateDetails(
+              batch.id,
+              designation,
+              qualityGrade,
+            ),
+          )
+        }}
+      >
+        <div className="form-stack">
+          <label>
+            <span>Designation</span>
+            <input
+              onChange={(event) => setDesignation(event.target.value)}
+              required
+              value={designation}
+            />
+          </label>
+          <label>
+            <span>Quality grade</span>
+            <select
+              onChange={(event) => setQualityGrade(event.target.value)}
+              value={qualityGrade}
+            >
+              <option>Estate</option>
+              <option>Reserve</option>
+              <option>Single vineyard</option>
+              <option>Cellar selection</option>
+            </select>
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" type="submit">
+            Save details
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+/** Moves a batch to an empty tank; the batch keeps its identity. */
+export function RackDialog({
+  batch,
+  onClose,
+  onRack,
+  vessels,
+}: {
+  batch: Batch
+  onClose: () => void
+  onRack: (input: RackBatchInput) => string | null
+  vessels: Vessel[]
+}) {
+  const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
+  const emptyVessels = vessels.filter(
+    (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
+  )
+  const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [rackDestinationId, setRackDestinationId] = useState(
+    emptyVessels[0]?.id ?? '',
+  )
+  const [rackLoss, setRackLoss] = useState('0')
+  const [rackCleanConfirmed, setRackCleanConfirmed] = useState(
+    emptyVessels[0]?.cleanliness === 'clean',
+  )
+
+  const rackDestination = vessels.find(
+    (vessel) => vessel.id === rackDestinationId,
+  )
+  return (
+    <ModalFrame
+      eyebrow={`${batch.number} · ${sourceVessel?.name ?? 'NO TANK'}`}
+      onClose={onClose}
+      title="Rack batch"
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onRack({
+              batchId: batch.id,
+              destinationVesselId: rackDestinationId,
+              lossVolumeL: Number(rackLoss),
+              occurredAt: new Date(occurredAt).toISOString(),
+              comment: comment.trim(),
+              confirmClean: rackCleanConfirmed,
+            }),
+          )
+        }}
+      >
+        {emptyVessels.length === 0 ? (
+          <p className="empty-modal-copy">
+            No empty destination tanks are available.
+          </p>
+        ) : (
+          <div className="form-stack">
+            <label>
+              <span>Destination tank</span>
+              <select
+                onChange={(event) => {
+                  const id = event.target.value
+                  setRackDestinationId(id)
+                  setRackCleanConfirmed(
+                    vessels.find((vessel) => vessel.id === id)
+                      ?.cleanliness === 'clean',
+                  )
+                }}
+                value={rackDestinationId}
+              >
+                {emptyVessels.map((vessel) => (
+                  <option key={vessel.id} value={vessel.id}>
+                    {vessel.name} · {formatVolume(vessel.capacityL)} ·{' '}
+                    {vessel.cleanliness === 'clean'
+                      ? 'clean'
+                      : 'needs cleaning'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Racking loss</span>
+              <div className="input-suffix">
+                <input
+                  min="0"
+                  onChange={(event) => setRackLoss(event.target.value)}
+                  required
+                  step="any"
+                  type="number"
+                  value={rackLoss}
+                />
+                <b>L</b>
+              </div>
+              <small>
+                {formatVolume(Math.max(0, batch.currentVolumeL - (Number(rackLoss) || 0)))} arrives in{' '}
+                {rackDestination?.name ?? 'the destination'}
+              </small>
+            </label>
+            <label>
+              <span>Occurred at</span>
+              <input
+                onChange={(event) => setOccurredAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={occurredAt}
+              />
+            </label>
+            {rackDestination?.cleanliness !== 'clean' && (
+              <label className="confirmation-row">
+                <input
+                  checked={rackCleanConfirmed}
+                  onChange={(event) =>
+                    setRackCleanConfirmed(event.target.checked)
+                  }
+                  type="checkbox"
+                />
+                Sanitation completed before this transfer
+              </label>
+            )}
+            <label>
+              <span>Comment</span>
+              <textarea
+                onChange={(event) => setComment(event.target.value)}
+                rows={3}
+                value={comment}
+              />
+            </label>
+          </div>
+        )}
+        {error && <p className="form-error">{error}</p>}
+        <div className="operation-preview">
+          <strong>Result</strong>
+          <span>
+            {sourceVessel?.name ?? 'Source'} becomes empty and needs cleaning.
+            The same batch identity moves to {rackDestination?.name ?? '—'}.
+          </span>
+        </div>
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button
+            className="primary-button"
+            disabled={emptyVessels.length === 0}
+            type="submit"
+          >
+            Rack batch
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+/** Splits part of a batch into new child batches in empty tanks. */
+export function SplitDialog({
+  batch,
+  batches,
+  onClose,
+  onSplit,
+  vessels,
+}: {
+  batch: Batch
+  batches: Batch[]
+  onClose: () => void
+  onSplit: (input: SplitBatchInput) => string | null
+  vessels: Vessel[]
+}) {
+  const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
+  const emptyVessels = vessels.filter(
+    (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
+  )
+  const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const firstChildNumber = nextBatchNumber(batches)
+  const initialSplitVessels = emptyVessels.slice(0, Math.min(2, emptyVessels.length))
+  const initialSplitVolumes = proposeSplitVolumes(
+    batch.currentVolumeL,
+    initialSplitVessels.map((vessel) => vessel.capacityL),
+  )
+  const [splitRows, setSplitRows] = useState<
+    Array<{
+      key: string
+      destinationVesselId: string
+      volumeL: string
+      childBatchNumber: string
+      designation: string
+      confirmClean: boolean
+    }>
+  >(() =>
+    initialSplitVessels.map(
+      (vessel, index) => ({
+        key: crypto.randomUUID(),
+        destinationVesselId: vessel.id,
+        volumeL: String(initialSplitVolumes[index]),
+        childBatchNumber:
+          index === 0 ? firstChildNumber : `${firstChildNumber}-${index + 1}`,
+        designation: `${batch.designation} split ${index + 1}`,
+        confirmClean: vessel.cleanliness === 'clean',
+      }),
+    ),
+  )
+
+  const totalSplit = splitRows.reduce(
+    (sum, row) => sum + (Number(row.volumeL) || 0),
+    0,
+  )
+  const remainder = batch.currentVolumeL - totalSplit
+  const updateSplitRow = (
+    key: string,
+    patch: Partial<(typeof splitRows)[number]>,
+  ) => {
+    setSplitRows((current) =>
+      current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+    )
+  }
+
+  return (
+    <ModalFrame
+      eyebrow={`${batch.number} · ${formatVolume(batch.currentVolumeL)}`}
+      onClose={onClose}
+      title="Split batch"
+      wide
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onSplit({
+              batchId: batch.id,
+              destinations: splitRows.map((row) => ({
+                vesselId: row.destinationVesselId,
+                volumeL: Number(row.volumeL),
+                batchNumber: row.childBatchNumber.trim(),
+                designation: row.designation.trim(),
+                confirmClean: row.confirmClean,
+              })),
+              occurredAt: new Date(occurredAt).toISOString(),
+              comment: comment.trim(),
+            }),
+          )
+        }}
+      >
+        {emptyVessels.length === 0 ? (
+          <p className="empty-modal-copy">
+            No empty destination tanks are available.
+          </p>
+        ) : (
+          <div className="split-destination-list">
+            {splitRows.map((row, index) => {
+              const destination = vessels.find(
+                (vessel) => vessel.id === row.destinationVesselId,
+              )
+              return (
+                <fieldset key={row.key}>
+                  <legend>Child batch {index + 1}</legend>
+                  <div className="form-grid">
+                    <label>
+                      <span>Destination tank</span>
+                      <select
+                        onChange={(event) => {
+                          const id = event.target.value
+                          const nextVessel = vessels.find(
+                            (vessel) => vessel.id === id,
+                          )
+                          updateSplitRow(row.key, {
+                            destinationVesselId: id,
+                            confirmClean:
+                              nextVessel?.cleanliness === 'clean',
+                          })
+                        }}
+                        value={row.destinationVesselId}
+                      >
+                        {emptyVessels.map((vessel) => (
+                          <option key={vessel.id} value={vessel.id}>
+                            {vessel.name} · {formatVolume(vessel.capacityL)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Volume</span>
+                      <div className="input-suffix">
+                        <input
+                          max={destination?.capacityL}
+                          min="0.01"
+                          onChange={(event) =>
+                            updateSplitRow(row.key, {
+                              volumeL: event.target.value,
+                            })
+                          }
+                          required
+                          step="any"
+                          type="number"
+                          value={row.volumeL}
+                        />
+                        <b>L</b>
+                      </div>
+                    </label>
+                    <label>
+                      <span>Child batch number</span>
+                      <input
+                        onChange={(event) =>
+                          updateSplitRow(row.key, {
+                            childBatchNumber: event.target.value,
+                          })
+                        }
+                        required
+                        value={row.childBatchNumber}
+                      />
+                    </label>
+                    <label>
+                      <span>Designation</span>
+                      <input
+                        onChange={(event) =>
+                          updateSplitRow(row.key, {
+                            designation: event.target.value,
+                          })
+                        }
+                        required
+                        value={row.designation}
+                      />
+                    </label>
+                  </div>
+                  {destination?.cleanliness !== 'clean' && (
+                    <label className="confirmation-row">
+                      <input
+                        checked={row.confirmClean}
+                        onChange={(event) =>
+                          updateSplitRow(row.key, {
+                            confirmClean: event.target.checked,
+                          })
+                        }
+                        type="checkbox"
+                      />
+                      Sanitation completed before filling {destination?.name}
+                    </label>
+                  )}
+                  {splitRows.length > 1 && (
+                    <button
+                      className="text-button danger-text"
+                      onClick={() =>
+                        setSplitRows((current) =>
+                          current.filter((item) => item.key !== row.key),
+                        )
+                      }
+                      type="button"
+                    >
+                      Remove destination
+                    </button>
+                  )}
+                </fieldset>
+              )
+            })}
+            {splitRows.length < emptyVessels.length && (
+              <button
+                className="secondary-button add-row-button"
+                onClick={() => {
+                  const used = new Set(
+                    splitRows.map((row) => row.destinationVesselId),
+                  )
+                  const destination = emptyVessels.find(
+                    (vessel) => !used.has(vessel.id),
+                  )
+                  if (!destination) return
+                  const index = splitRows.length
+                  setSplitRows((current) => [
+                    ...current,
+                    {
+                      key: crypto.randomUUID(),
+                      destinationVesselId: destination.id,
+                      volumeL: String(Math.floor(Math.max(0, Math.min(destination.capacityL, remainder)))),
+                      childBatchNumber: `${firstChildNumber}-${index + 1}`,
+                      designation: `${batch.designation} split ${index + 1}`,
+                      confirmClean:
+                        destination.cleanliness === 'clean',
+                    },
+                  ])
+                }}
+                type="button"
+              >
+                <Icon name="plus" size={16} />
+                Add destination
+              </button>
+            )}
+            <button
+              className="secondary-button add-row-button"
+              onClick={() => {
+                const volumes = proposeSplitVolumes(
+                  batch.currentVolumeL,
+                  splitRows.map(
+                    (row) => vessels.find((vessel) => vessel.id === row.destinationVesselId)?.capacityL ?? 0,
+                  ),
+                )
+                setSplitRows((current) =>
+                  current.map((row, index) => ({ ...row, volumeL: String(volumes[index] ?? 0) })),
+                )
+              }}
+              type="button"
+            >
+              Propose volumes by capacity
+            </button>
+          </div>
+        )}
+        <div className="form-grid operation-meta-grid">
+          <label>
+            <span>Occurred at</span>
+            <input
+              onChange={(event) => setOccurredAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={occurredAt}
+            />
+          </label>
+          <label>
+            <span>Comment</span>
+            <input
+              onChange={(event) => setComment(event.target.value)}
+              value={comment}
+            />
+          </label>
+        </div>
+        <div
+          className={`operation-preview ${remainder < 0 ? 'error' : ''}`}
+        >
+          <strong>Split preview</strong>
+          <span>
+            {formatVolume(totalSplit)} assigned ·{' '}
+            {remainder >= 0
+              ? `${formatVolume(remainder)} remains in ${sourceVessel?.name ?? 'source tank'}`
+              : `${formatVolume(Math.abs(remainder))} over available volume`}
+          </span>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button
+            className="primary-button"
+            disabled={splitRows.length === 0 || remainder < 0}
+            type="submit"
+          >
+            Split batch
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+/** Blends batches into a tank, creating a new batch or adding to the one there. */
+export function BlendDialog({
+  batch,
+  batches,
+  onBlend,
+  onClose,
+  vessels,
+}: {
+  batch: Batch
+  batches: Batch[]
+  onBlend: (input: BlendBatchesInput) => string | null
+  onClose: () => void
+  vessels: Vessel[]
+}) {
+  const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
+  const emptyVessels = vessels.filter(
+    (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
+  )
+  const transferTargets = vessels.filter(
+    (vessel) => vessel.id !== sourceVessel?.id,
+  )
+  const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const initialBlendTarget =
+    emptyVessels[0] ??
+    vessels.find(
+      (vessel) =>
+        vessel.batchId &&
+        vessel.batchId !== batch.id &&
+        batches.some(
+          (candidate) =>
+            candidate.id === vessel.batchId && candidate.status === 'active',
+        ),
+    )
+  const [blendTargetVesselId, setBlendTargetVesselId] = useState(
+    initialBlendTarget?.id ?? '',
+  )
+  const [blendContributions, setBlendContributions] = useState<
+    Array<{ key: string; batchId: string; volumeL: string }>
+  >([
+    {
+      key: crypto.randomUUID(),
+      batchId: batch.id,
+      volumeL: String(batch.currentVolumeL),
+    },
+  ])
+  const [blendBatchNumber, setBlendBatchNumber] = useState(
+    nextBatchNumber(batches),
+  )
+  const [blendCategory, setBlendCategory] = useState(batch.category)
+  const [blendVariety, setBlendVariety] = useState('Blend')
+  const [blendDesignation, setBlendDesignation] = useState(
+    `${batch.designation} blend`,
+  )
+  const [blendQualityGrade, setBlendQualityGrade] = useState(
+    batch.qualityGrade,
+  )
+  const [blendCleanConfirmed, setBlendCleanConfirmed] = useState(
+    initialBlendTarget?.cleanliness === 'clean',
+  )
+
+  const targetVessel = vessels.find(
+    (vessel) => vessel.id === blendTargetVesselId,
+  )
+  const targetBatch = batches.find(
+    (candidate) => candidate.id === targetVessel?.batchId,
+  )
+  const activeSources = batches.filter(
+    (candidate) =>
+      candidate.status === 'active' && candidate.id !== targetBatch?.id,
+  )
+  const contributionTotal = blendContributions.reduce(
+    (sum, contribution) => sum + (Number(contribution.volumeL) || 0),
+    0,
+  )
+  const resultingVolume =
+    (targetBatch?.currentVolumeL ?? 0) + contributionTotal
+  const updateContribution = (
+    key: string,
+    patch: Partial<(typeof blendContributions)[number]>,
+  ) => {
+    setBlendContributions((current) =>
+      current.map((item) =>
+        item.key === key ? { ...item, ...patch } : item,
+      ),
+    )
+  }
+
+  return (
+    <ModalFrame
+      eyebrow={batch.number}
+      onClose={onClose}
+      title="Blend batches"
+      wide
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onBlend({
+              targetVesselId: blendTargetVesselId,
+              targetBatchId: targetBatch?.id,
+              newBatch: targetBatch
+                ? undefined
+                : {
+                    batchNumber: blendBatchNumber.trim(),
+                    category: blendCategory,
+                    variety: blendVariety,
+                    designation: blendDesignation.trim(),
+                    productionYear: batch.productionYear,
+                    qualityGrade: blendQualityGrade,
+                  },
+              contributions: blendContributions.map((contribution) => ({
+                batchId: contribution.batchId,
+                volumeL: Number(contribution.volumeL),
+              })),
+              occurredAt: new Date(occurredAt).toISOString(),
+              actor: currentActor(),
+              comment: comment.trim(),
+              confirmTargetClean: blendCleanConfirmed,
+            }),
+          )
+        }}
+      >
+        {transferTargets.length === 0 ? (
+          <p className="empty-modal-copy">
+            No destination tank is available.
+          </p>
+        ) : (
+          <>
+            <div className="form-stack">
+              <label>
+                <span>Target tank</span>
+                <select
+                  onChange={(event) => {
+                    const id = event.target.value
+                    setBlendTargetVesselId(id)
+                    setBlendCleanConfirmed(
+                      vessels.find((vessel) => vessel.id === id)
+                        ?.cleanliness === 'clean',
+                    )
+                  }}
+                  value={blendTargetVesselId}
+                >
+                  {transferTargets.map((vessel) => {
+                    const existing = batches.find(
+                      (candidate) => candidate.id === vessel.batchId,
+                    )
+                    return (
+                      <option key={vessel.id} value={vessel.id}>
+                        {vessel.name} ·{' '}
+                        {existing
+                          ? `${existing.number} (${formatVolume(
+                              existing.currentVolumeL,
+                            )})`
+                          : `empty (${formatVolume(vessel.capacityL)})`}
+                      </option>
+                    )
+                  })}
+                </select>
+              </label>
+            </div>
+
+            {!targetBatch && (
+              <fieldset>
+                <legend>New blend identity</legend>
+                <div className="form-grid">
+                  <label>
+                    <span>Batch number</span>
+                    <input
+                      onChange={(event) =>
+                        setBlendBatchNumber(event.target.value)
+                      }
+                      required
+                      value={blendBatchNumber}
+                    />
+                  </label>
+                  <label>
+                    <span>Category</span>
+                    <input
+                      onChange={(event) =>
+                        setBlendCategory(event.target.value)
+                      }
+                      required
+                      value={blendCategory}
+                    />
+                  </label>
+                  <label>
+                    <span>Variety</span>
+                    <input
+                      onChange={(event) =>
+                        setBlendVariety(event.target.value)
+                      }
+                      required
+                      value={blendVariety}
+                    />
+                  </label>
+                  <label>
+                    <span>Designation</span>
+                    <input
+                      onChange={(event) =>
+                        setBlendDesignation(event.target.value)
+                      }
+                      required
+                      value={blendDesignation}
+                    />
+                  </label>
+                  <label>
+                    <span>Quality grade</span>
+                    <input
+                      onChange={(event) =>
+                        setBlendQualityGrade(event.target.value)
+                      }
+                      required
+                      value={blendQualityGrade}
+                    />
+                  </label>
+                </div>
+              </fieldset>
+            )}
+
+            <div className="blend-source-list">
+              <h3>Source contributions</h3>
+              {blendContributions.map((contribution) => {
+                const source = batches.find(
+                  (candidate) => candidate.id === contribution.batchId,
+                )
+                return (
+                  <div className="blend-source-row" key={contribution.key}>
+                    <label>
+                      <span>Batch</span>
+                      <select
+                        onChange={(event) =>
+                          updateContribution(contribution.key, {
+                            batchId: event.target.value,
+                            volumeL: String(
+                              batches.find(
+                                (candidate) =>
+                                  candidate.id === event.target.value,
+                              )?.currentVolumeL ?? 0,
+                            ),
+                          })
+                        }
+                        value={contribution.batchId}
+                      >
+                        {activeSources.map((candidate) => (
+                          <option key={candidate.id} value={candidate.id}>
+                            {candidate.number} ·{' '}
+                            {formatVolume(candidate.currentVolumeL)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      <span>Contribution</span>
+                      <div className="input-suffix">
+                        <input
+                          max={source?.currentVolumeL}
+                          min="0.01"
+                          onChange={(event) =>
+                            updateContribution(contribution.key, {
+                              volumeL: event.target.value,
+                            })
+                          }
+                          required
+                          step="any"
+                          type="number"
+                          value={contribution.volumeL}
+                        />
+                        <b>L</b>
+                      </div>
+                    </label>
+                    {blendContributions.length > 1 && (
+                      <button
+                        aria-label="Remove source"
+                        className="row-button"
+                        onClick={() =>
+                          setBlendContributions((current) =>
+                            current.filter(
+                              (item) => item.key !== contribution.key,
+                            ),
+                          )
+                        }
+                        type="button"
+                      >
+                        <Icon name="close" size={16} />
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+              {blendContributions.length < activeSources.length && (
+                <button
+                  className="secondary-button add-row-button"
+                  onClick={() => {
+                    const used = new Set(
+                      blendContributions.map((item) => item.batchId),
+                    )
+                    const source = activeSources.find(
+                      (candidate) => !used.has(candidate.id),
+                    )
+                    if (!source) return
+                    setBlendContributions((current) => [
+                      ...current,
+                      {
+                        key: crypto.randomUUID(),
+                        batchId: source.id,
+                        volumeL: String(source.currentVolumeL),
+                      },
+                    ])
+                  }}
+                  type="button"
+                >
+                  <Icon name="plus" size={16} />
+                  Add source
+                </button>
+              )}
+            </div>
+
+            {targetVessel?.cleanliness !== 'clean' && !targetBatch && (
+              <label className="confirmation-row">
+                <input
+                  checked={blendCleanConfirmed}
+                  onChange={(event) =>
+                    setBlendCleanConfirmed(event.target.checked)
+                  }
+                  type="checkbox"
+                />
+                Sanitation completed before filling {targetVessel?.name}
+              </label>
+            )}
+          </>
+        )}
+        <div className="form-grid operation-meta-grid">
+          <label>
+            <span>Occurred at</span>
+            <input
+              onChange={(event) => setOccurredAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={occurredAt}
+            />
+          </label>
+          <label>
+            <span>Comment</span>
+            <input
+              onChange={(event) => setComment(event.target.value)}
+              value={comment}
+            />
+          </label>
+        </div>
+        <div
+          className={`operation-preview ${
+            targetVessel && resultingVolume > targetVessel.capacityL
+              ? 'error'
+              : ''
+          }`}
+        >
+          <strong>Blend preview</strong>
+          <span>
+            {formatVolume(contributionTotal)} added ·{' '}
+            {formatVolume(resultingVolume)} final in{' '}
+            {targetVessel?.name ?? '—'}
+          </span>
+          {resultingVolume > 0 && (
+            <BlendComposition
+              parts={[
+                ...(targetBatch ? [{ label: targetBatch.number, volumeL: targetBatch.currentVolumeL }] : []),
+                ...blendContributions.map((contribution) => ({
+                  label: batches.find((candidate) => candidate.id === contribution.batchId)?.number ?? 'Source',
+                  volumeL: Number(contribution.volumeL) || 0,
+                })),
+              ]}
+            />
+          )}
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button
+            className="primary-button"
+            disabled={!targetVessel}
+            type="submit"
+          >
+            Complete blend
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+/** Changes a batch's volume with a recorded reason. */
+export function VolumeDialog({
+  batch,
+  onClose,
+  onVolumeChange,
+  vessels,
+}: {
+  batch: Batch
+  onClose: () => void
+  onVolumeChange: (input: VolumeChangeInput) => string | null
+  vessels: Vessel[]
+}) {
+  const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
+  const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [newVolume, setNewVolume] = useState(
+    String(batch.currentVolumeL),
+  )
+  const [volumeReason, setVolumeReason] =
+    useState<VolumeChangeInput['reason']>('Correction')
+
+  return (
+    <ModalFrame
+      eyebrow={`${batch.number} · ${formatVolume(batch.currentVolumeL)}`}
+      onClose={onClose}
+      title="Change batch volume"
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onVolumeChange({
+              batchId: batch.id,
+              newVolumeL: Number(newVolume),
+              reason: volumeReason,
+              occurredAt: new Date(occurredAt).toISOString(),
+              comment: comment.trim(),
+            }),
+          )
+        }}
+      >
+        <div className="form-stack">
+          <label>
+            <span>New volume</span>
+            <div className="input-suffix">
+              <input
+                max={sourceVessel?.capacityL}
+                min="0.01"
+                onChange={(event) => setNewVolume(event.target.value)}
+                required
+                step="any"
+                type="number"
+                value={newVolume}
+              />
+              <b>L</b>
+            </div>
+          </label>
+          <label>
+            <span>Reason</span>
+            <select
+              onChange={(event) =>
+                setVolumeReason(
+                  event.target.value as VolumeChangeInput['reason'],
+                )
+              }
+              value={volumeReason}
+            >
+              <option>Correction</option>
+              <option>Evaporation</option>
+              <option>Sampling</option>
+              <option>Spillage</option>
+              <option>Processing loss</option>
+              <option>Unrecorded transfer</option>
+              <option>Other</option>
+            </select>
+            <small>Evaporation, spillage, and processing loss count as recorded loss.</small>
+          </label>
+          <label>
+            <span>Occurred at</span>
+            <input
+              onChange={(event) => setOccurredAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={occurredAt}
+            />
+          </label>
+          <label>
+            <span>Comment</span>
+            <textarea
+              onChange={(event) => setComment(event.target.value)}
+              rows={3}
+              value={comment}
+            />
+          </label>
+        </div>
+        <div className="operation-preview">
+          <strong>Volume delta</strong>
+          <span>
+            {(Number(newVolume) || 0) - batch.currentVolumeL >= 0 ? '+' : ''}
+            {formatVolume((Number(newVolume) || 0) - batch.currentVolumeL)}
+          </span>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" type="submit">
+            Update volume
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+/** Applies a treatment product from a supplier lot. */
+export function TreatmentDialog({
+  batch,
+  inventoryLots,
+  onClose,
+  onTreatment,
+  products,
+}: {
+  batch: Batch
+  inventoryLots: InventoryLot[]
+  onClose: () => void
+  onTreatment: (input: TreatmentApplicationInput) => string | null
+  products: TreatmentProduct[]
+}) {
+  const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const availableProducts = products.filter(
+    (product) =>
+      product.active &&
+      inventoryLots.some(
+        (lot) => lot.productId === product.id && lot.currentQuantity > 0,
+      ),
+  )
+  const initialProduct = availableProducts[0]
+  const initialLot = inventoryLots.find(
+    (lot) => lot.productId === initialProduct?.id && lot.currentQuantity > 0,
+  )
+  const [treatmentProductId, setTreatmentProductId] = useState(
+    initialProduct?.id ?? '',
+  )
+  const [treatmentLotId, setTreatmentLotId] = useState(initialLot?.id ?? '')
+  const [dosage, setDosage] = useState(
+    initialProduct?.standardDosage.toString() ?? '',
+  )
+  const initialQuantity =
+    initialProduct && initialLot
+      ? quantityFromDosage(
+          batch.currentVolumeL,
+          initialProduct.standardDosage,
+          initialProduct.dosageUnit,
+          initialLot.unit,
+        )
+      : 0
+  const [treatmentQuantity, setTreatmentQuantity] = useState(
+    initialQuantity ? initialQuantity.toFixed(3) : '',
+  )
+
+  const selectedProduct = products.find(
+    (product) => product.id === treatmentProductId,
+  )
+  const productLots = inventoryLots.filter(
+    (lot) =>
+      lot.productId === treatmentProductId && lot.currentQuantity > 0,
+  )
+  const selectedLot = inventoryLots.find(
+    (lot) => lot.id === treatmentLotId,
+  )
+
+  const calculateQuantity = (
+    dosageValue: string,
+    product = selectedProduct,
+    lot = selectedLot,
+  ) => {
+    if (!product || !lot || !dosageValue) return ''
+    return quantityFromDosage(
+      batch.currentVolumeL,
+      Number(dosageValue),
+      product.dosageUnit,
+      lot.unit,
+    ).toFixed(3)
+  }
+
+  return (
+    <ModalFrame
+      eyebrow={`${batch.number} · ${formatVolume(batch.currentVolumeL)}`}
+      onClose={onClose}
+      title="Apply treatment"
+    >
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onTreatment({
+              batchId: batch.id,
+              productId: treatmentProductId,
+              lotId: treatmentLotId,
+              dosage: Number(dosage),
+              quantity: Number(treatmentQuantity),
+              appliedAt: new Date(occurredAt).toISOString(),
+              comment: comment.trim(),
+            }),
+          )
+        }}
+      >
+        {availableProducts.length === 0 ? (
+          <p className="empty-modal-copy">
+            Receive an active product lot before applying a treatment.
+          </p>
+        ) : (
+          <div className="form-stack">
+            <label>
+              <span>Product</span>
+              <select
+                onChange={(event) => {
+                  const product = products.find(
+                    (item) => item.id === event.target.value,
+                  )
+                  const lot = inventoryLots.find(
+                    (item) =>
+                      item.productId === product?.id &&
+                      item.currentQuantity > 0,
+                  )
+                  setTreatmentProductId(product?.id ?? '')
+                  setTreatmentLotId(lot?.id ?? '')
+                  const nextDosage =
+                    product?.standardDosage.toString() ?? ''
+                  setDosage(nextDosage)
+                  if (product && lot) {
+                    setTreatmentQuantity(
+                      quantityFromDosage(
+                        batch.currentVolumeL,
+                        product.standardDosage,
+                        product.dosageUnit,
+                        lot.unit,
+                      ).toFixed(3),
+                    )
+                  }
+                }}
+                value={treatmentProductId}
+              >
+                {availableProducts.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name} · {product.producer}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Supplier lot</span>
+              <select
+                onChange={(event) => {
+                  const lot = inventoryLots.find(
+                    (item) => item.id === event.target.value,
+                  )
+                  setTreatmentLotId(event.target.value)
+                  setTreatmentQuantity(
+                    calculateQuantity(dosage, selectedProduct, lot),
+                  )
+                }}
+                value={treatmentLotId}
+              >
+                {productLots.map((lot) => (
+                  <option key={lot.id} value={lot.id}>
+                    {lot.lotNumber} · {lot.currentQuantity.toLocaleString()}{' '}
+                    {lot.unit} available
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="form-grid">
+              <label>
+                <span>Dosage</span>
+                <div className="input-suffix">
+                  <input
+                    min="0.001"
+                    onChange={(event) => {
+                      setDosage(event.target.value)
+                      setTreatmentQuantity(
+                        calculateQuantity(event.target.value),
+                      )
+                    }}
+                    required
+                    step="any"
+                    type="number"
+                    value={dosage}
+                  />
+                  <b>{selectedProduct?.dosageUnit ?? ''}</b>
+                </div>
+              </label>
+              <label>
+                <span>Inventory quantity</span>
+                <div className="input-suffix">
+                  <input
+                    min="0.001"
+                    onChange={(event) => {
+                      setTreatmentQuantity(event.target.value)
+                      if (selectedProduct && selectedLot) {
+                        setDosage(
+                          dosageFromQuantity(
+                            batch.currentVolumeL,
+                            Number(event.target.value),
+                            selectedProduct.dosageUnit,
+                            selectedLot.unit,
+                          ).toFixed(3),
+                        )
+                      }
+                    }}
+                    required
+                    step="any"
+                    type="number"
+                    value={treatmentQuantity}
+                  />
+                  <b>{selectedLot?.unit ?? ''}</b>
+                </div>
+              </label>
+            </div>
+            <label>
+              <span>Applied at</span>
+              <input
+                onChange={(event) => setOccurredAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={occurredAt}
+              />
+            </label>
+            <label>
+              <span>Comment</span>
+              <textarea
+                onChange={(event) => setComment(event.target.value)}
+                rows={3}
+                value={comment}
+              />
+            </label>
+          </div>
+        )}
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button
+            className="primary-button"
+            disabled={availableProducts.length === 0}
+            type="submit"
+          >
+            Apply treatment
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}
+
+/** Finishes a batch and releases its tank for cleaning. */
+export function FinishBatchDialog({
+  batch,
+  onClose,
+  onFinish,
+  vessels,
+}: {
+  batch: Batch
+  onClose: () => void
+  onFinish: (batchId: string, occurredAt: string, comment: string) => string | null
+  vessels: Vessel[]
+}) {
+  const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
+  const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  return (
+    <ModalFrame eyebrow={batch.number} onClose={onClose} title="Finish batch">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          setError(
+            onFinish(
+              batch.id,
+              new Date(occurredAt).toISOString(),
+              comment.trim(),
+            ),
+          )
+        }}
+      >
+        <div className="cleaning-warning finish-warning">
+          <Icon name="alert" size={19} />
+          <div>
+            <strong>This closes the active batch.</strong>
+            <p>
+              {sourceVessel?.name ?? 'The current tank'} will become empty and
+              require sanitation. The batch record and traceability history
+              remain available.
+            </p>
+          </div>
+        </div>
+        <div className="form-stack">
+          <label>
+            <span>Finished at</span>
+            <input
+              onChange={(event) => setOccurredAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={occurredAt}
+            />
+          </label>
+          <label>
+            <span>Final comment</span>
+            <textarea
+              onChange={(event) => setComment(event.target.value)}
+              rows={3}
+              value={comment}
+            />
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="danger-button" type="submit">
+            Finish batch
+          </button>
+        </div>
+      </form>
+    </ModalFrame>
+  )
+}

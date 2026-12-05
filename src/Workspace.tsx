@@ -54,6 +54,15 @@ import { roleLabels, type Member, type WineryRole } from './cloud/api'
 import type { SyncStatus } from './cloud/useCloudWinery'
 import { AccountMenu, ChooseTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from './WorkOrderDialogs'
+import {
+  BatchDetailsDialog,
+  BlendDialog,
+  FinishBatchDialog,
+  RackDialog,
+  SplitDialog,
+  TreatmentDialog,
+  VolumeDialog,
+} from './OperationDialogs'
 import { usePersistentState } from './usePersistentState'
 import { sampleWineryState, type WineryData } from './wineryData'
 import { CellarView } from './CellarView'
@@ -66,7 +75,6 @@ import { SettingsView } from './SettingsView'
 import {
   StartBatchModal,
   ObservationModal,
-  BatchOperationModal,
   AnalysisHistoryModal,
 } from './BatchDialogs'
 
@@ -353,6 +361,8 @@ export function Workspace({
     }
     setStartVesselId(vessel.id)
   }
+
+  const closeBatchDialog = () => setBatchDialog(null)
 
   const changeView = (view: ViewId) => {
     setActiveView(view)
@@ -1597,26 +1607,42 @@ export function Workspace({
           onSubmit={handleObservation}
         />
       )}
-      {batchDialog && dialogBatch && (
-        <BatchOperationModal
+      {dialogBatch && batchDialog?.type === 'details' && (
+        <BatchDetailsDialog batch={dialogBatch} onClose={closeBatchDialog} onUpdateDetails={handleUpdateBatchDetails} />
+      )}
+      {dialogBatch && batchDialog?.type === 'rack' && (
+        <RackDialog batch={dialogBatch} onClose={closeBatchDialog} onRack={handleRack} vessels={vessels} />
+      )}
+      {dialogBatch && batchDialog?.type === 'split' && (
+        <SplitDialog batch={dialogBatch} batches={batches} onClose={closeBatchDialog} onSplit={handleSplit} vessels={vessels} />
+      )}
+      {dialogBatch && batchDialog?.type === 'blend' && (
+        <BlendDialog batch={dialogBatch} batches={batches} onBlend={handleBlend} onClose={closeBatchDialog} vessels={vessels} />
+      )}
+      {dialogBatch && batchDialog?.type === 'volume' && (
+        <VolumeDialog batch={dialogBatch} onClose={closeBatchDialog} onVolumeChange={handleVolumeChange} vessels={vessels} />
+      )}
+      {dialogBatch && batchDialog?.type === 'treatment' && (
+        <TreatmentDialog
           batch={dialogBatch}
-          batches={batches}
           inventoryLots={inventoryLots}
-          onBlend={handleBlend}
-          onClose={() => setBatchDialog(null)}
-          onFinish={handleFinishBatch}
-          onRack={handleRack}
-          onSplit={handleSplit}
+          onClose={closeBatchDialog}
           onTreatment={handleTreatment}
-          onUpdateDetails={handleUpdateBatchDetails}
-          onVolumeChange={handleVolumeChange}
+          products={treatmentProducts}
+        />
+      )}
+      {dialogBatch && batchDialog?.type === 'finish' && (
+        <FinishBatchDialog batch={dialogBatch} onClose={closeBatchDialog} onFinish={handleFinishBatch} vessels={vessels} />
+      )}
+      {dialogBatch && batchDialog?.type === 'work-order' && (
+        <WorkOrderModal
+          batch={dialogBatch}
           currentUserId={account?.userId}
           members={assignableMembers}
-          onWorkOrder={handleCreateWorkOrders}
-          products={treatmentProducts}
-          type={batchDialog.type}
+          onClose={closeBatchDialog}
+          onSubmit={handleCreateWorkOrders}
+          orders={workOrders}
           vessels={vessels}
-          workOrders={workOrders}
         />
       )}
       {analysisHistory && (
