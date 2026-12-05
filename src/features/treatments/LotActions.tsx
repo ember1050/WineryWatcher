@@ -69,7 +69,7 @@ function CountForm({ lot, onDone }: FormProps) {
       <Field label={t.counted(lot.unit)}>
         <Input min="0" step="any" type="number" {...bind('counted')} />
       </Field>
-      <Field label={t.reason}>
+      <Field label={strings.common.reason}>
         <Input {...bind('reason')} />
       </Field>
     </InlineForm>
@@ -89,7 +89,7 @@ function WriteOffForm({ lot, onDone }: FormProps) {
       <Field label={t.writeOffAmount(lot.unit)}>
         <Input min="0" step="any" type="number" {...bind('quantity')} />
       </Field>
-      <Field label={t.reason}>
+      <Field label={strings.common.reason}>
         <Input {...bind('reason')} />
       </Field>
     </InlineForm>
@@ -110,7 +110,7 @@ function CloseForm({ lot, onDone }: FormProps) {
         submitLabel={t.close}
       >
         {left && (
-          <Field label={t.reason}>
+          <Field label={strings.common.reason}>
             <Input onChange={(event) => setReason(event.target.value)} value={reason} />
           </Field>
         )}

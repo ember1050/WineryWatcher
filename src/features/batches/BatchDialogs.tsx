@@ -6,6 +6,7 @@ import type {
   Batch,
   CategoryDefinition,
   MetricId,
+  Observation,
   QualityGradeDefinition,
   VarietyDefinition,
   Vessel,
@@ -13,7 +14,10 @@ import type {
 } from '../../domain/types'
 import { GradeOptions } from './OperationDialogs'
 import { strings } from '../../strings'
+import { useWinery } from '../../systems/winery'
+import { Button } from '../../ui/Button'
 import { Note } from '../../ui/Note'
+import { CorrectReading } from './CorrectReading'
 import { Icon, ModalFrame } from '../../ui/ui'
 
 export function StartBatchModal({
@@ -378,6 +382,15 @@ export function ObservationModal({
   )
 }
 
+/** A reading's value, flagged when outside its range, with the value first recorded if corrected. */
+function readingText(observation: Observation, definition: AnalysisDefinition) {
+  const format = (value: number) => value.toFixed(definition.decimals)
+  const value = format(observation.value)
+  const shown = isOutsideRange(observation.value, definition) ? strings.readings.flagged(value) : value
+  const original = observation.corrections?.[0]?.from
+  return original === undefined ? shown : strings.readings.wasValue(shown, format(original))
+}
+
 export function AnalysisHistoryModal({
   batch,
   definition,
@@ -387,6 +400,8 @@ export function AnalysisHistoryModal({
   definition?: AnalysisDefinition
   onClose: () => void
 }) {
+  const { can } = useWinery()
+  const [correctingId, setCorrectingId] = useState<string | null>(null)
   if (!batch || !definition) {
     return (
       <ModalFrame
@@ -407,6 +422,7 @@ export function AnalysisHistoryModal({
         new Date(right.observedAt).getTime() -
         new Date(left.observedAt).getTime(),
     )
+  const correcting = observations.find((observation) => observation.id === correctingId)
 
   return (
     <ModalFrame
@@ -416,10 +432,7 @@ export function AnalysisHistoryModal({
       wide
     >
       <div className="modal-toolbar">
-        <span>
-          {observations.length} immutable reading
-          {observations.length === 1 ? '' : 's'}
-        </span>
+        <span>{strings.readings.count(observations.length)}</span>
         <button
           className="secondary-button"
           onClick={() =>
@@ -432,6 +445,9 @@ export function AnalysisHistoryModal({
                 Unit: definition.unit,
                 ObservedAt: observation.observedAt,
                 Actor: observation.actor,
+                Corrections: (observation.corrections ?? [])
+                  .map((correction) => `${correction.from} by ${correction.actor}: ${correction.reason}`)
+                  .join('; '),
               })),
             )
           }
@@ -441,6 +457,15 @@ export function AnalysisHistoryModal({
           Export CSV
         </button>
       </div>
+      {correcting && (
+        <CorrectReading
+          batch={batch}
+          definition={definition}
+          key={correcting.id}
+          onDone={() => setCorrectingId(null)}
+          reading={correcting}
+        />
+      )}
       <div className="table-scroll modal-table">
         <table className="data-table">
           <thead>
@@ -449,19 +474,27 @@ export function AnalysisHistoryModal({
               <th>Value</th>
               <th>Unit</th>
               <th>Recorded by</th>
+              {can.manage && <th>{strings.readings.correctionColumn}</th>}
             </tr>
           </thead>
           <tbody>
             {observations.map((observation) => (
               <tr key={observation.id}>
                 <td>{formatDateTime(observation.observedAt)}</td>
-                <td>
-                  {isOutsideRange(observation.value, definition)
-                    ? strings.readings.flagged(observation.value.toFixed(definition.decimals))
-                    : observation.value.toFixed(definition.decimals)}
-                </td>
+                <td>{readingText(observation, definition)}</td>
                 <td>{definition.unit || '—'}</td>
                 <td>{observation.actor}</td>
+                {can.manage && (
+                  <td>
+                    <Button
+                      aria-label={strings.readings.correctItem(formatDateTime(observation.observedAt))}
+                      onClick={() => setCorrectingId(observation.id)}
+                      size="small"
+                    >
+                      {strings.readings.correct}
+                    </Button>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

@@ -117,7 +117,7 @@ function openLot(lots: InventoryLot[], lotId: string) {
 
 function reasonFrom(value: string) {
   const reason = value.trim()
-  if (!reason) throw new CommandError(t.reasonRequired)
+  if (!reason) throw new CommandError(strings.common.reasonRequired)
   return reason
 }
 

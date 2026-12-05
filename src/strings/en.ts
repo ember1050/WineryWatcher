@@ -20,6 +20,8 @@ export const en = {
     enableItem: (name: string) => `Enable ${name}`,
     hideItem: (name: string) => `Hide ${name}`,
     showItem: (name: string) => `Show ${name}`,
+    reason: 'Reason',
+    reasonRequired: 'Give a reason, so the record explains the change.',
   },
 
   settings: {
@@ -209,6 +211,21 @@ export const en = {
     outsideRange: (name: string, range: string) =>
       `That's outside the allowed range for ${name}, ${range}. Check the value before saving.`,
     flagged: (value: string) => `${value} (outside range)`,
+    count: (count: number) => (count === 1 ? '1 reading' : `${count} readings`),
+    correct: 'Correct',
+    correctItem: (date: string) => `Correct the reading from ${date}`,
+    correcting: (date: string, value: string) => `Correcting the reading from ${date}, recorded as ${value}.`,
+    correctedValue: (unit: string) => (unit ? `Corrected value (${unit})` : 'Corrected value'),
+    saveCorrection: 'Save correction',
+    correctionColumn: 'Correction',
+    valueInvalid: 'Enter the corrected value.',
+    valueUnchanged: 'That is the value already recorded.',
+    readingMissing: 'This reading no longer exists.',
+    correctedTitle: (name: string) => `${name} corrected`,
+    correctedDetail: (from: number, to: number, unit: string, reason: string) =>
+      `Changed from ${from} to ${to}${unit ? ` ${unit}` : ''}: ${reason}`,
+    corrected: (name: string) => `${name} reading corrected.`,
+    wasValue: (value: string, original: string) => `${value} (corrected from ${original})`,
   },
 
   stock: {
@@ -244,14 +261,12 @@ export const en = {
     saveCount: 'Save count',
     writeOff: 'Write off',
     writeOffAmount: (unit: string) => `Amount (${unit})`,
-    reason: 'Reason',
     close: 'Close lot',
     closeLeft: (amount: string, unit: string) => `The ${amount} ${unit} left will be written off.`,
     closeEmpty: 'The lot is empty. Closing it takes it off treatment lists and stock alerts.',
     reopen: 'Reopen lot',
     countInvalid: 'Enter the amount counted, zero or more.',
     countUnchanged: 'That matches the stock already recorded.',
-    reasonRequired: 'Give a reason, so the record explains the change.',
     writeOffInvalid: (most: string, unit: string) => `Enter an amount above zero and no more than ${most} ${unit}.`,
     lotClosed: 'This lot is closed. Reopen it first.',
     lotOpen: 'This lot is already open.',

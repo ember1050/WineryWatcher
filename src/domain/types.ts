@@ -93,7 +93,15 @@ export interface Observation {
   value: number
   observedAt: string
   actor: string
-  supersedesId?: string
+  /** Earlier values, oldest first, each with who changed it and why. */
+  corrections?: ReadingCorrection[]
+}
+
+export interface ReadingCorrection {
+  from: number
+  actor: string
+  at: string
+  reason: string
 }
 
 export interface TimelineEvent {
