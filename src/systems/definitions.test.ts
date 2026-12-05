@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { sampleWineryState } from '../storage/wineryData'
 import {
-  addAnalysisDefinition,
   addProduct,
+  saveAnalysisDefinition,
   saveCellar,
   saveNumbering,
   saveVariety,
@@ -42,7 +42,7 @@ describe('definition commands', () => {
   })
 
   it('gives every batch an empty result for a new analysis', () => {
-    const { changes } = addAnalysisDefinition(state, {
+    const { changes } = saveAnalysisDefinition(state, {
       name: 'Copper',
       abbreviation: '',
       unit: 'mg/L',
@@ -55,6 +55,25 @@ describe('definition commands', () => {
     for (const batch of changes.batches ?? []) {
       expect(batch.analyses.at(-1)).toMatchObject({ id: definition?.id, label: 'Copper', value: null })
     }
+  })
+
+  it('relabels batch results when an analysis is edited, keeping values and the hidden flag', () => {
+    const definition = { ...state.analysisDefinitions.find((item) => item.id === 'ph')!, hidden: true }
+    const hidden = { ...state, analysisDefinitions: state.analysisDefinitions.map((item) => (item.id === 'ph' ? definition : item)) }
+    const { changes, notice } = saveAnalysisDefinition(hidden, {
+      id: 'ph',
+      name: 'pH value',
+      abbreviation: 'pH',
+      unit: '',
+      group: 'analysis',
+      decimals: '2',
+      defaultValue: '',
+    })
+    expect(changes.analysisDefinitions?.find((item) => item.id === 'ph')).toMatchObject({ name: 'pH value', hidden: true })
+    expect(changes.analysisDefinitions).toHaveLength(state.analysisDefinitions.length)
+    const before = state.batches[0].analyses.find((item) => item.id === 'ph')
+    expect(changes.batches?.[0].analyses.find((item) => item.id === 'ph')).toEqual({ ...before, label: 'pH value', unit: '' })
+    expect(notice).toBe('pH value saved.')
   })
 
   it('refuses a product without a standard dosage', () => {

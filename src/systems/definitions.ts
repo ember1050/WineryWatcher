@@ -125,32 +125,36 @@ export interface AnalysisInput {
   defaultValue: string
 }
 
-/** Adds an analysis, with an empty result for it on every batch. */
-export const addAnalysisDefinition: Command<AnalysisInput> = (state, input) => {
-  const name = uniqueName(input.name, state.analysisDefinitions, undefined, s.analyses.thing)
+/**
+ * Adds an analysis, with an empty result for it on every batch, or edits one.
+ * An edit relabels each batch's latest result; recorded values stay as they are.
+ */
+export const saveAnalysisDefinition: Command<AnalysisInput & { id?: string }> = (state, input) => {
+  const name = uniqueName(input.name, state.analysisDefinitions, input.id, s.analyses.thing)
+  const existing = state.analysisDefinitions.find((item) => item.id === input.id)
   const definition: AnalysisDefinition = {
-    id: newId(name),
+    id: existing?.id ?? newId(name),
     name,
     abbreviation: input.abbreviation.trim() || name.slice(0, 4),
     unit: input.unit.trim(),
     group: input.group,
     decimals: Math.max(0, Math.floor(Number(input.decimals)) || 0),
     defaultValue: input.defaultValue.trim() === '' ? null : Number(input.defaultValue),
-    hidden: false,
+    hidden: existing?.hidden ?? false,
   }
-  const result = {
-    id: definition.id,
-    label: definition.name,
-    abbreviation: definition.abbreviation,
-    unit: definition.unit,
-    value: null,
-    observedAt: null,
-  }
+  const label = { label: definition.name, abbreviation: definition.abbreviation, unit: definition.unit }
+  const batches = existing
+    ? state.batches.map((batch) => ({
+        ...batch,
+        analyses: batch.analyses.map((result) => (result.id === definition.id ? { ...result, ...label } : result)),
+      }))
+    : state.batches.map((batch) => ({
+        ...batch,
+        analyses: [...batch.analyses, { id: definition.id, ...label, value: null, observedAt: null }],
+      }))
   return {
-    changes: {
-      analysisDefinitions: [...state.analysisDefinitions, definition],
-      batches: state.batches.map((batch) => ({ ...batch, analyses: [...batch.analyses, result] })),
-    },
+    changes: { analysisDefinitions: upsert(state.analysisDefinitions, definition), batches },
+    notice: savedNotice(input.id, name),
   }
 }
 

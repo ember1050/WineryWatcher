@@ -14,11 +14,11 @@ import {
 } from '../../domain/types'
 import { strings } from '../../strings'
 import {
-  addAnalysisDefinition,
   addProduct,
   saveCategory,
   saveCellar,
   saveGrade,
+  saveAnalysisDefinition,
   saveNumbering,
   saveVariety,
   toggleActive,
@@ -309,8 +309,7 @@ function AnalysesSection() {
             {item.hidden ? c.show : c.hide}
           </Button>
         )}
-        editable={false}
-        form={(_, done) => <AnalysisForm onDone={done} />}
+        form={(item, done) => <AnalysisForm item={item} onDone={done} />}
         items={analysisDefinitions}
         label={s.analyses.title}
         meta={(item) =>
@@ -321,18 +320,23 @@ function AnalysesSection() {
   )
 }
 
-function AnalysisForm({ onDone }: FormProps<AnalysisDefinition>) {
-  const add = useCommand(addAnalysisDefinition)
+function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
+  const save = useCommand(saveAnalysisDefinition)
   const [draft, bind] = useDraft({
-    name: '',
-    abbreviation: '',
-    unit: '',
-    group: 'analysis' as AnalysisDefinition['group'],
-    decimals: '2',
-    defaultValue: '',
+    name: item?.name ?? '',
+    abbreviation: item?.abbreviation ?? '',
+    unit: item?.unit ?? '',
+    group: item?.group ?? ('analysis' as AnalysisDefinition['group']),
+    decimals: String(item?.decimals ?? 2),
+    defaultValue: item?.defaultValue === null || item === undefined ? '' : String(item.defaultValue),
   })
   return (
-    <InlineForm error={add.error} onSubmit={() => add.run(draft) && onDone()} submitLabel={s.analyses.add}>
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ ...draft, id: item?.id }) && onDone()}
+      submitLabel={item ? c.save : s.analyses.add}
+    >
       <Field label={s.name}>
         <Input {...bind('name')} />
       </Field>
