@@ -3,9 +3,9 @@
 Features that aren't built yet, most important first. Tick an item off in
 the commit that ships it, and add anything new that's found missing.
 
-1. [ ] Finishing a work order carries out its operation (rack, split, blend,
+1. [x] Finishing a work order carries out its operation (rack, split, blend,
        treatment, analysis), and orders hold the planned details.
-2. [ ] A direct rack, split, blend, or treatment can be planned as a work
+2. [x] A direct rack, split, blend, or treatment can be planned as a work
        order instead.
 3. [ ] Print work orders, one or many, with treatment procedures.
 4. [x] Tank history: the batches a tank has held, and when.

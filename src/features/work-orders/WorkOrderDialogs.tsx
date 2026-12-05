@@ -6,13 +6,18 @@ import {
   initialsFor,
   localDateTimeValue,
   nextWorkOrderCode,
+  plannedOrderTypes,
   workOrderStatus,
   workOrderStatusLabel,
   type WorkOrderAction,
   type WorkOrderEdit,
 } from '../../domain/domain'
+import { strings } from '../../strings'
+import { useWinery } from '../../systems/winery'
+import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
-import type { Batch, Vessel, WorkOrder, WorkOrderHistoryEntry, WorkOrderType } from '../../domain/types'
+import type { Batch, PlannedOperation, Vessel, WorkOrder, WorkOrderHistoryEntry, WorkOrderType } from '../../domain/types'
+import { describeOperation } from './describeOperation'
 import './WorkOrderDialogs.css'
 
 export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'>
@@ -88,6 +93,7 @@ export function WorkOrderModal({
   onClose,
   onSubmit,
   orders,
+  plan,
   vessels,
 }: {
   batch?: Batch
@@ -97,16 +103,23 @@ export function WorkOrderModal({
   onClose: () => void
   onSubmit: (drafts: WorkOrderDraft[]) => string | null
   orders: WorkOrder[]
+  /** An operation planned from its dialog; finalizing the order carries it out. */
+  plan?: PlannedOperation
   vessels: Vessel[]
 }) {
-  const [type, setType] = useState<WorkOrderType>('General')
-  const [name, setName] = useState(batch ? `Work on ${batch.number}` : '')
+  const { state } = useWinery().data
+  const [type, setType] = useState<WorkOrderType>(plan ? plannedOrderTypes[plan.kind] : 'General')
+  const [name, setName] = useState(
+    plan && batch ? strings.workOrders.planName[plan.kind](batch.number) : batch ? `Work on ${batch.number}` : '',
+  )
   const [target, setTarget] = useState(batch?.number ?? '')
   const [assignee, setAssignee] = useState(currentActor())
   const [assigneeUserId, setAssigneeUserId] = useState(
     () => members?.find((member) => member.userId === currentUserId)?.userId ?? members?.[0]?.userId ?? '',
   )
-  const [scheduledAt, setScheduledAt] = useState(() => localDateTimeValue())
+  const [scheduledAt, setScheduledAt] = useState(() =>
+    localDateTimeValue(plan ? new Date(plan.kind === 'treatment' ? plan.input.appliedAt : plan.input.occurredAt) : undefined),
+  )
   const [estimate, setEstimate] = useState('')
   const [comment, setComment] = useState('')
   const [tankIds, setTankIds] = useState<string[]>([])
@@ -148,6 +161,7 @@ export function WorkOrderModal({
             scheduledAt: new Date(scheduledAt).toISOString(),
             estimatedMinutes: minutes,
             comment: comment.trim() || undefined,
+            operation: plan,
           }
           setError(
             onSubmit(
@@ -163,7 +177,7 @@ export function WorkOrderModal({
         <div className="form-stack">
           <label>
             <span>Work type</span>
-            <select onChange={(event) => changeType(event.target.value as WorkOrderType)} value={type}>
+            <select disabled={Boolean(plan)} onChange={(event) => changeType(event.target.value as WorkOrderType)} value={type}>
               {workTypes.map((item) => (
                 <option key={item}>{item}</option>
               ))}
@@ -173,6 +187,7 @@ export function WorkOrderModal({
             <span>Name</span>
             <input onChange={(event) => setName(event.target.value)} required value={name} />
           </label>
+          {plan && <Note title={strings.workOrders.planned}>{describeOperation(plan, state)}</Note>}
           {cleaning ? (
             <fieldset className="tank-checklist">
               <legend>Tanks to clean · one order each</legend>
@@ -288,6 +303,7 @@ export function WorkOrderDialog({
   now,
   onAction,
   onClose,
+  onFinalize,
   onOpenBatch,
   onSave,
   order,
@@ -300,11 +316,14 @@ export function WorkOrderDialog({
   now: number
   onAction: (action: WorkOrderAction, comment?: string) => string | null
   onClose: () => void
+  /** Opens the operation to review and carry out, instead of only marking the order done. */
+  onFinalize?: () => void
   onOpenBatch?: (batchId: string) => void
   onSave: (changes: WorkOrderEdit) => string | null
   order: WorkOrder
   vessel?: Vessel
 }) {
+  const { state } = useWinery().data
   const status = workOrderStatus(order, now)
   const memberIds = new Set(members?.map((member) => member.userId))
   const assignedToMember = order.assigneeUserId && memberIds.has(order.assigneeUserId)
@@ -349,6 +368,7 @@ export function WorkOrderDialog({
       <div className="order-dialog">
         <div className="order-summary">
           <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
+          {order.operation && <Note title={strings.workOrders.planned}>{describeOperation(order.operation, state)}</Note>}
           {order.planId && <span className="order-plan-tag">Fermentation plan</span>}
           <dl>
             <div>
@@ -500,10 +520,16 @@ export function WorkOrderDialog({
                 <button
                   className={actionButtons[action].className}
                   key={action}
-                  onClick={() => (action === 'block' || action === 'cancel' ? setPending(action) : run(action))}
+                  onClick={() =>
+                    action === 'done' && onFinalize
+                      ? onFinalize()
+                      : action === 'block' || action === 'cancel'
+                        ? setPending(action)
+                        : run(action)
+                  }
                   type="button"
                 >
-                  {actionButtons[action].label}
+                  {action === 'done' && onFinalize ? strings.workOrders.finalizeAction : actionButtons[action].label}
                 </button>
               ))
             )}

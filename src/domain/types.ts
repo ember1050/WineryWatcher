@@ -211,7 +211,17 @@ export interface WorkOrder {
   /** Why the order can't proceed; set while its status is blocked. */
   blockedReason?: string
   history?: WorkOrderHistoryEntry[]
+  /** The operation the order plans; finalizing the order carries it out. */
+  operation?: PlannedOperation
 }
+
+/** A batch operation saved for later, with the same input the direct action takes. */
+export type PlannedOperation =
+  | { kind: 'rack'; input: RackBatchInput }
+  | { kind: 'split'; input: SplitBatchInput }
+  | { kind: 'blend'; input: BlendBatchesInput }
+  | { kind: 'volume'; input: VolumeChangeInput }
+  | { kind: 'treatment'; input: TreatmentApplicationInput }
 
 export interface PlannedAddition {
   productId: string

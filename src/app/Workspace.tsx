@@ -4,6 +4,7 @@ import {
   blendBatches,
   changeBatchVolume,
   currentActor,
+  finalizesOperation,
   finishBatch,
   formatVolume,
   initialsFor,
@@ -42,6 +43,7 @@ import type {
   BlendBatchesInput,
   FermentationPlanTemplate,
   MetricId,
+  PlannedOperation,
   RackBatchInput,
   SplitBatchInput,
   TreatmentApplicationInput,
@@ -68,6 +70,7 @@ import { usePersistentState } from '../storage/usePersistentState'
 import { sampleWineryState, type WineryData } from '../storage/wineryData'
 import { CellarView } from '../features/cellar/CellarView'
 import { TankDialog } from '../features/tanks/TankDialog'
+import { FinalizeOperation } from '../features/work-orders/FinalizeOperation'
 import { VesselsView } from '../features/tanks/VesselsView'
 import { BatchesView } from '../features/batches/BatchesView'
 import { BatchWorkspace } from '../features/batches/BatchWorkspace'
@@ -233,6 +236,9 @@ export function Workspace({
   const assignableMembers = account?.members.filter((member) => member.role !== 'viewer')
   const [searchOpen, setSearchOpen] = useState(false)
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
+  /** An operation from a batch dialog being saved as a work order instead. */
+  const [plannedOrder, setPlannedOrder] = useState<{ batchId: string; operation: PlannedOperation } | null>(null)
+  const [finalizingOrderId, setFinalizingOrderId] = useState<string | null>(null)
   const [choosingTank, setChoosingTank] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
@@ -354,6 +360,39 @@ export function Workspace({
   }
 
   const closeBatchDialog = () => setBatchDialog(null)
+  const planOperation = (operation: PlannedOperation) => {
+    if (!batchDialog) return
+    setPlannedOrder({ batchId: batchDialog.batchId, operation })
+    setBatchDialog(null)
+  }
+  const finalizingOrder = finalizingOrderId ? workOrders.find((order) => order.id === finalizingOrderId) : undefined
+  const finalizingBatch = finalizingOrder?.batchId ? batches.find((batch) => batch.id === finalizingOrder.batchId) : undefined
+  const startFinalizing = (order: WorkOrder) => {
+    setOpenOrderId(null)
+    setFinalizingOrderId(order.id)
+    if (!order.operation && order.batchId) setObservationBatchId(order.batchId)
+  }
+  /** Records a reading; when finalizing an analysis order, the order is done too. */
+  const submitObservation = (metricId: MetricId, value: number, observedAt: string) =>
+    finalizingOrder && !finalizingOrder.operation
+      ? finalizeOrder(finalizingOrder, () => handleObservation(metricId, value, observedAt))
+      : handleObservation(metricId, value, observedAt)
+  /** Carries out an order's operation with the reviewed values, then marks the order done. */
+  const finalizeOrder = (order: WorkOrder, run: () => string | null) => {
+    if (order.status === 'done' || order.status === 'cancelled') return strings.workOrders.alreadyFinished
+    const error = run()
+    if (error) return error
+    // oxlint-disable-next-line react/purity -- runs when a dialog is submitted, not while rendering
+    const at = new Date().toISOString()
+    setWorkOrders((current) =>
+      current.map((item) =>
+        item.id === order.id ? changeWorkOrderStatus(item, 'done', { at, comment: strings.workOrders.finalizedComment }) : item,
+      ),
+    )
+    setFinalizingOrderId(null)
+    showNotice(strings.workOrders.finalized(order.code))
+    return null
+  }
 
   const changeView = (view: ViewId) => {
     setActiveView(view)
@@ -445,6 +484,7 @@ export function Workspace({
         const state = planProgress(
           result.plan,
           result.batch.observations,
+          // oxlint-disable-next-line react/purity -- runs when a reading is saved, not while rendering
           Date.now(),
         ).state
         if (result.plan.status === 'completed') {
@@ -749,6 +789,7 @@ export function Workspace({
     setWorkOrders((current) => [...created, ...current])
     setNewWorkOrderBatchId(undefined)
     setBatchDialog(null)
+    setPlannedOrder(null)
     showNotice(
       created.length === 1
         ? `${created[0].code} created.`
@@ -1344,8 +1385,12 @@ export function Workspace({
         <ObservationModal
           batch={observationBatch}
           definitions={analysisDefinitions}
-          onClose={() => setObservationBatchId(null)}
-          onSubmit={handleObservation}
+          onClose={() => {
+            setObservationBatchId(null)
+            setFinalizingOrderId(null)
+          }}
+          onSubmit={submitObservation}
+          submitLabel={finalizingOrder && !finalizingOrder.operation ? strings.workOrders.finalize(finalizingOrder.code) : undefined}
         />
       )}
       {dialogBatch && batchDialog?.type === 'details' && (
@@ -1357,13 +1402,20 @@ export function Workspace({
         />
       )}
       {dialogBatch && batchDialog?.type === 'rack' && (
-        <RackDialog batch={dialogBatch} onClose={closeBatchDialog} onRack={handleRack} vessels={vessels} />
+        <RackDialog
+          batch={dialogBatch}
+          onClose={closeBatchDialog}
+          onPlan={(input) => planOperation({ kind: 'rack', input })}
+          onRack={handleRack}
+          vessels={vessels}
+        />
       )}
       {dialogBatch && batchDialog?.type === 'split' && (
         <SplitDialog
           batch={dialogBatch}
           batches={batches}
           onClose={closeBatchDialog}
+          onPlan={(input) => planOperation({ kind: 'split', input })}
           onSplit={handleSplit}
           settings={settings}
           vessels={vessels}
@@ -1375,19 +1427,27 @@ export function Workspace({
           batches={batches}
           onBlend={handleBlend}
           onClose={closeBatchDialog}
+          onPlan={(input) => planOperation({ kind: 'blend', input })}
           qualityGrades={qualityGrades}
           settings={settings}
           vessels={vessels}
         />
       )}
       {dialogBatch && batchDialog?.type === 'volume' && (
-        <VolumeDialog batch={dialogBatch} onClose={closeBatchDialog} onVolumeChange={handleVolumeChange} vessels={vessels} />
+        <VolumeDialog
+          batch={dialogBatch}
+          onClose={closeBatchDialog}
+          onPlan={(input) => planOperation({ kind: 'volume', input })}
+          onVolumeChange={handleVolumeChange}
+          vessels={vessels}
+        />
       )}
       {dialogBatch && batchDialog?.type === 'treatment' && (
         <TreatmentDialog
           batch={dialogBatch}
           inventoryLots={inventoryLots}
           onClose={closeBatchDialog}
+          onPlan={(input) => planOperation({ kind: 'treatment', input })}
           onTreatment={handleTreatment}
           products={treatmentProducts}
         />
@@ -1404,6 +1464,28 @@ export function Workspace({
           onSubmit={handleCreateWorkOrders}
           orders={workOrders}
           vessels={vessels}
+        />
+      )}
+      {plannedOrder && (
+        <WorkOrderModal
+          batch={batches.find((batch) => batch.id === plannedOrder.batchId)}
+          currentUserId={account?.userId}
+          members={assignableMembers}
+          onClose={() => setPlannedOrder(null)}
+          onSubmit={handleCreateWorkOrders}
+          orders={workOrders}
+          plan={plannedOrder.operation}
+          vessels={vessels}
+        />
+      )}
+      {finalizingOrder?.operation && finalizingBatch && (
+        <FinalizeOperation
+          batch={finalizingBatch}
+          finalize={(run) => finalizeOrder(finalizingOrder, run)}
+          handlers={{ handleBlend, handleRack, handleSplit, handleTreatment, handleVolumeChange }}
+          label={strings.workOrders.finalize(finalizingOrder.code)}
+          onClose={() => setFinalizingOrderId(null)}
+          operation={finalizingOrder.operation}
         />
       )}
       {analysisHistory && (
@@ -1518,6 +1600,7 @@ export function Workspace({
           now={now}
           onAction={(action, comment) => handleWorkOrderAction(openOrder.id, action, comment)}
           onClose={() => setOpenOrderId(null)}
+          onFinalize={finalizesOperation(openOrder) ? () => startFinalizing(openOrder) : undefined}
           onOpenBatch={(batchId) => {
             setOpenOrderId(null)
             setSelectedBatchId(batchId)

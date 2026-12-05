@@ -262,11 +262,14 @@ export function ObservationModal({
   definitions,
   onClose,
   onSubmit,
+  submitLabel,
 }: {
   batch: Batch
   definitions: AnalysisDefinition[]
   onClose: () => void
   onSubmit: (metricId: MetricId, value: number, observedAt: string) => string | null
+  /** Replaces "Save reading", for example when finalizing a work order. */
+  submitLabel?: string
 }) {
   const visibleDefinitions = definitions.filter((item) => !item.hidden)
   const initialDefinition =
@@ -373,7 +376,7 @@ export function ObservationModal({
             </button>
             <button className="primary-button" type="submit">
               <Icon name="check" size={17} />
-              Save reading
+              {submitLabel ?? 'Save reading'}
             </button>
           </div>
         </form>

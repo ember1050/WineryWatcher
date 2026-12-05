@@ -16,9 +16,11 @@ import type {
   Vessel,
   VesselState,
   VolumeChangeInput,
+  PlannedOperation,
   WinerySettings,
   WorkOrder,
   WorkOrderStatus,
+  WorkOrderType,
 } from './types'
 
 let ACTOR = 'Emma Pinnell'
@@ -220,6 +222,19 @@ export function nextBatchNumbers(
 export function nextBatchNumber(batches: Batch[], format?: string) {
   return nextBatchNumbers(batches, format)[0]
 }
+
+/** The work-order type for each kind of planned operation. */
+export const plannedOrderTypes: Record<PlannedOperation['kind'], WorkOrderType> = {
+  rack: 'Racking',
+  split: 'Splitting',
+  blend: 'Blending',
+  volume: 'Volume change',
+  treatment: 'Treatment',
+}
+
+/** Whether finalizing the order runs an operation: a planned one, or recording an analysis on its batch. */
+export const finalizesOperation = (order: WorkOrder) =>
+  Boolean(order.operation) || (order.type === 'Analysis' && Boolean(order.batchId))
 
 export type WorkOrderAction = 'done' | 'reopen' | 'block' | 'unblock' | 'cancel' | 'reactivate'
 

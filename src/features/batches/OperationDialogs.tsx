@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import {
   currentActor,
   dosageFromQuantity,
@@ -24,9 +24,54 @@ import type {
 } from '../../domain/types'
 import { isLotUsable } from '../../domain/inventory'
 import { strings } from '../../strings'
+import { Button } from '../../ui/Button'
+import footerStyles from './OperationFooter.module.css'
 import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
+
+/** How an operation dialog is used: done now, planned as a work order, or finishing an order's plan. */
+type PlanProps<Input> = {
+  /** Values to start from, such as a work order's plan. */
+  initial?: Input
+  /** Shows "Plan as work order", which hands over the operation instead of doing it. */
+  onPlan?: (input: Input) => void
+  /** Replaces the main button's label, for example when finalizing an order. */
+  submitLabel?: string
+}
+
+/** True when the form was sent with the "Plan as work order" button. */
+const isPlanSubmit = (event: FormEvent<HTMLFormElement>) =>
+  ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'plan'
+
+/** Cancel, an optional "Plan as work order", and the main button of an operation dialog. */
+function OperationFooter({
+  disabled = false,
+  label,
+  onClose,
+  planning,
+  submitLabel,
+}: {
+  disabled?: boolean
+  label: string
+  onClose: () => void
+  planning: boolean
+  submitLabel?: string
+}) {
+  return (
+    <div className="modal-footer">
+      <Button onClick={onClose}>{strings.common.cancel}</Button>
+      <Button className={footerStyles.main} disabled={disabled} type="submit" variant="primary">
+        {submitLabel ?? label}
+      </Button>
+      {planning && (
+        <Button disabled={disabled} name="intent" type="submit" value="plan">
+          {strings.workOrders.planInstead}
+        </Button>
+      )}
+    </div>
+  )
+}
 
 const compositionColours = [
   'var(--chart-1)',
@@ -144,6 +189,9 @@ export function BatchDetailsDialog({
 
 /** Moves a batch to an empty tank; the batch keeps its identity. */
 export function RackDialog({
+  initial,
+  onPlan,
+  submitLabel,
   batch,
   onClose,
   onRack,
@@ -153,20 +201,20 @@ export function RackDialog({
   onClose: () => void
   onRack: (input: RackBatchInput) => string | null
   vessels: Vessel[]
-}) {
+} & PlanProps<RackBatchInput>) {
   const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
   const emptyVessels = vessels.filter(
     (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
   )
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
-  const [comment, setComment] = useState('')
+  const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
   const [rackDestinationId, setRackDestinationId] = useState(
-    emptyVessels[0]?.id ?? '',
+    initial?.destinationVesselId ?? emptyVessels[0]?.id ?? '',
   )
-  const [rackLoss, setRackLoss] = useState('0')
+  const [rackLoss, setRackLoss] = useState(String(initial?.lossVolumeL ?? 0))
   const [rackCleanConfirmed, setRackCleanConfirmed] = useState(
-    emptyVessels[0]?.cleanliness === 'clean',
+    initial?.confirmClean ?? emptyVessels[0]?.cleanliness === 'clean',
   )
 
   const rackDestination = vessels.find(
@@ -181,16 +229,16 @@ export function RackDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          setError(
-            onRack({
-              batchId: batch.id,
-              destinationVesselId: rackDestinationId,
-              lossVolumeL: Number(rackLoss),
-              occurredAt: new Date(occurredAt).toISOString(),
-              comment: comment.trim(),
-              confirmClean: rackCleanConfirmed,
-            }),
-          )
+          const input: RackBatchInput = {
+            batchId: batch.id,
+            destinationVesselId: rackDestinationId,
+            lossVolumeL: Number(rackLoss),
+            occurredAt: new Date(occurredAt).toISOString(),
+            comment: comment.trim(),
+            confirmClean: rackCleanConfirmed,
+          }
+          if (isPlanSubmit(event)) onPlan?.(input)
+          else setError(onRack(input))
         }}
       >
         {emptyVessels.length === 0 ? (
@@ -279,18 +327,13 @@ export function RackDialog({
             The same batch identity moves to {rackDestination?.name ?? '—'}.
           </span>
         </div>
-        <div className="modal-footer">
-          <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
-          </button>
-          <button
-            className="primary-button"
-            disabled={emptyVessels.length === 0}
-            type="submit"
-          >
-            Rack batch
-          </button>
-        </div>
+        <OperationFooter
+          disabled={emptyVessels.length === 0}
+          label="Rack batch"
+          onClose={onClose}
+          planning={Boolean(onPlan)}
+          submitLabel={submitLabel}
+        />
       </form>
     </ModalFrame>
   )
@@ -298,6 +341,9 @@ export function RackDialog({
 
 /** Splits part of a batch into new child batches in empty tanks. */
 export function SplitDialog({
+  initial,
+  onPlan,
+  submitLabel,
   batch,
   batches,
   onClose,
@@ -311,13 +357,13 @@ export function SplitDialog({
   onSplit: (input: SplitBatchInput) => string | null
   settings: WinerySettings
   vessels: Vessel[]
-}) {
+} & PlanProps<SplitBatchInput>) {
   const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
   const emptyVessels = vessels.filter(
     (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
   )
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
-  const [comment, setComment] = useState('')
+  const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
   // One number for every tank that could take part, so added rows always get a free one.
   const childNumbers = settings.autoBatchNumbers
@@ -338,6 +384,14 @@ export function SplitDialog({
       confirmClean: boolean
     }>
   >(() =>
+    initial?.destinations.map((destination) => ({
+      key: crypto.randomUUID(),
+      destinationVesselId: destination.vesselId,
+      volumeL: String(destination.volumeL),
+      childBatchNumber: destination.batchNumber,
+      designation: destination.designation ?? '',
+      confirmClean: destination.confirmClean,
+    })) ??
     initialSplitVessels.map(
       (vessel, index) => ({
         key: crypto.randomUUID(),
@@ -374,20 +428,20 @@ export function SplitDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          setError(
-            onSplit({
-              batchId: batch.id,
-              destinations: splitRows.map((row) => ({
-                vesselId: row.destinationVesselId,
-                volumeL: Number(row.volumeL),
-                batchNumber: row.childBatchNumber.trim(),
-                designation: row.designation.trim(),
-                confirmClean: row.confirmClean,
-              })),
-              occurredAt: new Date(occurredAt).toISOString(),
-              comment: comment.trim(),
-            }),
-          )
+          const input: SplitBatchInput = {
+            batchId: batch.id,
+            destinations: splitRows.map((row) => ({
+              vesselId: row.destinationVesselId,
+              volumeL: Number(row.volumeL),
+              batchNumber: row.childBatchNumber.trim(),
+              designation: row.designation.trim(),
+              confirmClean: row.confirmClean,
+            })),
+            occurredAt: new Date(occurredAt).toISOString(),
+            comment: comment.trim(),
+          }
+          if (isPlanSubmit(event)) onPlan?.(input)
+          else setError(onSplit(input))
         }}
       >
         {emptyVessels.length === 0 ? (
@@ -582,18 +636,13 @@ export function SplitDialog({
           </span>
         </div>
         {error && <p className="form-error">{error}</p>}
-        <div className="modal-footer">
-          <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
-          </button>
-          <button
-            className="primary-button"
-            disabled={splitRows.length === 0 || remainder < 0}
-            type="submit"
-          >
-            Split batch
-          </button>
-        </div>
+        <OperationFooter
+          disabled={splitRows.length === 0 || remainder < 0}
+          label="Split batch"
+          onClose={onClose}
+          planning={Boolean(onPlan)}
+          submitLabel={submitLabel}
+        />
       </form>
     </ModalFrame>
   )
@@ -601,6 +650,9 @@ export function SplitDialog({
 
 /** Blends batches into a tank, creating a new batch or adding to the one there. */
 export function BlendDialog({
+  initial,
+  onPlan,
+  submitLabel,
   batch,
   batches,
   onBlend,
@@ -616,7 +668,7 @@ export function BlendDialog({
   qualityGrades: QualityGradeDefinition[]
   settings: WinerySettings
   vessels: Vessel[]
-}) {
+} & PlanProps<BlendBatchesInput>) {
   const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
   const emptyVessels = vessels.filter(
     (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
@@ -625,7 +677,7 @@ export function BlendDialog({
     (vessel) => vessel.id !== sourceVessel?.id,
   )
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
-  const [comment, setComment] = useState('')
+  const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
   const initialBlendTarget =
     emptyVessels[0] ??
@@ -639,30 +691,33 @@ export function BlendDialog({
         ),
     )
   const [blendTargetVesselId, setBlendTargetVesselId] = useState(
-    initialBlendTarget?.id ?? '',
+    initial?.targetVesselId ?? initial?.destinationVesselId ?? initialBlendTarget?.id ?? '',
   )
   const [blendContributions, setBlendContributions] = useState<
     Array<{ key: string; batchId: string; volumeL: string }>
-  >([
-    {
-      key: crypto.randomUUID(),
-      batchId: batch.id,
-      volumeL: String(batch.currentVolumeL),
-    },
-  ])
-  const [blendBatchNumber, setBlendBatchNumber] = useState(() =>
-    settings.autoBatchNumbers ? nextBatchNumber(batches, settings.batchNumberFormat) : '',
+  >(
+    () =>
+      initial?.contributions.map((contribution) => ({
+        key: crypto.randomUUID(),
+        batchId: contribution.batchId,
+        volumeL: String(contribution.volumeL),
+      })) ?? [{ key: crypto.randomUUID(), batchId: batch.id, volumeL: String(batch.currentVolumeL) }],
   )
-  const [blendCategory, setBlendCategory] = useState(batch.category)
-  const [blendVariety, setBlendVariety] = useState('Blend')
+  const [blendBatchNumber, setBlendBatchNumber] = useState(
+    () =>
+      initial?.newBatch?.batchNumber ??
+      (settings.autoBatchNumbers ? nextBatchNumber(batches, settings.batchNumberFormat) : ''),
+  )
+  const [blendCategory, setBlendCategory] = useState(initial?.newBatch?.category ?? batch.category)
+  const [blendVariety, setBlendVariety] = useState(initial?.newBatch?.variety ?? 'Blend')
   const [blendDesignation, setBlendDesignation] = useState(
-    `${batch.designation} blend`,
+    initial?.newBatch?.designation ?? `${batch.designation} blend`,
   )
   const [blendQualityGrade, setBlendQualityGrade] = useState(
-    batch.qualityGrade,
+    initial?.newBatch?.qualityGrade ?? batch.qualityGrade,
   )
   const [blendCleanConfirmed, setBlendCleanConfirmed] = useState(
-    initialBlendTarget?.cleanliness === 'clean',
+    initial?.confirmTargetClean ?? initialBlendTarget?.cleanliness === 'clean',
   )
 
   const targetVessel = vessels.find(
@@ -702,30 +757,30 @@ export function BlendDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          setError(
-            onBlend({
-              targetVesselId: blendTargetVesselId,
-              targetBatchId: targetBatch?.id,
-              newBatch: targetBatch
-                ? undefined
-                : {
-                    batchNumber: blendBatchNumber.trim(),
-                    category: blendCategory,
-                    variety: blendVariety,
-                    designation: blendDesignation.trim(),
-                    productionYear: batch.productionYear,
-                    qualityGrade: blendQualityGrade,
-                  },
-              contributions: blendContributions.map((contribution) => ({
-                batchId: contribution.batchId,
-                volumeL: Number(contribution.volumeL),
-              })),
-              occurredAt: new Date(occurredAt).toISOString(),
-              actor: currentActor(),
-              comment: comment.trim(),
-              confirmTargetClean: blendCleanConfirmed,
-            }),
-          )
+          const input: BlendBatchesInput = {
+            targetVesselId: blendTargetVesselId,
+            targetBatchId: targetBatch?.id,
+            newBatch: targetBatch
+              ? undefined
+              : {
+                  batchNumber: blendBatchNumber.trim(),
+                  category: blendCategory,
+                  variety: blendVariety,
+                  designation: blendDesignation.trim(),
+                  productionYear: batch.productionYear,
+                  qualityGrade: blendQualityGrade,
+                },
+            contributions: blendContributions.map((contribution) => ({
+              batchId: contribution.batchId,
+              volumeL: Number(contribution.volumeL),
+            })),
+            occurredAt: new Date(occurredAt).toISOString(),
+            actor: currentActor(),
+            comment: comment.trim(),
+            confirmTargetClean: blendCleanConfirmed,
+          }
+          if (isPlanSubmit(event)) onPlan?.(input)
+          else setError(onBlend(input))
         }}
       >
         {transferTargets.length === 0 ? (
@@ -982,18 +1037,13 @@ export function BlendDialog({
           )}
         </div>
         {error && <p className="form-error">{error}</p>}
-        <div className="modal-footer">
-          <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
-          </button>
-          <button
-            className="primary-button"
-            disabled={!targetVessel}
-            type="submit"
-          >
-            Complete blend
-          </button>
-        </div>
+        <OperationFooter
+          disabled={!targetVessel}
+          label="Complete blend"
+          onClose={onClose}
+          planning={Boolean(onPlan)}
+          submitLabel={submitLabel}
+        />
       </form>
     </ModalFrame>
   )
@@ -1001,6 +1051,9 @@ export function BlendDialog({
 
 /** Changes a batch's volume with a recorded reason. */
 export function VolumeDialog({
+  initial,
+  onPlan,
+  submitLabel,
   batch,
   onClose,
   onVolumeChange,
@@ -1010,16 +1063,16 @@ export function VolumeDialog({
   onClose: () => void
   onVolumeChange: (input: VolumeChangeInput) => string | null
   vessels: Vessel[]
-}) {
+} & PlanProps<VolumeChangeInput>) {
   const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
-  const [comment, setComment] = useState('')
+  const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
   const [newVolume, setNewVolume] = useState(
-    String(batch.currentVolumeL),
+    String(initial?.newVolumeL ?? batch.currentVolumeL),
   )
   const [volumeReason, setVolumeReason] =
-    useState<VolumeChangeInput['reason']>('Correction')
+    useState<VolumeChangeInput['reason']>(initial?.reason ?? 'Correction')
 
   return (
     <ModalFrame
@@ -1030,15 +1083,15 @@ export function VolumeDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          setError(
-            onVolumeChange({
-              batchId: batch.id,
-              newVolumeL: Number(newVolume),
-              reason: volumeReason,
-              occurredAt: new Date(occurredAt).toISOString(),
-              comment: comment.trim(),
-            }),
-          )
+          const input: VolumeChangeInput = {
+            batchId: batch.id,
+            newVolumeL: Number(newVolume),
+            reason: volumeReason,
+            occurredAt: new Date(occurredAt).toISOString(),
+            comment: comment.trim(),
+          }
+          if (isPlanSubmit(event)) onPlan?.(input)
+          else setError(onVolumeChange(input))
         }}
       >
         <div className="form-stack">
@@ -1103,14 +1156,12 @@ export function VolumeDialog({
           </span>
         </div>
         {error && <p className="form-error">{error}</p>}
-        <div className="modal-footer">
-          <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
-          </button>
-          <button className="primary-button" type="submit">
-            Update volume
-          </button>
-        </div>
+        <OperationFooter
+          label="Update volume"
+          onClose={onClose}
+          planning={Boolean(onPlan)}
+          submitLabel={submitLabel}
+        />
       </form>
     </ModalFrame>
   )
@@ -1118,6 +1169,9 @@ export function VolumeDialog({
 
 /** Applies a treatment product from a supplier lot. */
 export function TreatmentDialog({
+  initial,
+  onPlan,
+  submitLabel,
   batch,
   inventoryLots,
   onClose,
@@ -1129,9 +1183,9 @@ export function TreatmentDialog({
   onClose: () => void
   onTreatment: (input: TreatmentApplicationInput) => string | null
   products: TreatmentProduct[]
-}) {
+} & PlanProps<TreatmentApplicationInput>) {
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
-  const [comment, setComment] = useState('')
+  const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
   const availableProducts = products.filter(
     (product) =>
@@ -1143,11 +1197,11 @@ export function TreatmentDialog({
     (lot) => lot.productId === initialProduct?.id && isLotUsable(lot),
   )
   const [treatmentProductId, setTreatmentProductId] = useState(
-    initialProduct?.id ?? '',
+    initial?.productId ?? initialProduct?.id ?? '',
   )
-  const [treatmentLotId, setTreatmentLotId] = useState(initialLot?.id ?? '')
+  const [treatmentLotId, setTreatmentLotId] = useState(initial?.lotId ?? initialLot?.id ?? '')
   const [dosage, setDosage] = useState(
-    initialProduct?.standardDosage.toString() ?? '',
+    initial ? String(initial.dosage) : (initialProduct?.standardDosage.toString() ?? ''),
   )
   const initialQuantity =
     initialProduct && initialLot
@@ -1159,7 +1213,7 @@ export function TreatmentDialog({
         )
       : 0
   const [treatmentQuantity, setTreatmentQuantity] = useState(
-    initialQuantity ? initialQuantity.toFixed(3) : '',
+    initial ? String(initial.quantity) : initialQuantity ? initialQuantity.toFixed(3) : '',
   )
 
   const selectedProduct = products.find(
@@ -1195,17 +1249,17 @@ export function TreatmentDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          setError(
-            onTreatment({
-              batchId: batch.id,
-              productId: treatmentProductId,
-              lotId: treatmentLotId,
-              dosage: Number(dosage),
-              quantity: Number(treatmentQuantity),
-              appliedAt: new Date(occurredAt).toISOString(),
-              comment: comment.trim(),
-            }),
-          )
+          const input: TreatmentApplicationInput = {
+            batchId: batch.id,
+            productId: treatmentProductId,
+            lotId: treatmentLotId,
+            dosage: Number(dosage),
+            quantity: Number(treatmentQuantity),
+            appliedAt: new Date(occurredAt).toISOString(),
+            comment: comment.trim(),
+          }
+          if (isPlanSubmit(event)) onPlan?.(input)
+          else setError(onTreatment(input))
         }}
       >
         {availableProducts.length === 0 ? (
@@ -1344,18 +1398,13 @@ export function TreatmentDialog({
           </div>
         )}
         {error && <p className="form-error">{error}</p>}
-        <div className="modal-footer">
-          <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
-          </button>
-          <button
-            className="primary-button"
-            disabled={availableProducts.length === 0}
-            type="submit"
-          >
-            Apply treatment
-          </button>
-        </div>
+        <OperationFooter
+          disabled={availableProducts.length === 0}
+          label="Apply treatment"
+          onClose={onClose}
+          planning={Boolean(onPlan)}
+          submitLabel={submitLabel}
+        />
       </form>
     </ModalFrame>
   )

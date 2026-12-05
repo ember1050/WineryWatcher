@@ -1,0 +1,4 @@
+/* The main button comes first in the form, so Enter does the operation, but sits last on screen. */
+.main {
+  order: 1;
+}

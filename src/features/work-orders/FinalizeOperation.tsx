@@ -1,0 +1,92 @@
+import { winerySettings } from '../../domain/domain'
+import type {
+  Batch,
+  BlendBatchesInput,
+  PlannedOperation,
+  RackBatchInput,
+  SplitBatchInput,
+  TreatmentApplicationInput,
+  VolumeChangeInput,
+} from '../../domain/types'
+import { useWinery } from '../../systems/winery'
+import { BlendDialog, RackDialog, SplitDialog, TreatmentDialog, VolumeDialog } from '../batches/OperationDialogs'
+
+
+/** The same dialog as the direct operation, filled in with a work order's plan to review before it's carried out. */
+export function FinalizeOperation({
+  batch,
+  finalize,
+  handlers,
+  label,
+  onClose,
+  operation,
+}: {
+  batch: Batch
+  /** Runs the operation, then marks the order done. */
+  finalize: (run: () => string | null) => string | null
+  handlers: {
+    handleBlend: (input: BlendBatchesInput) => string | null
+    handleRack: (input: RackBatchInput) => string | null
+    handleSplit: (input: SplitBatchInput) => string | null
+    handleTreatment: (input: TreatmentApplicationInput) => string | null
+    handleVolumeChange: (input: VolumeChangeInput) => string | null
+  }
+  label: string
+  onClose: () => void
+  operation: PlannedOperation
+}) {
+  const { state } = useWinery().data
+  const settings = winerySettings(state.settings)
+  const through =
+    <Input,>(handler: (input: Input) => string | null) =>
+    (input: Input) =>
+      finalize(() => handler(input))
+  const common = { batch, onClose, submitLabel: label }
+  switch (operation.kind) {
+    case 'rack':
+      return <RackDialog {...common} initial={operation.input} onRack={through(handlers.handleRack)} vessels={state.vessels} />
+    case 'split':
+      return (
+        <SplitDialog
+          {...common}
+          batches={state.batches}
+          initial={operation.input}
+          onSplit={through(handlers.handleSplit)}
+          settings={settings}
+          vessels={state.vessels}
+        />
+      )
+    case 'blend':
+      return (
+        <BlendDialog
+          {...common}
+          batches={state.batches}
+          initial={operation.input}
+          onBlend={through(handlers.handleBlend)}
+          qualityGrades={state.qualityGrades}
+          settings={settings}
+          vessels={state.vessels}
+        />
+      )
+    case 'volume':
+      return (
+        <VolumeDialog
+          {...common}
+          initial={operation.input}
+          onVolumeChange={through(handlers.handleVolumeChange)}
+          vessels={state.vessels}
+        />
+      )
+    case 'treatment':
+      return (
+        <TreatmentDialog
+          {...common}
+          initial={operation.input}
+          inventoryLots={state.inventoryLots}
+          onTreatment={through(handlers.handleTreatment)}
+          products={state.treatmentProducts}
+        />
+      )
+  }
+}
+

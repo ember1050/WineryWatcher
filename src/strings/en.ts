@@ -205,6 +205,32 @@ export const en = {
     confirmLeave: 'Leave this winery? You will need a new invite to come back.',
   },
 
+  workOrders: {
+    planInstead: 'Plan as work order',
+    planName: {
+      rack: (batch: string) => `Rack ${batch}`,
+      split: (batch: string) => `Split ${batch}`,
+      blend: (batch: string) => `Blend into ${batch}`,
+      volume: (batch: string) => `Change volume of ${batch}`,
+      treatment: (batch: string) => `Treat ${batch}`,
+    },
+    planned: 'Planned operation',
+    finalizeAction: 'Finalize…',
+    finalize: (code: string) => `Finalize ${code}`,
+    finalized: (code: string) => `${code} finalized; the work is recorded.`,
+    finalizedComment: 'Finalized; the operation was recorded',
+    alreadyFinished: 'This work order is already done or cancelled.',
+    describe: {
+      rack: (tank: string, loss: number) => (loss > 0 ? `Rack to ${tank}, ${loss} L loss` : `Rack to ${tank}`),
+      split: (parts: string) => `Split into ${parts}`,
+      blend: (sources: string, tank: string) => `Blend ${sources} into ${tank}`,
+      volume: (volume: string) => `Change the volume to ${volume}`,
+      treatment: (product: string, dosage: string, lot: string) => `Add ${product} at ${dosage}, from lot ${lot}`,
+    },
+    part: (tank: string, volume: string) => `${tank} ${volume}`,
+    unknown: 'unknown',
+  },
+
   chart: {
     start: 'Chart start',
     end: 'Chart end',
