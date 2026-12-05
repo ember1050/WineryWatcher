@@ -2,23 +2,33 @@ import { vesselLabel } from '../../domain/domain'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
+import { FormError } from '../../ui/Field'
 import styles from './LayoutTools.module.css'
 
 const t = strings.map.layout
 
-/** Tools for the tanks chosen in the layout editor: size, line up, spacing, and settings. */
+/** Tools for the tanks chosen in the layout editor: size, line up, spacing, copies, and settings. */
 export function LayoutTools({
+  copied,
+  error,
+  onCopy,
   onEditTank,
   onLineUp,
   onMatchSize,
+  onPaste,
   onResize,
   onSpaceEvenly,
   selected,
   unsaved,
 }: {
+  /** The tank last copied, which Paste copies again. */
+  copied?: Vessel
+  error?: string | null
+  onCopy: (vesselId: string) => void
   onEditTank: (vesselId: string) => void
   onLineUp: (direction: 'row' | 'column') => void
   onMatchSize: () => void
+  onPaste: () => void
   onResize: (larger: boolean) => void
   onSpaceEvenly: () => void
   selected: Vessel[]
@@ -35,14 +45,18 @@ export function LayoutTools({
         {selected.length === 0 ? t.none : selected.length === 1 ? t.one(vesselLabel(first)) : t.many(selected.length)}
         {unsaved && <span>{t.unsaved}</span>}
       </p>
-      {selected.length > 0 && (
+      {(selected.length > 0 || copied) && (
         <div aria-label={t.title} className={styles.actions} role="group">
-          <Button onClick={() => onResize(false)} size="small">
-            {t.smaller}
-          </Button>
-          <Button onClick={() => onResize(true)} size="small">
-            {t.larger}
-          </Button>
+          {selected.length > 0 && (
+            <>
+              <Button onClick={() => onResize(false)} size="small">
+                {t.smaller}
+              </Button>
+              <Button onClick={() => onResize(true)} size="small">
+                {t.larger}
+              </Button>
+            </>
+          )}
           {selected.length > 1 && (
             <>
               <Button onClick={onMatchSize} size="small">
@@ -60,12 +74,23 @@ export function LayoutTools({
             </>
           )}
           {selected.length === 1 && (
-            <Button onClick={() => onEditTank(first.id)} size="small">
-              {t.editTank}
+            <>
+              <Button onClick={() => onCopy(first.id)} size="small">
+                {t.copy}
+              </Button>
+              <Button onClick={() => onEditTank(first.id)} size="small">
+                {t.editTank}
+              </Button>
+            </>
+          )}
+          {copied && (
+            <Button icon="plus" onClick={onPaste} size="small">
+              {t.paste(vesselLabel(copied))}
             </Button>
           )}
         </div>
       )}
+      {error && <FormError>{error}</FormError>}
     </div>
   )
 }

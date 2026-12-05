@@ -17,7 +17,8 @@ import type {
   VesselState,
 } from '../../domain/types'
 import { Icon } from '../../ui/ui'
-import type { Permissions } from '../../systems/winery'
+import { copyTank } from '../../systems/tanks'
+import { useCommand, type Permissions } from '../../systems/winery'
 import { CellarFloor, MapVessel, MapZoom } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
@@ -72,6 +73,8 @@ export function CellarView({
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   // Set once a press on a tank turns into a drag.
   const dragged = useRef(false)
+  const copy = useCommand(copyTank)
+  const [copiedId, setCopiedId] = useState<string | null>(null)
   const cellarVessels = vessels.filter(
     (vessel) => vessel.cellarId === selectedCellarId,
   )
@@ -183,9 +186,22 @@ export function CellarView({
     setDraggingVesselId(null)
   }
 
-  /** Arrow keys move the chosen tanks; + and − resize them. */
+  /** Adds a copy of the copied tank to the cellar on screen, chosen so it can be moved straight away. */
+  const pasteTank = () => {
+    if (!copiedId) return
+    const id = crypto.randomUUID()
+    if (copy.run({ from: copiedId, id, cellarId: selectedCellarId })) setSelectedIds([id])
+  }
+
+  /** Arrow keys move the chosen tanks, + and − resize them, and Ctrl or ⌘ with C and V copy one. */
   const editFromKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>, vesselId: string) => {
     if (!isEditingLayout) return
+    if ((event.metaKey || event.ctrlKey) && ['c', 'v'].includes(event.key.toLowerCase())) {
+      event.preventDefault()
+      if (event.key.toLowerCase() === 'c') setCopiedId(vesselId)
+      else pasteTank()
+      return
+    }
     const direction = { ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1] }[event.key]
     const resize = { '+': tankSizes.step, '=': tankSizes.step, '-': -tankSizes.step }[event.key]
     if (!direction && resize === undefined) return
@@ -204,6 +220,7 @@ export function CellarView({
     setDraggingVesselId(null)
     setIsEditingLayout(false)
     setSelectedIds([])
+    setCopiedId(null)
     setDraftLayout({})
   }
 
@@ -511,9 +528,13 @@ export function CellarView({
 
           {isEditingLayout && (
             <LayoutTools
+              copied={vessels.find((vessel) => vessel.id === copiedId)}
+              error={copy.error}
+              onCopy={setCopiedId}
               onEditTank={onEditVessel}
               onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
               onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
+              onPaste={pasteTank}
               onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
               onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
               selected={selectedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))}

@@ -1,4 +1,5 @@
-import { formatVolume, vesselLabel } from '../domain/domain'
+import { formatVolume, mapPosition, nextTankName, vesselLabel } from '../domain/domain'
+import { mapBounds } from '../domain/layout'
 import type { Vessel } from '../domain/types'
 import { strings } from '../strings'
 import { CommandError, type Command } from './winery'
@@ -58,6 +59,23 @@ export const saveTank: Command<TankInput> = (state, input) => {
   return {
     changes: { vessels: [...state.vessels, vessel], cellarLayout: { ...state.cellarLayout, [vessel.id]: position } },
     notice: t.added(vesselLabel(vessel)),
+  }
+}
+
+/**
+ * Adds a tank set up like another, with the next free number, into the cellar
+ * on screen: beside the original when it's the same cellar.
+ */
+export const copyTank: Command<{ from: string; id: string; cellarId: string }> = (state, { cellarId, from, id }) => {
+  const source = state.vessels.find((vessel) => vessel.id === from)
+  if (!source) throw new CommandError(t.missing)
+  const vessel: Vessel = { ...source, id, cellarId, name: nextTankName(source.name, state.vessels), batchId: undefined }
+  const at = mapPosition(state.cellarLayout, source.id)
+  const beside = at.xPercent + 8 <= mapBounds.right ? at.xPercent + 8 : at.xPercent - 8
+  const position = cellarId === source.cellarId ? { ...at, xPercent: beside } : { ...at, xPercent: 50, yPercent: 50 }
+  return {
+    changes: { vessels: [...state.vessels, vessel], cellarLayout: { ...state.cellarLayout, [id]: position } },
+    notice: t.copied(vesselLabel(vessel), vesselLabel(source)),
   }
 }
 

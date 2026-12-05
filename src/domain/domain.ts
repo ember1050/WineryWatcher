@@ -378,6 +378,16 @@ export function proposeSplitVolumes(sourceVolumeL: number, capacitiesL: number[]
 export const mapPosition = (layout: Record<string, CellarLayoutPosition>, vesselId: string) =>
   layout[vesselId] ?? { xPercent: 50, yPercent: 50 }
 
+/** The next free tank number after this one: A04 gives A05, B9 gives B10, and BARREL gives BARREL 2. */
+export function nextTankName(name: string, vessels: Pick<Vessel, 'name'>[]) {
+  const taken = new Set(vessels.map((vessel) => vessel.name.toLocaleLowerCase()))
+  const [, stem, digits] = /^(.*?)(\d*)$/.exec(name) ?? ['', name, '']
+  for (let number = digits ? Number(digits) + 1 : 2; ; number += 1) {
+    const candidate = digits ? `${stem}${String(number).padStart(digits.length, '0')}` : `${stem} ${number}`
+    if (!taken.has(candidate.toLocaleLowerCase())) return candidate
+  }
+}
+
 /** A tank's prefix and number, as on its card. */
 export const vesselLabel = (vessel: Pick<Vessel, 'name' | 'prefix'>) => `${vessel.prefix ?? ''}${vessel.name}`
 

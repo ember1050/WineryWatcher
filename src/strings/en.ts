@@ -359,6 +359,7 @@ export const en = {
     occupied: 'Occupied tanks cannot be deleted.',
     updated: (name: string) => `${name} updated.`,
     added: (name: string) => `${name} added to the cellar map.`,
+    copied: (name: string, source: string) => `${name} added as a copy of ${source}.`,
     deleted: (name: string) => `${name} deleted.`,
   },
 
@@ -438,7 +439,7 @@ export const en = {
     zoomLevel: (percent: number) => `${percent}%`,
     layout: {
       title: 'Layout editor',
-      help: 'Drag tanks to match the cellar floor plan. For precise placement, click a tank and use the arrow keys; hold Shift for bigger steps. Shift-click to choose several tanks; + and − change their size.',
+      help: 'Drag tanks to match the cellar floor plan. For precise placement, click a tank and use the arrow keys; hold Shift for bigger steps. Shift-click to choose several tanks; + and − change their size; Ctrl or ⌘ with C and V copy a tank.',
       none: 'Select a tank to move it',
       one: (tank: string) => `Selected ${tank}`,
       many: (count: number) => `${count} tanks selected`,
@@ -450,6 +451,8 @@ export const en = {
       column: 'Line up in a column',
       spaceEvenly: 'Space evenly',
       editTank: 'Edit tank',
+      copy: 'Copy',
+      paste: (tank: string) => `Paste a copy of ${tank}`,
     },
     pick: 'Choose on map',
     pickEyebrow: 'Cellar map',

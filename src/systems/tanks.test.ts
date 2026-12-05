@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { cardBatchLabel } from '../domain/domain'
 import { sampleWineryState } from '../storage/wineryData'
-import { deleteTank, saveTank, type TankInput } from './tanks'
+import { nextTankName } from '../domain/domain'
+import { copyTank, deleteTank, saveTank, type TankInput } from './tanks'
 import type { CommandContext } from './winery'
 
 const state = sampleWineryState()
@@ -20,6 +21,23 @@ const tank: TankInput = {
 }
 
 describe('tank commands', () => {
+  it('copies a tank beside the original with the next free number and no wine', () => {
+    const source = state.vessels.find((vessel) => vessel.name === 'A01')!
+    const { changes, notice } = copyTank(state, { from: source.id, id: 'copy', cellarId: source.cellarId }, context)
+    const copy = changes.vessels?.find((vessel) => vessel.id === 'copy')
+    expect(copy).toMatchObject({ name: 'A05', capacityL: source.capacityL, tankType: source.tankType, section: source.section })
+    expect(copy?.batchId).toBeUndefined()
+    expect(changes.cellarLayout?.copy.xPercent).toBe(state.cellarLayout[source.id].xPercent + 8)
+    expect(notice).toBe('A05 added as a copy of A01.')
+  })
+
+  it('numbers copies after the last one taken', () => {
+    expect(nextTankName('A04', [{ name: 'A05' }])).toBe('A06')
+    expect(nextTankName('B9', [])).toBe('B10')
+    expect(nextTankName('T0', [])).toBe('T1')
+    expect(nextTankName('BARREL', [{ name: 'BARREL 2' }])).toBe('BARREL 3')
+  })
+
   it('adds a tank with its prefix, and a place on the map', () => {
     const { changes, notice } = saveTank(state, tank, context)
     const added = changes.vessels?.at(-1)
