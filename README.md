@@ -117,7 +117,9 @@ where records are kept differs (`src/storage/wineryData.ts`).
 Source files are grouped by role: `src/app` is the workspace shell,
 `src/features/<area>` holds each screen and its dialogs, `src/domain` the
 pure rules and types, `src/storage` the demo and shared-winery data stores,
-and `src/ui` shared components.
+`src/systems` the commands that change a winery, `src/strings` the text,
+and `src/ui` design tokens and shared components. See
+[docs/architecture.md](docs/architecture.md) for the rules each follows.
 
 Use **Administration → Reset demo data** to restore the original fixtures.
 Demo data is not synchronized between devices; a banner reminds visitors not

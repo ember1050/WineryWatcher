@@ -35,3 +35,5 @@ the commit that ships it, and add anything new that's found missing.
 23. [ ] Barrel group members, sanitation history, and attachments.
 24. [ ] Install checks on a real iPhone and Android phone.
 25. [ ] Archiving cellars, per-user batch layouts, and saved views.
+26. [ ] Catch a missed live update sooner. In one test run an owner didn't
+        see a new member until the next one-minute refresh.

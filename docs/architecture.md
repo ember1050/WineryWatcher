@@ -1,0 +1,70 @@
+# Architecture
+
+How the code is organised, and the rules that keep it small enough for one
+person to maintain. Settings and Members are the reference screens; other
+screens move over to these rules as they are next changed.
+
+## Folders
+
+| Folder | Holds | Imports from |
+|---|---|---|
+| `src/domain` | Types and pure rules, with no React | nothing else in `src`; its tests use the sample data |
+| `src/storage` | The demo and shared-winery stores, which both provide `WineryData` | domain |
+| `src/systems` | Commands that change a winery, and the context screens read it from | domain, storage, strings |
+| `src/strings` | Every piece of text the app shows | nothing |
+| `src/ui` | Design tokens and shared components | domain, strings |
+| `src/features/<area>` | A screen and its dialogs | any of the above |
+| `src/app` | The workspace shell, which provides the open winery to every screen | any of the above |
+
+## Changing data: commands
+
+A command is a pure function in `src/systems`:
+`(state, input) => { changes, notice? }`. It returns only the collections
+it changes, and throws a `CommandError` worded for the person using the app
+when the input can't be saved. Commands are unit-tested without React
+(`src/systems/definitions.test.ts`).
+
+Screens read the open winery with `useWinery()` (its data, the user's
+permissions in `can`, the current user, demo or shared mode, and `notify`)
+and run commands with `useCommand`, which saves the changes to whichever
+store is open and keeps the last refusal to show beside the form:
+
+```tsx
+const save = useCommand(saveCellar)
+// ...
+<InlineForm error={save.error} onSubmit={() => save.run(draft) && onDone()} submitLabel={c.save}>
+```
+
+## Text: one strings file
+
+`src/strings/en.ts` holds the text, grouped by feature. Text with values is
+a function, and sentences stay whole so another language can reorder them.
+Records store codes (roles, statuses, units); their labels come from
+strings. Another language would be a second file of the same shape.
+
+In migrated folders, lint (`react/jsx-no-literals` in `.oxlintrc.json`)
+rejects literal text and literal labels, titles, and placeholders. Add a
+folder to that list when it moves over. Older screens and some domain rules
+still hold English text until then.
+
+## Styling: tokens and shared components
+
+- `src/ui/tokens.css` is the only place with raw colours, font sizes, and
+  spacing. Palette tokens (`--ink-700`) feed semantic ones
+  (`--color-text`), which components use. `[data-surface='dark']`
+  redefines the semantic tokens, so the same component suits dark surfaces.
+- Each shared component in `src/ui` (Button, Field, Input, Select, Panel,
+  List, EditableList, InlineForm, Note, Avatar) owns its look in a CSS module
+  beside it. Module class names read as `File_class`, such as
+  `Button_primary`, so the browser inspector shows where a style comes from.
+- A screen's CSS module only arranges components (grid, gaps, padding).
+- `npm run lint` runs `scripts/check-styles.mjs`, which fails on raw
+  colours or font sizes outside `tokens.css`, undefined variables, and two
+  module files with the same name.
+
+## Accessible names
+
+Panels are named by their title, list rows' buttons by their item
+(`Edit North Hall`), and every field has a label. Screen readers rely on
+this, and so do browser checks, which select by what people see rather than
+by class names.
