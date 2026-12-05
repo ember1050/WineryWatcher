@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { sampleWineryState } from '../storage/wineryData'
 import {
-  addProduct,
   saveAnalysisDefinition,
   saveCellar,
   saveNumbering,
+  saveProduct,
   saveVariety,
   toggleActive,
 } from './definitions'
@@ -78,11 +78,22 @@ describe('definition commands', () => {
 
   it('refuses a product without a standard dosage', () => {
     const input = { name: 'Tannin X', producer: '', dosageUnit: 'g/hL', inventoryUnit: 'kg' } as const
-    expect(() => addProduct(state, { ...input, standardDosage: '' })).toThrow('dosage')
-    expect(addProduct(state, { ...input, standardDosage: '5' }).changes.treatmentProducts?.at(-1)).toMatchObject({
+    expect(() => saveProduct(state, { ...input, standardDosage: '' })).toThrow('dosage')
+    expect(saveProduct(state, { ...input, standardDosage: '5' }).changes.treatmentProducts?.at(-1)).toMatchObject({
       name: 'Tannin X',
       standardDosage: 5,
     })
+  })
+
+  it('renames a product on its lots, but keeps its stock unit once lots exist', () => {
+    const lot = state.inventoryLots[0]
+    const product = state.treatmentProducts.find((item) => item.id === lot.productId)!
+    const input = { ...product, standardDosage: String(product.standardDosage), name: 'Renamed', producer: 'Maker' }
+    const { changes } = saveProduct(state, input)
+    expect(changes.inventoryLots?.find((item) => item.id === lot.id)).toMatchObject({ product: 'Renamed', producer: 'Maker' })
+    expect(changes.treatmentProducts?.find((item) => item.id === product.id)).toMatchObject({ type: product.type, active: product.active })
+    const otherUnit = product.inventoryUnit === 'kg' ? 'L' : 'kg'
+    expect(() => saveProduct(state, { ...input, inventoryUnit: otherUnit })).toThrow('stock unit')
   })
 
   it('refuses a batch number format without exactly one running number', () => {

@@ -1,0 +1,57 @@
+.dialog {
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-dialog);
+  color: var(--color-text);
+  max-height: calc(100svh - 44px);
+  padding: 0;
+  width: min(470px, calc(100vw - 32px));
+}
+
+.dialog::backdrop {
+  backdrop-filter: blur(2px);
+  background: color-mix(in srgb, var(--black) 76%, transparent);
+}
+
+.wide {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.header {
+  align-items: center;
+  background: var(--color-panel-muted);
+  border-bottom: 1px solid var(--color-divider);
+  display: flex;
+  justify-content: space-between;
+  padding: 13px var(--space-7) 11px;
+}
+
+.eyebrow {
+  color: var(--color-eyebrow);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-heavy);
+  letter-spacing: 1.15px;
+  margin: 0 0 var(--space-1);
+  text-transform: uppercase;
+}
+
+.title {
+  color: var(--color-text-strong);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  margin: 0;
+}
+
+.body {
+  padding: var(--space-7) var(--space-7) var(--space-8);
+}
+
+.footer {
+  border-top: 1px solid var(--color-divider);
+  display: flex;
+  gap: var(--space-4);
+  justify-content: flex-end;
+  margin-top: var(--space-7);
+  padding-top: var(--space-6);
+}

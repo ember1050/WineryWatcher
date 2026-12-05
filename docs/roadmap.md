@@ -15,7 +15,7 @@ the commit that ships it, and add anything new that's found missing.
 7. [x] Quality-grade administration.
 8. [ ] Stock adjustments, disposal, and closing lots.
 9. [ ] Reading corrections, deleting definitions, and allowed ranges.
-10. [ ] Editing treatment products and analysis definitions.
+10. [x] Editing treatment products and analysis definitions.
 11. [ ] Product type, packing, documents, procedures, and price.
 12. [ ] Picking destination tanks on the cellar map.
 13. [ ] Starting a blend from the receiving batch.

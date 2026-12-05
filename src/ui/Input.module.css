@@ -20,3 +20,10 @@
   cursor: not-allowed;
   opacity: 0.55;
 }
+
+.textarea {
+  line-height: 1.5;
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  resize: vertical;
+}

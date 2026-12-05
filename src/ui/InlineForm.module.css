@@ -15,6 +15,7 @@
   gap: var(--space-2);
 }
 
+.form > [data-wide],
 .form > .error {
   flex-basis: 100%;
 }

@@ -11,7 +11,6 @@ import { List, ListItem } from './List'
  */
 export function EditableList<T extends { id: string; name: string }>({
   actions,
-  editable = true,
   form,
   items,
   label,
@@ -19,8 +18,6 @@ export function EditableList<T extends { id: string; name: string }>({
 }: {
   /** Buttons after Edit, such as Disable. */
   actions?: (item: T) => ReactNode
-  /** False while items can only be added. */
-  editable?: boolean
   form: (item: T | undefined, done: () => void) => ReactNode
   items: T[]
   label: string
@@ -38,11 +35,9 @@ export function EditableList<T extends { id: string; name: string }>({
             <ListItem
               actions={
                 <>
-                  {editable && (
                   <Button aria-label={strings.common.editItem(item.name)} onClick={() => setEditingId(item.id)} size="small">
                     {strings.common.edit}
                   </Button>
-                  )}
                   {actions?.(item)}
                 </>
               }

@@ -9,15 +9,18 @@ export function Field({
   error,
   hint,
   label,
+  wide = false,
 }: {
   children: ReactNode
   className?: string
   error?: ReactNode
   hint?: ReactNode
   label: ReactNode
+  /** Takes the whole row of a FormGrid or InlineForm. */
+  wide?: boolean
 }) {
   return (
-    <label className={cx(styles.field, className)}>
+    <label className={cx(styles.field, className)} data-wide={wide || undefined}>
       <span className={styles.label}>{label}</span>
       {children}
       {hint && <small className={styles.hint}>{hint}</small>}

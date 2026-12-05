@@ -159,6 +159,7 @@ export const saveAnalysisDefinition: Command<AnalysisInput & { id?: string }> = 
 }
 
 export interface ProductInput {
+  id?: string
   name: string
   producer: string
   standardDosage: string
@@ -166,19 +167,34 @@ export interface ProductInput {
   inventoryUnit: TreatmentProduct['inventoryUnit']
 }
 
-export const addProduct: Command<ProductInput> = (state, input) => {
-  const name = uniqueName(input.name, state.treatmentProducts, undefined, s.products.thing)
+/**
+ * Adds a product or edits one. Its lots take the new name and producer. The
+ * stock unit can't change once lots exist, since their amounts are in it.
+ */
+export const saveProduct: Command<ProductInput> = (state, input) => {
+  const name = uniqueName(input.name, state.treatmentProducts, input.id, s.products.thing)
   const standardDosage = Number(input.standardDosage)
   if (!(standardDosage > 0)) throw new CommandError(s.products.dosageRequired)
+  const existing = state.treatmentProducts.find((item) => item.id === input.id)
+  const hasLots = existing !== undefined && state.inventoryLots.some((lot) => lot.productId === existing.id)
+  if (hasLots && input.inventoryUnit !== existing.inventoryUnit) throw new CommandError(s.products.unitLocked)
+  const producer = input.producer.trim() || s.products.producerMissing
   const product: TreatmentProduct = {
-    id: newId(name),
-    name,
     type: s.products.defaultType,
-    producer: input.producer.trim() || s.products.producerMissing,
+    active: true,
+    ...existing,
+    id: existing?.id ?? newId(name),
+    name,
+    producer,
     standardDosage,
     dosageUnit: input.dosageUnit,
     inventoryUnit: input.inventoryUnit,
-    active: true,
   }
-  return { changes: { treatmentProducts: [...state.treatmentProducts, product] } }
+  const changes: Partial<WineryState> = { treatmentProducts: upsert(state.treatmentProducts, product) }
+  if (hasLots) {
+    changes.inventoryLots = state.inventoryLots.map((lot) =>
+      lot.productId === product.id ? { ...lot, product: name, producer } : lot,
+    )
+  }
+  return { changes, notice: savedNotice(input.id, name) }
 }

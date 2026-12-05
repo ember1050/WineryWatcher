@@ -1,20 +1,18 @@
 import { useState, type ReactNode } from 'react'
 import { downloadJson } from '../../app/export'
 import { isBatchNumberFormat, nextBatchNumber, winerySettings } from '../../domain/domain'
-import {
-  dosageUnits,
-  inventoryUnits,
-  type AnalysisDefinition,
-  type Batch,
-  type CategoryDefinition,
-  type Cellar,
-  type QualityGradeDefinition,
-  type VarietyDefinition,
-  type WinerySettings,
+import type {
+  AnalysisDefinition,
+  Batch,
+  CategoryDefinition,
+  Cellar,
+  QualityGradeDefinition,
+  TreatmentProduct,
+  VarietyDefinition,
+  WinerySettings,
 } from '../../domain/types'
 import { strings } from '../../strings'
 import {
-  addProduct,
   saveCategory,
   saveCellar,
   saveGrade,
@@ -30,10 +28,12 @@ import { EditableList } from '../../ui/EditableList'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
 import { Input, Select } from '../../ui/Input'
+import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
+import { ProductDialog } from './ProductDialog'
 import styles from './SettingsView.module.css'
 
 const s = strings.settings
@@ -368,61 +368,37 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
 function ProductsSection() {
   const { treatmentProducts } = useWinery().data.state
   const toggle = useCommand(toggleActive)
+  const [dialog, setDialog] = useState<{ product?: TreatmentProduct } | null>(null)
   return (
     <Panel description={s.products.description} eyebrow={s.eyebrow} title={s.products.title}>
-      <EditableList
-        actions={(item) => (
-          <ActiveToggle
-            active={item.active}
-            name={item.name}
-            onToggle={() => toggle.run({ collection: 'treatmentProducts', id: item.id })}
+      <List label={s.products.title}>
+        {treatmentProducts.map((product) => (
+          <ListItem
+            actions={
+              <>
+                <Button aria-label={c.editItem(product.name)} onClick={() => setDialog({ product })} size="small">
+                  {c.edit}
+                </Button>
+                <ActiveToggle
+                  active={product.active}
+                  name={product.name}
+                  onToggle={() => toggle.run({ collection: 'treatmentProducts', id: product.id })}
+                />
+              </>
+            }
+            key={product.id}
+            meta={s.products.summary(product.producer, product.standardDosage, product.dosageUnit)}
+            title={product.name}
           />
-        )}
-        editable={false}
-        form={(_, done) => <ProductForm onDone={done} />}
-        items={treatmentProducts}
-        label={s.products.title}
-        meta={(item) => s.products.summary(item.producer, item.standardDosage, item.dosageUnit)}
-      />
+        ))}
+      </List>
+      <div className={styles.actions}>
+        <Button icon="plus" onClick={() => setDialog({})} variant="primary">
+          {s.products.add}
+        </Button>
+      </div>
+      {dialog && <ProductDialog onClose={() => setDialog(null)} product={dialog.product} />}
     </Panel>
-  )
-}
-
-function ProductForm({ onDone }: { onDone: () => void }) {
-  const add = useCommand(addProduct)
-  const [draft, bind] = useDraft({
-    name: '',
-    producer: '',
-    standardDosage: '10',
-    dosageUnit: dosageUnits[0] as (typeof dosageUnits)[number],
-    inventoryUnit: inventoryUnits[0] as (typeof inventoryUnits)[number],
-  })
-  return (
-    <InlineForm error={add.error} onSubmit={() => add.run(draft) && onDone()} submitLabel={s.products.add}>
-      <Field label={s.name}>
-        <Input {...bind('name')} />
-      </Field>
-      <Field label={s.products.producer}>
-        <Input {...bind('producer')} />
-      </Field>
-      <Field label={s.products.dosage}>
-        <Input min="0.01" step="any" type="number" {...bind('standardDosage')} />
-      </Field>
-      <Field label={s.products.dosageUnit}>
-        <Select {...bind('dosageUnit')}>
-          {dosageUnits.map((unit) => (
-            <option key={unit}>{unit}</option>
-          ))}
-        </Select>
-      </Field>
-      <Field label={s.products.inventoryUnit}>
-        <Select {...bind('inventoryUnit')}>
-          {inventoryUnits.map((unit) => (
-            <option key={unit}>{unit}</option>
-          ))}
-        </Select>
-      </Field>
-    </InlineForm>
   )
 }
 
