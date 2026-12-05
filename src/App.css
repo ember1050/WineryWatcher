@@ -4316,10 +4316,19 @@ button {
 
   .header-title h1 {
     font-size: 14px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  .context-tools button:not(.context-create),
-  .context-tools:not(:has(.context-create)) {
+  /* The arrow alone leaves room for the batch number. */
+  .back-button span {
+    display: none;
+  }
+
+  /* Phones navigate with the bottom tabs; export and + stay in the header. */
+  .context-tools button:not(.context-create):not(.context-export) {
     display: none;
   }
 

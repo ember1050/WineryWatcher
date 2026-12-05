@@ -1171,12 +1171,13 @@ export function Workspace({
           <div className="header-title">
             {selectedBatch && (
               <button
+                aria-label="Back"
                 className="back-button"
                 onClick={() => setSelectedBatchId(null)}
                 type="button"
               >
                 <Icon name="arrow-left" size={18} />
-                Back
+                <span>Back</span>
               </button>
             )}
             <p>{header.eyebrow}</p>
@@ -1194,6 +1195,7 @@ export function Workspace({
             </button>
             <button
               aria-label="Export current view"
+              className="context-export"
               onClick={handleExportCurrentView}
               title="Export"
               type="button"
