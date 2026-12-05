@@ -276,7 +276,7 @@ export function Workspace({
   const [newWorkOrderBatchId, setNewWorkOrderBatchId] = useState<
     string | null | undefined
   >(undefined)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
@@ -319,10 +319,14 @@ export function Workspace({
         new Set([currentActor(), ...workOrders.map((order) => order.assignee)]),
       ).sort()
 
-  const showNotice = (message: string) => {
-    setNotice(message)
-    window.setTimeout(() => setNotice(null), 3200)
-  }
+  // Each notice is a new object, so its effect replaces the previous timer.
+  const showNotice = (message: string) =>
+    setNotice((current) => ({ id: (current?.id ?? 0) + 1, message }))
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), 3200)
+    return () => window.clearTimeout(timer)
+  }, [notice])
 
   // Sync problems from a shared winery show in the same toast for a while.
   const [hiddenExternalNoticeId, setHiddenExternalNoticeId] = useState<number | null>(null)
@@ -1694,7 +1698,7 @@ export function Workspace({
           <span>
             <Icon name={notice ? 'check' : 'alert'} size={16} strokeWidth={2.2} />
           </span>
-          {notice ?? externalMessage}
+          {notice?.message ?? externalMessage}
         </div>
       )}
     </div>
