@@ -336,11 +336,20 @@ export interface BlendBatchesInput {
   actor?: string
 }
 
+export type VolumeChangeReason =
+  | 'Correction'
+  | 'Evaporation'
+  | 'Sampling'
+  | 'Spillage'
+  | 'Processing loss'
+  | 'Unrecorded transfer'
+  | 'Other'
+
 export interface VolumeChangeInput {
   batchId: string
   newVolumeL: number
   recordReductionAsLoss?: boolean
-  reason?: 'Correction' | 'Sampling' | 'Processing loss' | 'Other'
+  reason?: VolumeChangeReason
   comment: string
   occurredAt: string
 }

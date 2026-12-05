@@ -5704,10 +5704,14 @@ function BatchOperationModal({
                 value={volumeReason}
               >
                 <option>Correction</option>
+                <option>Evaporation</option>
                 <option>Sampling</option>
+                <option>Spillage</option>
                 <option>Processing loss</option>
+                <option>Unrecorded transfer</option>
                 <option>Other</option>
               </select>
+              <small>Evaporation, spillage, and processing loss count as recorded loss.</small>
             </label>
             <label>
               <span>Occurred at</span>

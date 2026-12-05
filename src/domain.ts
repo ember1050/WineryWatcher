@@ -1038,9 +1038,10 @@ export function changeBatchVolume(
     throw new Error('Enter a volume different from the current amount.')
   }
   const reduction = Math.max(0, batch.currentVolumeL - input.newVolumeL)
+  // Operational losses count toward recorded loss; corrections and transfers don't.
   const recordReductionAsLoss =
     input.recordReductionAsLoss ??
-    input.reason === 'Processing loss'
+    (input.reason === 'Processing loss' || input.reason === 'Evaporation' || input.reason === 'Spillage')
   return batches.map((item) =>
     item.id === batch.id
       ? {
