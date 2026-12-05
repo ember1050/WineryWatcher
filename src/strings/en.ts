@@ -310,6 +310,39 @@ export const en = {
     deleted: (name: string) => `${name} deleted.`,
   },
 
+  map: {
+    states: { active: 'Active', attention: 'Attention', ready: 'Ready', 'needs-cleaning': 'Needs cleaning' },
+    vessel: (tank: string, state: string, behindPlan: boolean) =>
+      behindPlan ? `${tank}, ${state}, fermentation behind plan` : `${tank}, ${state}`,
+    moveVessel: (tank: string, across: number, down: number) =>
+      `Move tank ${tank}. Position ${across} percent across and ${down} percent down.`,
+    open: (tank: string) => `Open ${tank}`,
+    move: (tank: string) => `Move ${tank}`,
+    choose: (tank: string) => `Choose ${tank}`,
+    behindPlan: 'Behind plan',
+    full: (percent: number) => `${percent}% full`,
+    barrelsFull: (percent: number, volume: string) => `${percent}% full · ${volume}`,
+    readyEmpty: 'Ready · empty',
+    cleaningEmpty: 'Cleaning · empty',
+    ready: 'Ready',
+    cleaning: 'Cleaning',
+    empty: 'Empty',
+    batchCaption: (variety: string, capacity: string, barrels: boolean) =>
+      `${variety} · ${capacity} ${barrels ? 'barrels' : 'tank'}`,
+    emptyCaption: (capacity: string, ready: boolean) => `${capacity} · ${ready ? 'Available' : 'Sanitation required'}`,
+    floor: {
+      north: 'North processing row',
+      northUse: 'Primary fermentation',
+      south: 'South processing row',
+      southUse: 'Finishing and transfers',
+      smallLots: 'Small lot bay',
+      smallLotsUse: 'Trials and limited lots',
+      aisle: 'Main forklift aisle',
+      receiving: 'Crush pad / receiving',
+      northMark: 'N',
+    },
+  },
+
   readings: {
     range: (min: number | null | undefined, max: number | null | undefined, unit: string) => {
       const suffix = unit ? ` ${unit}` : ''

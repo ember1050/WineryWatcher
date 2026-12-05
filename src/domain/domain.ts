@@ -4,6 +4,7 @@ import type {
   BatchLineage,
   BatchLocation,
   BlendBatchesInput,
+  CellarLayoutPosition,
   InventoryLot,
   InventoryMovement,
   InventoryUnit,
@@ -372,6 +373,10 @@ export function proposeSplitVolumes(sourceVolumeL: number, capacitiesL: number[]
   const share = Math.floor(sourceVolumeL / Math.max(1, capacitiesL.length))
   return capacitiesL.map((capacity) => Math.min(capacity, share))
 }
+
+/** Where a tank sits on its cellar map; tanks not yet placed start in the middle. */
+export const mapPosition = (layout: Record<string, CellarLayoutPosition>, vesselId: string) =>
+  layout[vesselId] ?? { xPercent: 50, yPercent: 50 }
 
 /** A tank's prefix and number, as on its card. */
 export const vesselLabel = (vessel: Pick<Vessel, 'name' | 'prefix'>) => `${vessel.prefix ?? ''}${vessel.name}`

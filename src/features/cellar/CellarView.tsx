@@ -1,12 +1,11 @@
 import {
   useRef,
   useState,
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { initialCellarLayout, initialCellars } from '../../storage/sampleData'
-import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
+import { initialCellarLayout } from '../../storage/sampleData'
+import { getVesselState, mapPosition } from '../../domain/domain'
 import { planProgress } from '../../domain/fermentation'
 import type {
   Batch,
@@ -18,6 +17,7 @@ import type {
 } from '../../domain/types'
 import { Icon } from '../../ui/ui'
 import type { Permissions } from '../../systems/winery'
+import { CellarFloor, MapVessel } from './CellarMap'
 
 export function CellarView({
   batches,
@@ -62,8 +62,7 @@ export function CellarView({
   // Moves stay in a draft until Save; Cancel throws them away.
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
   const hasUnsavedLayout = Object.keys(draftLayout).length > 0
-  const positionOf = (vesselId: string) =>
-    draftLayout[vesselId] ?? layoutPositions[vesselId] ?? { xPercent: 50, yPercent: 50 }
+  const positionOf = (vesselId: string) => draftLayout[vesselId] ?? mapPosition(layoutPositions, vesselId)
   const [draggingVesselId, setDraggingVesselId] = useState<string | null>(null)
   const [selectedLayoutVesselId, setSelectedLayoutVesselId] = useState<
     string | null
@@ -463,48 +462,23 @@ export function CellarView({
               }`}
               ref={canvasRef}
             >
-              {/* The drawn floor plan fits the sample cellar's tanks; other cellars show the grid. */}
-              {selectedCellarId === initialCellars[0].id && (
-                <>
-                  <div className="map-zone north-zone">
-                    <strong>North processing row</strong>
-                    <span>Primary fermentation</span>
-                  </div>
-                  <div className="map-zone south-zone">
-                    <strong>South processing row</strong>
-                    <span>Finishing and transfers</span>
-                  </div>
-                  <div className="map-zone small-lot-zone">
-                    <strong>Small lot bay</strong>
-                    <span>Trials and limited lots</span>
-                  </div>
-                  <div className="map-aisle main-aisle">
-                    <span>Main forklift aisle</span>
-                  </div>
-                  <div className="map-receiving">
-                    <Icon name="arrow-left" size={14} />
-                    Crush pad / receiving
-                  </div>
-                </>
-              )}
-              <div className="map-north-arrow" aria-hidden="true">
-                <span>N</span>
-                <i />
-              </div>
+              <CellarFloor cellarId={selectedCellarId} />
 
               {filteredVessels.map((vessel) => (
                 <MapVessel
+                  action={isEditingLayout ? 'move' : 'open'}
                   batch={batches.find((batch) => batch.id === vessel.batchId)}
                   behindPlan={Boolean(
                     vessel.batchId && behindPlan.has(vessel.batchId),
                   )}
-                  isEditing={isEditingLayout}
-                  isSelected={selectedLayoutVesselId === vessel.id}
+                  isSelected={isEditingLayout ? selectedLayoutVesselId === vessel.id : undefined}
                   key={vessel.id}
+                  onClick={() =>
+                    isEditingLayout ? setSelectedLayoutVesselId(vessel.id) : onOpenVessel(vessel)
+                  }
                   onKeyDown={(event) =>
                     moveVesselFromKeyboard(event, vessel.id)
                   }
-                  onOpen={() => onOpenVessel(vessel)}
                   onPointerDown={(event) => {
                     if (!isEditingLayout) return
                     // Stopping the default keeps drags from selecting text, but also stops
@@ -524,7 +498,6 @@ export function CellarView({
                     }
                     setDraggingVesselId(null)
                   }}
-                  onSelect={() => setSelectedLayoutVesselId(vessel.id)}
                   position={positionOf(vessel.id)}
                   showDetails={showDetails}
                   vessel={vessel}
@@ -595,173 +568,5 @@ function SummaryCard({
       </div>
       <p>{meta}</p>
     </article>
-  )
-}
-
-function MapVessel({
-  batch,
-  behindPlan,
-  isEditing,
-  isSelected,
-  onKeyDown,
-  onOpen,
-  onPointerDown,
-  onPointerMove,
-  onPointerUp,
-  onSelect,
-  position,
-  showDetails,
-  vessel,
-}: {
-  batch?: Batch
-  behindPlan: boolean
-  isEditing: boolean
-  isSelected: boolean
-  onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
-  onOpen: () => void
-  onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
-  onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => void
-  onPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => void
-  onSelect: () => void
-  position: CellarLayoutPosition
-  showDetails: boolean
-  vessel: Vessel
-}) {
-  const state = getVesselState(vessel, batch ? [batch] : [])
-  const fillPercent = batch
-    ? Math.min(100, Math.round((batch.currentVolumeL / vessel.capacityL) * 100))
-    : 0
-
-  const stateLabel: Record<VesselState, string> = {
-    active: 'Active',
-    attention: 'Attention',
-    ready: 'Ready',
-    'needs-cleaning': 'Needs cleaning',
-  }
-  const size =
-    vessel.capacityL >= 9000
-      ? 'large'
-      : vessel.capacityL >= 5000
-        ? 'medium'
-        : 'small'
-  // Barrel groups are drawn as a rack, one circle per 225 L barrel (up to 12).
-  const barrelCount = Math.min(
-    12,
-    Math.max(2, Math.round(vessel.capacityL / 225)),
-  )
-  const filledBarrels = batch
-    ? Math.min(barrelCount, Math.round((barrelCount * fillPercent) / 100))
-    : 0
-
-  return (
-    <button
-      aria-label={
-        isEditing
-          ? `Move tank ${vesselLabel(vessel)}. Position ${Math.round(
-              position.xPercent,
-            )} percent across and ${Math.round(position.yPercent)} percent down.`
-          : `${vesselLabel(vessel)}, ${stateLabel[state]}${
-              behindPlan ? ', fermentation behind plan' : ''
-            }`
-      }
-      aria-pressed={isEditing ? isSelected : undefined}
-      className={`map-vessel state-${state} size-${size} ${
-        isEditing ? 'editing' : ''
-      } ${isSelected ? 'selected' : ''} ${behindPlan ? 'behind-plan' : ''}`}
-      onClick={() => {
-        if (isEditing) {
-          onSelect()
-          return
-        }
-        onOpen()
-      }}
-      onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      style={
-        {
-          '--map-fill': `${fillPercent}%`,
-          left: `${position.xPercent}%`,
-          top: `${position.yPercent}%`,
-        } as CSSProperties
-      }
-      title={isEditing ? `Move ${vesselLabel(vessel)}` : `Open ${vesselLabel(vessel)}`}
-      type="button"
-    >
-      <span className="map-vessel-status">
-        <span className={`state-dot ${state}`} />
-        <span>{stateLabel[state]}</span>
-        {behindPlan && <b className="map-plan-flag">Behind plan</b>}
-      </span>
-      {vessel.tankType === 'barrel-group' ? (
-        <span className="map-barrel-rack">
-          <span
-            aria-hidden="true"
-            className="map-barrels"
-            style={
-              {
-                '--barrel-columns': Math.min(6, barrelCount),
-              } as CSSProperties
-            }
-          >
-            {Array.from({ length: barrelCount }, (_, index) => (
-              <i
-                className={index < filledBarrels ? 'filled' : undefined}
-                key={index}
-              />
-            ))}
-          </span>
-          <span className="map-barrel-copy">
-            <strong>{vesselLabel(vessel)}</strong>
-            <small>
-              {batch
-                ? `${fillPercent}% full · ${formatVolume(batch.currentVolumeL)}`
-                : state === 'ready'
-                  ? 'Ready · empty'
-                  : 'Cleaning · empty'}
-            </small>
-          </span>
-        </span>
-      ) : (
-        <span className="map-tank-shell">
-          <span className="map-tank-neck" />
-          <span className="map-tank-fill" />
-          <span className="map-tank-copy">
-            <strong>{vesselLabel(vessel)}</strong>
-            {batch ? (
-              <>
-                <small>{fillPercent}% full</small>
-                <b>{formatVolume(batch.currentVolumeL)}</b>
-              </>
-            ) : (
-              <>
-                <small>{state === 'ready' ? 'Ready' : 'Cleaning'}</small>
-                <b>Empty</b>
-              </>
-            )}
-          </span>
-        </span>
-      )}
-      {showDetails && (
-        <span className="map-vessel-caption">
-          <b>{batch ? cardBatchLabel(vessel, batch) : stateLabel[state]}</b>
-          <small>
-            {batch
-              ? `${batch.variety} · ${formatVolume(vessel.capacityL)} ${
-                  vessel.tankType === 'barrel-group' ? 'barrels' : 'tank'
-                }`
-              : `${formatVolume(vessel.capacityL)} · ${
-                  state === 'ready' ? 'Available' : 'Sanitation required'
-                }`}
-          </small>
-        </span>
-      )}
-      {isEditing && (
-        <span className="map-drag-handle">
-          <Icon name="settings" size={12} />
-        </span>
-      )}
-    </button>
   )
 }
