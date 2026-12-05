@@ -144,6 +144,18 @@ export function nextBatchNumber(batches: Batch[]) {
   return `${year}-WW-${String(highest + 1).padStart(3, '0')}`
 }
 
+/** When the batch entered the vessel it is in now. */
+export function vesselSince(batch: Batch) {
+  if (batch.vesselSince) return batch.vesselSince
+  const lastRack = batch.events
+    .filter((event) => event.title === 'Batch racked')
+    .reduce<string | null>(
+      (latest, event) => (!latest || Date.parse(event.occurredAt) > Date.parse(latest) ? event.occurredAt : latest),
+      null,
+    )
+  return lastRack ?? batch.startedAt
+}
+
 export function nextWorkOrderCode(orders: WorkOrder[]) {
   const year = new Date().getFullYear()
   const highest = orders.reduce((current, order) => {
@@ -266,6 +278,7 @@ export function startBatch(
     currentVolumeL: input.startingVolumeL,
     lossVolumeL: 0,
     vesselId: vessel.id,
+    vesselSince: input.startedAt,
     status: 'active',
     startedAt: input.startedAt,
     updatedAt: now,
@@ -420,6 +433,7 @@ export function rackBatch(
     currentVolumeL: remainingVolume,
     lossVolumeL: batch.lossVolumeL + input.lossVolumeL,
     vesselId: destination.id,
+    vesselSince: input.occurredAt,
     updatedAt: input.occurredAt,
     events: [
       {
@@ -528,6 +542,7 @@ export function splitBatch(
       currentVolumeL: destination.volumeL,
       lossVolumeL: 0,
       vesselId: destination.vessel.id,
+      vesselSince: input.occurredAt,
       status: 'active',
       startedAt: input.occurredAt,
       updatedAt: input.occurredAt,
@@ -749,6 +764,7 @@ export function blendBatches(
       currentVolumeL: totalVolume,
       lossVolumeL: 0,
       vesselId: destination.id,
+      vesselSince: input.occurredAt,
       status: 'active',
       startedAt: input.occurredAt,
       updatedAt: input.occurredAt,

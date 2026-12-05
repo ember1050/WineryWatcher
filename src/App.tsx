@@ -33,6 +33,7 @@ import {
   setActorName,
   splitBatch,
   startBatch,
+  vesselSince,
   workOrderStatus,
   type CurrentUser,
 } from './domain'
@@ -2609,7 +2610,7 @@ function BatchesView({
                 <th scope="col">Volume</th>
                 <th scope="col">Category</th>
                 <th scope="col">Variety</th>
-                <th scope="col">In tank since</th>
+                <th scope="col">{status === 'active' ? 'In tank since' : 'Started'}</th>
                 <th scope="col" aria-label="Open" />
               </tr>
             </thead>
@@ -2633,7 +2634,7 @@ function BatchesView({
                     <td>{formatVolume(batch.currentVolumeL)}</td>
                     <td>{batch.category}</td>
                     <td>{batch.variety}</td>
-                    <td>{formatDate(batch.startedAt)}</td>
+                    <td>{formatDate(status === 'active' ? vesselSince(batch) : batch.startedAt)}</td>
                     <td>
                       <button
                         aria-label={`Open ${batch.number}`}
@@ -2785,7 +2786,7 @@ function BatchWorkspace({
               </span>
               <span>
                 <small>{batch.status === 'active' ? 'In tank since' : 'Started'}</small>
-                <strong>{formatDate(batch.startedAt)}</strong>
+                <strong>{formatDate(batch.status === 'active' ? vesselSince(batch) : batch.startedAt)}</strong>
               </span>
             </div>
           </div>

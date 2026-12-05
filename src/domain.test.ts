@@ -21,6 +21,7 @@ import {
   recordObservation,
   splitBatch,
   startBatch,
+  vesselSince,
   workOrderStatus,
 } from './domain'
 import type { StartBatchInput } from './types'
@@ -241,6 +242,8 @@ describe('batch operations', () => {
 
     expect(updated.vesselId).toBe(emptyCleanVessel.id)
     expect(updated.currentVolumeL).toBe(4_600)
+    expect(vesselSince(updated)).toBe('2026-10-29T10:00:00.000Z')
+    expect(updated.startedAt).toBe(batch.startedAt)
     expect(
       result.vessels.find((item) => item.id === 'v-a03'),
     ).toMatchObject({
@@ -346,6 +349,20 @@ describe('batch operations', () => {
       result.batches.find((item) => item.id === 'batch-gamay'),
     ).toMatchObject({ currentVolumeL: 680, status: 'active' })
     expect(result.lineage).toHaveLength(2)
+    expect(vesselSince(target)).toBe('2026-10-29T12:00:00.000Z')
+  })
+
+  it('falls back to the last rack for records made before tank dates were stored', () => {
+    const legacy = {
+      ...initialBatches[0],
+      vesselSince: undefined,
+      events: [
+        { id: 'e1', kind: 'operation' as const, title: 'Batch racked', detail: '', occurredAt: '2026-09-02T08:00:00.000Z', actor: 'A' },
+        { id: 'e2', kind: 'operation' as const, title: 'Batch racked', detail: '', occurredAt: '2026-09-20T08:00:00.000Z', actor: 'A' },
+      ],
+    }
+    expect(vesselSince(legacy)).toBe('2026-09-20T08:00:00.000Z')
+    expect(vesselSince({ ...legacy, events: [] })).toBe(legacy.startedAt)
   })
 
   it('changes volume, records processing loss, and finishes the batch', () => {

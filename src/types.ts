@@ -96,6 +96,8 @@ export interface Batch {
   currentVolumeL: number
   lossVolumeL: number
   vesselId: string | null
+  /** When the batch entered its current vessel; older records fall back to events. */
+  vesselSince?: string
   status: BatchStatus
   startedAt: string
   updatedAt: string
