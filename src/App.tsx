@@ -1863,7 +1863,11 @@ function CellarView({
   const [sectionFilter, setSectionFilter] = useState('all')
   const [showDetails, setShowDetails] = useState(true)
   const [isEditingLayout, setIsEditingLayout] = useState(false)
-  const [hasUnsavedLayout, setHasUnsavedLayout] = useState(false)
+  // Moves stay in a draft until Save; Cancel throws them away.
+  const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
+  const hasUnsavedLayout = Object.keys(draftLayout).length > 0
+  const positionOf = (vesselId: string) =>
+    draftLayout[vesselId] ?? layoutPositions[vesselId] ?? { xPercent: 50, yPercent: 50 }
   const [draggingVesselId, setDraggingVesselId] = useState<string | null>(null)
   const [selectedLayoutVesselId, setSelectedLayoutVesselId] = useState<
     string | null
@@ -1924,14 +1928,10 @@ function CellarView({
     vesselId: string,
     position: CellarLayoutPosition,
   ) => {
-    onLayoutChange((current) => ({
+    setDraftLayout((current) => ({
       ...current,
-      [vesselId]: {
-        ...current[vesselId],
-        ...position,
-      },
+      [vesselId]: { ...positionOf(vesselId), ...current[vesselId], ...position },
     }))
-    setHasUnsavedLayout(true)
   }
 
   const moveVesselFromPointer = (
@@ -1969,10 +1969,7 @@ function CellarView({
 
     event.preventDefault()
     const step = event.shiftKey ? 5 : 1
-    const current = layoutPositions[vesselId] ?? {
-      xPercent: 50,
-      yPercent: 50,
-    }
+    const current = positionOf(vesselId)
     setSelectedLayoutVesselId(vesselId)
     setVesselPosition(vesselId, {
       xPercent: Math.min(
@@ -1986,24 +1983,57 @@ function CellarView({
     })
   }
 
-  const saveLayout = () => {
+  const finishEditing = () => {
     setDraggingVesselId(null)
     setIsEditingLayout(false)
-    setHasUnsavedLayout(false)
-    onNotice('Cellar map saved.')
+    setSelectedLayoutVesselId(null)
+    setDraftLayout({})
   }
 
+  const saveLayout = () => {
+    const changes = draftLayout
+    if (Object.keys(changes).length > 0) {
+      onLayoutChange((current) => ({ ...current, ...changes }))
+      onNotice('Cellar map saved.')
+    }
+    finishEditing()
+  }
+
+  const cancelLayout = () => {
+    if (hasUnsavedLayout) onNotice('Layout changes discarded.')
+    finishEditing()
+  }
+
+  // Only the sample cellar has a drawn layout to go back to.
+  const canResetLayout = cellarVessels.some((vessel) => initialCellarLayout[vessel.id])
   const resetLayout = () => {
-    onLayoutChange((current) => {
-      const next = { ...current }
-      cellarVessels.forEach((vessel) => {
-        if (initialCellarLayout[vessel.id]) {
-          next[vessel.id] = initialCellarLayout[vessel.id]
-        }
-      })
-      return next
+    const next: Record<string, CellarLayoutPosition> = {}
+    cellarVessels.forEach((vessel) => {
+      if (initialCellarLayout[vessel.id]) next[vessel.id] = initialCellarLayout[vessel.id]
     })
-    setHasUnsavedLayout(true)
+    setDraftLayout((current) => ({ ...current, ...next }))
+    setSelectedLayoutVesselId(null)
+  }
+
+  /** Lays the cellar's tanks out in rows, one or more per map section. */
+  const arrangeInRows = () => {
+    const perRow = 6
+    const rows: Vessel[][] = []
+    availableSections.forEach((section) => {
+      const tanks = cellarVessels
+        .filter((vessel) => vessel.section === section)
+        .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
+      for (let index = 0; index < tanks.length; index += perRow) rows.push(tanks.slice(index, index + perRow))
+    })
+    const next: Record<string, CellarLayoutPosition> = {}
+    rows.forEach((row, rowIndex) => {
+      const yPercent = rows.length === 1 ? 50 : 14 + (72 * rowIndex) / (rows.length - 1)
+      row.forEach((vessel, column) => {
+        const xPercent = row.length === 1 ? 50 : 10 + (80 * column) / (perRow - 1)
+        next[vessel.id] = { ...positionOf(vessel.id), xPercent, yPercent }
+      })
+    })
+    setDraftLayout((current) => ({ ...current, ...next }))
     setSelectedLayoutVesselId(null)
   }
 
@@ -2172,15 +2202,25 @@ function CellarView({
                   </button>
                 ) : (
                   <>
+                    <button className="layout-reset-button" onClick={cancelLayout} type="button">
+                      Cancel
+                    </button>
+                    {canResetLayout && (
+                      <button className="layout-reset-button" onClick={resetLayout} type="button">
+                        Reset
+                      </button>
+                    )}
                     <button
                       className="layout-reset-button"
-                      onClick={resetLayout}
+                      disabled={cellarVessels.length === 0}
+                      onClick={arrangeInRows}
                       type="button"
                     >
-                      Reset
+                      Arrange in rows
                     </button>
                     <button
                       className="layout-save-button"
+                      disabled={!hasUnsavedLayout}
                       onClick={saveLayout}
                       type="button"
                     >
@@ -2286,12 +2326,7 @@ function CellarView({
                     setDraggingVesselId(null)
                   }}
                   onSelect={() => setSelectedLayoutVesselId(vessel.id)}
-                  position={
-                    layoutPositions[vessel.id] ?? {
-                      xPercent: 50,
-                      yPercent: 50,
-                    }
-                  }
+                  position={positionOf(vessel.id)}
                   showDetails={showDetails}
                   vessel={vessel}
                 />
