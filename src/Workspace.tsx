@@ -23,7 +23,7 @@ import {
   type WorkOrderEdit,
 } from './domain'
 import { BatchReport } from './BatchReport'
-import { downloadCsv, downloadJson } from './export'
+import { downloadCsv } from './export'
 import { ApplyPlanModal, PlanTemplateModal } from './FermentationPlans'
 import {
   advanceFermentationPlan,
@@ -217,19 +217,14 @@ export function Workspace({
     workOrders,
   } = state
   const {
-    analysisDefinitions: setAnalysisDefinitions,
     batches: setBatches,
-    categories: setCategories,
     cellarLayout: setCellarLayout,
-    cellars: setCellars,
     fermentationPlans: setFermentationPlans,
     inventoryLots: setInventoryLots,
     inventoryMovements: setInventoryMovements,
     lineage: setLineage,
     planTemplates: setPlanTemplates,
     treatmentApplications: setTreatmentApplications,
-    treatmentProducts: setTreatmentProducts,
-    varieties: setVarieties,
     vessels: setVessels,
     workOrders: setWorkOrders,
   } = set
@@ -1429,130 +1424,13 @@ export function Workspace({
               )}
               {activeView === 'settings' && (
                 <SettingsView
-                  analysisDefinitions={analysisDefinitions}
                   can={can}
+                  data={data}
                   membersPanel={membersPanel}
                   mode={mode}
-                  categories={categories}
-                  cellars={cellars}
-                  onAddAnalysisDefinition={(definition) => {
-                    setAnalysisDefinitions((current) => [
-                      ...current,
-                      definition,
-                    ])
-                    setBatches((current) =>
-                      current.map((batch) => ({
-                        ...batch,
-                        analyses: [
-                          ...batch.analyses,
-                          {
-                            id: definition.id,
-                            label: definition.name,
-                            abbreviation: definition.abbreviation,
-                            unit: definition.unit,
-                            value: null,
-                            observedAt: null,
-                          },
-                        ],
-                      })),
-                    )
-                  }}
-                  onAddCategory={(category) =>
-                    setCategories((current) => [...current, category])
-                  }
-                  onAddCellar={(cellar) =>
-                    setCellars((current) => [...current, cellar])
-                  }
-                  onUpdateCellar={(cellar) => {
-                    setCellars((current) => current.map((item) => (item.id === cellar.id ? cellar : item)))
-                    showNotice(`${cellar.name} saved.`)
-                  }}
-                  onUpdateCategory={(category) => {
-                    setCategories((current) => current.map((item) => (item.id === category.id ? category : item)))
-                    showNotice(`${category.name} saved.`)
-                  }}
-                  onUpdateVariety={(variety) => {
-                    setVarieties((current) => current.map((item) => (item.id === variety.id ? variety : item)))
-                    showNotice(`${variety.name} saved.`)
-                  }}
-                  onAddProduct={(product) =>
-                    setTreatmentProducts((current) => [...current, product])
-                  }
-                  onAddVariety={(variety) =>
-                    setVarieties((current) => [...current, variety])
-                  }
-                  onBackup={() =>
-                    downloadJson('winerywatcher-backup.json', {
-                      exportedAt: new Date().toISOString(),
-                      cellars,
-                      vessels,
-                      cellarLayout,
-                      categories,
-                      varieties,
-                      analysisDefinitions,
-                      batches,
-                      lineage,
-                      workOrders,
-                      treatmentProducts,
-                      inventoryLots,
-                      inventoryMovements,
-                      treatmentApplications,
-                      planTemplates,
-                      fermentationPlans,
-                    })
-                  }
-                  onEditPlanTemplate={(templateId) =>
-                    setTemplateEditor({ templateId })
-                  }
+                  onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
+                  onNotice={showNotice}
                   onReset={mode === 'demo' ? resetDemoData : undefined}
-                  onTogglePlanTemplate={(id) =>
-                    setPlanTemplates((current) =>
-                      current.map((item) =>
-                        item.id === id
-                          ? { ...item, active: !item.active }
-                          : item,
-                      ),
-                    )
-                  }
-                  onToggleAnalysisDefinition={(id) =>
-                    setAnalysisDefinitions((current) =>
-                      current.map((item) =>
-                        item.id === id
-                          ? { ...item, hidden: !item.hidden }
-                          : item,
-                      ),
-                    )
-                  }
-                  onToggleCategory={(id) =>
-                    setCategories((current) =>
-                      current.map((item) =>
-                        item.id === id
-                          ? { ...item, active: !item.active }
-                          : item,
-                      ),
-                    )
-                  }
-                  onToggleProduct={(id) =>
-                    setTreatmentProducts((current) =>
-                      current.map((item) =>
-                        item.id === id
-                          ? { ...item, active: !item.active }
-                          : item,
-                      ),
-                    )
-                  }
-                  onToggleVariety={(id) =>
-                    setVarieties((current) =>
-                      current.map((item) =>
-                        item.id === id
-                          ? { ...item, active: !item.active }
-                          : item,
-                      ),
-                    )
-                  }
-                  planTemplates={planTemplates}
-                  products={treatmentProducts}
-                  varieties={varieties}
                 />
               )}
             </>

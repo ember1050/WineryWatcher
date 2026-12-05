@@ -4,12 +4,21 @@ import type {
   AnalysisDefinition,
   CategoryDefinition,
   Cellar,
-  FermentationPlanTemplate,
   TreatmentProduct,
   VarietyDefinition,
 } from './types'
 import { Icon } from './ui'
 import type { Permissions } from './Workspace'
+import { downloadJson } from './export'
+import type { WineryData } from './wineryData'
+
+function replaceById<T extends { id: string }>(items: T[], item: T) {
+  return items.map((existing) => (existing.id === item.id ? item : existing))
+}
+
+function toggleActive<T extends { id: string; active: boolean }>(items: T[], id: string) {
+  return items.map((item) => (item.id === id ? { ...item, active: !item.active } : item))
+}
 
 function slugify(value: string) {
   return value
@@ -20,58 +29,76 @@ function slugify(value: string) {
 }
 
 export function SettingsView({
-  analysisDefinitions,
   can,
-  categories,
-  cellars,
+  data,
   membersPanel,
   mode,
-  onAddAnalysisDefinition,
-  onAddCategory,
-  onAddCellar,
-  onUpdateCategory,
-  onUpdateCellar,
-  onUpdateVariety,
-  onAddProduct,
-  onAddVariety,
-  onBackup,
   onEditPlanTemplate,
+  onNotice,
   onReset,
-  onToggleAnalysisDefinition,
-  onToggleCategory,
-  onTogglePlanTemplate,
-  onToggleProduct,
-  onToggleVariety,
-  planTemplates,
-  products,
-  varieties,
 }: {
-  analysisDefinitions: AnalysisDefinition[]
   can: Permissions
-  categories: CategoryDefinition[]
-  cellars: Cellar[]
+  data: WineryData
   membersPanel?: ReactNode
   mode: 'demo' | 'cloud'
-  onAddAnalysisDefinition: (definition: AnalysisDefinition) => void
-  onAddCategory: (category: CategoryDefinition) => void
-  onAddCellar: (cellar: Cellar) => void
-  onUpdateCellar: (cellar: Cellar) => void
-  onUpdateCategory: (category: CategoryDefinition) => void
-  onUpdateVariety: (variety: VarietyDefinition) => void
-  onAddProduct: (product: TreatmentProduct) => void
-  onAddVariety: (variety: VarietyDefinition) => void
-  onBackup: () => void
   onEditPlanTemplate: (templateId?: string) => void
+  onNotice: (message: string) => void
   onReset?: () => void
-  onToggleAnalysisDefinition: (id: string) => void
-  onToggleCategory: (id: string) => void
-  onTogglePlanTemplate: (id: string) => void
-  onToggleProduct: (id: string) => void
-  onToggleVariety: (id: string) => void
-  planTemplates: FermentationPlanTemplate[]
-  products: TreatmentProduct[]
-  varieties: VarietyDefinition[]
 }) {
+  const { set } = data
+  const {
+    analysisDefinitions,
+    categories,
+    cellars,
+    planTemplates,
+    treatmentProducts: products,
+    varieties,
+  } = data.state
+  const addCellar = (cellar: Cellar) => set.cellars((current) => [...current, cellar])
+  const updateCellar = (cellar: Cellar) => {
+    set.cellars((current) => replaceById(current, cellar))
+    onNotice(`${cellar.name} saved.`)
+  }
+  const addCategory = (category: CategoryDefinition) => set.categories((current) => [...current, category])
+  const updateCategory = (category: CategoryDefinition) => {
+    set.categories((current) => replaceById(current, category))
+    onNotice(`${category.name} saved.`)
+  }
+  const toggleCategory = (id: string) => set.categories((current) => toggleActive(current, id))
+  const addVariety = (variety: VarietyDefinition) => set.varieties((current) => [...current, variety])
+  const updateVariety = (variety: VarietyDefinition) => {
+    set.varieties((current) => replaceById(current, variety))
+    onNotice(`${variety.name} saved.`)
+  }
+  const toggleVariety = (id: string) => set.varieties((current) => toggleActive(current, id))
+  const addAnalysisDefinition = (definition: AnalysisDefinition) => {
+    set.analysisDefinitions((current) => [...current, definition])
+    set.batches((current) =>
+      current.map((batch) => ({
+        ...batch,
+        analyses: [
+          ...batch.analyses,
+          {
+            id: definition.id,
+            label: definition.name,
+            abbreviation: definition.abbreviation,
+            unit: definition.unit,
+            value: null,
+            observedAt: null,
+          },
+        ],
+      })),
+    )
+  }
+  const toggleAnalysisDefinition = (id: string) =>
+    set.analysisDefinitions((current) =>
+      current.map((item) => (item.id === id ? { ...item, hidden: !item.hidden } : item)),
+    )
+  const addProduct = (product: TreatmentProduct) => set.treatmentProducts((current) => [...current, product])
+  const toggleProduct = (id: string) => set.treatmentProducts((current) => toggleActive(current, id))
+  const togglePlanTemplate = (id: string) => set.planTemplates((current) => toggleActive(current, id))
+  const downloadBackup = () =>
+    downloadJson('winerywatcher-backup.json', { exportedAt: new Date().toISOString(), ...data.state })
   const [cellarName, setCellarName] = useState('')
   const [cellarLocation, setCellarLocation] = useState('')
   const [categoryName, setCategoryName] = useState('')
@@ -150,7 +177,7 @@ export function SettingsView({
                   ) {
                     return
                   }
-                  onUpdateCellar({
+                  updateCellar({
                     ...cellar,
                     name,
                     description: cellarDraft.description.trim() || 'Location not specified',
@@ -212,7 +239,7 @@ export function SettingsView({
             ) {
               return
             }
-            onAddCellar({
+            addCellar({
               id: `${slugify(cellarName)}-${Date.now()}`,
               name: cellarName.trim(),
               description:
@@ -259,7 +286,7 @@ export function SettingsView({
               ) {
                 return
               }
-              onAddCategory({
+              addCategory({
                 id: `${slugify(categoryName)}-${Date.now()}`,
                 name: categoryName.trim(),
                 abbreviation:
@@ -270,7 +297,7 @@ export function SettingsView({
               setCategoryName('')
               setCategoryAbbreviation('')
             }}
-            onToggle={onToggleCategory}
+            onToggle={toggleCategory}
             onUpdate={(item) => {
               if (
                 !ensureUnique(
@@ -281,7 +308,7 @@ export function SettingsView({
               ) {
                 return false
               }
-              onUpdateCategory(item as CategoryDefinition)
+              updateCategory(item as CategoryDefinition)
               return true
             }}
             itemLabel="category"
@@ -303,7 +330,7 @@ export function SettingsView({
               ) {
                 return
               }
-              onAddVariety({
+              addVariety({
                 id: `${slugify(varietyName)}-${Date.now()}`,
                 name: varietyName.trim(),
                 categoryId: varietyCategoryId || categories[0]?.id || 'category-other',
@@ -318,7 +345,7 @@ export function SettingsView({
             categories={categories}
             categoryId={varietyCategoryId}
             onCategoryChange={setVarietyCategoryId}
-            onToggle={onToggleVariety}
+            onToggle={toggleVariety}
             onUpdate={(item) => {
               if (
                 !ensureUnique(
@@ -329,7 +356,7 @@ export function SettingsView({
               ) {
                 return false
               }
-              onUpdateVariety(item as VarietyDefinition)
+              updateVariety(item as VarietyDefinition)
               return true
             }}
             itemLabel="variety"
@@ -356,7 +383,7 @@ export function SettingsView({
               </div>
               <button
                 className="definition-toggle"
-                onClick={() => onToggleAnalysisDefinition(definition.id)}
+                onClick={() => toggleAnalysisDefinition(definition.id)}
                 type="button"
               >
                 {definition.hidden ? 'Show' : 'Hide'}
@@ -377,7 +404,7 @@ export function SettingsView({
             ) {
               return
             }
-            onAddAnalysisDefinition({
+            addAnalysisDefinition({
               id: `${slugify(analysisName)}-${Date.now()}`,
               name: analysisName.trim(),
               abbreviation:
@@ -460,7 +487,7 @@ export function SettingsView({
               </div>
               <button
                 className="definition-toggle"
-                onClick={() => onToggleProduct(product.id)}
+                onClick={() => toggleProduct(product.id)}
                 type="button"
               >
                 {product.active ? 'Disable' : 'Enable'}
@@ -481,7 +508,7 @@ export function SettingsView({
             ) {
               return
             }
-            onAddProduct({
+            addProduct({
               id: `${slugify(productName)}-${Date.now()}`,
               name: productName.trim(),
               type: 'Winemaking treatment',
@@ -548,7 +575,7 @@ export function SettingsView({
       >
         <PlanTemplateList
           onEdit={(templateId) => onEditPlanTemplate(templateId)}
-          onToggle={onTogglePlanTemplate}
+          onToggle={togglePlanTemplate}
           products={products}
           templates={planTemplates}
         />
@@ -575,7 +602,7 @@ export function SettingsView({
         title={mode === 'demo' ? 'Local data' : 'Your data'}
       >
         <div className="data-actions">
-          <button className="secondary-button" onClick={onBackup} type="button">
+          <button className="secondary-button" onClick={downloadBackup} type="button">
             <Icon name="download" size={16} />
             Download JSON backup
           </button>
