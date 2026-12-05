@@ -166,6 +166,9 @@
   --color-divider: var(--border-soft);
   --color-control: var(--white);
   --color-control-border: var(--border);
+  --color-table-head: var(--metal);
+  --color-row-hover: var(--gold-50);
+  --color-row-selected: var(--gold-100);
   --color-control-text: var(--ink-700);
   --color-focus: var(--gold-500);
   --color-label: var(--ink-650);
@@ -217,6 +220,9 @@
   --color-divider: var(--ink-650);
   --color-control: var(--ink-900);
   --color-control-border: var(--ink-650);
+  --color-table-head: var(--ink-850);
+  --color-row-hover: var(--ink-750);
+  --color-row-selected: var(--olive-800);
   --color-control-text: var(--surface-warm);
   --color-label: var(--border);
   --color-hint: var(--ink-350);

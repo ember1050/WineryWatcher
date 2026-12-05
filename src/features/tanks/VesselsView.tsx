@@ -1,10 +1,17 @@
 import { useState } from 'react'
-import { formatDate, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
+import { formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
 import type { Batch, Vessel, VesselState } from '../../domain/types'
-import { Icon } from '../../ui/ui'
 import { strings } from '../../strings'
-import type { Permissions } from '../../systems/winery'
+import { useWinery, type Permissions } from '../../systems/winery'
+import { Button } from '../../ui/Button'
+import { DataTable, type Column } from '../../ui/DataTable'
+import { Icon } from '../../ui/ui'
 import { TankHistoryDialog } from './TankHistoryDialog'
+
+const l = strings.tanks.list
+const c = strings.tanks.columns
+
+type TankRow = { vessel: Vessel; batch?: Batch; state: VesselState }
 
 export function VesselsView({
   batches,
@@ -25,140 +32,146 @@ export function VesselsView({
   onOpenVessel: (vessel: Vessel) => void
   vessels: Vessel[]
 }) {
+  const { cellars } = useWinery().data.state
   const [query, setQuery] = useState('')
   const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
-  const filtered = vessels.filter((vessel) => {
-    const batch = batches.find((item) => item.id === vessel.batchId)
-    return `${vessel.name} ${vessel.section} ${batch?.number ?? ''} ${batch?.variety ?? ''}`
-      .toLowerCase()
-      .includes(query.toLowerCase())
-  })
+  const rows: TankRow[] = vessels
+    .map((vessel) => ({
+      vessel,
+      batch: batches.find((item) => item.id === vessel.batchId),
+      state: getVesselState(vessel, batches),
+    }))
+    .filter(({ vessel, batch }) =>
+      `${vessel.name} ${vessel.section} ${batch?.number ?? ''} ${batch?.variety ?? ''}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+    )
+  const columns: Column<TankRow>[] = [
+    {
+      id: 'tank',
+      label: c.tank,
+      value: ({ vessel }) => vesselLabel(vessel),
+      render: ({ state, vessel }) => (
+        <div className="table-primary">
+          <span className={`mini-vessel ${state}`} />
+          <div>
+            <strong>{vesselLabel(vessel)}</strong>
+            <span>{vessel.section}</span>
+          </div>
+        </div>
+      ),
+    },
+    { id: 'prefix', label: c.prefix, value: ({ vessel }) => vessel.prefix, hidden: true },
+    {
+      id: 'status',
+      label: c.status,
+      value: ({ state }) => strings.map.states[state],
+      render: ({ state }) => (
+        <span className={`status-pill ${state}`}>
+          <span />
+          {strings.map.states[state]}
+        </span>
+      ),
+    },
+    { id: 'batch', label: c.batch, value: ({ batch }) => batch?.number },
+    { id: 'category', label: c.category, value: ({ batch }) => batch?.category },
+    { id: 'variety', label: c.variety, value: ({ batch }) => batch?.variety },
+    {
+      id: 'volume',
+      label: c.volume,
+      value: ({ batch }) => batch?.currentVolumeL ?? 0,
+      render: ({ batch, vessel }) => c.volumeOf(formatVolume(batch?.currentVolumeL ?? 0), formatVolume(vessel.capacityL)),
+    },
+    { id: 'capacity', label: c.capacity, value: ({ vessel }) => vessel.capacityL, hidden: true },
+    {
+      id: 'cellar',
+      label: c.cellar,
+      value: ({ vessel }) => cellars.find((cellar) => cellar.id === vessel.cellarId)?.name,
+      hidden: true,
+    },
+    { id: 'section', label: c.section, value: ({ vessel }) => vessel.section, hidden: true },
+    {
+      id: 'sanitation',
+      label: c.sanitation,
+      value: ({ vessel }) => strings.tanks.cleanlinessOptions[vessel.cleanliness],
+      hidden: true,
+    },
+    { id: 'sanitized', label: c.lastSanitized, value: ({ vessel }) => new Date(vessel.lastSanitizedAt) },
+  ]
 
   return (
     <section className="panel table-panel">
       <div className="panel-heading list-heading">
         <div>
-          <p>ALL VESSELS</p>
-          <h2>{filtered.length} vessels</h2>
+          <p>{l.eyebrow}</p>
+          <h2>{l.count(rows.length)}</h2>
         </div>
         <div className="list-tools">
           <label className="search-field">
             <Icon name="search" size={17} />
             <input
-              aria-label="Search vessels"
+              aria-label={l.search}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search tank, batch, variety..."
+              placeholder={l.searchPlaceholder}
               type="search"
               value={query}
             />
           </label>
           {can.manage && (
-            <button className="secondary-button" onClick={onAddVessel} type="button">
-              <Icon name="plus" size={17} />
-              Add tank
-            </button>
+            <Button icon="plus" onClick={onAddVessel}>
+              {strings.tanks.addTitle}
+            </Button>
           )}
         </div>
       </div>
-      <div className="data-table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Vessel</th>
-              <th>Status</th>
-              <th>Batch</th>
-              <th>Variety</th>
-              <th>Volume</th>
-              <th>Last sanitation</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((vessel) => {
-              const batch = batches.find((item) => item.id === vessel.batchId)
-              const state = getVesselState(vessel, batches)
-              return (
-                <tr key={vessel.id} onClick={() => onOpenVessel(vessel)}>
-                  <td>
-                    <div className="table-primary">
-                      <span className={`mini-vessel ${state}`} />
-                      <div>
-                        <strong>{vesselLabel(vessel)}</strong>
-                        <span>{vessel.section}</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <StatusPill state={state} />
-                  </td>
-                  <td>{batch?.number ?? '—'}</td>
-                  <td>{batch?.variety ?? '—'}</td>
-                  <td>
-                    {batch
-                      ? `${formatVolume(batch.currentVolumeL)} / ${formatVolume(vessel.capacityL)}`
-                      : `0 / ${formatVolume(vessel.capacityL)}`}
-                  </td>
-                  <td>{formatDate(vessel.lastSanitizedAt)}</td>
-                  <td>
-                    <div className="row-actions">
-                      {can.edit && !vessel.batchId && vessel.cleanliness !== 'clean' && (
-                        <button
-                          aria-label={`Mark ${vessel.name} as cleaned`}
-                          className="row-button"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onMarkClean(vessel.id)
-                          }}
-                          title="Mark as cleaned"
-                          type="button"
-                        >
-                          <Icon name="spark" size={16} />
-                        </button>
-                      )}
-                      <button
-                        aria-label={strings.tanks.historyItem(vessel.name)}
-                        className="row-button"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          setHistoryVessel(vessel)
-                        }}
-                        title={strings.tanks.history}
-                        type="button"
-                      >
-                        <Icon name="calendar" size={16} />
-                      </button>
-                      {can.manage && (
-                        <button
-                          aria-label={`Edit ${vessel.name}`}
-                          className="row-button"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            onEditVessel(vessel.id)
-                          }}
-                          type="button"
-                        >
-                          <Icon name="settings" size={16} />
-                        </button>
-                      )}
-                      <button
-                        aria-label={`Open ${vessel.name}`}
-                        className="row-button"
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          onOpenVessel(vessel)
-                        }}
-                        type="button"
-                      >
-                        <Icon name="chevron-right" size={17} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        actions={({ vessel }) => (
+          <>
+            {can.edit && !vessel.batchId && vessel.cleanliness !== 'clean' && (
+              <Button
+                aria-label={l.markClean(vessel.name)}
+                icon="spark"
+                onClick={() => onMarkClean(vessel.id)}
+                size="small"
+                title={l.markClean(vessel.name)}
+                variant="ghost"
+              />
+            )}
+            <Button
+              aria-label={strings.tanks.historyItem(vessel.name)}
+              icon="calendar"
+              onClick={() => setHistoryVessel(vessel)}
+              size="small"
+              title={strings.tanks.history}
+              variant="ghost"
+            />
+            {can.manage && (
+              <Button
+                aria-label={l.edit(vessel.name)}
+                icon="settings"
+                onClick={() => onEditVessel(vessel.id)}
+                size="small"
+                variant="ghost"
+              />
+            )}
+            <Button
+              aria-label={l.open(vessel.name)}
+              icon="chevron-right"
+              onClick={() => onOpenVessel(vessel)}
+              size="small"
+              variant="ghost"
+            />
+          </>
+        )}
+        columns={columns}
+        empty={l.none}
+        id="tanks"
+        label={l.label}
+        onOpen={({ vessel }) => onOpenVessel(vessel)}
+        rowKey={({ vessel }) => vessel.id}
+        rowLabel={({ vessel }) => vesselLabel(vessel)}
+        rows={rows}
+      />
       {historyVessel && (
         <TankHistoryDialog
           onClose={() => setHistoryVessel(null)}
@@ -172,20 +185,3 @@ export function VesselsView({
     </section>
   )
 }
-
-function StatusPill({ state }: { state: VesselState }) {
-  const labels: Record<VesselState, string> = {
-    active: 'Active',
-    attention: 'Attention',
-    ready: 'Ready',
-    'needs-cleaning': 'Needs cleaning',
-  }
-
-  return (
-    <span className={`status-pill ${state}`}>
-      <span />
-      {labels[state]}
-    </span>
-  )
-}
-

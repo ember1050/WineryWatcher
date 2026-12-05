@@ -16,6 +16,7 @@
         "src/features/cellar/TankPicker.tsx",
         "src/features/tanks/TankDialog.tsx",
         "src/features/tanks/TankHistoryDialog.tsx",
+        "src/features/tanks/VesselsView.tsx",
         "src/features/treatments/LotActions.tsx",
         "src/features/treatments/ReceiveLotDialog.tsx",
         "src/features/work-orders/FinalizeOperation.tsx",
