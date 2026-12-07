@@ -221,11 +221,15 @@ export const en = {
     hint: 'Got an invite link? Open it to join your winery. You can switch between the demo and your winery any time from the account menu.',
   },
 
+  demoBanner: {
+    label: 'Demo',
+    text: "Data is saved only in this browser. Don't enter real winery records.",
+  },
+
   account: {
     label: 'Account',
     demoPlace: 'Demo · saved in this browser',
     wineryPlace: (winery: string, role?: string) => (role ? `${winery} · ${role}` : winery),
-    signIn: 'Sign in to a shared winery',
     openDemo: 'Open the demo',
     switchWinery: 'Switch winery',
     changePassword: 'Change password',

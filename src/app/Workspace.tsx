@@ -80,6 +80,7 @@ import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
 import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
 import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
 import { SettingsView } from '../features/settings/SettingsView'
+import { Button } from '../ui/Button'
 import { WineryContext, type Permissions } from '../systems/winery'
 import {
   StartBatchModal,
@@ -1174,15 +1175,12 @@ export function Workspace({
 
         {mode === 'demo' ? (
           <p className="demo-banner" role="note">
-            <strong>Demo</strong>
-            <span>
-              Data is saved only in this browser. Don't enter real winery
-              records.
-            </span>
+            <strong>{strings.demoBanner.label}</strong>
+            <span>{strings.demoBanner.text}</span>
             {onSignIn && (
-              <button className="banner-action" onClick={onSignIn} type="button">
-                Sign in
-              </button>
+              <Button icon="cellar" onClick={onSignIn} size="small" variant="primary">
+                {strings.welcome.team.title}
+              </Button>
             )}
           </p>
         ) : (

@@ -5195,19 +5195,6 @@ button {
   color: var(--wine-800);
 }
 
-.banner-action {
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: 2px;
-  color: inherit;
-  cursor: pointer;
-  flex: 0 0 auto;
-  font: inherit;
-  font-size: var(--text-xs);
-  font-weight: 800;
-  padding: 3px 8px;
-}
-
 .empty-list {
   color: var(--ink-450);
   font-size: var(--text-sm);

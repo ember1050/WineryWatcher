@@ -306,7 +306,7 @@ export function AccountMenu({
         {mode === 'demo' && onSignIn && (
           <button className="account-primary" onClick={act(onSignIn)} type="button">
             <Icon name="cellar" size={15} />
-            {a.signIn}
+            {strings.welcome.team.title}
           </button>
         )}
         {onSwitchWinery && (
