@@ -76,6 +76,7 @@ export function useCloudWinery(
   const retryRef = useRef<number | undefined>(undefined)
   const noticeRef = useRef(onNotice)
   const saveRef = useRef<() => Promise<void>>(() => Promise.resolve())
+  const closedRef = useRef(false)
 
   useEffect(() => {
     noticeRef.current = onNotice
@@ -177,7 +178,7 @@ export function useCloudWinery(
     if (failure.network) {
       // Keep the same request so a save that did arrive isn't applied twice.
       setStatus('offline')
-      retryRef.current = window.setTimeout(() => void saveRef.current(), RETRY_MS)
+      if (!closedRef.current) retryRef.current = window.setTimeout(() => void saveRef.current(), RETRY_MS)
       return
     }
     pendingRef.current = null
@@ -197,6 +198,16 @@ export function useCloudWinery(
   useEffect(() => {
     saveRef.current = save
   }, [save])
+
+  // Leaving the winery (for another one, the demo, or with the browser's Back
+  // button) sends edits still waiting out the save delay instead of dropping them.
+  useEffect(() => {
+    closedRef.current = false
+    return () => {
+      closedRef.current = true
+      if (hasUnsavedChanges() && !savingRef.current) void saveRef.current()
+    }
+  }, [hasUnsavedChanges])
 
   /** Saving local edits reloads afterwards, so only reload now when idle. */
   const requestReload = useCallback(() => {
