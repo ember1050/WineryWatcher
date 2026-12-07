@@ -55,6 +55,18 @@ welcome screen, the demo, and your winery.
 - Invite someone from **Administration → Members**. After **Create link**,
   send the ready-made message with **Share…** (where your browser offers it)
   or **Copy message**.
+- In a rack, split, blend, volume change, or treatment, choose **Plan as work
+  order** to hand the job to the team. Whoever does it chooses **Finalize…**
+  on the order to record it.
+- When racking, splitting, or blending, pick the tanks with **Choose on
+  map**.
+- Print one work order with **Print**, or every order the filter shows with
+  **Print list**, including each treatment product's procedure.
+- In the tank, batch, and lot lists, sort and filter columns, choose
+  **Columns**, select rows, and **Export to Excel**.
+- As an owner, choose **Edit layout** on the cellar map to move, resize,
+  copy, and line up tanks or draw sections such as rows, then **Save
+  layout**.
 - Record a density reading on a fermenting tank and watch the chart and the
   fermentation plan update.
 - Assign a work order to a teammate. They get a notification, and
