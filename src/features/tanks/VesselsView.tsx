@@ -164,7 +164,7 @@ export function VesselsView({
           </>
         )}
         columns={columns}
-        empty={l.none}
+        empty={vessels.length === 0 ? l.noTanks : l.none}
         id="tanks"
         label={l.label}
         onOpen={({ vessel }) => onOpenVessel(vessel)}

@@ -104,7 +104,11 @@ export function WorkOrdersView({
         <div className="work-order-list">
           {filtered.length === 0 && (
             <p className="empty-list">
-              {mineOnly ? 'Nothing is assigned to you here.' : 'No work orders match this filter.'}
+              {allOrders.length === 0
+                ? strings.workOrders.noOrders
+                : mineOnly
+                  ? strings.workOrders.noneMine
+                  : strings.workOrders.noneMatch}
             </p>
           )}
           {filtered.map((order) => {

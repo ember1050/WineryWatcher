@@ -4482,6 +4482,14 @@ button {
   font-size: var(--text-xs);
 }
 
+.empty-map-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: center;
+  margin-top: var(--space-3);
+}
+
 .row-actions {
   align-items: center;
   display: flex;

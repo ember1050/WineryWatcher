@@ -93,7 +93,7 @@ export function BatchesView({
             />
           )}
           columns={columns}
-          empty={active ? l.noneActive : l.noneFinished}
+          empty={batches.length === 0 ? l.noBatches : active ? l.noneActive : l.noneFinished}
           id="batches"
           // Filters and selections belong to one list; switching starts afresh.
           key={status}

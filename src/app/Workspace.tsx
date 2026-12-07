@@ -81,6 +81,8 @@ import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
 import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
 import { SettingsView, type SettingsTab } from '../features/settings/SettingsView'
 import { AddTanksDialog } from '../features/tanks/AddTanksDialog'
+import { SetupChecklist } from '../features/setup/SetupChecklist'
+import { setupSteps } from '../domain/setup'
 import { Button } from '../ui/Button'
 import { WineryContext, type Permissions } from '../systems/winery'
 import {
@@ -237,6 +239,8 @@ export function Workspace({
     `${storagePrefix}.settings-tab`,
     mode === 'cloud' ? 'members' : 'general',
   )
+  const [setupHidden, setSetupHidden] = usePersistentState(`${storagePrefix}.setup-hidden`, false)
+  const [settingsSeen, setSettingsSeen] = usePersistentState(`${storagePrefix}.settings-seen`, false)
   const [readNotificationIds, setReadNotificationIds] = usePersistentState<
     string[]
   >(`${storagePrefix}.notifications-read`, [])
@@ -415,7 +419,15 @@ export function Workspace({
   const changeView = (view: ViewId) => {
     setActiveView(view)
     setSelectedBatchId(null)
+    if (view === 'settings') setSettingsSeen(true)
   }
+  const openSettings = (tab: SettingsTab) => {
+    setSettingsTab(tab)
+    changeView('settings')
+  }
+  // Owners of a shared winery see its first steps on the home screen until done or hidden.
+  const steps = setupSteps(state, { memberCount: account?.members.length ?? 1, settingsSeen, shared: mode === 'cloud' })
+  const showSetup = mode === 'cloud' && can.manage && !setupHidden && steps.some((step) => !step.done)
 
   const handleMarkClean = (vesselId: string): string | null => {
     try {
@@ -1242,6 +1254,21 @@ export function Workspace({
             />
           ) : (
             <>
+              {activeView === 'cellar' && showSetup && (
+                <SetupChecklist
+                  actions={{
+                    addTanks: () => setAddingTanksTo(selectedCellarId),
+                    openSettings: () => openSettings('general'),
+                    inviteTeam: () => openSettings('members'),
+                    startBatch: () => setChoosingTank(true),
+                    newWorkOrder: () => setNewWorkOrderBatchId(null),
+                    receiveStock: () => setReceiveLotOpen(true),
+                  }}
+                  onHide={() => setSetupHidden(true)}
+                  steps={steps}
+                  wineryName={wineryName}
+                />
+              )}
               {activeView === 'cellar' && (
                 <CellarView
                   batches={batches}

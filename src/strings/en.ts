@@ -240,6 +240,48 @@ export const en = {
     hint: 'Got an invite link? Open it to join your winery. You can switch between the demo and your winery any time from the account menu.',
   },
 
+  setup: {
+    eyebrow: 'Getting started',
+    title: (winery: string) => `Set up ${winery}`,
+    progress: (done: number, total: number) => `${done} of ${total} done`,
+    label: 'Setup steps',
+    hide: 'Hide',
+    hideLabel: 'Hide the setup checklist',
+    done: 'Done',
+    steps: {
+      tanks: {
+        title: 'Add your tanks',
+        description: 'Put each tank and barrel on the cellar map. Add a numbered run at once with Add several.',
+        action: 'Add tanks',
+      },
+      settings: {
+        title: 'Look over your settings',
+        description: "Starter varieties, analyses, products, and plans are filled in. Change anything that doesn't suit your winery.",
+        action: 'Open Administration',
+      },
+      team: {
+        title: 'Invite your team',
+        description: 'Send each person an invite link with their role: owner, cellar worker, or viewer.',
+        action: 'Invite people',
+      },
+      batch: {
+        title: 'Start your first batch',
+        description: 'Choose an empty tank and record the wine that goes into it.',
+        action: 'Start a batch',
+      },
+      work: {
+        title: 'Plan work for the team',
+        description: 'Create work orders and assign them. Each person finds theirs under Assigned to me.',
+        action: 'New work order',
+      },
+      stock: {
+        title: 'Record your treatment stock',
+        description: 'Receive supplier lots, so additions draw from real stock.',
+        action: 'Receive lot',
+      },
+    },
+  },
+
   demoBanner: {
     label: 'Demo',
     text: "Data is saved only in this browser. Don't enter real winery records.",
@@ -373,6 +415,9 @@ export const en = {
   },
 
   workOrders: {
+    noOrders: 'No work orders yet. Use New work order to plan cellar work and assign it.',
+    noneMine: 'Nothing is assigned to you here.',
+    noneMatch: 'No work orders match this filter.',
     planInstead: 'Plan as work order',
     planName: {
       rack: (batch: string) => `Rack ${batch}`,
@@ -440,6 +485,7 @@ export const en = {
       count: (count: number) => `${count} records · select a batch number to open`,
       noneActive: 'No active batches.',
       noneFinished: 'No finished batches yet.',
+      noBatches: 'No batches yet. Start one by choosing an empty tank on the Cellars map.',
       open: (batch: string) => `Open ${batch}`,
     },
     columns: {
@@ -464,6 +510,7 @@ export const en = {
       search: 'Search vessels',
       searchPlaceholder: 'Search tank, batch, variety...',
       none: 'No tanks match this search.',
+      noTanks: 'No tanks yet. Owners add them on the Cellars map.',
       markClean: (tank: string) => `Mark ${tank} as cleaned`,
       edit: (tank: string) => `Edit ${tank}`,
       open: (tank: string) => `Open ${tank}`,
@@ -581,6 +628,13 @@ export const en = {
   },
 
   map: {
+    emptyMap: {
+      noTanks: 'This cellar has no tanks yet.',
+      ownerHint: 'Add each tank and barrel, or a numbered run of them at once.',
+      memberHint: "An owner adds the cellar's tanks.",
+      filtered: 'No tanks match this view.',
+      filteredHint: 'Add a tank or change the current filters.',
+    },
     states: { active: 'Active', attention: 'Attention', ready: 'Ready', 'needs-cleaning': 'Needs cleaning' },
     vessel: (tank: string, state: string, behindPlan: boolean) =>
       behindPlan ? `${tank}, ${state}, fermentation behind plan` : `${tank}, ${state}`,

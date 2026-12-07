@@ -33,6 +33,7 @@ import { saveSections } from '../../systems/sections'
 import { copyTank } from '../../systems/tanks'
 import { useCommand, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
+import { Button } from '../../ui/Button'
 import { MapSection, MapSections, MapVessel, MapZoom, NorthMark, SectionHandle } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
@@ -668,10 +669,26 @@ export function CellarView({
                     section={selectedSection}
                   />
                 )}
-                {filteredVessels.length === 0 && (
+                {filteredVessels.length === 0 && cellarVessels.length > 0 && (
                   <div className="empty-map-state">
-                    <strong>No tanks match this view.</strong>
-                    <span>Add a tank or change the current filters.</span>
+                    <strong>{strings.map.emptyMap.filtered}</strong>
+                    <span>{strings.map.emptyMap.filteredHint}</span>
+                  </div>
+                )}
+                {cellarVessels.length === 0 && (
+                  <div className="empty-map-state">
+                    <strong>{strings.map.emptyMap.noTanks}</strong>
+                    <span>{can.manage ? strings.map.emptyMap.ownerHint : strings.map.emptyMap.memberHint}</span>
+                    {can.manage && (
+                      <div className="empty-map-actions">
+                        <Button icon="plus" onClick={() => onAddVessels(selectedCellarId)} variant="primary">
+                          {strings.tanks.bulk.open}
+                        </Button>
+                        <Button icon="plus" onClick={() => onAddVessel(selectedCellarId)}>
+                          {strings.tanks.addTitle}
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
