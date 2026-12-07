@@ -9,7 +9,8 @@ deliberately outside the product scope.
 
 ## Current capabilities
 
-- Two ways to use it:
+- Two ways to use it, chosen on the welcome screen and switched from the
+  account menu:
   - **Demo**: no account; records are saved in the browser.
   - **Shared wineries** (beta): sign in with email and password, create a
     winery or join one from an invite link, and see every member's changes
@@ -235,8 +236,8 @@ public registry in CI.
    them as PDF.
 9. Add cellar definitions, analysis fields, treatment products, or tanks from
    Administration, or download a JSON backup.
-10. To try a shared winery, run the app locally and select **Sign in** in the
-    demo banner. Create an account and a winery, then invite a second account
+10. To try a shared winery, choose **Use with your team** on the welcome screen
+    (or **Sign in** in the demo banner). Create an account and a winery, then invite a second account
     from **Settings** and open the link in another browser. Assign a work
     order to that member and complete it from the other browser.
 

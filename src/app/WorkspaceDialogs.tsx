@@ -8,6 +8,7 @@ import {
   subscribeInstall,
 } from './install'
 import { Icon, ModalFrame, type IconName } from '../ui/ui'
+import { strings } from '../strings'
 import type { Batch, Cellar, InventoryLot, Vessel, WorkOrder } from '../domain/types'
 import './WorkspaceDialogs.css'
 
@@ -243,6 +244,7 @@ export function AccountMenu({
   onChangePassword,
   onClose,
   onFeedback,
+  onOpenDemo,
   onSignIn,
   onSignOut,
   onSwitchWinery,
@@ -255,12 +257,15 @@ export function AccountMenu({
   onChangePassword?: () => void
   onClose: () => void
   onFeedback?: () => void
+  onOpenDemo?: () => void
   onSignIn?: () => void
   onSignOut?: () => void
   onSwitchWinery?: () => void
   roleLabel?: string
   wineryName: string
 }) {
+  const a = strings.account
+  const [iosBefore, iosAfter] = a.iosHint.split('{action}')
   const canInstall = useInstallState()
   const [installed] = useState(isInstalled)
   const [showIosHint, setShowIosHint] = useState(false)
@@ -289,61 +294,68 @@ export function AccountMenu({
   }
 
   return (
-    <div aria-label="Account" className="account-menu" ref={menuRef} role="dialog">
+    <div aria-label={a.label} className="account-menu" ref={menuRef} role="dialog">
       <header>
         <strong>{displayName}</strong>
         {email && <span>{email}</span>}
         <small>
-          {mode === 'demo' ? 'Demo · saved in this browser' : `${wineryName}${roleLabel ? ` · ${roleLabel}` : ''}`}
+          {mode === 'demo' ? a.demoPlace : a.wineryPlace(wineryName, roleLabel)}
         </small>
       </header>
       <div className="account-menu-actions">
         {mode === 'demo' && onSignIn && (
           <button className="account-primary" onClick={act(onSignIn)} type="button">
             <Icon name="cellar" size={15} />
-            Sign in to a shared winery
+            {a.signIn}
           </button>
         )}
         {onSwitchWinery && (
           <button onClick={act(onSwitchWinery)} type="button">
             <Icon name="cellar" size={15} />
-            Switch winery
+            {a.switchWinery}
+          </button>
+        )}
+        {onOpenDemo && (
+          <button onClick={act(onOpenDemo)} type="button">
+            <Icon name="spark" size={15} />
+            {a.openDemo}
           </button>
         )}
         {onChangePassword && (
           <button onClick={act(onChangePassword)} type="button">
             <Icon name="settings" size={15} />
-            Change password
+            {a.changePassword}
           </button>
         )}
         {onFeedback && (
           <button onClick={act(onFeedback)} type="button">
             <Icon name="spark" size={15} />
-            Send feedback
+            {a.feedback}
           </button>
         )}
         {!installed && canInstall && (
           <button onClick={act(() => void promptInstall())} type="button">
             <Icon name="download" size={15} />
-            Install the app
+            {a.install}
           </button>
         )}
         {!installed && !canInstall && ios && (
           <button onClick={() => setShowIosHint((value) => !value)} type="button">
             <Icon name="download" size={15} />
-            Add to Home Screen
+            {a.addToHomeScreen}
           </button>
         )}
         {showIosHint && (
           <p className="account-hint">
-            In Safari, tap the Share button, then <b>Add to Home Screen</b>. The app then opens full
-            screen like any other app.
+            {iosBefore}
+            <b>{a.addToHomeScreen}</b>
+            {iosAfter}
           </p>
         )}
         {onSignOut && (
           <button onClick={act(onSignOut)} type="button">
             <Icon name="arrow-left" size={15} />
-            Sign out
+            {a.signOut}
           </button>
         )}
       </div>

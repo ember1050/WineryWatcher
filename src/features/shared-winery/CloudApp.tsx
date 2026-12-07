@@ -295,6 +295,7 @@ function SignedIn({
     <CloudWorkspace
       client={client}
       key={wineryId}
+      onExitToDemo={onExitToDemo}
       onLeave={() => setWineryId(null)}
       onSignOut={signOut}
       session={session}
@@ -689,12 +690,14 @@ function CreateWineryForm({
 
 function CloudWorkspace({
   client,
+  onExitToDemo,
   onLeave,
   onSignOut,
   session,
   wineryId,
 }: {
   client: SupabaseClient
+  onExitToDemo: () => void
   onLeave: () => void
   onSignOut: () => Promise<void>
   session: Session
@@ -782,6 +785,7 @@ function CloudWorkspace({
       }
       mode="cloud"
       onChangePassword={() => setChangingPassword(true)}
+      onOpenDemo={leaveIfSaved(onExitToDemo)}
       onSendFeedback={(message, context) => sendFeedback(client, wineryId, message, context)}
       onSignOut={leaveIfSaved(() => void onSignOut())}
       onSwitchWinery={leaveIfSaved(onLeave)}

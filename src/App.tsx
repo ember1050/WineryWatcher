@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { setActorName } from './domain/domain'
 import { FullScreenMessage } from './ui/ui'
+import { strings } from './strings'
 import { JOIN_TOKEN_KEY } from './storage/cloud/api'
 import { useLocalWinery } from './storage/useLocalWinery'
 import './App.css'
 import { Workspace } from './app/Workspace'
+import { WelcomeScreen } from './features/welcome/WelcomeScreen'
 
 const MODE_KEY = 'winerywatcher.mode'
 const DEMO_ACTOR = 'Emma Pinnell'
@@ -15,8 +17,11 @@ const CloudApp = lazy(() => import('./features/shared-winery/CloudApp'))
 
 type AppMode = 'demo' | 'cloud'
 
-/** An invite link (#join=<token>) opens the shared-winery sign-in. */
-function initialMode(): AppMode {
+/**
+ * An invite link (#join=<token>) opens the shared-winery sign-in. Otherwise the
+ * last choice in this browser opens, and a first visit asks (null).
+ */
+function initialMode(): AppMode | null {
   const match = window.location.hash.match(/^#join=([0-9a-f]{48})$/i)
   if (match) {
     sessionStorage.setItem(JOIN_TOKEN_KEY, match[1].toLowerCase())
@@ -26,7 +31,9 @@ function initialMode(): AppMode {
       return 'cloud'
     }
   }
-  return cloudConfigured && localStorage.getItem(MODE_KEY) === 'cloud' ? 'cloud' : 'demo'
+  if (!cloudConfigured) return 'demo'
+  const stored = localStorage.getItem(MODE_KEY)
+  return stored === 'demo' || stored === 'cloud' ? stored : null
 }
 
 function DemoApp({ onSignIn }: { onSignIn?: () => void }) {
@@ -47,15 +54,16 @@ function DemoApp({ onSignIn }: { onSignIn?: () => void }) {
 }
 
 export default function App() {
-  const [mode, setMode] = useState<AppMode>(initialMode)
+  const [mode, setMode] = useState<AppMode | null>(initialMode)
   const choose = (next: AppMode) => {
     localStorage.setItem(MODE_KEY, next)
     setMode(next)
   }
 
+  if (mode === null) return <WelcomeScreen onChoose={choose} />
   if (mode === 'cloud') {
     return (
-      <Suspense fallback={<FullScreenMessage title="Opening WineryWatcher…" />}>
+      <Suspense fallback={<FullScreenMessage title={strings.sharedWinery.opening} />}>
         <CloudApp onExitToDemo={() => choose('demo')} />
       </Suspense>
     )

@@ -205,6 +205,38 @@ export const en = {
     confirmLeave: 'Leave this winery? You will need a new invite to come back.',
   },
 
+  welcome: {
+    eyebrow: 'WineryWatcher',
+    title: 'Welcome',
+    subtitle: 'Cellar records and traceability for your winery.',
+    choicesLabel: 'How do you want to start?',
+    demo: {
+      title: 'Try the demo',
+      description: 'Explore a sample winery. Changes stay in this browser, so keep real records out.',
+    },
+    team: {
+      title: 'Use with your team',
+      description: 'Sign in or create an account, then set up your winery and invite your team.',
+    },
+    hint: 'Got an invite link? Open it to join your winery. You can switch between the demo and your winery any time from the account menu.',
+  },
+
+  account: {
+    label: 'Account',
+    demoPlace: 'Demo · saved in this browser',
+    wineryPlace: (winery: string, role?: string) => (role ? `${winery} · ${role}` : winery),
+    signIn: 'Sign in to a shared winery',
+    openDemo: 'Open the demo',
+    switchWinery: 'Switch winery',
+    changePassword: 'Change password',
+    feedback: 'Send feedback',
+    install: 'Install the app',
+    addToHomeScreen: 'Add to Home Screen',
+    /** `{action}` stands for the name of the iPhone menu item, shown in bold. */
+    iosHint: 'In Safari, tap the Share button, then {action}. The app then opens full screen like any other app.',
+    signOut: 'Sign out',
+  },
+
   sharedWinery: {
     eyebrow: 'WineryWatcher beta',
     opening: 'Opening WineryWatcher…',

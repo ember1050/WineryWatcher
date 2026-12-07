@@ -170,6 +170,8 @@ export interface WorkspaceProps {
   externalNotice?: { id: number; message: string } | null
   membersPanel?: ReactNode
   onChangePassword?: () => void
+  /** Leaves the shared winery for the demo; the session and chosen winery stay for coming back. */
+  onOpenDemo?: () => void
   onSignIn?: () => void
   onSignOut?: () => void
   onSwitchWinery?: () => void
@@ -183,6 +185,7 @@ export function Workspace({
   membersPanel,
   mode,
   onChangePassword,
+  onOpenDemo,
   onSendFeedback,
   onSignIn,
   onSignOut,
@@ -1157,6 +1160,7 @@ export function Workspace({
                   onChangePassword={onChangePassword}
                   onClose={() => setAccountMenuOpen(false)}
                   onFeedback={onSendFeedback ? () => setFeedbackOpen(true) : undefined}
+                  onOpenDemo={onOpenDemo}
                   onSignIn={onSignIn}
                   onSignOut={onSignOut}
                   onSwitchWinery={onSwitchWinery}
