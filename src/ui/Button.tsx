@@ -11,8 +11,8 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   icon?: IconName
   /**
    * Why the button can't be used yet, instead of disabled. It's greyed out and
-   * shows this above it, from its right edge: while hovered, and after a click,
-   * tap, or focus until a tap elsewhere or Escape.
+   * shows this above it, toward the roomier side of the screen: while hovered,
+   * and after a click, tap, or focus until a tap elsewhere or Escape.
    */
   unavailable?: string
 }
@@ -44,12 +44,20 @@ export function Button({
 
 /** A greyed-out button that says why it can't be used, rather than doing nothing. */
 function UnavailableButton({ reason, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { reason: string }) {
+  const tipId = useId()
+  const ref = useRef<HTMLSpanElement>(null)
   // A click, tap, or focus pins the note, so it doesn't depend on where a mouse happens to rest.
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const shown = hovered || pinned
-  const tipId = useId()
-  const ref = useRef<HTMLSpanElement>(null)
+  // A button on the left half of the screen opens its note to the right, so it isn't cut off.
+  const [toRight, setToRight] = useState(false)
+  const show = (pin: boolean) => {
+    const box = ref.current?.getBoundingClientRect()
+    setToRight(box ? box.left + box.width / 2 < window.innerWidth / 2 : false)
+    if (pin) setPinned(true)
+    else setHovered(true)
+  }
   // A tap elsewhere or Escape puts the note away.
   useEffect(() => {
     if (!shown) return
@@ -71,17 +79,17 @@ function UnavailableButton({ reason, ...props }: ButtonHTMLAttributes<HTMLButton
     }
   }, [shown])
   return (
-    <span className={styles.unavailable} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} ref={ref}>
+    <span className={styles.unavailable} onMouseEnter={() => show(false)} onMouseLeave={() => setHovered(false)} ref={ref}>
       <button
         {...props}
         aria-describedby={tipId}
         aria-disabled="true"
         onBlur={() => setPinned(false)}
-        onClick={() => setPinned(true)}
-        onFocus={() => setPinned(true)}
+        onClick={() => show(true)}
+        onFocus={() => show(true)}
         type="button"
       />
-      <span className={styles.tip} hidden={!shown} id={tipId} role="tooltip">
+      <span className={cx(styles.tip, toRight && styles.toRight)} hidden={!shown} id={tipId} role="tooltip">
         {reason}
       </span>
     </span>

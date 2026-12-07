@@ -84,6 +84,11 @@
   z-index: 2;
 }
 
+.toRight {
+  left: 0;
+  right: auto;
+}
+
 /* Lets the pointer cross the gap onto the note without it closing. */
 .tip::after {
   content: '';

@@ -33,7 +33,12 @@ export function ChooseOnMap({
   return (
     <div className={styles.choice}>
       {children}
-      <Button disabled={allowed.length === 0} icon="cellar" onClick={() => setOpen(true)} size="small">
+      <Button
+        icon="cellar"
+        onClick={() => setOpen(true)}
+        size="small"
+        unavailable={allowed.length === 0 ? m.pickNoneFree : undefined}
+      >
         {m.pick}
       </Button>
       {/* On the page body, so the operation's form and styles don't reach into the map. */}

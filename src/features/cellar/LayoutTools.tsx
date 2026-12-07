@@ -123,7 +123,7 @@ export function LayoutTools({
             <Button onClick={() => onLineUp('column')} size="small">
               {t.column}
             </Button>
-            <Button disabled={selected.length < 3} onClick={onSpaceEvenly} size="small">
+            <Button onClick={onSpaceEvenly} size="small" unavailable={selected.length < 3 ? t.spaceNeedsThree : undefined}>
               {t.spaceEvenly}
             </Button>
           </>
@@ -212,7 +212,7 @@ function RoomTools({
       <Button size="small" type="submit">
         {r.setSize}
       </Button>
-      <Button disabled={!sized} onClick={onRotate} size="small">
+      <Button onClick={onRotate} size="small" unavailable={sized ? undefined : r.rotateNeedsSize}>
         {r.rotate}
       </Button>
       <Field className={styles.side} label={r.north}>
