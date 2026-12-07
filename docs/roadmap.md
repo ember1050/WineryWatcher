@@ -25,7 +25,7 @@ the commit that ships it, and add anything new that's found missing.
 16. [x] Chart hour windows, several lab series at once, and time of day.
 17. [ ] Email or push alerts.
 18. [ ] A winery-wide audit screen.
-19. [ ] A web address for each screen, so links work and Back stays in the
+19. [x] A web address for each screen, so links work and Back stays in the
         app on phones.
 20. [ ] Languages, regional formats, and units.
 21. [ ] Finishing a batch with a final volume and disposition, and reopening

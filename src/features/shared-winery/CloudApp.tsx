@@ -1,12 +1,13 @@
 import type { AuthError, Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { screensFor, wineriesBase, wineryBase, type Screen } from '../../app/places'
 import { Workspace } from '../../app/Workspace'
 import { setActorName } from '../../domain/domain'
 import { setErrorReporter } from '../../app/errorReporting'
 import { ChoiceList } from '../../ui/ChoiceList'
 import { ScreenCard } from '../../ui/ScreenCard'
 import { FullScreenMessage, Icon } from '../../ui/ui'
-import { usePersistentState } from '../../lib/usePersistentState'
+import { go, resuming } from '../../lib/hashRoute'
 import {
   sampleWineryState,
   starterWineryState,
@@ -38,7 +39,20 @@ import './cloud.css'
 
 const s = strings.sharedWinery
 
-export default function CloudApp({ onExitToDemo }: { onExitToDemo: () => void }) {
+/**
+ * The shared wineries: signing in, joining from an invite, choosing a winery,
+ * and the open winery. The address names the winery and its screen.
+ */
+export default function CloudApp({
+  onExitToDemo,
+  screen,
+  wineryId,
+}: {
+  onExitToDemo: () => void
+  screen: Screen
+  /** The winery the address names; without one, the list of wineries shows. */
+  wineryId?: string
+}) {
   const client = useMemo(() => getClient(), [])
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [joinToken, setJoinToken] = useState(() => sessionStorage.getItem(JOIN_TOKEN_KEY))
@@ -72,7 +86,9 @@ export default function CloudApp({ onExitToDemo }: { onExitToDemo: () => void })
       key={session.user.id}
       onExitToDemo={onExitToDemo}
       onJoinFinished={finishJoin}
+      screen={screen}
       session={session}
+      wineryId={wineryId}
     />
   )
 }
@@ -247,19 +263,30 @@ function SignedIn({
   joinToken,
   onExitToDemo,
   onJoinFinished,
+  screen,
   session,
+  wineryId,
 }: {
   client: SupabaseClient
   joinToken: string | null
   onExitToDemo: () => void
   onJoinFinished: () => void
+  screen: Screen
   session: Session
+  wineryId?: string
 }) {
   const userId = session.user.id
-  const [wineryId, setWineryId] = usePersistentState<string | null>(
-    `winerywatcher.cloud.${userId}.winery`,
-    null,
-  )
+  // The winery this account last had open, to pick up where it left off.
+  const lastKey = `winerywatcher.cloud.${userId}.winery`
+  const lastWineryId = readLast(lastKey)
+  const resumeTo = !wineryId && !joinToken && resuming() ? lastWineryId : null
+  useEffect(() => {
+    if (wineryId) localStorage.setItem(lastKey, JSON.stringify(wineryId))
+  }, [lastKey, wineryId])
+  useEffect(() => {
+    if (resumeTo) go(wineryBase(resumeTo), { replace: true })
+  }, [resumeTo])
+  const openWinery = (id: string) => go(wineryBase(id))
   const userName =
     (session.user.user_metadata?.display_name as string | undefined)?.trim() ||
     session.user.email?.split('@')[0] ||
@@ -275,19 +302,20 @@ function SignedIn({
         defaultName={userName}
         onDone={(joinedId) => {
           onJoinFinished()
-          if (joinedId) setWineryId(joinedId)
+          if (joinedId) go(wineryBase(joinedId), { replace: true })
         }}
         token={joinToken}
       />
     )
   }
+  if (resumeTo) return <FullScreenMessage title={s.workspace.loading} />
   if (!wineryId) {
     return (
       <WineryPicker
         client={client}
         email={session.user.email ?? ''}
         onExitToDemo={onExitToDemo}
-        onOpen={setWineryId}
+        onOpen={openWinery}
         onSignOut={signOut}
         userName={userName}
       />
@@ -298,12 +326,22 @@ function SignedIn({
       client={client}
       key={wineryId}
       onExitToDemo={onExitToDemo}
-      onLeave={() => setWineryId(null)}
+      onLeave={() => go(wineriesBase)}
       onSignOut={signOut}
+      screen={screen}
       session={session}
       wineryId={wineryId}
     />
   )
+}
+
+function readLast(key: string): string | null {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return typeof value === 'string' ? value : null
+  } catch {
+    return null
+  }
 }
 
 function JoinScreen({
@@ -695,6 +733,7 @@ function CloudWorkspace({
   onExitToDemo,
   onLeave,
   onSignOut,
+  screen,
   session,
   wineryId,
 }: {
@@ -702,9 +741,11 @@ function CloudWorkspace({
   onExitToDemo: () => void
   onLeave: () => void
   onSignOut: () => Promise<void>
+  screen: Screen
   session: Session
   wineryId: string
 }) {
+  const screens = useMemo(() => screensFor(wineryBase(wineryId)), [wineryId])
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
   const noticeCount = useRef(0)
   const showNotice = useCallback((message: string) => {
@@ -813,6 +854,8 @@ function CloudWorkspace({
             <WineryNamePanel client={client} onChanged={cloud.refresh} wineryId={wineryId} wineryName={cloud.wineryName} />
           ) : undefined,
       }}
+      screen={screen}
+      screens={screens}
       storagePrefix={`winerywatcher.cloud.${wineryId}`}
       syncStatus={cloud.status}
       wineryName={cloud.wineryName}

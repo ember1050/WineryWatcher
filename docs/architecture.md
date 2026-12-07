@@ -36,6 +36,17 @@ const save = useCommand(saveCellar)
 <InlineForm error={save.error} onSubmit={() => save.run(draft) && onDone()} submitLabel={c.save}>
 ```
 
+## Addresses and Back
+
+Every screen has an address after the `#`, such as `#/demo/batches/<id>` or
+`#/wineries/<id>/settings/team`, so links and reloads open the same screen
+and the browser's Back button moves between screens. `src/app/places.ts`
+turns addresses into screens and back; `src/lib/hashRoute.ts` reads and
+changes the address. Screens move with `screens.show(screen)`, which adds a
+Back step; tabs and other choices within a screen pass `{ replace: true }`,
+so Back leaves the screen. `screens.back(fallback)` steps back within the
+app, or shows `fallback` when the app was opened at that screen.
+
 ## Text: one strings file
 
 `src/strings/en.ts` holds the text, grouped by feature. Text with values is

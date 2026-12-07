@@ -56,6 +56,7 @@ import { BrandMark, Icon, type IconName } from '../ui/ui'
 import type { Member, WineryRole } from '../storage/cloud/api'
 import { strings } from '../strings'
 import type { SyncStatus } from '../storage/cloud/useCloudWinery'
+import type { Screen, Screens, ViewId } from './places'
 import { AccountMenu, ChooseTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
 import {
@@ -92,14 +93,6 @@ import {
   AnalysisHistoryModal,
 } from '../features/batches/BatchDialogs'
 
-type ViewId =
-  | 'cellar'
-  | 'vessels'
-  | 'batches'
-  | 'work-orders'
-  | 'treatments'
-  | 'administration'
-  | 'settings'
 
 export type BatchDialogType =
   | 'details'
@@ -171,6 +164,10 @@ const syncLabels: Record<SyncStatus, string> = {
 export interface WorkspaceProps {
   data: WineryData
   mode: 'demo' | 'cloud'
+  /** The screen the address shows. */
+  screen: Screen
+  /** Changes the address to show another screen. */
+  screens: Screens
   wineryName: string
   winerySubtitle: string
   /** Prefix for this winery's per-device settings in local storage. */
@@ -201,13 +198,15 @@ export function Workspace({
   onSignIn,
   onSignOut,
   onSwitchWinery,
+  screen,
+  screens,
   settingsPanels,
   storagePrefix,
   syncStatus,
   wineryName,
   winerySubtitle,
 }: WorkspaceProps) {
-  const [activeView, setActiveView] = useState<ViewId>('cellar')
+  const activeView = screen.view
   const { state, set } = data
   const {
     analysisDefinitions,
@@ -276,8 +275,12 @@ export function Workspace({
     templateId?: string
   } | null>(null)
   const [reportBatchId, setReportBatchId] = useState<string | null>(null)
-  const [tanksMode, setTanksMode] = useState<'register' | 'stock'>('register')
-  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null)
+  const tanksMode = activeView === 'vessels' && screen.item === 'stock' ? 'stock' : 'register'
+  const setTanksMode = (next: 'register' | 'stock') =>
+    screens.show(next === 'stock' ? { view: 'vessels', item: 'stock' } : { view: 'vessels' }, { replace: true })
+  // The batch screen's address names its batch.
+  const selectedBatchId = activeView === 'batches' ? (screen.item ?? null) : null
+  const openBatch = (batchId: string) => screens.show({ view: 'batches', item: batchId })
   const [startVesselId, setStartVesselId] = useState<string | null>(null)
   const [observationBatchId, setObservationBatchId] = useState<string | null>(null)
   const [batchDialog, setBatchDialog] = useState<{
@@ -297,10 +300,17 @@ export function Workspace({
     vesselId?: string
     cellarId?: string
   } | null>(null)
-  const [chosenCellarId, setSelectedCellarId] = useState(cellars[0]?.id ?? '')
-  const selectedCellarId = cellars.some((cellar) => cellar.id === chosenCellarId)
-    ? chosenCellarId
+  // The cellar map's address names its cellar when one was chosen; elsewhere
+  // the last one chosen is kept, for new tanks and coming back to the map.
+  const [chosenCellarId, setChosenCellarId] = useState(() => (activeView === 'cellar' && screen.item) || (cellars[0]?.id ?? ''))
+  const shownCellarId = activeView === 'cellar' && screen.item ? screen.item : chosenCellarId
+  const selectedCellarId = cellars.some((cellar) => cellar.id === shownCellarId)
+    ? shownCellarId
     : (cellars[0]?.id ?? '')
+  const selectCellar = (cellarId: string) => {
+    setChosenCellarId(cellarId)
+    if (activeView === 'cellar') screens.show({ view: 'cellar', item: cellarId }, { replace: true })
+  }
   const [newWorkOrderBatchId, setNewWorkOrderBatchId] = useState<
     string | null | undefined
   >(undefined)
@@ -379,7 +389,7 @@ export function Workspace({
 
   const openVessel = (vessel: Vessel) => {
     if (vessel.batchId) {
-      setSelectedBatchId(vessel.batchId)
+      openBatch(vessel.batchId)
       return
     }
     if (!can.edit) {
@@ -426,14 +436,16 @@ export function Workspace({
   }
 
   const changeView = (view: ViewId) => {
-    setActiveView(view)
-    setSelectedBatchId(null)
     if (view === 'administration') setSettingsSeen(true)
+    screens.show({ view })
   }
   const openSettings = (tab: SettingsTab) => {
     setSettingsTab(tab)
-    changeView('settings')
+    screens.show({ view: 'settings', item: tab })
   }
+  /** Changing tab changes the address without adding a history step, so Back leaves the screen. */
+  const showTab = (view: 'settings' | 'administration', tab: string) =>
+    screens.show({ view, item: tab }, { replace: true })
   const switchWinery = mode === 'cloud' ? onSwitchWinery : onSignIn
   const badgeAction = mode === 'cloud' ? strings.account.switchWinery : strings.welcome.team.title
   // Owners of a shared winery see its first steps on the home screen until done or hidden.
@@ -464,7 +476,7 @@ export function Workspace({
       setVessels(result.vessels)
       setBatches(result.batches)
       setStartVesselId(null)
-      setSelectedBatchId(result.batchId)
+      openBatch(result.batchId)
       showNotice('Batch started and added to the activity record.')
       return null
     } catch (error) {
@@ -653,7 +665,7 @@ export function Workspace({
     ])
     const target = notification.target
     if (target.type === 'batch') {
-      setSelectedBatchId(target.batchId)
+      openBatch(target.batchId)
     } else if (target.type === 'lot') {
       changeView('treatments')
       setSelectedLotId(target.lotId)
@@ -711,7 +723,7 @@ export function Workspace({
       setVessels(result.vessels)
       setBatches(settlePlans(result.batches, input.occurredAt))
       setLineage(result.lineage)
-      setSelectedBatchId(result.targetBatchId)
+      openBatch(result.targetBatchId)
       setBatchDialog(null)
       showNotice('Blend completed and every contribution was recorded.')
       return null
@@ -893,8 +905,7 @@ export function Workspace({
   }
 
   const openWorkOrder = (orderId: string) => {
-    setSelectedBatchId(null)
-    setActiveView('work-orders')
+    screens.show({ view: 'work-orders' })
     setOpenOrderId(orderId)
   }
 
@@ -991,8 +1002,7 @@ export function Workspace({
     }
     data.replaceAll(sampleWineryState())
     setReadNotificationIds([])
-    setSelectedBatchId(null)
-    setSelectedCellarId(sampleWineryState().cellars[0].id)
+    setChosenCellarId(sampleWineryState().cellars[0].id)
     showNotice('Local data reset to the WineryWatcher demo.')
   }
 
@@ -1091,7 +1101,7 @@ export function Workspace({
               <button
                 aria-label="Back"
                 className="back-button"
-                onClick={() => setSelectedBatchId(null)}
+                onClick={() => screens.back({ view: 'batches' })}
                 type="button"
               >
                 <Icon name="arrow-left" size={18} />
@@ -1250,7 +1260,7 @@ export function Workspace({
                   metricId,
                 })
               }
-              onOpenBatch={setSelectedBatchId}
+              onOpenBatch={openBatch}
               onOpenDialog={(type) =>
                 setBatchDialog({ type, batchId: selectedBatch.id })
               }
@@ -1297,7 +1307,7 @@ export function Workspace({
                   onLayoutChange={setCellarLayout}
                   onNotice={showNotice}
                   onOpenVessel={openVessel}
-                  onSelectCellar={setSelectedCellarId}
+                  onSelectCellar={selectCellar}
                   plans={fermentationPlans}
                   selectedCellarId={selectedCellarId}
                   vessels={vessels}
@@ -1348,7 +1358,7 @@ export function Workspace({
                       onEditVessel={(vesselId) =>
                         setVesselEditor({ mode: 'edit', vesselId })
                       }
-                      onOpenBatch={setSelectedBatchId}
+                      onOpenBatch={openBatch}
                       onOpenVessel={openVessel}
                       vessels={vessels}
                     />
@@ -1365,7 +1375,7 @@ export function Workspace({
               {activeView === 'batches' && (
                 <BatchesView
                   batches={batches}
-                  onOpenBatch={setSelectedBatchId}
+                  onOpenBatch={openBatch}
                   vessels={vessels}
                 />
               )}
@@ -1395,9 +1405,12 @@ export function Workspace({
               {activeView === 'administration' && (
                 <AdministrationView
                   onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
-                  onTabChange={setAdministrationTab}
+                  onTabChange={(tab) => {
+                    setAdministrationTab(tab)
+                    showTab('administration', tab)
+                  }}
                   owners={owners}
-                  tab={administrationTab}
+                  tab={(screen.item as AdministrationTab | undefined) ?? administrationTab}
                 />
               )}
               {activeView === 'settings' && (
@@ -1406,9 +1419,12 @@ export function Workspace({
                   onDeleteWinery={onDeleteWinery}
                   onReset={mode === 'demo' ? resetDemoData : undefined}
                   onSignIn={onSignIn}
-                  onTabChange={setSettingsTab}
+                  onTabChange={(tab) => {
+                    setSettingsTab(tab)
+                    showTab('settings', tab)
+                  }}
                   owners={owners}
-                  tab={settingsTab}
+                  tab={(screen.item as SettingsTab | undefined) ?? settingsTab}
                   teamPanel={settingsPanels?.team}
                   wineryName={wineryName}
                   wineryNamePanel={settingsPanels?.wineryName}
@@ -1591,7 +1607,7 @@ export function Workspace({
           onClose={() => setSelectedLotId(null)}
           onOpenBatch={(batchId) => {
             setSelectedLotId(null)
-            setSelectedBatchId(batchId)
+            openBatch(batchId)
           }}
         />
       )}
@@ -1600,7 +1616,7 @@ export function Workspace({
           cellarId={vesselEditor.cellarId ?? selectedCellarId}
           onClose={() => setVesselEditor(null)}
           onSaved={(cellarId) => {
-            setSelectedCellarId(cellarId)
+            selectCellar(cellarId)
             setVesselEditor(null)
           }}
           vessel={
@@ -1614,7 +1630,7 @@ export function Workspace({
         <AddTanksDialog
           cellarId={addingTanksTo}
           onAdded={(cellarId) => {
-            setSelectedCellarId(cellarId)
+            selectCellar(cellarId)
             setAddingTanksTo(null)
           }}
           onClose={() => setAddingTanksTo(null)}
@@ -1695,7 +1711,7 @@ export function Workspace({
           onFinalize={finalizesOperation(openOrder) ? () => startFinalizing(openOrder) : undefined}
           onOpenBatch={(batchId) => {
             setOpenOrderId(null)
-            setSelectedBatchId(batchId)
+            openBatch(batchId)
           }}
           onPrint={() => setPrintingOrderIds([openOrder.id])}
           onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
@@ -1720,7 +1736,7 @@ export function Workspace({
           lots={inventoryLots}
           now={now}
           onClose={() => setSearchOpen(false)}
-          onOpenBatch={(batchId) => setSelectedBatchId(batchId)}
+          onOpenBatch={openBatch}
           onOpenLot={(lotId) => {
             changeView('treatments')
             setSelectedLotId(lotId)

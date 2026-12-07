@@ -4,47 +4,42 @@ import { FullScreenMessage } from './ui/ui'
 import { strings } from './strings'
 import { JOIN_TOKEN_KEY } from './storage/cloud/api'
 import { useLocalWinery } from './storage/useLocalWinery'
+import { go, useHash } from './lib/hashRoute'
 import './App.css'
+import { demoBase, parsePlace, screensFor, wineriesBase, type Screen } from './app/places'
 import { Workspace } from './app/Workspace'
 import { WelcomeScreen } from './features/welcome/WelcomeScreen'
 
+/** Where this browser was last: the demo or the shared wineries. */
 const MODE_KEY = 'winerywatcher.mode'
-/** Each history entry remembers which part of the app it showed. */
-const HISTORY_KEY = 'winerywatcherMode'
 const DEMO_ACTOR = 'Emma Pinnell'
 const cloudConfigured = Boolean(
   import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
 )
 const CloudApp = lazy(() => import('./features/shared-winery/CloudApp'))
 
-type AppMode = 'demo' | 'cloud'
-
 /**
- * An invite link (#join=<token>) opens the shared-winery sign-in. Otherwise the
- * last choice in this browser opens, and a first visit asks (null).
+ * Settles the address the app opened at. An invite link (#join=<token>) opens
+ * the shared-winery sign-in. With no address, the app goes where this browser
+ * was last, and a first visit stays on the welcome screen.
  */
-function startingMode(): AppMode | null {
-  const match = window.location.hash.match(/^#join=([0-9a-f]{48})$/i)
-  if (match) {
-    sessionStorage.setItem(JOIN_TOKEN_KEY, match[1].toLowerCase())
-    window.history.replaceState(null, '', window.location.pathname + window.location.search)
-    if (cloudConfigured) {
-      localStorage.setItem(MODE_KEY, 'cloud')
-      return 'cloud'
-    }
+function settleAddress() {
+  const place = parsePlace(window.location.hash)
+  if (place.kind === 'join') {
+    sessionStorage.setItem(JOIN_TOKEN_KEY, place.token)
+    go(cloudConfigured ? wineriesBase : demoBase, { replace: true })
+  } else if (!cloudConfigured && place.kind !== 'demo') {
+    go(demoBase, { replace: true })
+  } else if (place.kind === 'welcome') {
+    const last = localStorage.getItem(MODE_KEY)
+    if (last === 'demo') go(demoBase, { replace: true })
+    if (last === 'cloud') go(wineriesBase, { replace: true, resume: true })
   }
-  if (!cloudConfigured) return 'demo'
-  const stored = localStorage.getItem(MODE_KEY)
-  return stored === 'demo' || stored === 'cloud' ? stored : null
 }
 
-function initialMode(): AppMode | null {
-  const mode = startingMode()
-  window.history.replaceState({ ...window.history.state, [HISTORY_KEY]: mode }, '')
-  return mode
-}
+const demoScreens = screensFor(demoBase)
 
-function DemoApp({ onSignIn }: { onSignIn?: () => void }) {
+function DemoApp({ onSignIn, screen }: { onSignIn?: () => void; screen: Screen }) {
   const data = useLocalWinery()
   useEffect(() => {
     setActorName(DEMO_ACTOR)
@@ -54,6 +49,8 @@ function DemoApp({ onSignIn }: { onSignIn?: () => void }) {
       data={data}
       mode="demo"
       onSignIn={onSignIn}
+      screen={screen}
+      screens={demoScreens}
       storagePrefix="winerywatcher.v3"
       wineryName="Juniper Ridge"
       winerySubtitle="Willamette Valley"
@@ -61,35 +58,34 @@ function DemoApp({ onSignIn }: { onSignIn?: () => void }) {
   )
 }
 
-export default function App() {
-  const [mode, setMode] = useState<AppMode | null>(initialMode)
-  // Moving between the welcome screen, the demo, and shared wineries adds a
-  // history step, so the browser's Back and Forward buttons move between them.
-  const choose = (next: AppMode) => {
-    localStorage.setItem(MODE_KEY, next)
-    window.history.pushState({ ...window.history.state, [HISTORY_KEY]: next }, '')
-    setMode(next)
-  }
-  useEffect(() => {
-    const restore = (event: PopStateEvent) => {
-      const state = event.state as Record<string, unknown> | null
-      if (!state || !(HISTORY_KEY in state)) return
-      const next = state[HISTORY_KEY] as AppMode | null
-      if (next) localStorage.setItem(MODE_KEY, next)
-      else localStorage.removeItem(MODE_KEY)
-      setMode(next)
-    }
-    window.addEventListener('popstate', restore)
-    return () => window.removeEventListener('popstate', restore)
-  }, [])
+/** Moving to the shared wineries from elsewhere opens the last winery used, if any. */
+const openWineries = () => go(wineriesBase, { resume: true })
 
-  if (mode === null) return <WelcomeScreen onChoose={choose} />
-  if (mode === 'cloud') {
+export default function App() {
+  // Before the first render, so the screen matches the settled address.
+  useState(settleAddress)
+  const place = parsePlace(useHash())
+
+  // Every place is an address, so Back and Forward move between the welcome
+  // screen, the demo, the shared wineries, and their screens.
+  useEffect(() => {
+    if (place.kind === 'join') settleAddress()
+    else if (place.kind === 'welcome') localStorage.removeItem(MODE_KEY)
+    else localStorage.setItem(MODE_KEY, place.kind === 'demo' ? 'demo' : 'cloud')
+  }, [place.kind])
+
+  if (place.kind === 'welcome') {
+    return <WelcomeScreen onChoose={(mode) => (mode === 'demo' ? go(demoBase) : openWineries())} />
+  }
+  if (place.kind === 'wineries') {
     return (
       <Suspense fallback={<FullScreenMessage title={strings.sharedWinery.opening} />}>
-        <CloudApp onExitToDemo={() => choose('demo')} />
+        <CloudApp onExitToDemo={() => go(demoBase)} screen={place.screen} wineryId={place.wineryId} />
       </Suspense>
     )
   }
-  return <DemoApp onSignIn={cloudConfigured ? () => choose('cloud') : undefined} />
+  if (place.kind === 'demo') {
+    return <DemoApp onSignIn={cloudConfigured ? openWineries : undefined} screen={place.screen} />
+  }
+  return <FullScreenMessage title={strings.sharedWinery.opening} />
 }

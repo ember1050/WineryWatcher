@@ -9,6 +9,8 @@ deliberately outside the product scope.
 
 ## Current capabilities
 
+- Every screen has its own web address, so a link or a reload opens the same
+  screen, and the browser's or phone's Back button moves between screens.
 - Two ways to use it, chosen on the welcome screen and switched from the
   account menu, the demo banner, or the browser's Back button:
   - **Demo**: no account; records are saved in the browser.
