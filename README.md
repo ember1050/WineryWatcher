@@ -193,10 +193,8 @@ Workers** template on your Cloudflare profile's **API Tokens** page, limited to
 the WineryWatcher account, and save it as the `CLOUDFLARE_API_TOKEN` secret
 under the repository's **Settings → Secrets and variables → Actions**.
 
-The old GitHub Pages address (<https://ember1050.github.io/WineryWatcher/>)
-now only points to the new one (`deploy/github-pages`). That page removes the
-old app's service worker, caches, and demo records first, touching nothing
-else on the shared `github.io` address.
+The demo used to live on GitHub Pages; that site is unpublished, and CI deploys
+only to Cloudflare.
 
 Every build limits the page to its own files and the Supabase project with a
 content security policy. The build also writes a `_headers` file, which
