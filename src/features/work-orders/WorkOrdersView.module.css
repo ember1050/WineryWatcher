@@ -1,0 +1,19 @@
+/* A status pill, with the reason under it when an order can't proceed. */
+.status {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.reason {
+  color: var(--color-error);
+  font-size: var(--text-2xs);
+}
+
+/* The order's name, then a tag when a fermentation plan made it. */
+.name {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

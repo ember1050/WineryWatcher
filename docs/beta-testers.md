@@ -67,9 +67,11 @@ plain lists, with the owners' names to ask for changes.
 - When racking, splitting, or blending, pick the tanks with **Choose on
   map**.
 - Print one work order with **Print**, or every order the filter shows with
-  **Print list**, including each treatment product's procedure.
-- In the tank, batch, and lot lists, sort and filter columns, choose
-  **Columns**, select rows, and **Export to Excel**.
+  **Print list**, including each treatment product's procedure. On a
+  computer, tick some orders to print or export just those.
+- In the tank, batch, lot, and work order lists, sort and filter columns,
+  choose **Columns**, select rows, and **Export to Excel**. On a phone, work
+  orders stay as cards.
 - As an owner, choose **Edit layout** on the cellar map to move, resize,
   copy, and line up tanks or draw sections such as rows, then **Save
   layout**.

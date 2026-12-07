@@ -8,11 +8,23 @@ import {
   type CurrentUser,
 } from '../../domain/domain'
 import type { WorkOrder, WorkOrderStatus } from '../../domain/types'
+import { phoneLayout, useMediaQuery } from '../../lib/useMediaQuery'
 import { strings } from '../../strings'
-import { Button } from '../../ui/Button'
-import { Icon } from '../../ui/ui'
 import type { Permissions } from '../../systems/winery'
+import { Button } from '../../ui/Button'
+import { DataTable, type Column } from '../../ui/DataTable'
+import { Icon, type IconName } from '../../ui/ui'
+import styles from './WorkOrdersView.module.css'
 
+const w = strings.workOrders.list
+const c = strings.workOrders.columns
+// Cancelled orders have their own view, as in the guide.
+const filters: Array<'all' | WorkOrderStatus> = ['all', 'open', 'due', 'overdue', 'blocked', 'done', 'cancelled']
+
+const typeIcon = ({ type }: WorkOrder): IconName =>
+  type === 'Analysis' ? 'flask' : type === 'Treatment' ? 'treatment' : type === 'Cleaning' ? 'spark' : 'activity'
+
+/** Work orders by status: a table to sort, choose, print, and export on a computer, cards on a phone. */
 export function WorkOrdersView({
   can,
   currentUser,
@@ -32,41 +44,86 @@ export function WorkOrdersView({
   onToggle: (orderId: string) => void
   orders: WorkOrder[]
 }) {
+  const phone = useMediaQuery(phoneLayout)
   const [filter, setFilter] = useState<'all' | WorkOrderStatus>('all')
   const [mineOnly, setMineOnly] = useState(false)
   const statusOf = (order: WorkOrder) => workOrderStatus(order, now)
   const mine = allOrders.filter((order) => isAssignedTo(order, currentUser))
   const orders = mineOnly ? mine : allOrders
-  // Cancelled orders have their own view, as in the guide.
-  const countFor = (id: 'all' | WorkOrderStatus) =>
-    id === 'all'
-      ? orders.filter((order) => order.status !== 'cancelled').length
-      : orders.filter((order) => statusOf(order) === id).length
-  const filtered =
-    filter === 'all'
-      ? orders.filter((order) => order.status !== 'cancelled')
-      : orders.filter((order) => statusOf(order) === filter)
+  const inView = (id: 'all' | WorkOrderStatus) =>
+    id === 'all' ? orders.filter((order) => order.status !== 'cancelled') : orders.filter((order) => statusOf(order) === id)
+  const filtered = inView(filter)
+  const empty = allOrders.length === 0 ? strings.workOrders.noOrders : mineOnly ? strings.workOrders.noneMine : strings.workOrders.noneMatch
+
+  // Done, Finalize, or Reopen, the same in a card or a table row.
+  const toggle = (order: WorkOrder) => {
+    if (!can.edit || order.status === 'cancelled') return null
+    const done = order.status === 'done'
+    // Orders that plan work open it to carry out, as in the order dialog.
+    const finalizes = !done && finalizesOperation(order)
+    return (
+      <button
+        aria-label={done ? w.reopenLabel(order.name) : finalizes ? strings.workOrders.finalize(order.name) : w.complete(order.name)}
+        className="work-order-toggle"
+        onClick={() => onToggle(order.id)}
+        type="button"
+      >
+        <Icon name={done ? 'activity' : 'check'} size={16} />
+        {done ? w.reopen : finalizes ? strings.workOrders.finalizeAction : w.done}
+      </button>
+    )
+  }
+  const status = (order: WorkOrder) => (
+    <span className={`order-status ${statusOf(order)}`}>{workOrderStatusLabel(statusOf(order))}</span>
+  )
+  const columns: Column<WorkOrder>[] = [
+    {
+      id: 'status',
+      label: c.status,
+      value: (order) => workOrderStatusLabel(statusOf(order)),
+      render: (order) => (
+        <div className={styles.status}>
+          {status(order)}
+          {order.status === 'blocked' && order.blockedReason && (
+            <small className={`order-blocked ${styles.reason}`}>{order.blockedReason}</small>
+          )}
+        </div>
+      ),
+    },
+    { id: 'code', label: c.code, value: (order) => order.code },
+    {
+      id: 'name',
+      label: c.name,
+      value: (order) => order.name,
+      render: (order) => (
+        <div className={styles.name}>
+          <button className="table-link order-open" onClick={() => onOpen(order.id)} type="button">
+            <strong>{order.name}</strong>
+          </button>
+          {order.planId && <small className="order-plan-tag">{w.fromPlan}</small>}
+        </div>
+      ),
+    },
+    { id: 'type', label: c.type, value: (order) => order.type },
+    { id: 'target', label: c.target, value: (order) => order.target },
+    { id: 'assignee', label: c.assignee, value: (order) => order.assignee },
+    {
+      id: 'scheduled',
+      label: c.scheduled,
+      value: (order) => new Date(order.scheduledAt),
+      render: (order) => formatDateTime(order.scheduledAt),
+    },
+    { id: 'estimate', label: c.estimate, value: (order) => order.estimatedMinutes, hidden: true },
+    { id: 'description', label: c.description, value: (order) => order.comment, hidden: true },
+  ]
 
   return (
     <div className="screen-stack">
       <div className="work-order-filters">
-        {[
-          ['all', 'All'],
-          ['open', 'Open'],
-          ['due', 'Due today'],
-          ['overdue', 'Overdue'],
-          ['blocked', 'Cannot proceed'],
-          ['done', 'Done'],
-          ['cancelled', 'Cancelled'],
-        ].map(([id, label]) => (
-          <button
-            className={filter === id ? 'active' : undefined}
-            key={id}
-            onClick={() => setFilter(id as typeof filter)}
-            type="button"
-          >
-            {label}
-            <span>{countFor(id as 'all' | WorkOrderStatus)}</span>
+        {filters.map((id) => (
+          <button className={filter === id ? 'active' : undefined} key={id} onClick={() => setFilter(id)} type="button">
+            {id === 'all' ? w.all : workOrderStatusLabel(id)}
+            <span>{inView(id).length}</span>
           </button>
         ))}
         <button
@@ -75,112 +132,85 @@ export function WorkOrdersView({
           onClick={() => setMineOnly((value) => !value)}
           type="button"
         >
-          Assigned to me
+          {w.mine}
           <span>{mine.filter((order) => order.status !== 'done' && order.status !== 'cancelled').length}</span>
         </button>
       </div>
       <section className="panel work-orders-panel">
         <div className="panel-heading list-heading">
           <div>
-            <p>ASSIGNED WORK</p>
-            <h2>{filtered.length} work orders</h2>
+            <p>{w.eyebrow}</p>
+            <h2>{w.count(filtered.length)}</h2>
           </div>
           <div className="list-tools">
-            <Button
-              disabled={filtered.length === 0}
-              icon="download"
-              onClick={() => onPrint(filtered.map((order) => order.id))}
-            >
-              {strings.print.list}
-            </Button>
+            {phone && (
+              <Button disabled={filtered.length === 0} icon="download" onClick={() => onPrint(filtered.map((order) => order.id))}>
+                {strings.print.list}
+              </Button>
+            )}
             {can.edit && (
-              <button className="primary-button" onClick={onCreate} type="button">
-                <Icon name="plus" size={17} />
-                New work order
-              </button>
+              <Button icon="plus" onClick={onCreate} variant="primary">
+                {w.create}
+              </Button>
             )}
           </div>
         </div>
-        <div className="work-order-list">
-          {filtered.length === 0 && (
-            <p className="empty-list">
-              {allOrders.length === 0
-                ? strings.workOrders.noOrders
-                : mineOnly
-                  ? strings.workOrders.noneMine
-                  : strings.workOrders.noneMatch}
-            </p>
-          )}
-          {filtered.map((order) => {
-            const done = order.status === 'done'
-            // Orders that plan work open it to carry out, as in the order dialog.
-            const finalizes = !done && finalizesOperation(order)
-            return (
+        {phone ? (
+          <div className="work-order-list">
+            {filtered.length === 0 && <p className="empty-list">{empty}</p>}
+            {filtered.map((order) => (
               <article key={order.id}>
                 <span className={`order-type-icon ${statusOf(order)}`}>
-                  <Icon
-                    name={
-                      order.type === 'Analysis'
-                        ? 'flask'
-                        : order.type === 'Treatment'
-                          ? 'treatment'
-                          : order.type === 'Cleaning'
-                            ? 'spark'
-                            : 'activity'
-                    }
-                    size={19}
-                  />
+                  <Icon name={typeIcon(order)} size={19} />
                 </span>
                 <div className="order-main">
                   <div>
-                    <span className={`order-status ${statusOf(order)}`}>
-                      {workOrderStatusLabel(statusOf(order))}
-                    </span>
+                    {status(order)}
                     <small>{order.code}</small>
-                    {order.planId && <small className="order-plan-tag">Fermentation plan</small>}
-                    {order.estimatedMinutes !== undefined && <small>~{order.estimatedMinutes} min</small>}
+                    {order.planId && <small className="order-plan-tag">{w.fromPlan}</small>}
+                    {order.estimatedMinutes !== undefined && <small>{w.minutes(order.estimatedMinutes)}</small>}
                   </div>
                   <button className="order-open" onClick={() => onOpen(order.id)} type="button">
                     {order.name}
                   </button>
                   <p>{order.target}</p>
-                  {order.status === 'blocked' && order.blockedReason && (
-                    <p className="order-blocked">{order.blockedReason}</p>
-                  )}
+                  {order.status === 'blocked' && order.blockedReason && <p className="order-blocked">{order.blockedReason}</p>}
                   {order.comment && <p className="order-comment">{order.comment}</p>}
                 </div>
                 <div className="order-assignee">
                   <span>{order.assigneeInitials}</span>
                   <div>
-                    <small>Assigned to</small>
+                    <small>{w.assignedTo}</small>
                     <strong>{order.assignee}</strong>
                   </div>
                 </div>
                 <div className="order-date">
-                  <small>Scheduled</small>
+                  <small>{w.scheduled}</small>
                   <strong>{formatDateTime(order.scheduledAt)}</strong>
                 </div>
-                {can.edit && order.status !== 'cancelled' && (
-                  <button
-                    aria-label={
-                      done
-                        ? `Reopen ${order.name}`
-                        : finalizes
-                          ? strings.workOrders.finalize(order.name)
-                          : `Complete ${order.name}`
-                    }
-                    className="work-order-toggle"
-                    onClick={() => onToggle(order.id)}
-                    type="button"
-                  >
-                    <Icon name={done ? 'activity' : 'check'} size={16} />
-                    {done ? 'Reopen' : finalizes ? strings.workOrders.finalizeAction : 'Done'}
-                  </button>
-                )}
+                {toggle(order)}
               </article>
-            )
-          })}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <DataTable
+            actions={can.edit ? toggle : undefined}
+            columns={columns}
+            empty={empty}
+            id="work-orders"
+            // Filters and selections belong to one view; switching starts afresh.
+            key={`${filter}-${mineOnly}`}
+            label={w.label}
+            rowKey={(order) => order.id}
+            rowLabel={(order) => `${order.code} ${order.name}`}
+            rows={filtered}
+            tools={(rows, selected) => (
+              <Button disabled={rows.length === 0} icon="download" onClick={() => onPrint(rows.map((order) => order.id))} size="small">
+                {selected ? w.printSelected(rows.length) : strings.print.list}
+              </Button>
+            )}
+          />
+        )}
       </section>
     </div>
   )

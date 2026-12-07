@@ -81,7 +81,10 @@ screens and some domain rules still hold English text until then.
   focusing it shows why, so phones get the reason too.
 - Lists of records use `DataTable`: header sorting, a filter under each
   column, a Columns menu kept on the device, row selection, and Excel export
-  of the selected or shown rows.
+  of the selected or shown rows. Its `tools` add buttons that act on the same
+  rows, such as printing work orders. Work orders are a table on a computer
+  and cards on a phone (`useMediaQuery(phoneLayout)`), where people mostly
+  check and finish their own.
 - Dialogs print as plain content. Their header, and anything marked
   `data-print="hide"`, is left off, and dark surfaces print light.
 - `npm run lint` runs `scripts/check-styles.mjs`, which fails on raw

@@ -53,6 +53,7 @@ export function DataTable<Row>({
   rowKey,
   rowLabel,
   rows,
+  tools,
 }: {
   /** Buttons at the end of each row; clicks there don't open the row. */
   actions?: (row: Row) => ReactNode
@@ -67,6 +68,8 @@ export function DataTable<Row>({
   /** Names a row for its checkbox. */
   rowLabel: (row: Row) => string
   rows: Row[]
+  /** Buttons beside Export, for the selected rows or, when none are, every row shown. */
+  tools?: (rows: Row[], selected: boolean) => ReactNode
 }) {
   const [hiddenIds, setHiddenIds] = usePersistentState(
     `winerywatcher.columns.${id}`,
@@ -163,6 +166,7 @@ export function DataTable<Row>({
             })}
           </fieldset>
         </details>
+        {tools?.(selected.length > 0 ? selected : shown, selected.length > 0)}
         <Button disabled={shown.length === 0} icon="download" onClick={exportRows} size="small">
           {selected.length > 0 ? t.exportSelected(selected.length) : t.export}
         </Button>
