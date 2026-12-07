@@ -23,6 +23,7 @@ export type IconName =
   | 'plus'
   | 'search'
   | 'settings'
+  | 'share'
   | 'spark'
   | 'treatment'
   | 'vessels'
@@ -153,6 +154,12 @@ export function Icon({
         <>
           <path {...common} d="M9 3h6M10 3v5l-5 9a2.5 2.5 0 0 0 2.2 4h9.6A2.5 2.5 0 0 0 19 17l-5-9V3" />
           <path {...common} d="M8 15h8" />
+        </>
+      )}
+      {name === 'share' && (
+        <>
+          <path {...common} d="M12 15V3M7 8l5-5 5 5" />
+          <path {...common} d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
         </>
       )}
       {name === 'spark' && (

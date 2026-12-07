@@ -18,7 +18,7 @@ import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
 import { Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
-import { Input, Select } from '../../ui/Input'
+import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Panel } from '../../ui/Panel'
 import styles from './MembersPanel.module.css'
@@ -60,8 +60,8 @@ export function MembersPanel({
   const [invitations, setInvitations] = useState<Invitation[]>([])
   const [inviteName, setInviteName] = useState('')
   const [inviteRole, setInviteRole] = useState<WineryRole>('cellar_worker')
-  const [link, setLink] = useState<{ name: string; url: string } | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [link, setLink] = useState<{ name: string; role: WineryRole; url: string } | null>(null)
+  const [copied, setCopied] = useState<'link' | 'message' | null>(null)
   const [myName, setMyName] = useState(me?.displayName ?? '')
   const [nameDraft, setNameDraft] = useState(wineryName)
   const [busy, setBusy] = useState(false)
@@ -99,6 +99,18 @@ export function MembersPanel({
       setError(toCloudError(caught as Error).message)
     } finally {
       setBusy(false)
+    }
+  }
+
+  const inviteText = (invite: { name: string; role: WineryRole; url: string }) =>
+    m.inviteMessage(invite.name, wineryName, m.roleWithArticle[invite.role], invite.url)
+  const canShare = typeof navigator.share === 'function'
+  const copy = async (what: 'link' | 'message', text: string) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(what)
+    } catch {
+      setError(m.copyBlocked)
     }
   }
 
@@ -205,8 +217,8 @@ export function MembersPanel({
                 }
                 void run(async () => {
                   const token = await createInvitation(client, wineryId, inviteRole, name)
-                  setLink({ name, url: inviteLink(token) })
-                  setCopied(false)
+                  setLink({ name, role: inviteRole, url: inviteLink(token) })
+                  setCopied(null)
                   setInviteName('')
                 })
               }}
@@ -235,18 +247,30 @@ export function MembersPanel({
                   readOnly
                   value={link.url}
                 />
-                <Button
-                  icon={copied ? 'check' : 'file'}
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(link.url)
-                      setCopied(true)
-                    } catch {
-                      setError(m.copyBlocked)
+              </div>
+              <Field label={m.inviteMessageLabel}>
+                <TextArea onFocus={(event) => event.target.select()} readOnly rows={7} value={inviteText(link)} />
+              </Field>
+              <div className={styles.linkRow}>
+                {canShare && (
+                  <Button
+                    icon="share"
+                    onClick={() =>
+                      navigator.share({ title: m.inviteShareTitle(wineryName), text: inviteText(link) }).catch((caught: Error) => {
+                        // Closing the share sheet isn't an error.
+                        if (caught.name !== 'AbortError') setError(caught.message)
+                      })
                     }
-                  }}
-                >
-                  {copied ? m.copied : m.copy}
+                    variant="primary"
+                  >
+                    {m.share}
+                  </Button>
+                )}
+                <Button icon={copied === 'message' ? 'check' : 'file'} onClick={() => void copy('message', inviteText(link))}>
+                  {copied === 'message' ? m.copied : m.copyMessage}
+                </Button>
+                <Button icon={copied === 'link' ? 'check' : 'file'} onClick={() => void copy('link', link.url)}>
+                  {copied === 'link' ? m.copied : m.copyLink}
                 </Button>
               </div>
             </div>

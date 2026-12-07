@@ -213,7 +213,14 @@ export const en = {
     sendLink: (name: string) =>
       `Send this link to ${name}. It works once and expires in 14 days. It won't be shown again.`,
     inviteLink: 'Invite link',
-    copy: 'Copy',
+    inviteMessageLabel: 'Message to send',
+    roleWithArticle: { owner: 'an owner', cellar_worker: 'a cellar worker', viewer: 'a viewer' },
+    inviteMessage: (name: string, winery: string, role: string, url: string) =>
+      `Hi ${name}, you're invited to join ${winery} on WineryWatcher as ${role}.\n\nOpen this link to create your account and join:\n${url}\n\nThe link works once and expires in 14 days.`,
+    inviteShareTitle: (winery: string) => `Join ${winery} on WineryWatcher`,
+    share: 'Share…',
+    copyMessage: 'Copy message',
+    copyLink: 'Copy link',
     copied: 'Copied',
     copyBlocked: 'Copying was blocked. Select the link and copy it yourself.',
     openInvites: 'Open invites',
