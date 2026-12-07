@@ -425,6 +425,8 @@ export function Workspace({
     setSettingsTab(tab)
     changeView('settings')
   }
+  const switchWinery = mode === 'cloud' ? onSwitchWinery : onSignIn
+  const badgeAction = mode === 'cloud' ? strings.account.switchWinery : strings.welcome.team.title
   // Owners of a shared winery see its first steps on the home screen until done or hidden.
   const steps = setupSteps(state, { memberCount: account?.members.length ?? 1, settingsSeen, shared: mode === 'cloud' })
   const showSetup = mode === 'cloud' && can.manage && !setupHidden && steps.some((step) => !step.done)
@@ -1055,13 +1057,21 @@ export function Workspace({
             <Icon name="settings" />
             <span>Settings</span>
           </button>
-          <div className="winery-card">
+          {/* The open winery; in a shared winery it switches to another, in the demo to a team winery. */}
+          <button
+            aria-label={strings.account.wineryBadge(wineryName, winerySubtitle, badgeAction)}
+            className="winery-card"
+            disabled={!switchWinery}
+            onClick={switchWinery}
+            title={strings.account.wineryBadge(wineryName, winerySubtitle, badgeAction)}
+            type="button"
+          >
             <div className="winery-avatar">{initialsFor(wineryName)}</div>
             <div>
               <strong>{wineryName}</strong>
               <span>{winerySubtitle}</span>
             </div>
-          </div>
+          </button>
         </div>
       </aside>
 

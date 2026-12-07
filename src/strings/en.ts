@@ -293,6 +293,8 @@ export const en = {
     wineryPlace: (winery: string, role?: string) => (role ? `${winery} · ${role}` : winery),
     openDemo: 'Open the demo',
     switchWinery: 'Switch winery',
+    /** The winery badge at the foot of the sidebar: what it is, then what it does. */
+    wineryBadge: (winery: string, detail: string, action: string) => `${winery} · ${detail}. ${action}`,
     changePassword: 'Change password',
     feedback: 'Send feedback',
     install: 'Install the app',

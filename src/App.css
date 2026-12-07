@@ -2612,9 +2612,29 @@ button {
 }
 
 .winery-card {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
   justify-content: center;
   margin-top: 8px;
   padding: 4px 0;
+  width: 100%;
+}
+
+.winery-card:disabled {
+  cursor: default;
+}
+
+.winery-card:enabled:hover .winery-avatar,
+.winery-card:focus-visible .winery-avatar {
+  outline: 2px solid var(--gold-400);
+  outline-offset: 2px;
+}
+
+.winery-card:focus-visible {
+  outline: none;
 }
 
 .winery-avatar {
