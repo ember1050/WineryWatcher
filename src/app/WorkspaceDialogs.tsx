@@ -241,10 +241,10 @@ export function AccountMenu({
   displayName,
   email,
   mode,
-  onChangePassword,
   onClose,
   onFeedback,
   onOpenDemo,
+  onOpenSettings,
   onSignIn,
   onSignOut,
   onSwitchWinery,
@@ -254,10 +254,11 @@ export function AccountMenu({
   displayName: string
   email?: string
   mode: 'demo' | 'cloud'
-  onChangePassword?: () => void
   onClose: () => void
   onFeedback?: () => void
   onOpenDemo?: () => void
+  /** Opens Settings: the account, the team, and winery preferences. */
+  onOpenSettings: () => void
   onSignIn?: () => void
   onSignOut?: () => void
   onSwitchWinery?: () => void
@@ -321,12 +322,10 @@ export function AccountMenu({
             {a.openDemo}
           </button>
         )}
-        {onChangePassword && (
-          <button onClick={act(onChangePassword)} type="button">
-            <Icon name="settings" size={15} />
-            {a.changePassword}
-          </button>
-        )}
+        <button onClick={act(onOpenSettings)} type="button">
+          <Icon name="settings" size={15} />
+          {a.settings}
+        </button>
         {onFeedback && (
           <button onClick={act(onFeedback)} type="button">
             <Icon name="spark" size={15} />

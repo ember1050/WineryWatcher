@@ -22,6 +22,11 @@ deliberately outside the product scope.
   - Owners get a setup checklist, and empty screens point to the next step.
   - Invites come with a ready-made message to share or copy.
   - Owners can delete a winery and everything in it.
+- **Settings**, from the account menu: your account (the name on your
+  records, your email, role, and password), the team (members, roles, and
+  invites), and the winery (batch numbers, currency, feet or meters, backup,
+  and deleting it). **Administration**, the cog, holds the operational setup:
+  cellars, wine, grades, analyses, products, and plans.
 - Work orders and fermentation plans can be assigned to winery members, with
   an **Assigned to me** filter and a notification for new assignments.
 - Search across tanks, batches, work orders, and supplier lots (Ctrl or
@@ -155,7 +160,7 @@ pure rules and types, `src/storage` the demo and shared-winery data stores,
 shared components. See
 [docs/architecture.md](docs/architecture.md) for the rules each follows.
 
-Use **Administration → Data → Reset demo data** to restore the original
+Use **Settings → Winery → Reset demo data** to restore the original
 fixtures.
 Demo data is not synchronized between devices; a banner reminds visitors not
 to enter real winery records. A JSON backup downloaded from the demo can be
@@ -247,10 +252,10 @@ public registry in CI.
 8. Open **Tanks → Stock report**, and a batch's **Report**, to print or save
    them as PDF.
 9. Add cellar definitions, analysis fields, treatment products, or tanks from
-   Administration, or download a JSON backup.
+   Administration, or download a JSON backup from **Settings → Winery**.
 10. To try a shared winery, choose **Use with your team** on the welcome
     screen or in the demo banner. Create an account and a winery, then
-    invite a second account from **Administration → Members** and open the
+    invite a second account from **Settings → Team** and open the
     link in another browser. Assign a work order to that member and complete
     it from the other browser.
 

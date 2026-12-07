@@ -5,7 +5,6 @@ import {
   inviteLink,
   listInvitations,
   removeMember,
-  renameWinery,
   revokeInvitation,
   toCloudError,
   updateMember,
@@ -62,8 +61,6 @@ export function MembersPanel({
   const [inviteRole, setInviteRole] = useState<WineryRole>('cellar_worker')
   const [link, setLink] = useState<{ name: string; role: WineryRole; url: string } | null>(null)
   const [copied, setCopied] = useState<'link' | 'message' | null>(null)
-  const [myName, setMyName] = useState(me?.displayName ?? '')
-  const [nameDraft, setNameDraft] = useState(wineryName)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [now] = useState(() => Date.now())
@@ -118,27 +115,9 @@ export function MembersPanel({
     (invite) => !invite.acceptedAt && !invite.revokedAt && Date.parse(invite.expiresAt) > now,
   )
   const ownerCount = members.filter((member) => member.role === 'owner').length
-  const newWineryName = nameDraft.trim()
-  const canRename = Boolean(newWineryName) && newWineryName !== wineryName
-  const newName = myName.trim()
-  const canSaveName = Boolean(newName) && newName !== me?.displayName
 
   return (
-    <Panel description={isOwner ? m.ownerDescription : m.memberDescription} eyebrow={m.eyebrow} title={m.title}>
-      {isOwner && (
-        <div className={styles.form}>
-          <InlineForm
-            onSubmit={() => canRename && void run(() => renameWinery(client, wineryId, newWineryName))}
-            submitDisabled={busy || !canRename}
-            submitLabel={m.rename}
-          >
-            <Field label={m.wineryName}>
-              <Input maxLength={120} onChange={(event) => setNameDraft(event.target.value)} value={nameDraft} />
-            </Field>
-          </InlineForm>
-        </div>
-      )}
-
+    <Panel description={isOwner ? m.ownerDescription : m.memberDescription} eyebrow={strings.settings.page.tabs.team} title={m.title}>
       <List label={m.title} scroll={false}>
         {members.map((member) => {
           const isMe = member.userId === currentUserId
@@ -189,20 +168,6 @@ export function MembersPanel({
           )
         })}
       </List>
-
-      {me && (
-        <div className={styles.form}>
-          <InlineForm
-            onSubmit={() => canSaveName && void run(() => updateMember(client, wineryId, me.userId, me.role, newName))}
-            submitDisabled={busy || !canSaveName}
-            submitLabel={m.saveName}
-          >
-            <Field label={m.myName}>
-              <Input maxLength={80} onChange={(event) => setMyName(event.target.value)} value={myName} />
-            </Field>
-          </InlineForm>
-        </div>
-      )}
 
       {isOwner && (
         <div className={styles.invite}>

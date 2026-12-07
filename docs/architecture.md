@@ -1,8 +1,8 @@
 # Architecture
 
 How the code is organised, and the rules that keep it small enough for one
-person to maintain. Settings and Members are the reference screens; other
-screens move over to these rules as they are next changed.
+person to maintain. Settings, Administration, and Members are the reference
+screens; other screens move over to these rules as they are next changed.
 
 ## Folders
 

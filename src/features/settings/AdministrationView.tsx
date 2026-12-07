@@ -1,0 +1,404 @@
+import { useId, useState } from 'react'
+import type {
+  AnalysisDefinition,
+  CategoryDefinition,
+  Cellar,
+  QualityGradeDefinition,
+  TreatmentProduct,
+  VarietyDefinition,
+} from '../../domain/types'
+import { strings } from '../../strings'
+import {
+  canDeleteAnalysis,
+  deleteAnalysisDefinition,
+  saveAnalysisDefinition,
+  saveCategory,
+  saveCellar,
+  saveGrade,
+  saveVariety,
+  toggleActive,
+  toggleAnalysisHidden,
+} from '../../systems/definitions'
+import { useCommand, useWinery } from '../../systems/winery'
+import { ActiveToggle, Button } from '../../ui/Button'
+import { EditableList } from '../../ui/EditableList'
+import { Field } from '../../ui/Field'
+import { InlineForm } from '../../ui/InlineForm'
+import { Input, Select } from '../../ui/Input'
+import { List, ListItem } from '../../ui/List'
+import { Note } from '../../ui/Note'
+import { Panel } from '../../ui/Panel'
+import { TabPanel, Tabs } from '../../ui/Tabs'
+import { useDraft } from '../../ui/useDraft'
+import { PlanTemplateList } from '../fermentation/FermentationPlans'
+import styles from './AdministrationView.module.css'
+import { ProductDialog } from './ProductDialog'
+
+const s = strings.settings
+const c = strings.common
+
+/** An item's form: empty to add one, filled in to edit it. */
+type FormProps<T> = { item?: T; onDone: () => void }
+
+export type AdministrationTab = 'cellars' | 'wine' | 'grades' | 'analyses' | 'products' | 'plans'
+
+const tabOrder: AdministrationTab[] = ['cellars', 'wine', 'grades', 'analyses', 'products', 'plans']
+
+/** The winery's operational setup: cellars, wine definitions, grades, analyses, products, and plans. */
+export function AdministrationView({
+  onEditPlanTemplate,
+  onTabChange,
+  tab,
+}: {
+  onEditPlanTemplate: (templateId?: string) => void
+  onTabChange: (tab: AdministrationTab) => void
+  tab: AdministrationTab
+}) {
+  const { can } = useWinery()
+  const idPrefix = useId()
+  const current = tabOrder.includes(tab) ? tab : tabOrder[0]
+  return (
+    <div className={styles.page}>
+      <Tabs
+        idPrefix={idPrefix}
+        label={s.tabs.label}
+        onChange={onTabChange}
+        tabs={tabOrder.map((id) => ({ id, label: s.tabs[id] }))}
+        value={current}
+      />
+      <TabPanel id={current} idPrefix={idPrefix}>
+        {!can.manage && <Note>{s.ownersOnly}</Note>}
+        <fieldset className={styles.fieldset} disabled={!can.manage}>
+          {current === 'cellars' && <CellarsSection />}
+          {current === 'wine' && <WineSection />}
+          {current === 'grades' && <GradesSection />}
+          {current === 'analyses' && <AnalysesSection />}
+          {current === 'products' && <ProductsSection />}
+          {current === 'plans' && (
+            <Panel description={s.plans.description} eyebrow={s.eyebrow} title={s.plans.title}>
+              <PlanTemplateList onEdit={onEditPlanTemplate} />
+              <div className={styles.actions}>
+                <Button icon="plus" onClick={() => onEditPlanTemplate()} variant="primary">
+                  {s.plans.add}
+                </Button>
+              </div>
+            </Panel>
+          )}
+        </fieldset>
+      </TabPanel>
+    </div>
+  )
+}
+
+function CellarsSection() {
+  const { cellars } = useWinery().data.state
+  return (
+    <Panel description={s.cellars.description} eyebrow={s.eyebrow} title={s.cellars.title}>
+      <EditableList
+        form={(item, done) => <CellarForm item={item} onDone={done} />}
+        items={cellars}
+        label={s.cellars.title}
+        meta={(cellar) => cellar.description || s.cellars.locationMissing}
+      />
+    </Panel>
+  )
+}
+
+function CellarForm({ item, onDone }: FormProps<Cellar>) {
+  const save = useCommand(saveCellar)
+  const [draft, bind] = useDraft({ name: item?.name ?? '', description: item?.description ?? '' })
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ ...draft, id: item?.id }) && onDone()}
+      submitLabel={item ? c.save : s.cellars.add}
+    >
+      <Field label={s.name}>
+        <Input {...bind('name')} />
+      </Field>
+      <Field label={s.cellars.location}>
+        <Input {...bind('description')} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function WineSection() {
+  const { categories, varieties } = useWinery().data.state
+  const toggle = useCommand(toggleActive)
+  const categoryName = (id: string) => categories.find((item) => item.id === id)?.name ?? s.wine.noCategory
+  return (
+    <Panel description={s.wine.description} eyebrow={s.eyebrow} title={s.wine.title}>
+      <div className={styles.columns}>
+        <section>
+          <h3 className={styles.columnTitle}>{s.wine.categories}</h3>
+          <EditableList
+            actions={(item) => (
+              <ActiveToggle
+                active={item.active}
+                name={item.name}
+                onToggle={() => toggle.run({ collection: 'categories', id: item.id })}
+              />
+            )}
+            form={(item, done) => <CategoryForm item={item} onDone={done} />}
+            items={categories}
+            label={s.wine.categories}
+            meta={(item) => item.abbreviation}
+          />
+        </section>
+        <section>
+          <h3 className={styles.columnTitle}>{s.wine.varieties}</h3>
+          <EditableList
+            actions={(item) => (
+              <ActiveToggle
+                active={item.active}
+                name={item.name}
+                onToggle={() => toggle.run({ collection: 'varieties', id: item.id })}
+              />
+            )}
+            form={(item, done) => <VarietyForm item={item} onDone={done} />}
+            items={varieties}
+            label={s.wine.varieties}
+            meta={(item) => s.wine.varietyMeta(item.abbreviation, categoryName(item.categoryId))}
+          />
+        </section>
+      </div>
+    </Panel>
+  )
+}
+
+function CategoryForm({ item, onDone }: FormProps<CategoryDefinition>) {
+  const save = useCommand(saveCategory)
+  const [draft, bind] = useDraft({ name: item?.name ?? '', abbreviation: item?.abbreviation ?? '' })
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ ...draft, id: item?.id }) && onDone()}
+      submitLabel={item ? c.save : s.wine.addCategory}
+    >
+      <Field label={s.name}>
+        <Input {...bind('name')} />
+      </Field>
+      <Field label={s.abbreviation}>
+        <Input maxLength={8} {...bind('abbreviation')} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function VarietyForm({ item, onDone }: FormProps<VarietyDefinition>) {
+  const { categories } = useWinery().data.state
+  const save = useCommand(saveVariety)
+  const [draft, bind] = useDraft({
+    name: item?.name ?? '',
+    abbreviation: item?.abbreviation ?? '',
+    categoryId: item?.categoryId ?? (categories.find((category) => category.active) ?? categories[0])?.id ?? '',
+  })
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ ...draft, id: item?.id }) && onDone()}
+      submitLabel={item ? c.save : s.wine.addVariety}
+    >
+      <Field label={s.name}>
+        <Input {...bind('name')} />
+      </Field>
+      <Field label={s.abbreviation}>
+        <Input maxLength={8} {...bind('abbreviation')} />
+      </Field>
+      <Field label={s.wine.categoryLabel}>
+        <Select {...bind('categoryId')}>
+          {categories.map((category) => (
+            <option key={category.id} value={category.id}>
+              {category.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </InlineForm>
+  )
+}
+
+function GradesSection() {
+  const { qualityGrades } = useWinery().data.state
+  const toggle = useCommand(toggleActive)
+  return (
+    <Panel description={s.grades.description} eyebrow={s.eyebrow} title={s.grades.title}>
+      <EditableList
+        actions={(item) => (
+          <ActiveToggle
+            active={item.active}
+            name={item.name}
+            onToggle={() => toggle.run({ collection: 'qualityGrades', id: item.id })}
+          />
+        )}
+        form={(item, done) => <GradeForm item={item} onDone={done} />}
+        items={qualityGrades}
+        label={s.grades.title}
+      />
+    </Panel>
+  )
+}
+
+function GradeForm({ item, onDone }: FormProps<QualityGradeDefinition>) {
+  const save = useCommand(saveGrade)
+  const [draft, bind] = useDraft({ name: item?.name ?? '' })
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ ...draft, id: item?.id }) && onDone()}
+      submitLabel={item ? c.save : s.grades.add}
+    >
+      <Field label={s.name}>
+        <Input {...bind('name')} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function AnalysesSection() {
+  const { state } = useWinery().data
+  const toggleHidden = useCommand(toggleAnalysisHidden)
+  const remove = useCommand(deleteAnalysisDefinition)
+  return (
+    <Panel description={s.analyses.description} eyebrow={s.eyebrow} title={s.analyses.title}>
+      <EditableList
+        actions={(item) => (
+          <>
+            <Button
+              aria-label={item.hidden ? c.showItem(item.name) : c.hideItem(item.name)}
+              onClick={() => toggleHidden.run(item.id)}
+              size="small"
+            >
+              {item.hidden ? c.show : c.hide}
+            </Button>
+            {canDeleteAnalysis(state, item.id) && (
+              <Button
+                aria-label={c.deleteItem(item.name)}
+                onClick={() => window.confirm(s.analyses.confirmDelete(item.name)) && remove.run(item.id)}
+                size="small"
+                variant="danger"
+              >
+                {c.delete}
+              </Button>
+            )}
+          </>
+        )}
+        form={(item, done) => <AnalysisForm item={item} onDone={done} />}
+        items={state.analysisDefinitions}
+        label={s.analyses.title}
+        meta={(item) => {
+          const range = strings.readings.range(item.min, item.max, item.unit)
+          return s.analyses.summary(
+            item.abbreviation,
+            s.analyses.groups[item.group],
+            item.unit || s.analyses.unitless,
+            item.decimals,
+            range && strings.readings.allowed(range),
+          )
+        }}
+      />
+    </Panel>
+  )
+}
+
+function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
+  const save = useCommand(saveAnalysisDefinition)
+  const [draft, bind] = useDraft({
+    name: item?.name ?? '',
+    abbreviation: item?.abbreviation ?? '',
+    unit: item?.unit ?? '',
+    group: item?.group ?? ('analysis' as AnalysisDefinition['group']),
+    decimals: String(item?.decimals ?? 2),
+    defaultValue: item?.defaultValue === null || item === undefined ? '' : String(item.defaultValue),
+    min: item?.min === null || item?.min === undefined ? '' : String(item.min),
+    max: item?.max === null || item?.max === undefined ? '' : String(item.max),
+  })
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ ...draft, id: item?.id }) && onDone()}
+      submitLabel={item ? c.save : s.analyses.add}
+    >
+      <Field label={s.name}>
+        <Input {...bind('name')} />
+      </Field>
+      <Field label={s.abbreviation}>
+        <Input {...bind('abbreviation')} />
+      </Field>
+      <Field label={s.analyses.unit}>
+        <Input {...bind('unit')} />
+      </Field>
+      <Field label={s.analyses.group}>
+        <Select {...bind('group')}>
+          {(['measurement', 'analysis'] as const).map((group) => (
+            <option key={group} value={group}>
+              {s.analyses.groups[group]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label={s.analyses.decimals}>
+        <Input min="0" step="1" type="number" {...bind('decimals')} />
+      </Field>
+      <Field label={s.analyses.defaultValue}>
+        <Input step="any" type="number" {...bind('defaultValue')} />
+      </Field>
+      <Field label={s.analyses.min}>
+        <Input step="any" type="number" {...bind('min')} />
+      </Field>
+      <Field label={s.analyses.max}>
+        <Input step="any" type="number" {...bind('max')} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function ProductsSection() {
+  const { treatmentProducts } = useWinery().data.state
+  const toggle = useCommand(toggleActive)
+  const [dialog, setDialog] = useState<{ product?: TreatmentProduct } | null>(null)
+  return (
+    <Panel description={s.products.description} eyebrow={s.eyebrow} title={s.products.title}>
+      <List label={s.products.title}>
+        {treatmentProducts.map((product) => (
+          <ListItem
+            actions={
+              <>
+                <Button aria-label={c.editItem(product.name)} onClick={() => setDialog({ product })} size="small">
+                  {c.edit}
+                </Button>
+                <ActiveToggle
+                  active={product.active}
+                  name={product.name}
+                  onToggle={() => toggle.run({ collection: 'treatmentProducts', id: product.id })}
+                />
+              </>
+            }
+            key={product.id}
+            detail={
+              s.products.details(
+                product.packSize ? `${product.packSize} ${product.packUnit ?? product.inventoryUnit}` : '',
+                product.procedureName ?? '',
+                product.documents?.length ?? 0,
+              ) || undefined
+            }
+            meta={s.products.summary(product.type, product.producer, product.standardDosage, product.dosageUnit)}
+            title={product.name}
+          />
+        ))}
+      </List>
+      <div className={styles.actions}>
+        <Button icon="plus" onClick={() => setDialog({})} variant="primary">
+          {s.products.add}
+        </Button>
+      </div>
+      {dialog && <ProductDialog onClose={() => setDialog(null)} product={dialog.product} />}
+    </Panel>
+  )
+}

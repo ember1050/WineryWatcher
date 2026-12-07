@@ -1,0 +1,9 @@
+.form {
+  padding: var(--space-5) var(--space-7);
+}
+
+.role {
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+}

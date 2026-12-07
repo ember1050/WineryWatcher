@@ -35,15 +35,19 @@ export const en = {
     eyebrow: 'Administration',
     tabs: {
       label: 'Administration sections',
-      members: 'Members',
-      general: 'General',
       cellars: 'Cellars',
       wine: 'Wine',
       grades: 'Grades',
       analyses: 'Analyses',
       products: 'Products',
       plans: 'Plans',
-      data: 'Data',
+    },
+    /** The Settings page, opened from the account menu: the account, the team, and winery preferences. */
+    page: {
+      title: 'Settings',
+      copy: (shared: boolean) =>
+        shared ? 'Your account, your team, and winery preferences' : 'Winery preferences and your demo data',
+      tabs: { label: 'Settings sections', account: 'Account', team: 'Team', winery: 'Winery' },
     },
     ownersOnly: 'Only owners can change these settings.',
     nameRequired: (thing: string) => `Enter a ${thing}.`,
@@ -199,7 +203,6 @@ export const en = {
   },
 
   members: {
-    eyebrow: 'Shared winery',
     title: 'Members',
     ownerDescription: 'Invite people, choose what they can do, and remove access.',
     memberDescription: 'Everyone who can open this winery.',
@@ -210,6 +213,7 @@ export const en = {
       viewer: 'Can look at records but not change them.',
     },
     wineryName: 'Winery name',
+    wineryNameDescription: 'The name every member sees.',
     rename: 'Rename winery',
     you: (name: string) => `${name} · you`,
     noEmail: 'No email',
@@ -275,7 +279,7 @@ export const en = {
         action: 'Add tanks',
       },
       settings: {
-        title: 'Look over your settings',
+        title: 'Look over your setup',
         description: "Starter varieties, analyses, products, and plans are filled in. Change anything that doesn't suit your winery.",
         action: 'Open Administration',
       },
@@ -315,13 +319,35 @@ export const en = {
     switchWinery: 'Switch winery',
     /** The winery badge at the foot of the sidebar: what it is, then what it does. */
     wineryBadge: (winery: string, detail: string, action: string) => `${winery} · ${detail}. ${action}`,
-    changePassword: 'Change password',
+    settings: 'Settings',
     feedback: 'Send feedback',
     install: 'Install the app',
     addToHomeScreen: 'Add to Home Screen',
     /** `{action}` stands for the name of the iPhone menu item, shown in bold. */
     iosHint: 'In Safari, tap the Share button, then {action}. The app then opens full screen like any other app.',
     signOut: 'Sign out',
+    /** The Account tab of Settings. */
+    panel: {
+      title: 'Your account',
+      description: 'Your name on records, the email you sign in with, and your role here.',
+      demoTitle: 'Demo',
+      demoDescription:
+        'The demo has no account, and its records stay in this browser. To keep records with your team, sign in to a shared winery.',
+    },
+    password: {
+      title: 'Change password',
+      current: 'Current password',
+      next: 'New password',
+      confirm: 'Confirm new password',
+      submit: 'Change password',
+      tooShort: 'Choose a new password of at least 8 characters.',
+      mismatch: "The new passwords don't match.",
+      wrongCurrent: "Your current password isn't right.",
+      same: 'Choose a password that differs from your current one.',
+      offline: "You're offline. Check your connection and try again.",
+      failed: 'Your password could not be changed.',
+      changed: 'Password changed.',
+    },
   },
 
   sharedWinery: {
@@ -426,7 +452,6 @@ export const en = {
       member: 'Member',
       subtitle: (role: string, count: number) => `${role} · ${count} member${count === 1 ? '' : 's'}`,
       unsaved: 'Some changes are still being saved. Leave anyway and lose them?',
-      passwordChanged: 'Password changed.',
       goneTitle: "This winery isn't available",
       goneHelp: 'It was deleted, or an owner removed you from it.',
     },

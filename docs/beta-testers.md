@@ -10,8 +10,9 @@ there's nothing to download.
 - This is a beta. Don't enter confidential information. Shared winery records
   are stored with Supabase in the United States (AWS Oregon).
 - Everyone in a winery can see each member's name and email address.
-- To keep your own copy of a winery, open **Administration** (the cog), then
-  **Data**, and choose **Download JSON backup**.
+- To keep your own copy of a winery, open **Settings** from the account menu
+  (your initials, top right), then **Winery**, and choose **Download JSON
+  backup**.
 
 ## Join your winery
 
@@ -52,7 +53,7 @@ welcome screen, the demo, and your winery.
 
 - As an owner, add a numbered run of tanks, such as T01 to T12, with
   **Add several** on the cellar map.
-- Invite someone from **Administration → Members**. After **Create link**,
+- Invite someone from **Settings → Team**. After **Create link**,
   send the ready-made message with **Share…** (where your browser offers it)
   or **Copy message**.
 - In a rack, split, blend, volume change, or treatment, choose **Plan as work
@@ -69,7 +70,7 @@ welcome screen, the demo, and your winery.
   layout**.
 - In **Edit layout**, enter the cellar's width and length under **Room** to
   draw it to scale, then try **Rotate 90°** and **North side**. Choose feet
-  or meters under **Administration → General**.
+  or meters under **Settings → Winery**.
 - Record a density reading on a fermenting tank and watch the chart and the
   fermentation plan update.
 - Assign a work order to a teammate. They get a notification, and
@@ -96,10 +97,11 @@ welcome screen, the demo, and your winery.
 - If two people change the same record at once, only the first change is kept.
   The other person sees a message and the latest records, and can make their
   change again.
-- Forgot your password? Email resets aren't switched on during the beta, so
-  contact whoever runs your beta.
+- Change your password, or the name on your records, under **Settings →
+  Account**. Forgot your password? Email resets aren't switched on during the
+  beta, so contact whoever runs your beta.
 - Each account can create up to 5 wineries during the beta. Owners can delete
-  a winery under **Administration → Data**; this frees its place but removes
+  a winery under **Settings → Winery**; this frees its place but removes
   every record for all members and can't be undone, so download a backup
   first.
 

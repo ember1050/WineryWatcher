@@ -28,8 +28,9 @@ import {
   type MyWinery,
 } from '../../storage/cloud/api'
 import { getClient } from '../../storage/cloud/client'
+import { AccountPanel } from './AccountPanel'
 import { MembersPanel } from './MembersPanel'
-import { PasswordDialog } from './PasswordDialog'
+import { WineryNamePanel } from './WineryNamePanel'
 import { diffState, type RecordChange } from '../../storage/cloud/records'
 import { useCloudWinery } from '../../storage/cloud/useCloudWinery'
 import { strings } from '../../strings'
@@ -705,7 +706,6 @@ function CloudWorkspace({
   wineryId: string
 }) {
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
-  const [changingPassword, setChangingPassword] = useState(false)
   const noticeCount = useRef(0)
   const showNotice = useCallback((message: string) => {
     noticeCount.current += 1
@@ -769,7 +769,6 @@ function CloudWorkspace({
 
   const memberCount = cloud.members.length
   return (
-    <>
     <Workspace
       account={{
         userId,
@@ -780,20 +779,7 @@ function CloudWorkspace({
       }}
       data={cloud.data}
       externalNotice={notice}
-      membersPanel={
-        <MembersPanel
-          client={client}
-          currentUserId={userId}
-          members={cloud.members}
-          onChanged={cloud.refresh}
-          onLeft={onLeave}
-          role={cloud.role}
-          wineryId={wineryId}
-          wineryName={cloud.wineryName}
-        />
-      }
       mode="cloud"
-      onChangePassword={() => setChangingPassword(true)}
       onDeleteWinery={
         cloud.role === 'owner'
           ? async () => {
@@ -806,22 +792,31 @@ function CloudWorkspace({
       onSendFeedback={(message, context) => sendFeedback(client, wineryId, message, context)}
       onSignOut={leaveIfSaved(() => void onSignOut())}
       onSwitchWinery={leaveIfSaved(onLeave)}
+      settingsPanels={{
+        account: (
+          <AccountPanel client={client} email={session.user.email ?? ''} me={me} onChanged={cloud.refresh} wineryId={wineryId} />
+        ),
+        team: (
+          <MembersPanel
+            client={client}
+            currentUserId={userId}
+            members={cloud.members}
+            onChanged={cloud.refresh}
+            onLeft={onLeave}
+            role={cloud.role}
+            wineryId={wineryId}
+            wineryName={cloud.wineryName}
+          />
+        ),
+        wineryName:
+          cloud.role === 'owner' ? (
+            <WineryNamePanel client={client} onChanged={cloud.refresh} wineryId={wineryId} wineryName={cloud.wineryName} />
+          ) : undefined,
+      }}
       storagePrefix={`winerywatcher.cloud.${wineryId}`}
       syncStatus={cloud.status}
       wineryName={cloud.wineryName}
       winerySubtitle={s.workspace.subtitle(strings.members.roles[cloud.role], memberCount)}
     />
-    {changingPassword && (
-      <PasswordDialog
-        client={client}
-        email={session.user.email ?? ''}
-        onChanged={() => {
-          setChangingPassword(false)
-          showNotice(s.workspace.passwordChanged)
-        }}
-        onClose={() => setChangingPassword(false)}
-      />
-    )}
-    </>
   )
 }

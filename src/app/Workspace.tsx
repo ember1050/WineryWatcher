@@ -79,6 +79,7 @@ import { BatchWorkspace } from '../features/batches/BatchWorkspace'
 import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
 import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
 import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
+import { AdministrationView, type AdministrationTab } from '../features/settings/AdministrationView'
 import { SettingsView, type SettingsTab } from '../features/settings/SettingsView'
 import { AddTanksDialog } from '../features/tanks/AddTanksDialog'
 import { SetupChecklist } from '../features/setup/SetupChecklist'
@@ -97,6 +98,7 @@ type ViewId =
   | 'batches'
   | 'work-orders'
   | 'treatments'
+  | 'administration'
   | 'settings'
 
 export type BatchDialogType =
@@ -138,9 +140,13 @@ const headings: Record<ViewId, { title: string; copy: string }> = {
     title: 'Treatments',
     copy: 'Product lots, available stock, and recall exposure',
   },
-  settings: {
+  administration: {
     title: 'Administration',
     copy: 'Cellars, wine definitions, analyses, products, and fermentation plans',
+  },
+  settings: {
+    title: strings.settings.page.title,
+    copy: strings.settings.page.copy(false),
   },
 }
 
@@ -172,8 +178,8 @@ export interface WorkspaceProps {
   account?: WorkspaceAccount
   syncStatus?: SyncStatus
   externalNotice?: { id: number; message: string } | null
-  membersPanel?: ReactNode
-  onChangePassword?: () => void
+  /** Shared wineries: the account, team, and (owners) winery name panels of Settings. */
+  settingsPanels?: { account: ReactNode; team: ReactNode; wineryName?: ReactNode }
   /** Shared wineries, owners only: deletes the open winery, then leaves it. */
   onDeleteWinery?: () => Promise<void>
   /** Leaves the shared winery for the demo; the session and chosen winery stay for coming back. */
@@ -188,15 +194,14 @@ export function Workspace({
   account,
   data,
   externalNotice,
-  membersPanel,
   mode,
-  onChangePassword,
   onDeleteWinery,
   onOpenDemo,
   onSendFeedback,
   onSignIn,
   onSignOut,
   onSwitchWinery,
+  settingsPanels,
   storagePrefix,
   syncStatus,
   wineryName,
@@ -235,9 +240,10 @@ export function Workspace({
     workOrders: setWorkOrders,
   } = set
   const settings = winerySettings(state.settings)
-  const [settingsTab, setSettingsTab] = usePersistentState<SettingsTab>(
-    `${storagePrefix}.settings-tab`,
-    mode === 'cloud' ? 'members' : 'general',
+  const [settingsTab, setSettingsTab] = usePersistentState<SettingsTab>(`${storagePrefix}.settings-tab`, 'account')
+  const [administrationTab, setAdministrationTab] = usePersistentState<AdministrationTab>(
+    `${storagePrefix}.administration-tab`,
+    'cellars',
   )
   const [setupHidden, setSetupHidden] = usePersistentState(`${storagePrefix}.setup-hidden`, false)
   const [settingsSeen, setSettingsSeen] = usePersistentState(`${storagePrefix}.settings-seen`, false)
@@ -419,7 +425,7 @@ export function Workspace({
   const changeView = (view: ViewId) => {
     setActiveView(view)
     setSelectedBatchId(null)
-    if (view === 'settings') setSettingsSeen(true)
+    if (view === 'administration') setSettingsSeen(true)
   }
   const openSettings = (tab: SettingsTab) => {
     setSettingsTab(tab)
@@ -999,8 +1005,8 @@ export function Workspace({
         copy:
           activeView === 'cellar'
             ? `${cellars.find((cellar) => cellar.id === selectedCellarId)?.name ?? 'Cellar'} · Cellar operations`
-            : activeView === 'settings' && mode === 'cloud'
-              ? `Members and ${headings.settings.copy.toLocaleLowerCase()}`
+            : activeView === 'settings'
+              ? strings.settings.page.copy(mode === 'cloud')
               : headings[activeView].copy,
       }
 
@@ -1045,13 +1051,13 @@ export function Workspace({
 
         <div className="sidebar-footer">
           <button
-            className={activeView === 'settings' ? 'active' : undefined}
-            onClick={() => changeView('settings')}
+            className={activeView === 'administration' ? 'active' : undefined}
+            onClick={() => changeView('administration')}
             title="Administration"
             type="button"
           >
             <Icon name="settings" />
-            <span>Settings</span>
+            <span>Administration</span>
           </button>
           {/* The open winery; in a shared winery it switches to another, in the demo to a team winery. */}
           <button
@@ -1111,7 +1117,7 @@ export function Workspace({
             >
               <Icon name="download" size={16} />
             </button>
-            {can.edit && (selectedBatch || activeView !== 'settings') && (
+            {can.edit && (selectedBatch || (activeView !== 'settings' && activeView !== 'administration')) && (
             <button
               aria-label="Create a new record"
               className="context-create"
@@ -1182,7 +1188,7 @@ export function Workspace({
                   displayName={currentUser.name}
                   email={account?.email}
                   mode={mode}
-                  onChangePassword={onChangePassword}
+                  onOpenSettings={() => openSettings('account')}
                   onClose={() => setAccountMenuOpen(false)}
                   onFeedback={onSendFeedback ? () => setFeedbackOpen(true) : undefined}
                   onOpenDemo={onOpenDemo}
@@ -1260,8 +1266,8 @@ export function Workspace({
                 <SetupChecklist
                   actions={{
                     addTanks: () => setAddingTanksTo(selectedCellarId),
-                    openSettings: () => openSettings('general'),
-                    inviteTeam: () => openSettings('members'),
+                    openAdministration: () => changeView('administration'),
+                    inviteTeam: () => openSettings('team'),
                     startBatch: () => setChoosingTank(true),
                     newWorkOrder: () => setNewWorkOrderBatchId(null),
                     receiveStock: () => setReceiveLotOpen(true),
@@ -1383,15 +1389,24 @@ export function Workspace({
                   onReceiveLot={() => setReceiveLotOpen(true)}
                 />
               )}
+              {activeView === 'administration' && (
+                <AdministrationView
+                  onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
+                  onTabChange={setAdministrationTab}
+                  tab={administrationTab}
+                />
+              )}
               {activeView === 'settings' && (
                 <SettingsView
-                  membersPanel={membersPanel}
+                  accountPanel={settingsPanels?.account}
                   onDeleteWinery={onDeleteWinery}
-                  onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
                   onReset={mode === 'demo' ? resetDemoData : undefined}
+                  onSignIn={onSignIn}
                   onTabChange={setSettingsTab}
                   tab={settingsTab}
+                  teamPanel={settingsPanels?.team}
                   wineryName={wineryName}
+                  wineryNamePanel={settingsPanels?.wineryName}
                 />
               )}
             </>
@@ -1402,7 +1417,7 @@ export function Workspace({
       <nav aria-label="Mobile navigation" className="mobile-nav">
         {[
           ...navItems,
-          { id: 'settings' as const, label: 'Settings', icon: 'settings' as const },
+          { id: 'administration' as const, label: 'Admin', icon: 'settings' as const },
         ].map((item) => (
           <button
             aria-current={
