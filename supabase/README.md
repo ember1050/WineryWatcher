@@ -20,6 +20,9 @@ schema; apply new ones in filename order.
   viewers are read-only.
 - Invite links carry a random token. Only its SHA-256 hash is stored, and a
   link works once.
+- Owners can delete a winery (`delete_winery`), which removes its members,
+  invites, records, and history. Members who still have it open are told it
+  is gone the next time the app checks for changes.
 - Supabase's security advisor warns that the `public` functions can be called
   by signed-in users. That's intended: they are the app's API, and each one
   checks the caller's sign-in, membership, and role. Policy helpers live in

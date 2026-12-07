@@ -36,6 +36,7 @@ import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
+import { DeleteWineryDialog } from './DeleteWineryDialog'
 import { ProductDialog } from './ProductDialog'
 import styles from './SettingsView.module.css'
 
@@ -47,12 +48,17 @@ type FormProps<T> = { item?: T; onDone: () => void }
 
 export function SettingsView({
   membersPanel,
+  onDeleteWinery,
   onEditPlanTemplate,
   onReset,
+  wineryName,
 }: {
   membersPanel?: ReactNode
+  /** Shared wineries, owners only. */
+  onDeleteWinery?: () => Promise<void>
   onEditPlanTemplate: (templateId?: string) => void
   onReset?: () => void
+  wineryName: string
 }) {
   const { can } = useWinery()
   return (
@@ -76,7 +82,7 @@ export function SettingsView({
           </div>
         </Panel>
       </fieldset>
-      <DataSection onReset={onReset} />
+      <DataSection onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />
     </div>
   )
 }
@@ -467,8 +473,17 @@ function ProductsSection() {
   )
 }
 
-function DataSection({ onReset }: { onReset?: () => void }) {
+function DataSection({
+  onDeleteWinery,
+  onReset,
+  wineryName,
+}: {
+  onDeleteWinery?: () => Promise<void>
+  onReset?: () => void
+  wineryName: string
+}) {
   const { data, mode } = useWinery()
+  const [deleting, setDeleting] = useState(false)
   const demo = mode === 'demo'
   return (
     <Panel
@@ -490,7 +505,15 @@ function DataSection({ onReset }: { onReset?: () => void }) {
             {s.data.reset}
           </Button>
         )}
+        {onDeleteWinery && (
+          <Button onClick={() => setDeleting(true)} variant="danger">
+            {s.data.deleteWinery}
+          </Button>
+        )}
       </div>
+      {deleting && onDeleteWinery && (
+        <DeleteWineryDialog name={wineryName} onClose={() => setDeleting(false)} onDelete={onDeleteWinery} />
+      )}
     </Panel>
   )
 }

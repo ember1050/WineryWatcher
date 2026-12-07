@@ -293,6 +293,26 @@ try {
     `${activity.json?.length} saves`,
   )
   check('the winery revision advances with saves', revision > 0, `revision ${revision}`)
+
+  // Deleting the winery
+  const workerDeletes = await rpc(worker, 'delete_winery', { p_winery_id: wineryId })
+  check("cellar workers can't delete the winery", denied(workerDeletes), describe(workerDeletes))
+  const outsiderDeletes = await rpc(outsider, 'delete_winery', { p_winery_id: wineryId })
+  check("outsiders can't delete the winery", denied(outsiderDeletes), describe(outsiderDeletes))
+  const deleted = await rpc(owner, 'delete_winery', { p_winery_id: wineryId })
+  const recordsLeft = await admin(`/rest/v1/winery_records?winery_id=eq.${wineryId}&select=id`)
+  const membersLeft = await admin(`/rest/v1/winery_members?winery_id=eq.${wineryId}&select=user_id`)
+  check(
+    'owners delete the winery with its records and members',
+    ok(deleted) && recordsLeft.json?.length === 0 && membersLeft.json?.length === 0,
+    describe(deleted),
+  )
+  const workerList = await rpc(worker, 'list_my_wineries', {})
+  check(
+    "a deleted winery leaves members' lists",
+    ok(workerList) && !workerList.json.some((row) => row.winery_id === wineryId),
+    describe(workerList),
+  )
 } catch (error) {
   check('backend check ran to completion', false, error instanceof Error ? error.message : String(error))
 } finally {

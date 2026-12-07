@@ -27,6 +27,8 @@ export interface CloudWinery {
   data: WineryData | null
   status: SyncStatus
   loadError: string | null
+  /** The winery was deleted, or this member was removed from it. */
+  gone: boolean
   role: WineryRole | null
   members: Member[]
   wineryName: string
@@ -62,6 +64,7 @@ export function useCloudWinery(
   )
   const [status, setStatus] = useState<SyncStatus>('loading')
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [gone, setGone] = useState(false)
 
   const stateRef = useRef<WineryState | null>(null)
   const baseRef = useRef<BaseMap>(new Map())
@@ -220,7 +223,12 @@ export function useCloudWinery(
   const refreshIfChanged = useCallback(async () => {
     try {
       const revision = await getRevision(client, wineryId)
-      if (revision !== null) noteRemoteRevision(revision)
+      // Members can always read their winery, so no row means it is gone for them.
+      if (revision === null) {
+        setGone(true)
+        return
+      }
+      noteRemoteRevision(revision)
       if (isBehind()) requestReload()
       if (pendingRef.current) void save()
     } catch {
@@ -335,6 +343,7 @@ export function useCloudWinery(
     data,
     status,
     loadError,
+    gone,
     role: meta?.role ?? null,
     members: meta?.members ?? [],
     wineryName: meta?.name ?? '',

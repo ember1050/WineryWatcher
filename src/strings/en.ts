@@ -163,6 +163,13 @@ export const en = {
       sharedDescription: 'Records are stored in the shared winery. Download a copy any time.',
       backup: 'Download JSON backup',
       reset: 'Reset demo data',
+      deleteWinery: 'Delete winery',
+      deleteEyebrow: 'Shared winery',
+      deleteTitle: (name: string) => `Delete ${name}?`,
+      deleteWarning:
+        "This deletes the winery and every record in it, for all members. It can't be undone, so download a backup first if you might need the records.",
+      deleteConfirm: (name: string) => `Type ${name} to confirm`,
+      deleting: 'Deleting…',
     },
   },
 
@@ -312,7 +319,7 @@ export const en = {
       starts: {
         sample: {
           title: 'Sample records',
-          copy: 'Example tanks, batches, and work orders to practise with.',
+          copy: "Example tanks, batches, and work orders to practise with. Delete the winery when you're done.",
         },
         starter: {
           title: 'Starter settings',
@@ -344,6 +351,8 @@ export const en = {
       subtitle: (role: string, count: number) => `${role} · ${count} member${count === 1 ? '' : 's'}`,
       unsaved: 'Some changes are still being saved. Leave anyway and lose them?',
       passwordChanged: 'Password changed.',
+      goneTitle: "This winery isn't available",
+      goneHelp: 'It was deleted, or an owner removed you from it.',
     },
   },
 

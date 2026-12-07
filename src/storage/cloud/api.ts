@@ -109,6 +109,10 @@ export const createWinery = (client: SupabaseClient, name: string, displayName: 
 export const renameWinery = (client: SupabaseClient, wineryId: string, name: string) =>
   rpc<null>(client, 'rename_winery', { p_winery_id: wineryId, p_name: name })
 
+/** Owners only: removes the winery and all its records for every member. */
+export const deleteWinery = (client: SupabaseClient, wineryId: string) =>
+  rpc<null>(client, 'delete_winery', { p_winery_id: wineryId })
+
 export const getSnapshot = (client: SupabaseClient, wineryId: string) =>
   rpc<Snapshot>(client, 'get_winery_snapshot', { p_winery_id: wineryId })
 

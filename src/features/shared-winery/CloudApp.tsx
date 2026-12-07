@@ -17,6 +17,7 @@ import {
   acceptInvitation,
   applyChanges,
   createWinery,
+  deleteWinery,
   JOIN_TOKEN_KEY,
   listMyWineries,
   previewInvitation,
@@ -738,15 +739,23 @@ function CloudWorkspace({
     action()
   }
 
+  const chooseAnother = (
+    <button className="cloud-link" onClick={onLeave} type="button">
+      {s.workspace.chooseAnother}
+    </button>
+  )
+  if (cloud.gone) {
+    return (
+      <ScreenCard eyebrow={s.eyebrow} footer={chooseAnother} title={s.workspace.goneTitle}>
+        <p>{s.workspace.goneHelp}</p>
+      </ScreenCard>
+    )
+  }
   if (cloud.loadError) {
     return (
       <ScreenCard
         eyebrow={s.eyebrow}
-        footer={
-          <button className="cloud-link" onClick={onLeave} type="button">
-            {s.workspace.chooseAnother}
-          </button>
-        }
+        footer={chooseAnother}
         title={s.workspace.openFailed}
       >
         <p className="form-error">{cloud.loadError}</p>
@@ -785,6 +794,14 @@ function CloudWorkspace({
       }
       mode="cloud"
       onChangePassword={() => setChangingPassword(true)}
+      onDeleteWinery={
+        cloud.role === 'owner'
+          ? async () => {
+              await deleteWinery(client, wineryId)
+              onLeave()
+            }
+          : undefined
+      }
       onOpenDemo={leaveIfSaved(onExitToDemo)}
       onSendFeedback={(message, context) => sendFeedback(client, wineryId, message, context)}
       onSignOut={leaveIfSaved(() => void onSignOut())}

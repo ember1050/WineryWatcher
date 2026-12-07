@@ -171,6 +171,8 @@ export interface WorkspaceProps {
   externalNotice?: { id: number; message: string } | null
   membersPanel?: ReactNode
   onChangePassword?: () => void
+  /** Shared wineries, owners only: deletes the open winery, then leaves it. */
+  onDeleteWinery?: () => Promise<void>
   /** Leaves the shared winery for the demo; the session and chosen winery stay for coming back. */
   onOpenDemo?: () => void
   onSignIn?: () => void
@@ -186,6 +188,7 @@ export function Workspace({
   membersPanel,
   mode,
   onChangePassword,
+  onDeleteWinery,
   onOpenDemo,
   onSendFeedback,
   onSignIn,
@@ -1346,8 +1349,10 @@ export function Workspace({
               {activeView === 'settings' && (
                 <SettingsView
                   membersPanel={membersPanel}
+                  onDeleteWinery={onDeleteWinery}
                   onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
                   onReset={mode === 'demo' ? resetDemoData : undefined}
+                  wineryName={wineryName}
                 />
               )}
             </>
