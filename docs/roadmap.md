@@ -43,3 +43,8 @@ the commit that ships it, and add anything new that's found missing.
 28. [ ] Work orders as a selectable table, so the chosen orders can be
         printed or exported, and one work order per selected tank from the
         tank list. Today Print list prints the orders the filter shows.
+29. [ ] Each cellar's shape on the map: width and length within set limits,
+        a quarter turn, and which side is north, with feet or meters as a
+        winery setting.
+30. [ ] Password reset by email. It needs an email sender (SMTP) set up in
+        Supabase first.
