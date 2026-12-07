@@ -9,8 +9,7 @@
     "typecheck": "tsc -b --pretty false",
     "lint": "oxlint && node scripts/check-styles.mjs",
     "preview": "vite preview",
-    "test": "vitest run",
-    "build:demo": "tsc -b && vite build --mode demo"
+    "test": "vitest run"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",

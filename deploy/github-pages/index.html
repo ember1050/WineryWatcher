@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>WineryWatcher has moved</title>
+    <link rel="canonical" href="https://app.winerywatcher.workers.dev/" />
+    <style>
+      body {
+        background: #171a17;
+        color: #f3efe4;
+        display: grid;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        margin: 0;
+        min-height: 100vh;
+        place-items: center;
+      }
+      main {
+        max-width: 30rem;
+        padding: 2rem;
+      }
+      a {
+        color: #d7b45a;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>WineryWatcher has moved</h1>
+      <p>
+        It now lives at
+        <a href="https://app.winerywatcher.workers.dev/">app.winerywatcher.workers.dev</a>. If you
+        installed the app from this address, open the new one and install it from there.
+      </p>
+    </main>
+    <script>
+      // The old app's service worker would keep serving its cached copy, so it
+      // is removed before moving on. Other projects share this github.io
+      // address, so only WineryWatcher's worker, caches, and demo records go.
+      const target = 'https://app.winerywatcher.workers.dev/'
+      async function retire() {
+        const registrations = (await navigator.serviceWorker?.getRegistrations()) ?? []
+        await Promise.all(
+          registrations
+            .filter((registration) => new URL(registration.scope).pathname.startsWith('/WineryWatcher/'))
+            .map((registration) => registration.unregister()),
+        )
+        const keys = (await globalThis.caches?.keys()) ?? []
+        await Promise.all(keys.filter((key) => key.startsWith('winerywatcher-')).map((key) => caches.delete(key)))
+        for (const key of Object.keys(localStorage)) {
+          if (key.startsWith('winerywatcher.')) localStorage.removeItem(key)
+        }
+      }
+      retire()
+        .catch(() => {})
+        .finally(() => location.replace(target + location.hash))
+    </script>
+  </body>
+</html>

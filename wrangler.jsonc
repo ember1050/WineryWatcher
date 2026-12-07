@@ -1,0 +1,15 @@
+// Cloudflare serves the built app as static files at
+// https://app.winerywatcher.workers.dev (Worker name, then account subdomain).
+// CI deploys it after the checks pass; see .github/workflows/ci.yml.
+{
+  "name": "app",
+  // Not a secret: it only names the account. The deploy token is a GitHub secret.
+  "account_id": "75e785ac498f6c90e4241e94fca41af2",
+  "compatibility_date": "2026-12-06",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "assets": {
+    "directory": "./dist",
+  },
+}

@@ -176,32 +176,40 @@ Supabase project with temporary accounts; see `supabase/README.md`.
 
 ## Deploy
 
-The demo is hosted free on GitHub Pages at
-<https://ember1050.github.io/WineryWatcher/>. After the checks pass, every push
-to `main` deploys automatically. To redeploy without a new commit, run the CI
-workflow manually from the repository's **Actions** tab.
+The app is hosted free on Cloudflare at <https://app.winerywatcher.workers.dev>:
+the demo and shared wineries are the same site. After the checks pass, every
+push to `main` deploys automatically (`.github/workflows/ci.yml`), and the
+files deployed are exactly the ones the checks built. To redeploy without a new
+commit, run the CI workflow manually from the repository's **Actions** tab.
 
-Pages gets the demo build only (`npm run build:demo`, which reads
-`.env.demo`): no sign-in, no backend address, and nothing collected. GitHub
-says Pages sites shouldn't be used for sending passwords, so shared wineries
-need a host of their own before outside testers sign up. Until then, run them
-on your computer with `npm run dev` or `npm run build && npm run preview`.
+`wrangler.jsonc` names the Cloudflare account and the Worker (`app`); the
+address is the Worker name followed by the account's `workers.dev`
+subdomain. Cloudflare's docs describe `workers.dev` addresses as meant for
+personal or hobby projects, so give the app its own domain before wineries
+rely on it.
+
+One-time setup: create a Cloudflare API token from the **Edit Cloudflare
+Workers** template on your Cloudflare profile's **API Tokens** page, limited to
+the WineryWatcher account, and save it as the `CLOUDFLARE_API_TOKEN` secret
+under the repository's **Settings → Secrets and variables → Actions**.
+
+The old GitHub Pages address (<https://ember1050.github.io/WineryWatcher/>)
+now only points to the new one (`deploy/github-pages`). That page removes the
+old app's service worker, caches, and demo records first, touching nothing
+else on the shared `github.io` address.
 
 Every build limits the page to its own files and the Supabase project with a
-content security policy. The build also writes a `_headers` file with the same
-policy and other security headers, for hosts that serve one, such as
-Cloudflare Pages or Netlify; GitHub Pages ignores it.
-
-One-time setup: in the repository, open **Settings → Pages**, and under
-**Build and deployment** set **Source** to **GitHub Actions**.
+content security policy. The build also writes a `_headers` file, which
+Cloudflare sends with every file: the same policy, a ban on framing the app,
+and other security headers.
 
 The build uses a relative base path (`vite.config.ts`), so the same files work
-in the `/WineryWatcher/` subfolder and at a domain root.
+at a domain root or in a subfolder.
 
 The service worker (`src/service-worker.js`) is generated at build time with a
-version derived from the build output. GitHub Pages lets browsers reuse files
-for 10 minutes, so the worker rechecks the page with the server each time the
-app opens and caches each new version directly from the server. A new deploy
+version derived from the build output. Some hosts let browsers reuse a page
+for minutes, so the worker rechecks the page with the server each time the app
+opens and caches each new version directly from the server. A new deploy
 appears the next time the app is opened, and the last version stays available
 offline.
 

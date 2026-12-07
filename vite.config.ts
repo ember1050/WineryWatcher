@@ -62,9 +62,9 @@ function contentSecurityPolicy(supabaseUrl: string | undefined) {
   ].join('; ')
 }
 
-// Adds the policy to the built page (GitHub Pages can't send headers) and
-// writes _headers for hosts that can, such as Cloudflare and Netlify. Only
-// headers can stop other sites from framing the app.
+// Adds the policy to the built page, so it also applies under `vite preview`,
+// and writes _headers, which Cloudflare sends with every file. Only headers
+// can stop other sites from framing the app.
 function securityHeaders(supabaseUrl: string | undefined): Plugin {
   const policy = contentSecurityPolicy(supabaseUrl)
   return {
@@ -101,10 +101,8 @@ function securityHeaders(supabaseUrl: string | undefined): Plugin {
 }
 
 // https://vite.dev/config/
-// A relative base lets the same build run at a domain root or in a subfolder
-// such as GitHub Pages' /<repository>/. The app has no URL routes, so every
-// page is served from the site root.
-// `vite build --mode demo` reads .env.demo, which switches shared wineries off.
+// A relative base lets the same build run at a domain root or in a subfolder.
+// The app has no URL routes, so every page is served from the site root.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   return {
