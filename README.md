@@ -10,12 +10,18 @@ deliberately outside the product scope.
 ## Current capabilities
 
 - Two ways to use it, chosen on the welcome screen and switched from the
-  account menu:
+  account menu, the demo banner, or the browser's Back button:
   - **Demo**: no account; records are saved in the browser.
   - **Shared wineries** (beta): sign in with email and password, create a
     winery or join one from an invite link, and see every member's changes
     live. Owners invite people as owners, cellar workers, or viewers, and
     the interface follows each role.
+- Setting up a shared winery:
+  - New wineries start from starter settings (no tanks or wine), a backup,
+    or sample records.
+  - Owners get a setup checklist, and empty screens point to the next step.
+  - Invites come with a ready-made message to share or copy.
+  - Owners can delete a winery and everything in it.
 - Work orders and fermentation plans can be assigned to winery members, with
   an **Assigned to me** filter and a notification for new assignments.
 - Search across tanks, batches, work orders, and supplier lots (Ctrl or
@@ -36,8 +42,9 @@ deliberately outside the product scope.
   automatically or left for people to enter.
 - Cellar creation and editing, plus tank administration: prefix and number,
   capacity, tank type, whether the card shows the batch number or
-  designation, create/edit/delete, occupancy-aware validation, and each
-  tank's history of the batches it held.
+  designation, create/edit/delete, a numbered run of up to 100 tanks at
+  once, occupancy-aware validation, and each tank's history of the batches
+  it held.
 - Tank cleaning: mark an empty tank as cleaned, or create cleaning work orders
   for dirty tanks that mark each tank clean when done. Starting a batch in a
   dirty tank asks you to clean it first or record why not.
@@ -144,7 +151,8 @@ pure rules and types, `src/storage` the demo and shared-winery data stores,
 shared components. See
 [docs/architecture.md](docs/architecture.md) for the rules each follows.
 
-Use **Administration → Reset demo data** to restore the original fixtures.
+Use **Administration → Data → Reset demo data** to restore the original
+fixtures.
 Demo data is not synchronized between devices; a banner reminds visitors not
 to enter real winery records. A JSON backup downloaded from the demo can be
 imported when creating a shared winery.
@@ -236,10 +244,11 @@ public registry in CI.
    them as PDF.
 9. Add cellar definitions, analysis fields, treatment products, or tanks from
    Administration, or download a JSON backup.
-10. To try a shared winery, choose **Use with your team** on the welcome screen
-    (or **Sign in** in the demo banner). Create an account and a winery, then invite a second account
-    from **Settings** and open the link in another browser. Assign a work
-    order to that member and complete it from the other browser.
+10. To try a shared winery, choose **Use with your team** on the welcome
+    screen or in the demo banner. Create an account and a winery, then
+    invite a second account from **Administration → Members** and open the
+    link in another browser. Assign a work order to that member and complete
+    it from the other browser.
 
 Beta testers can start with [docs/beta-testers.md](docs/beta-testers.md).
 

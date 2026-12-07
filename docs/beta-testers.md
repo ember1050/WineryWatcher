@@ -1,7 +1,8 @@
 # WineryWatcher beta: tester guide
 
-Thanks for testing WineryWatcher. It runs in the browser on computers, phones,
-and tablets, so there's nothing to download.
+Thanks for testing WineryWatcher. It runs in the browser at
+<https://app.winerywatcher.workers.dev> on computers, phones, and tablets, so
+there's nothing to download.
 
 ## Before you start
 
@@ -9,7 +10,8 @@ and tablets, so there's nothing to download.
 - This is a beta. Don't enter confidential information. Shared winery records
   are stored with Supabase in the United States (AWS Oregon).
 - Everyone in a winery can see each member's name and email address.
-- To keep your own copy of a winery, use **Settings → Download JSON backup**.
+- To keep your own copy of a winery, open **Administration** (the cog), then
+  **Data**, and choose **Download JSON backup**.
 
 ## Join your winery
 
@@ -19,15 +21,27 @@ and tablets, so there's nothing to download.
    8 characters. If you already have one, choose **Sign in**.
 3. Check the name your team will see, then select **Join winery**.
 
-No invite? Open the beta address you were given (the public demo site has no
-sign-in), select **Sign in** in the banner at the top, create an account, and
-create your own winery. You can start with sample records, with
-starter settings and no tanks, or with a backup downloaded from the demo.
+## Start your own winery
+
+1. Open the app and choose **Use with your team**. (**Try the demo** opens a
+   sample winery instead; its changes stay in that browser.)
+2. Create an account, name your winery, and choose what it starts with:
+   - **Starter settings**: one cellar and standard varieties, grades,
+     measurements, products, and fermentation plans, but no tanks or wine.
+   - **A backup file**, such as one downloaded from the demo.
+   - **Sample records** to practise with.
+3. Follow the setup checklist: add your tanks, look over the settings, invite
+   your team, start your first batch, plan work, and record your treatment
+   stock. Choose **Hide** if you don't need it.
+
+Switch between the demo and your wineries from the account menu (your
+initials, top right). The browser's Back button also steps back between the
+welcome screen, the demo, and your winery.
 
 ## What each role can do
 
-- **Owner**: everything, including settings, tanks, the cellar map, and
-  inviting or removing members.
+- **Owner**: everything, including settings, tanks, the cellar map,
+  inviting or removing members, and deleting the winery.
 - **Cellar worker**: start and finish batches, record readings, rack, split,
   blend, adjust volumes, apply treatments and fermentation plans, receive
   stock, clean tanks, and create, update, or complete work orders. Not
@@ -36,6 +50,11 @@ starter settings and no tanks, or with a backup downloaded from the demo.
 
 ## Things to try
 
+- As an owner, add a numbered run of tanks, such as T01 to T12, with
+  **Add several** on the cellar map.
+- Invite someone from **Administration → Members**. After **Create link**,
+  send the ready-made message with **Share…** (where your browser offers it)
+  or **Copy message**.
 - Record a density reading on a fermenting tank and watch the chart and the
   fermentation plan update.
 - Assign a work order to a teammate. They get a notification, and
@@ -64,7 +83,10 @@ starter settings and no tanks, or with a backup downloaded from the demo.
   change again.
 - Forgot your password? Email resets aren't switched on during the beta, so
   contact whoever runs your beta.
-- Each account can create up to 5 wineries during the beta.
+- Each account can create up to 5 wineries during the beta. Owners can delete
+  a winery under **Administration → Data**; this frees its place but removes
+  every record for all members and can't be undone, so download a backup
+  first.
 
 ## Send feedback
 
