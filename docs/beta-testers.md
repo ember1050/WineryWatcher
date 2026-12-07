@@ -67,6 +67,9 @@ welcome screen, the demo, and your winery.
 - As an owner, choose **Edit layout** on the cellar map to move, resize,
   copy, and line up tanks or draw sections such as rows, then **Save
   layout**.
+- In **Edit layout**, enter the cellar's width and length under **Room** to
+  draw it to scale, then try **Rotate 90°** and **North side**. Choose feet
+  or meters under **Administration → General**.
 - Record a density reading on a fermenting tank and watch the chart and the
   fermentation plan update.
 - Assign a work order to a teammate. They get a notification, and

@@ -41,6 +41,9 @@ export const initialCellars: Cellar[] = [
     id: 'cellar-north',
     name: 'North Hall',
     description: 'Primary fermentation and small-lot cellar',
+    widthM: 26,
+    lengthM: 12,
+    north: 'top',
   },
 ]
 

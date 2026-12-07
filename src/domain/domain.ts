@@ -166,6 +166,7 @@ export const defaultSettings: Omit<WinerySettings, 'id'> = {
   batchNumberFormat: '{YYYY}-WW-{NNN}',
   autoBatchNumbers: true,
   currency: 'USD',
+  lengthUnit: 'm',
 }
 
 /** The winery's settings, with defaults for anything not set yet. */

@@ -26,6 +26,11 @@ export const en = {
     reasonRequired: 'Give a reason, so the record explains the change.',
   },
 
+  units: {
+    m: { short: 'm', name: 'Meters', one: 'meter' },
+    ft: { short: 'ft', name: 'Feet', one: 'foot' },
+  },
+
   settings: {
     eyebrow: 'Administration',
     tabs: {
@@ -53,6 +58,14 @@ export const en = {
       currencyInvalid: 'Enter a currency code such as USD or EUR.',
       save: 'Save currency',
       saved: 'Currency saved.',
+    },
+
+    units: {
+      title: 'Measurements',
+      description: 'The unit for room sizes on the cellar map. Sizes already entered are converted.',
+      lengths: 'Lengths',
+      save: 'Save unit',
+      saved: 'Unit saved.',
     },
 
     numbering: {
@@ -698,6 +711,23 @@ export const en = {
       editTank: 'Edit tank',
       copy: 'Copy',
       paste: (tank: string) => `Paste a copy of ${tank}`,
+    },
+    room: {
+      title: 'Room',
+      help: (unit: string) => `Width runs across the map and length down it. One grid square is one ${unit}.`,
+      unsized: "Enter the room's width and length to draw the map to scale. Then you can turn it.",
+      width: (unit: string) => `Width (${unit})`,
+      length: (unit: string) => `Length (${unit})`,
+      setSize: 'Set size',
+      rotate: 'Rotate 90°',
+      north: 'North side',
+      sides: { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' },
+      northAt: (side: string) => `North is at the ${side.toLocaleLowerCase()} of the map`,
+      size: (width: number, length: number, unit: string) => `${width} × ${length} ${unit}`,
+      sizeRequired: 'Enter both the width and the length.',
+      sizeRange: (min: number, max: number, unit: string) => `Enter a width and length from ${min} to ${max} ${unit}.`,
+      outside: (names: string) => `${names} would end up outside the room. Move them first, or choose a larger size.`,
+      cellarMissing: 'This cellar no longer exists.',
     },
     pick: 'Choose on map',
     pickEyebrow: 'Cellar map',

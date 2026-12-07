@@ -3939,6 +3939,12 @@ button {
   position: absolute;
   right: 1.5%;
   top: 1.5%;
+  transform: rotate(var(--north-turn, 0deg));
+}
+
+/* The letter stays upright as the arrow turns to the cellar's north side. */
+.map-north-arrow span {
+  transform: rotate(calc(-1 * var(--north-turn, 0deg)));
 }
 
 .map-north-arrow i {

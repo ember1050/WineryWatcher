@@ -7,10 +7,24 @@ export type InventoryUnit = (typeof inventoryUnits)[number]
 export const dosageUnits = ['g/hL', 'mL/hL'] as const
 export type DosageUnit = (typeof dosageUnits)[number]
 
+/** A side of the cellar map, as seen on screen. */
+export type MapSide = 'top' | 'right' | 'bottom' | 'left'
+
+/** The unit for lengths, such as a room's size: meters or feet. */
+export type LengthUnit = 'm' | 'ft'
+
 export interface Cellar {
   id: string
   name: string
   description: string
+  /**
+   * The room's size in meters: width across the map, length down it. Both are
+   * unset until an owner enters them; the map is then drawn to scale.
+   */
+  widthM?: number
+  lengthM?: number
+  /** The side of the map that faces north; the top when unset. */
+  north?: MapSide
 }
 
 export interface Vessel {
@@ -66,6 +80,8 @@ export interface WinerySettings {
   autoBatchNumbers: boolean
   /** ISO 4217 code for prices, such as USD. */
   currency: string
+  /** The unit room sizes are entered and shown in. Stored sizes are in meters either way. */
+  lengthUnit: LengthUnit
 }
 
 export interface QualityGradeDefinition {

@@ -1,6 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { initialVessels } from '../storage/sampleData'
-import { arrangeInRows, fitZoom, lineUp, matchSize, moveSection, moveTanks, resizeSection, resizeTanks, spaceEvenly } from './layout'
+import {
+  arrangeInRows,
+  fitZoom,
+  lengthIn,
+  lineUp,
+  matchSize,
+  moveSection,
+  moveTanks,
+  resizeRoom,
+  resizeSection,
+  resizeTanks,
+  roomBounds,
+  rotateRoom,
+  sideInRange,
+  spaceEvenly,
+  toMeters,
+} from './layout'
+import type { CellarLayoutPosition, MapSide } from './types'
 
 describe('layout tools', () => {
   it('moves tanks together and stops the group at the edge', () => {
@@ -44,5 +61,56 @@ describe('layout tools', () => {
     const rows = new Set(Object.values(positions).map((position) => position.yPercent))
     expect(rows.size).toBe(new Set(vessels.map((vessel) => vessel.section)).size)
     expect(Object.keys(positions)).toHaveLength(vessels.length)
+  })
+
+  it('lets tanks reach the walls of a room of known size', () => {
+    expect(moveTanks({ a: { xPercent: 3, yPercent: 98 } }, -10, 10, roomBounds).a).toEqual({ xPercent: 0, yPercent: 100 })
+  })
+})
+
+describe('room shape', () => {
+  const section = { id: 's', xPercent: 10, yPercent: 20, widthPercent: 50, heightPercent: 40 }
+
+  it('grows a room from its far corner, leaving tanks and sections where they stand', () => {
+    const grown = resizeRoom({ widthM: 20, lengthM: 10 }, { widthM: 40, lengthM: 20 }, { a: { xPercent: 50, yPercent: 50, scale: 1.2 } }, [section])
+    expect(grown.positions.a).toEqual({ xPercent: 25, yPercent: 25, scale: 1.2 })
+    expect(grown.sections[0]).toEqual({ id: 's', xPercent: 5, yPercent: 10, widthPercent: 25, heightPercent: 20 })
+    expect(grown.outside).toEqual([])
+  })
+
+  it('names the tanks and sections a smaller room would leave outside', () => {
+    const shrunk = resizeRoom(
+      { widthM: 40, lengthM: 20 },
+      { widthM: 20, lengthM: 10 },
+      { inside: { xPercent: 30, yPercent: 40 }, out: { xPercent: 60, yPercent: 40 } },
+      [section, { ...section, id: 'fits', yPercent: 10, widthPercent: 30, heightPercent: 30 }],
+    )
+    expect(shrunk.outside).toEqual(['out', 's'])
+    expect(shrunk.positions.inside).toEqual({ xPercent: 60, yPercent: 80 })
+  })
+
+  it('measures a room drawn before it had a size without moving anything', () => {
+    const measured = resizeRoom(undefined, { widthM: 26, lengthM: 12 }, { a: { xPercent: 14, yPercent: 21 } }, [section])
+    expect(measured.positions.a).toEqual({ xPercent: 14, yPercent: 21 })
+    expect(measured.sections).toEqual([section])
+  })
+
+  it('turns a room clockwise with its tanks, sections, and north, and back after four turns', () => {
+    const room: { widthM: number; lengthM: number; north: MapSide } = { widthM: 30, lengthM: 12, north: 'top' }
+    const turned = rotateRoom(room, { a: { xPercent: 10, yPercent: 20 } }, [section])
+    expect(turned.room).toEqual({ widthM: 12, lengthM: 30, north: 'right' })
+    expect(turned.positions.a).toEqual({ xPercent: 80, yPercent: 10 })
+    expect(turned.sections[0]).toEqual({ id: 's', xPercent: 40, yPercent: 10, widthPercent: 40, heightPercent: 50 })
+    const start = { room, positions: { a: { xPercent: 10, yPercent: 20 } } as Record<string, CellarLayoutPosition>, sections: [section] }
+    const fourTurns = [1, 2, 3, 4].reduce((state) => rotateRoom(state.room, state.positions, state.sections), start)
+    expect(fourTurns).toEqual(start)
+  })
+
+  it('converts feet and checks each side against the limits in the unit used', () => {
+    expect(toMeters(100, 'ft')).toBe(30.48)
+    expect(lengthIn(30.48, 'ft')).toBe(100)
+    expect(lengthIn(toMeters(16, 'ft'), 'ft')).toBe(16)
+    expect([sideInRange(16, 'ft'), sideInRange(1000, 'ft'), sideInRange(15.9, 'ft')]).toEqual([true, true, false])
+    expect([sideInRange(5, 'm'), sideInRange(300, 'm'), sideInRange(4.9, 'm'), sideInRange(Number.NaN, 'm')]).toEqual([true, true, false, false])
   })
 })

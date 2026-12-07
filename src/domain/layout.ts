@@ -1,9 +1,12 @@
-import type { CellarLayoutPosition, CellarSection, Vessel } from './types'
+import type { Cellar, CellarLayoutPosition, CellarSection, LengthUnit, MapSide, Vessel } from './types'
 
 type Positions = Record<string, CellarLayoutPosition>
+type Bounds = { left: number; right: number; top: number; bottom: number }
 
 /** Tanks keep clear of the map's edges, in percent of its width and height. */
-export const mapBounds = { left: 5, right: 95, top: 9, bottom: 91 }
+export const mapBounds: Bounds = { left: 5, right: 95, top: 9, bottom: 91 }
+/** In a room of known size, tanks may stand anywhere inside its walls. */
+export const roomBounds: Bounds = { left: 0, right: 100, top: 0, bottom: 100 }
 export const tankSizes = { smallest: 0.6, largest: 1.8, step: 0.1 }
 export const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2]
 
@@ -17,10 +20,10 @@ const map = (positions: Positions, change: (position: CellarLayoutPosition) => C
   Object.fromEntries(Object.entries(positions).map(([id, position]) => [id, change(position)]))
 
 /** Moves tanks together, keeping their arrangement; the group stops when any of them meets an edge. */
-export function moveTanks(positions: Positions, dx: number, dy: number): Positions {
+export function moveTanks(positions: Positions, dx: number, dy: number, bounds = mapBounds): Positions {
   const all = Object.values(positions)
-  const x = clamp(dx, mapBounds.left - Math.min(...all.map((item) => item.xPercent)), mapBounds.right - Math.max(...all.map((item) => item.xPercent)))
-  const y = clamp(dy, mapBounds.top - Math.min(...all.map((item) => item.yPercent)), mapBounds.bottom - Math.max(...all.map((item) => item.yPercent)))
+  const x = clamp(dx, bounds.left - Math.min(...all.map((item) => item.xPercent)), bounds.right - Math.max(...all.map((item) => item.xPercent)))
+  const y = clamp(dy, bounds.top - Math.min(...all.map((item) => item.yPercent)), bounds.bottom - Math.max(...all.map((item) => item.yPercent)))
   return map(positions, (position) => ({ ...position, xPercent: round(position.xPercent + x), yPercent: round(position.yPercent + y) }))
 }
 
@@ -92,4 +95,91 @@ export function arrangeInRows(vessels: Vessel[], positions: Positions): Position
       ]),
     ),
   )
+}
+
+/** Map pixels per meter at 100% zoom, so a tank card spans about three meters. */
+export const pixelsPerMeter = 40
+export const metersPerFoot = 0.3048
+/** The shortest and longest side a room can have, in each unit. */
+export const roomLimits: Record<LengthUnit, { min: number; max: number }> = {
+  m: { min: 5, max: 300 },
+  ft: { min: 16, max: 1000 },
+}
+
+export const toMeters = (value: number, unit: LengthUnit) =>
+  Math.round((unit === 'ft' ? value * metersPerFoot : value) * 1000) / 1000
+
+export const fromMeters = (meters: number, unit: LengthUnit) => (unit === 'ft' ? meters / metersPerFoot : meters)
+
+/** A length in meters, shown in the unit to a tenth. */
+export const lengthIn = (meters: number, unit: LengthUnit) => Math.round(fromMeters(meters, unit) * 10) / 10
+
+/** True when a side given in the unit is within the limits; a hundredth either way allows for rounding. */
+export const sideInRange = (value: number, unit: LengthUnit) =>
+  Number.isFinite(value) && value >= roomLimits[unit].min - 0.01 && value <= roomLimits[unit].max + 0.01
+
+export interface RoomSize {
+  widthM: number
+  lengthM: number
+}
+
+/** A cellar's room size, once both sides are set. */
+export const roomSize = (cellar?: Pick<Cellar, 'widthM' | 'lengthM'>): RoomSize | undefined =>
+  cellar?.widthM && cellar.lengthM ? { widthM: cellar.widthM, lengthM: cellar.lengthM } : undefined
+
+type Section = SectionBox & { id: string }
+
+/**
+ * Gives a room a new size from its far corner, so tanks and sections stay
+ * where they stand. A room without a size keeps its drawing, which the size
+ * then measures. `outside` lists what the new walls would leave outside.
+ */
+export function resizeRoom<S extends Section>(from: RoomSize | undefined, to: RoomSize, positions: Positions, sections: S[]) {
+  const across = from ? from.widthM / to.widthM : 1
+  const down = from ? from.lengthM / to.lengthM : 1
+  const moved = map(positions, (position) => ({
+    ...position,
+    xPercent: round(position.xPercent * across),
+    yPercent: round(position.yPercent * down),
+  }))
+  // A hundredth of a percent over allows for rounding.
+  const outside = [
+    ...Object.keys(moved).filter((id) => moved[id].xPercent > 100 || moved[id].yPercent > 100),
+    ...sections
+      .filter(
+        (section) =>
+          (section.xPercent + section.widthPercent) * across > 100.01 ||
+          (section.yPercent + section.heightPercent) * down > 100.01,
+      )
+      .map((section) => section.id),
+  ]
+  const placed = sections.map((section) => {
+    const xPercent = round(section.xPercent * across)
+    const yPercent = round(section.yPercent * down)
+    return {
+      ...section,
+      xPercent,
+      yPercent,
+      widthPercent: Math.min(round(section.widthPercent * across), round(100 - xPercent)),
+      heightPercent: Math.min(round(section.heightPercent * down), round(100 - yPercent)),
+    }
+  })
+  return { positions: moved, sections: placed, outside }
+}
+
+const clockwise: Record<MapSide, MapSide> = { top: 'right', right: 'bottom', bottom: 'left', left: 'top' }
+
+/** Turns a room a quarter turn clockwise, taking its tanks, sections, and north side with it. */
+export function rotateRoom<S extends Section>(room: RoomSize & { north?: MapSide }, positions: Positions, sections: S[]) {
+  return {
+    room: { widthM: room.lengthM, lengthM: room.widthM, north: clockwise[room.north ?? 'top'] },
+    positions: map(positions, (position) => ({ ...position, xPercent: round(100 - position.yPercent), yPercent: position.xPercent })),
+    sections: sections.map((section) => ({
+      ...section,
+      xPercent: round(100 - section.yPercent - section.heightPercent),
+      yPercent: section.xPercent,
+      widthPercent: section.heightPercent,
+      heightPercent: section.widthPercent,
+    })),
+  }
 }

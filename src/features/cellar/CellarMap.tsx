@@ -1,13 +1,14 @@
 import type {
   CSSProperties,
   ReactNode,
+  Ref,
   KeyboardEvent as ReactKeyboardEvent,
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react'
 import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
-import { zoomSteps } from '../../domain/layout'
-import type { Batch, CellarLayoutPosition, CellarSection, Vessel } from '../../domain/types'
+import { lengthIn, metersPerFoot, pixelsPerMeter, roomSize, zoomSteps } from '../../domain/layout'
+import type { Batch, Cellar, CellarLayoutPosition, CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { cx } from '../../ui/cx'
@@ -44,12 +45,82 @@ export function MapZoom({ onZoom, zoom }: { onZoom: (zoom: number) => void; zoom
   )
 }
 
-/** Marks north on a cellar map. */
-export function NorthMark() {
+const northTurn: Record<MapSide, number> = { top: 0, right: 90, bottom: 180, left: 270 }
+
+/** Points to the side of the map that faces north. */
+export function NorthMark({ side }: { side: MapSide }) {
   return (
-    <div className="map-north-arrow" aria-hidden="true">
+    <div
+      aria-label={m.room.northAt(m.room.sides[side])}
+      className="map-north-arrow"
+      role="img"
+      style={{ '--north-turn': `${northTurn[side]}deg` } as CSSProperties}
+    >
       <span>{m.northMark}</span>
       <i />
+    </div>
+  )
+}
+
+/**
+ * A cellar map's canvas, marked with north. Once the room's size is set it is
+ * drawn to scale, one grid square to the unit; until then it fills the space
+ * it's given. Tanks and sections, its children, are placed in percent of the
+ * room either way, so `roomRef` is what pointer positions are measured against.
+ */
+export function MapRoom({
+  cellar,
+  children,
+  editing = false,
+  label,
+  overlay,
+  roomRef,
+  unit,
+  zoom = 1,
+}: {
+  cellar?: Pick<Cellar, 'widthM' | 'lengthM' | 'north'>
+  children: ReactNode
+  editing?: boolean
+  label: string
+  /** Shown over the middle of the map, such as a note that it has no tanks. */
+  overlay?: ReactNode
+  roomRef?: Ref<HTMLDivElement>
+  unit: LengthUnit
+  zoom?: number
+}) {
+  const size = roomSize(cellar)
+  const square = pixelsPerMeter * (unit === 'ft' ? metersPerFoot : 1)
+  return (
+    <div
+      aria-label={label}
+      className={cx('cellar-map-canvas', styles.canvas, editing && 'editing', size && styles.sized)}
+      role="group"
+      // Zoom scales sizes in pixels but not percentages, so a map that fills its space widens too.
+      style={size ? { zoom } : { width: `${zoom * 100}%`, zoom }}
+    >
+      <NorthMark side={cellar?.north ?? 'top'} />
+      <div
+        className={size ? styles.room : styles.floor}
+        data-map-room
+        ref={roomRef}
+        style={
+          size
+            ? ({
+                '--grid-square': `${square}px`,
+                height: size.lengthM * pixelsPerMeter,
+                width: size.widthM * pixelsPerMeter,
+              } as CSSProperties)
+            : undefined
+        }
+      >
+        {children}
+      </div>
+      {size && (
+        <span className={styles.size}>
+          {m.room.size(lengthIn(size.widthM, unit), lengthIn(size.lengthM, unit), strings.units[unit].short)}
+        </span>
+      )}
+      {overlay}
     </div>
   )
 }

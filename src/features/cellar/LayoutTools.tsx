@@ -1,15 +1,21 @@
+import { useState } from 'react'
 import { vesselLabel } from '../../domain/domain'
-import type { CellarSection, Vessel } from '../../domain/types'
+import { lengthIn, roomLimits, sideInRange, toMeters, type RoomSize } from '../../domain/layout'
+import type { CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { Field, FormError } from '../../ui/Field'
-import { Input } from '../../ui/Input'
+import { Input, Select } from '../../ui/Input'
 import styles from './LayoutTools.module.css'
 
 const t = strings.map.layout
 const s = strings.map.sections
+const r = strings.map.room
+const sides: MapSide[] = ['top', 'right', 'bottom', 'left']
 
-/** Tools for the layout editor: for the chosen tanks or section, copies, and new sections. */
+type Room = { widthM?: number; lengthM?: number; north: MapSide }
+
+/** Tools for the layout editor: for the chosen tanks or section, copies, new sections, and the room. */
 export function LayoutTools({
   copied,
   error,
@@ -20,12 +26,18 @@ export function LayoutTools({
   onLayerSection,
   onLineUp,
   onMatchSize,
+  onNorth,
   onPaste,
   onRenameSection,
   onResize,
+  onResizeRoom,
+  onRotateRoom,
   onSpaceEvenly,
+  room,
+  roomKey,
   section,
   selected,
+  unit,
   unsaved,
 }: {
   /** The tank last copied, which Paste copies again. */
@@ -38,13 +50,21 @@ export function LayoutTools({
   onLayerSection: (front: boolean) => void
   onLineUp: (direction: 'row' | 'column') => void
   onMatchSize: () => void
+  onNorth: (side: MapSide) => void
   onPaste: () => void
   onRenameSection: (name: string) => void
   onResize: (larger: boolean) => void
+  /** Gives the room a new size; returns why it can't, if it can't. */
+  onResizeRoom: (size: RoomSize) => string | null
+  onRotateRoom: () => void
   onSpaceEvenly: () => void
+  room: Room
+  /** Changes when the room changes elsewhere, such as by turning it, so the size fields refill. */
+  roomKey: string
   /** The chosen section, when a section rather than tanks is chosen. */
   section?: CellarSection
   selected: Vessel[]
+  unit: LengthUnit
   unsaved: boolean
 }) {
   const [first] = selected
@@ -128,6 +148,83 @@ export function LayoutTools({
         </Button>
       </div>
       {error && <FormError>{error}</FormError>}
+      <RoomTools key={`${roomKey}|${unit}`} onNorth={onNorth} onResize={onResizeRoom} onRotate={onRotateRoom} room={room} unit={unit} />
     </div>
+  )
+}
+
+/** The room's size, a quarter turn, and which side faces north. */
+function RoomTools({
+  onNorth,
+  onResize,
+  onRotate,
+  room,
+  unit,
+}: {
+  onNorth: (side: MapSide) => void
+  onResize: (size: RoomSize) => string | null
+  onRotate: () => void
+  room: Room
+  unit: LengthUnit
+}) {
+  const sized = Boolean(room.widthM && room.lengthM)
+  const short = strings.units[unit].short
+  const limits = roomLimits[unit]
+  const shown = (meters?: number) => (meters ? String(lengthIn(meters, unit)) : '')
+  const [width, setWidth] = useState(shown(room.widthM))
+  const [length, setLength] = useState(shown(room.lengthM))
+  const [error, setError] = useState<string | null>(null)
+  const side = (value: string, onChange: (value: string) => void) => (
+    <Input
+      max={limits.max}
+      min={limits.min}
+      onChange={(event) => onChange(event.target.value)}
+      required
+      step="any"
+      type="number"
+      value={value}
+    />
+  )
+  return (
+    <form
+      aria-label={r.title}
+      className={styles.room}
+      onSubmit={(event) => {
+        event.preventDefault()
+        const [across, down] = [Number(width), Number(length)]
+        if (!sideInRange(across, unit) || !sideInRange(down, unit)) {
+          setError(r.sizeRange(limits.min, limits.max, short))
+          return
+        }
+        setError(onResize({ widthM: toMeters(across, unit), lengthM: toMeters(down, unit) }))
+      }}
+    >
+      <p className={styles.roomAbout}>
+        <strong>{r.title}</strong>
+        <span>{sized ? r.help(strings.units[unit].one) : r.unsized}</span>
+      </p>
+      <Field className={styles.side} label={r.width(short)}>
+        {side(width, setWidth)}
+      </Field>
+      <Field className={styles.side} label={r.length(short)}>
+        {side(length, setLength)}
+      </Field>
+      <Button size="small" type="submit">
+        {r.setSize}
+      </Button>
+      <Button disabled={!sized} onClick={onRotate} size="small">
+        {r.rotate}
+      </Button>
+      <Field className={styles.side} label={r.north}>
+        <Select onChange={(event) => onNorth(event.target.value as MapSide)} value={room.north}>
+          {sides.map((item) => (
+            <option key={item} value={item}>
+              {r.sides[item]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {error && <FormError>{error}</FormError>}
+    </form>
   )
 }

@@ -172,6 +172,10 @@
   --color-map-section: color-mix(in srgb, var(--surface-warm) 24%, transparent);
   --color-map-section-border: color-mix(in srgb, var(--ink-700) 46%, transparent);
   --color-map-section-text: var(--ink-700);
+  --color-map-floor: var(--ink-300);
+  --color-map-grid: color-mix(in srgb, var(--ink-650) 8%, transparent);
+  --color-map-wall: var(--ink-700);
+  --color-map-outside: var(--ink-400);
   --color-control-text: var(--ink-700);
   --color-focus: var(--gold-500);
   --color-label: var(--ink-650);

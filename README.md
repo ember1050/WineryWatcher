@@ -36,6 +36,10 @@ deliberately outside the product scope.
     together; **Arrange in rows** tidies a whole cellar.
   - Draw named sections, such as rows and bays, under the tanks; move,
     resize, and layer them. The sample cellar's floor plan is sections.
+  - Enter a cellar's width and length, in meters or feet, to draw its room
+    to scale with one grid square per unit. Resizing keeps tanks where they
+    stand and won't leave any outside the walls; the room can be turned a
+    quarter turn, and its north side chosen.
 - Quality grades the winery maintains, offered when batches start, blend, or
   have their details edited.
 - Batch numbering set by the winery, such as `{YYYY}-WW-{NNN}`, filled in

@@ -4,19 +4,26 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
-import { initialCellarLayout, initialCellarSections } from '../../storage/sampleData'
-import { getVesselState, mapPosition } from '../../domain/domain'
+import { initialCellarLayout, initialCellars, initialCellarSections } from '../../storage/sampleData'
+import { getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import {
   arrangeInRows as arrangeRows,
   fitZoom,
   lineUp,
+  mapBounds,
   matchSize,
   moveSection,
   moveTanks,
+  pixelsPerMeter,
+  resizeRoom,
   resizeSection,
   resizeTanks,
+  roomBounds,
+  roomSize,
+  rotateRoom,
   spaceEvenly,
   tankSizes,
+  type RoomSize,
 } from '../../domain/layout'
 import { planProgress } from '../../domain/fermentation'
 import type {
@@ -25,18 +32,23 @@ import type {
   CellarLayoutPosition,
   CellarSection,
   FermentationPlan,
+  MapSide,
   Vessel,
   VesselState,
 } from '../../domain/types'
 import { Icon } from '../../ui/ui'
+import { saveRoom } from '../../systems/definitions'
 import { saveSections } from '../../systems/sections'
 import { copyTank } from '../../systems/tanks'
 import { useCommand, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
-import { MapSection, MapSections, MapVessel, MapZoom, NorthMark, SectionHandle } from './CellarMap'
+import { MapRoom, MapSection, MapSections, MapVessel, MapZoom, SectionHandle } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
+
+/** A cellar's room as the layout editor changes it: its size, once set, and its north side. */
+type Room = Pick<Cellar, 'widthM' | 'lengthM'> & { north: MapSide }
 
 export function CellarView({
   batches,
@@ -76,7 +88,8 @@ export function CellarView({
   selectedCellarId: string
   vessels: Vessel[]
 }) {
-  const canvasRef = useRef<HTMLDivElement>(null)
+  // Tanks and sections are placed in percent of the room, so pointers are measured against it.
+  const roomRef = useRef<HTMLDivElement>(null)
   const [filter, setFilter] = useState<'all' | VesselState>('all')
   const [sectionFilter, setSectionFilter] = useState('all')
   const [showDetails, setShowDetails] = useState(true)
@@ -85,8 +98,22 @@ export function CellarView({
   // Moves stay in a draft until Save; Cancel throws them away.
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
   // Section changes are drafts too, kept per cellar.
-  const { cellarSections } = useWinery().data.state
+  const { cellarSections, settings } = useWinery().data.state
   const [draftSections, setDraftSections] = useState<Record<string, CellarSection[]>>({})
+  // The room's size and north side are drafts too, kept per cellar.
+  const [draftRooms, setDraftRooms] = useState<Record<string, Room>>({})
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const unit = winerySettings(settings).lengthUnit
+  const selectedCellar = cellars.find((cellar) => cellar.id === selectedCellarId)
+  const room: Room = draftRooms[selectedCellarId] ?? {
+    widthM: selectedCellar?.widthM,
+    lengthM: selectedCellar?.lengthM,
+    north: selectedCellar?.north ?? 'top',
+  }
+  const size = roomSize(room)
+  // In a room of known size tanks may stand right by the walls.
+  const bounds = size ? roomBounds : mapBounds
+  const roomSave = useCommand(saveRoom)
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null)
   const sectionsSave = useCommand(saveSections)
   const savedSections = (cellarId: string) => cellarSections.filter((section) => section.cellarId === cellarId)
@@ -94,7 +121,8 @@ export function CellarView({
     (left, right) => left.layer - right.layer,
   )
   const selectedSection = sections.find((section) => section.id === selectedSectionId)
-  const hasUnsavedLayout = Object.keys(draftLayout).length > 0 || Object.keys(draftSections).length > 0
+  const hasUnsavedLayout =
+    Object.keys(draftLayout).length > 0 || Object.keys(draftSections).length > 0 || Object.keys(draftRooms).length > 0
   const positionOf = (vesselId: string) => draftLayout[vesselId] ?? mapPosition(layoutPositions, vesselId)
   const [draggingVesselId, setDraggingVesselId] = useState<string | null>(null)
   // Tanks chosen in the layout editor, in the order they were chosen.
@@ -194,17 +222,17 @@ export function CellarView({
   /** Drags the chosen tanks together, keeping the pressed one under the pointer. */
   const moveVesselFromPointer = (event: ReactPointerEvent<HTMLButtonElement>, vesselId: string) => {
     if (!isEditingLayout || draggingVesselId !== vesselId) return
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const bounds = canvas.getBoundingClientRect()
+    const box = roomRef.current?.getBoundingClientRect()
+    if (!box) return
     const current = positionOf(vesselId)
     dragged.current = true
     changeTanks(
       (positions) =>
         moveTanks(
           positions,
-          ((event.clientX - bounds.left) / bounds.width) * 100 - current.xPercent,
-          ((event.clientY - bounds.top) / bounds.height) * 100 - current.yPercent,
+          ((event.clientX - box.left) / box.width) * 100 - current.xPercent,
+          ((event.clientY - box.top) / box.height) * 100 - current.yPercent,
+          bounds,
         ),
       selectedIds.includes(vesselId) ? selectedIds : [vesselId],
     )
@@ -245,7 +273,7 @@ export function CellarView({
     const step = event.shiftKey ? 5 : 1
     changeTanks(
       (positions) =>
-        direction ? moveTanks(positions, direction[0] * step, direction[1] * step) : resizeTanks(positions, resize ?? 0),
+        direction ? moveTanks(positions, direction[0] * step, direction[1] * step, bounds) : resizeTanks(positions, resize ?? 0),
       ids,
     )
   }
@@ -282,7 +310,7 @@ export function CellarView({
 
   /** Where the pointer is, in percent of the map. */
   const pointerOnMap = (event: { clientX: number; clientY: number }) => {
-    const bounds = canvasRef.current!.getBoundingClientRect()
+    const bounds = roomRef.current!.getBoundingClientRect()
     return { x: ((event.clientX - bounds.left) / bounds.width) * 100, y: ((event.clientY - bounds.top) / bounds.height) * 100 }
   }
 
@@ -326,11 +354,40 @@ export function CellarView({
     changeSection(selectedSection.id, { layer: front ? Math.max(...layers) + 1 : Math.min(...layers) - 1 })
   }
 
+  const cellarPositions = () => Object.fromEntries(cellarVessels.map((vessel) => [vessel.id, positionOf(vessel.id)]))
+  const changeRoom = (next: Room) => setDraftRooms((drafts) => ({ ...drafts, [selectedCellarId]: next }))
+
+  /** Gives the room a new size, keeping everything where it stands, or says what would end up outside. */
+  const resizeRoomTo = (next: RoomSize) => {
+    const resized = resizeRoom(size, next, cellarPositions(), sections)
+    if (resized.outside.length > 0) {
+      const names = resized.outside.map((id) => {
+        const vessel = cellarVessels.find((item) => item.id === id)
+        return vessel ? vesselLabel(vessel) : (sections.find((section) => section.id === id)?.name ?? id)
+      })
+      return strings.map.room.outside(names.join(', '))
+    }
+    setDraftLayout((current) => ({ ...current, ...resized.positions }))
+    changeSections(() => resized.sections)
+    changeRoom({ ...room, ...next })
+    return null
+  }
+
+  const turnRoom = () => {
+    if (!size) return
+    const turned = rotateRoom({ ...size, north: room.north }, cellarPositions(), sections)
+    setDraftLayout((current) => ({ ...current, ...turned.positions }))
+    changeSections(() => turned.sections)
+    changeRoom(turned.room)
+  }
+
   /** Zooms in on a section as far as it still fits across the screen, and scrolls to it. */
   const zoomTo = (section: CellarSection) => {
-    setZoom(fitZoom(section.widthPercent))
+    // A room drawn to scale may be wider or narrower than the space for the map.
+    const space = scrollRef.current?.clientWidth
+    setZoom(fitZoom(size && space ? (section.widthPercent * size.widthM * pixelsPerMeter) / space : section.widthPercent))
     requestAnimationFrame(() =>
-      canvasRef.current
+      roomRef.current
         ?.querySelector(`[data-section="${section.id}"]`)
         ?.scrollIntoView({ block: 'start', inline: 'start' }),
     )
@@ -344,10 +401,14 @@ export function CellarView({
     setCopiedId(null)
     setDraftLayout({})
     setDraftSections({})
+    setDraftRooms({})
   }
 
   const saveLayout = () => {
-    // A section that can't be saved keeps the editor open with the reason shown.
+    // A room or section that can't be saved keeps the editor open with the reason shown.
+    for (const [cellarId, next] of Object.entries(draftRooms)) {
+      if (!roomSave.run({ cellarId, widthM: next.widthM, lengthM: next.lengthM, north: next.north })) return
+    }
     for (const [cellarId, list] of Object.entries(draftSections)) {
       if (!sectionsSave.run({ cellarId, sections: list })) return
     }
@@ -364,6 +425,7 @@ export function CellarView({
 
   // Only the sample cellar has a drawn layout to go back to.
   const sampleSections = initialCellarSections.filter((section) => section.cellarId === selectedCellarId)
+  const sampleCellar = initialCellars.find((cellar) => cellar.id === selectedCellarId)
   const canResetLayout = cellarVessels.some((vessel) => initialCellarLayout[vessel.id]) || sampleSections.length > 0
   const resetLayout = () => {
     const next: Record<string, CellarLayoutPosition> = {}
@@ -372,6 +434,7 @@ export function CellarView({
     })
     setDraftLayout((current) => ({ ...current, ...next }))
     if (sampleSections.length > 0) changeSections(() => sampleSections)
+    if (sampleCellar) changeRoom({ widthM: sampleCellar.widthM, lengthM: sampleCellar.lengthM, north: sampleCellar.north ?? 'top' })
     chooseSection(null)
   }
 
@@ -611,17 +674,41 @@ export function CellarView({
           </div>
 
           <div className={styles.frame}>
-            <div className="cellar-map-scroll">
-              <div
-                aria-label="Spatial map of the fermentation cellar"
-                className={`cellar-map-canvas ${
-                  isEditingLayout ? 'editing' : ''
-                }`}
-                ref={canvasRef}
-                // Zoom scales sizes in pixels but not percentages, so the width scales too.
-                style={{ width: `${zoom * 100}%`, zoom }}
+            <div className="cellar-map-scroll" ref={scrollRef}>
+              <MapRoom
+                cellar={room}
+                editing={isEditingLayout}
+                label="Spatial map of the fermentation cellar"
+                overlay={
+                  <>
+                    {filteredVessels.length === 0 && cellarVessels.length > 0 && (
+                      <div className="empty-map-state">
+                        <strong>{strings.map.emptyMap.filtered}</strong>
+                        <span>{strings.map.emptyMap.filteredHint}</span>
+                      </div>
+                    )}
+                    {cellarVessels.length === 0 && (
+                      <div className="empty-map-state">
+                        <strong>{strings.map.emptyMap.noTanks}</strong>
+                        <span>{can.manage ? strings.map.emptyMap.ownerHint : strings.map.emptyMap.memberHint}</span>
+                        {can.manage && (
+                          <div className="empty-map-actions">
+                            <Button icon="plus" onClick={() => onAddVessels(selectedCellarId)} variant="primary">
+                              {strings.tanks.bulk.open}
+                            </Button>
+                            <Button icon="plus" onClick={() => onAddVessel(selectedCellarId)}>
+                              {strings.tanks.addTitle}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </>
+                }
+                roomRef={roomRef}
+                unit={unit}
+                zoom={zoom}
               >
-                <NorthMark />
                 <MapSections>
                   {sections.map((section) => (
                     <MapSection
@@ -669,29 +756,7 @@ export function CellarView({
                     section={selectedSection}
                   />
                 )}
-                {filteredVessels.length === 0 && cellarVessels.length > 0 && (
-                  <div className="empty-map-state">
-                    <strong>{strings.map.emptyMap.filtered}</strong>
-                    <span>{strings.map.emptyMap.filteredHint}</span>
-                  </div>
-                )}
-                {cellarVessels.length === 0 && (
-                  <div className="empty-map-state">
-                    <strong>{strings.map.emptyMap.noTanks}</strong>
-                    <span>{can.manage ? strings.map.emptyMap.ownerHint : strings.map.emptyMap.memberHint}</span>
-                    {can.manage && (
-                      <div className="empty-map-actions">
-                        <Button icon="plus" onClick={() => onAddVessels(selectedCellarId)} variant="primary">
-                          {strings.tanks.bulk.open}
-                        </Button>
-                        <Button icon="plus" onClick={() => onAddVessel(selectedCellarId)}>
-                          {strings.tanks.addTitle}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+              </MapRoom>
             </div>
             <MapZoom onZoom={setZoom} zoom={zoom} />
           </div>
@@ -699,13 +764,19 @@ export function CellarView({
           {isEditingLayout && (
             <LayoutTools
               copied={vessels.find((vessel) => vessel.id === copiedId)}
-              error={sectionsSave.error ?? copy.error}
+              error={roomSave.error ?? sectionsSave.error ?? copy.error}
               onAddSection={addSection}
               onDeleteSection={() => {
                 changeSections((current) => current.filter((section) => section.id !== selectedSectionId))
                 chooseSection(null)
               }}
               onLayerSection={layerSection}
+              onNorth={(north) => changeRoom({ ...room, north })}
+              onResizeRoom={resizeRoomTo}
+              onRotateRoom={turnRoom}
+              room={room}
+              roomKey={`${selectedCellarId}|${room.widthM}|${room.lengthM}`}
+              unit={unit}
               onRenameSection={(name) => selectedSection && changeSection(selectedSection.id, { name })}
               section={selectedSection}
               onCopy={setCopiedId}

@@ -1,8 +1,11 @@
 import { isBatchNumberFormat, isCurrencyCode, isWebAddress, winerySettings } from '../domain/domain'
+import { fromMeters, roomLimits, sideInRange } from '../domain/layout'
 import type {
   AnalysisDefinition,
   CategoryDefinition,
   Cellar,
+  LengthUnit,
+  MapSide,
   ProductDocument,
   QualityGradeDefinition,
   TreatmentProduct,
@@ -65,10 +68,32 @@ export const saveCurrency: Command<string> = (state, input) => {
   return { changes: { settings: [{ ...winerySettings(state.settings), currency }] }, notice: s.prices.saved }
 }
 
+export const saveLengthUnit: Command<LengthUnit> = (state, lengthUnit) => ({
+  changes: { settings: [{ ...winerySettings(state.settings), lengthUnit }] },
+  notice: s.units.saved,
+})
+
 export const saveCellar: Command<{ id?: string; name: string; description: string }> = (state, input) => {
   const name = uniqueName(input.name, state.cellars, input.id, s.cellars.thing)
-  const cellar: Cellar = { id: input.id ?? newId(name), name, description: input.description.trim() }
+  const existing = state.cellars.find((cellar) => cellar.id === input.id)
+  const cellar: Cellar = { ...existing, id: input.id ?? newId(name), name, description: input.description.trim() }
   return { changes: { cellars: upsert(state.cellars, cellar) }, notice: savedNotice(input.id, name) }
+}
+
+/** Saves a cellar's room from the layout editor: its size in meters, both sides or neither, and its north side. */
+export const saveRoom: Command<{ cellarId: string; widthM?: number; lengthM?: number; north: MapSide }> = (
+  state,
+  { cellarId, widthM, lengthM, north },
+) => {
+  const cellar = state.cellars.find((item) => item.id === cellarId)
+  if (!cellar) throw new CommandError(strings.map.room.cellarMissing)
+  const unit = winerySettings(state.settings).lengthUnit
+  const sides = [widthM, lengthM].filter((side) => side !== undefined)
+  if (sides.length === 1) throw new CommandError(strings.map.room.sizeRequired)
+  if (!sides.every((side) => sideInRange(fromMeters(side, unit), unit))) {
+    throw new CommandError(strings.map.room.sizeRange(roomLimits[unit].min, roomLimits[unit].max, strings.units[unit].short))
+  }
+  return { changes: { cellars: upsert(state.cellars, { ...cellar, widthM, lengthM, north }) } }
 }
 
 type DefinitionInput = { id?: string; name: string; abbreviation: string }

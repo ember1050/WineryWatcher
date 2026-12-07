@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { roomSize, toMeters } from '../domain/layout'
 import type { TreatmentProduct } from '../domain/types'
 import { sampleWineryState } from '../storage/wineryData'
 import {
@@ -6,8 +7,10 @@ import {
   saveAnalysisDefinition,
   saveCellar,
   saveCurrency,
+  saveLengthUnit,
   saveNumbering,
   saveProduct,
+  saveRoom,
   saveVariety,
   toggleActive,
   type ProductInput,
@@ -49,10 +52,11 @@ describe('definition commands', () => {
     expect(() => saveCellar(state, { name: taken, description: '' }, context)).toThrow('already exists')
   })
 
-  it('edits an item in place, keeping its id, and confirms the save', () => {
+  it('edits an item in place, keeping its id and the rest of it, and confirms the save', () => {
     const cellar = state.cellars[0]
     const { changes, notice } = saveCellar(state, { id: cellar.id, name: ' Barrel hall ', description: '' }, context)
-    expect(changes.cellars?.[0]).toEqual({ id: cellar.id, name: 'Barrel hall', description: '' })
+    expect(changes.cellars?.[0]).toEqual({ ...cellar, name: 'Barrel hall', description: '' })
+    expect(changes.cellars?.[0].widthM).toBe(26)
     expect(changes.cellars).toHaveLength(state.cellars.length)
     expect(notice).toBe('Barrel hall saved.')
   })
@@ -177,12 +181,27 @@ describe('definition commands', () => {
     expect(() => saveCurrency(state, 'XYZ', context)).toThrow('currency code')
   })
 
+  it('saves a room size checked in the winery unit, both sides or neither', () => {
+    const room = (input: { widthM?: number; lengthM?: number }, unit: 'm' | 'ft' = 'm') =>
+      saveRoom(
+        { ...state, settings: saveLengthUnit(state, unit, context).changes.settings ?? [] },
+        { cellarId: 'cellar-north', north: 'left', ...input },
+        context,
+      ).changes.cellars?.[0]
+    expect(room({ widthM: 40, lengthM: 5 })).toMatchObject({ name: 'North Hall', widthM: 40, lengthM: 5, north: 'left' })
+    expect(room({ widthM: toMeters(16, 'ft'), lengthM: toMeters(1000, 'ft') }, 'ft')).toMatchObject({ lengthM: 304.8 })
+    expect(() => room({ widthM: 4.9, lengthM: 20 })).toThrow('from 5 to 300 m')
+    expect(() => room({ widthM: toMeters(15, 'ft'), lengthM: 20 }, 'ft')).toThrow('from 16 to 1000 ft')
+    expect(() => room({ widthM: 20 })).toThrow('both the width and the length')
+    expect(roomSize(room({}))).toBeUndefined()
+  })
+
   it('refuses a batch number format without exactly one running number', () => {
     expect(() => saveNumbering(state, { batchNumberFormat: '{YYYY}-WW', autoBatchNumbers: true }, context)).toThrow(
       'running number',
     )
     expect(saveNumbering(state, { batchNumberFormat: ' WW-{NN} ', autoBatchNumbers: false }, context).changes.settings).toEqual([
-      { id: 'winery', batchNumberFormat: 'WW-{NN}', autoBatchNumbers: false, currency: 'USD' },
+      { id: 'winery', batchNumberFormat: 'WW-{NN}', autoBatchNumbers: false, currency: 'USD', lengthUnit: 'm' },
     ])
   })
 })

@@ -41,3 +41,35 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+
+/* The room's tools take a row of their own. */
+.room {
+  align-items: end;
+  border-top: 1px solid var(--color-divider);
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  padding-top: var(--space-6);
+}
+
+.roomAbout {
+  display: grid;
+  flex: 1 1 100%;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.roomAbout strong {
+  color: var(--color-text-strong);
+  font-size: var(--text-sm);
+}
+
+.roomAbout span {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.side {
+  width: 120px;
+}

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { mapPosition, vesselLabel } from '../../domain/domain'
+import { mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -9,7 +9,7 @@ import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { Select } from '../../ui/Input'
 import { Note } from '../../ui/Note'
-import { MapSection, MapSections, MapVessel, NorthMark } from './CellarMap'
+import { MapRoom, MapSection, MapSections, MapVessel } from './CellarMap'
 import styles from './TankPicker.module.css'
 
 const m = strings.map
@@ -66,13 +66,13 @@ function TankPickerDialog({
   selectedId?: string
   title: string
 }) {
-  const { batches, cellarLayout, cellarSections, cellars, vessels } = useWinery().data.state
+  const { batches, cellarLayout, cellarSections, cellars, settings, vessels } = useWinery().data.state
   const allowedIds = new Set(allowed.map((vessel) => vessel.id))
   const [chosenId, setChosenId] = useState(selectedId && allowedIds.has(selectedId) ? selectedId : '')
   const chosen = allowed.find((vessel) => vessel.id === chosenId)
   const [cellarId, setCellarId] = useState((chosen ?? allowed[0])?.cellarId ?? cellars[0]?.id ?? '')
   const shown = vessels.filter((vessel) => vessel.cellarId === cellarId)
-  const cellarName = cellars.find((cellar) => cellar.id === cellarId)?.name ?? m.cellar
+  const cellar = cellars.find((item) => item.id === cellarId)
   return (
     <Dialog eyebrow={m.pickEyebrow} onClose={onClose} size="full" title={title}>
       <div className={styles.picker}>
@@ -89,8 +89,18 @@ function TankPickerDialog({
           </Field>
         )}
         <div className="cellar-map-scroll">
-          <div aria-label={m.mapOf(cellarName)} className="cellar-map-canvas" role="group">
-            <NorthMark />
+          <MapRoom
+            cellar={cellar}
+            label={m.mapOf(cellar?.name ?? m.cellar)}
+            overlay={
+              shown.length === 0 && (
+                <div className="empty-map-state">
+                  <strong>{m.noTanks}</strong>
+                </div>
+              )
+            }
+            unit={winerySettings(settings).lengthUnit}
+          >
             <MapSections>
               {cellarSections
                 .filter((section) => section.cellarId === cellarId)
@@ -112,12 +122,7 @@ function TankPickerDialog({
                 vessel={vessel}
               />
             ))}
-            {shown.length === 0 && (
-              <div className="empty-map-state">
-                <strong>{m.noTanks}</strong>
-              </div>
-            )}
-          </div>
+          </MapRoom>
         </div>
       </div>
       <DialogFooter>

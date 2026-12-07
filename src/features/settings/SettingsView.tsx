@@ -6,6 +6,7 @@ import type {
   Batch,
   CategoryDefinition,
   Cellar,
+  LengthUnit,
   QualityGradeDefinition,
   TreatmentProduct,
   VarietyDefinition,
@@ -17,6 +18,7 @@ import {
   saveCellar,
   saveCurrency,
   saveGrade,
+  saveLengthUnit,
   canDeleteAnalysis,
   deleteAnalysisDefinition,
   saveAnalysisDefinition,
@@ -92,6 +94,7 @@ export function SettingsView({
               <>
                 <NumberingSection />
                 <PricesSection />
+                <UnitsSection />
               </>
             )}
             {current === 'cellars' && <CellarsSection />}
@@ -187,6 +190,38 @@ function CurrencyForm({ currency }: { currency: string }) {
     >
       <Field label={s.prices.currency}>
         <Input maxLength={3} onChange={(event) => setValue(event.target.value)} value={value} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function UnitsSection() {
+  const { lengthUnit } = winerySettings(useWinery().data.state.settings)
+  return (
+    <Panel description={s.units.description} eyebrow={s.eyebrow} padded title={s.units.title}>
+      <UnitsForm key={lengthUnit} unit={lengthUnit} />
+    </Panel>
+  )
+}
+
+function UnitsForm({ unit }: { unit: LengthUnit }) {
+  const save = useCommand(saveLengthUnit)
+  const [value, setValue] = useState(unit)
+  return (
+    <InlineForm
+      error={save.error}
+      onSubmit={() => save.run(value)}
+      submitDisabled={value === unit}
+      submitLabel={s.units.save}
+    >
+      <Field label={s.units.lengths}>
+        <Select onChange={(event) => setValue(event.target.value as LengthUnit)} value={value}>
+          {(['m', 'ft'] as const).map((id) => (
+            <option key={id} value={id}>
+              {strings.units[id].name}
+            </option>
+          ))}
+        </Select>
       </Field>
     </InlineForm>
   )

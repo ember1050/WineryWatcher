@@ -73,3 +73,46 @@
   right: var(--space-2);
   top: var(--space-2);
 }
+
+/* A room of known size is drawn to scale, with space around its walls for the tanks beside them. */
+.canvas.sized {
+  --room-margin: 56px;
+  background: var(--color-map-outside);
+  margin: 0 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--room-margin);
+  width: fit-content;
+}
+
+.sized :global(.map-north-arrow) {
+  right: var(--space-8);
+  top: var(--space-6);
+}
+
+/* Tanks and sections are placed in percent of the room. */
+.room {
+  background-color: var(--color-map-floor);
+  background-image:
+    linear-gradient(var(--color-map-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-map-grid) 1px, transparent 1px);
+  background-size: var(--grid-square) var(--grid-square);
+  box-shadow: 0 0 0 3px var(--color-map-wall);
+  position: relative;
+}
+
+/* Without a size, the map fills the space it's given. */
+.floor {
+  inset: 0;
+  position: absolute;
+}
+
+.size {
+  bottom: var(--space-8);
+  color: var(--color-map-section-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-heavy);
+  left: var(--room-margin);
+  letter-spacing: 0.45px;
+  position: absolute;
+}
