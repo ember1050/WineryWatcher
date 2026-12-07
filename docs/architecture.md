@@ -76,6 +76,9 @@ screens and some domain rules still hold English text until then.
   read as `File_class`, such as `Button_primary`, so the browser
   inspector shows where a style comes from.
 - A screen's CSS module only arranges components (grid, gaps, padding).
+- A button that can't be used yet takes `unavailable`, the reason, instead
+  of `disabled`. It's greyed out, and hovering, clicking, tapping, or
+  focusing it shows why, so phones get the reason too.
 - Lists of records use `DataTable`: header sorting, a filter under each
   column, a Columns menu kept on the device, row selection, and Excel export
   of the selected or shown rows.

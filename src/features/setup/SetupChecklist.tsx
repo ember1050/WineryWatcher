@@ -61,9 +61,9 @@ export function SetupChecklist({
                 g.done
               ) : (
                 <Button
-                  disabled={step.id === 'batch' && vessels.length === 0}
                   onClick={run[step.id]}
                   size="small"
+                  unavailable={step.id === 'batch' && vessels.length === 0 ? g.needsTank : undefined}
                   variant={steps.findIndex((item) => !item.done) === index ? 'primary' : 'secondary'}
                 >
                   {g.steps[step.id].action}

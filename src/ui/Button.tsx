@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes } from 'react'
 import { strings } from '../strings'
 import styles from './Button.module.css'
 import { cx } from './cx'
@@ -9,6 +9,12 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** Small buttons sit in list rows. */
   size?: 'regular' | 'small'
   icon?: IconName
+  /**
+   * Why the button can't be used yet, instead of disabled. It's greyed out and
+   * shows this above it, from its right edge: while hovered, and after a click,
+   * tap, or focus until a tap elsewhere or Escape.
+   */
+  unavailable?: string
 }
 
 /** Every button in the app. It is type="button" unless told to submit. */
@@ -18,14 +24,67 @@ export function Button({
   icon,
   size = 'regular',
   type = 'button',
+  unavailable,
   variant = 'secondary',
   ...rest
 }: ButtonProps) {
+  const props = {
+    ...rest,
+    children: (
+      <>
+        {icon && <Icon name={icon} size={size === 'small' ? 13 : 15} />}
+        {children}
+      </>
+    ),
+    className: cx(styles.button, styles[variant], size === 'small' && styles.small, className),
+    type,
+  }
+  return unavailable ? <UnavailableButton {...props} reason={unavailable} /> : <button {...props} />
+}
+
+/** A greyed-out button that says why it can't be used, rather than doing nothing. */
+function UnavailableButton({ reason, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { reason: string }) {
+  // A click, tap, or focus pins the note, so it doesn't depend on where a mouse happens to rest.
+  const [hovered, setHovered] = useState(false)
+  const [pinned, setPinned] = useState(false)
+  const shown = hovered || pinned
+  const tipId = useId()
+  const ref = useRef<HTMLSpanElement>(null)
+  // A tap elsewhere or Escape puts the note away.
+  useEffect(() => {
+    if (!shown) return
+    const hide = () => {
+      setHovered(false)
+      setPinned(false)
+    }
+    const hideOutside = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) hide()
+    }
+    const hideOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') hide()
+    }
+    document.addEventListener('pointerdown', hideOutside)
+    document.addEventListener('keydown', hideOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', hideOutside)
+      document.removeEventListener('keydown', hideOnEscape)
+    }
+  }, [shown])
   return (
-    <button className={cx(styles.button, styles[variant], size === 'small' && styles.small, className)} type={type} {...rest}>
-      {icon && <Icon name={icon} size={size === 'small' ? 13 : 15} />}
-      {children}
-    </button>
+    <span className={styles.unavailable} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} ref={ref}>
+      <button
+        {...props}
+        aria-describedby={tipId}
+        aria-disabled="true"
+        onBlur={() => setPinned(false)}
+        onClick={() => setPinned(true)}
+        onFocus={() => setPinned(true)}
+        type="button"
+      />
+      <span className={styles.tip} hidden={!shown} id={tipId} role="tooltip">
+        {reason}
+      </span>
+    </span>
   )
 }
 

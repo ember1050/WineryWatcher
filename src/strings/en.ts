@@ -297,6 +297,8 @@ export const en = {
     hide: 'Hide',
     hideLabel: 'Hide the setup checklist',
     done: 'Done',
+    /** Why Start a batch is greyed out in a winery with no tanks. */
+    needsTank: 'Add a tank first. Each batch starts in an empty tank.',
     steps: {
       tanks: {
         title: 'Add your tanks',

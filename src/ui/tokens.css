@@ -190,6 +190,9 @@
   --color-button-danger: var(--wine-900);
   --color-button-danger-border: var(--wine-750);
   --color-button-danger-text: var(--white);
+  /* A short note over the page, such as why a button can't be used yet. */
+  --color-tip: var(--forest-900);
+  --color-tip-text: var(--surface-warm);
 
   --radius-sm: 2px;
   --radius-md: 3px;
