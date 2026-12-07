@@ -1,5 +1,5 @@
-import { formatVolume, mapPosition, nextTankName, vesselLabel } from '../domain/domain'
-import { mapBounds } from '../domain/layout'
+import { formatVolume, mapPosition, nextTankName, tankRun, vesselLabel } from '../domain/domain'
+import { arrangeInRows, mapBounds } from '../domain/layout'
 import type { Vessel } from '../domain/types'
 import { strings } from '../strings'
 import { CommandError, type Command } from './winery'
@@ -59,6 +59,55 @@ export const saveTank: Command<TankInput> = (state, input) => {
   return {
     changes: { vessels: [...state.vessels, vessel], cellarLayout: { ...state.cellarLayout, [vessel.id]: position } },
     notice: t.added(vesselLabel(vessel)),
+  }
+}
+
+export interface TanksInput {
+  cellarId: string
+  /** The first tank's name, ending in its number. */
+  first: string
+  count: string
+  capacityL: string
+  tankType: Vessel['tankType']
+  section: string
+}
+
+export const maxTanksAtOnce = 100
+
+/**
+ * Adds a run of clean, empty tanks (T01, T02, ...) laid out in rows. In a
+ * cellar that already has tanks they may overlap, so the notice says how to tidy.
+ */
+export const addTanks: Command<TanksInput> = (state, input, { at }) => {
+  const count = Number(input.count)
+  if (!Number.isInteger(count) || count < 1 || count > maxTanksAtOnce) {
+    throw new CommandError(t.bulk.countInvalid(maxTanksAtOnce))
+  }
+  const names = tankRun(input.first, count)
+  if (!names) throw new CommandError(t.bulk.firstInvalid)
+  const existing = new Set(state.vessels.map((vessel) => vessel.name.toLocaleLowerCase()))
+  const taken = names.filter((name) => existing.has(name.toLocaleLowerCase()))
+  if (taken.length > 0) throw new CommandError(t.bulk.taken(taken.join(', ')))
+  const capacityL = Number(input.capacityL)
+  if (!(capacityL > 0)) throw new CommandError(t.capacityInvalid)
+  const added: Vessel[] = names.map((name) => ({
+    id: crypto.randomUUID(),
+    cellarId: input.cellarId,
+    name,
+    description: '',
+    section: input.section.trim(),
+    capacityL,
+    tankType: input.tankType,
+    cleanliness: 'clean',
+    lastSanitizedAt: at,
+    cardLabel: 'number',
+  }))
+  const crowded = state.vessels.some((vessel) => vessel.cellarId === input.cellarId)
+  const positions = arrangeInRows(added, Object.fromEntries(added.map((vessel) => [vessel.id, { xPercent: 50, yPercent: 50, scale: 1 }])))
+  const notice = t.bulk.added(count, names[0], names[count - 1])
+  return {
+    changes: { vessels: [...state.vessels, ...added], cellarLayout: { ...state.cellarLayout, ...positions } },
+    notice: crowded ? `${notice} ${t.bulk.tidy}` : notice,
   }
 }
 

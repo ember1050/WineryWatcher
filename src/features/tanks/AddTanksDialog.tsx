@@ -1,0 +1,90 @@
+import { tankRun, nextTankName } from '../../domain/domain'
+import type { Vessel } from '../../domain/types'
+import { strings } from '../../strings'
+import { addTanks, maxTanksAtOnce } from '../../systems/tanks'
+import { useCommand, useWinery } from '../../systems/winery'
+import { Button } from '../../ui/Button'
+import { Dialog, DialogFooter } from '../../ui/Dialog'
+import { Field, FormError } from '../../ui/Field'
+import { FormGrid } from '../../ui/FormGrid'
+import { Input, Select } from '../../ui/Input'
+import { useDraft } from '../../ui/useDraft'
+
+const t = strings.tanks
+const b = t.bulk
+
+/** Adds a numbered run of tanks to a cellar in one go, such as T01 to T12. */
+/** onAdded receives the cellar the tanks went into, so the map can show it. */
+export function AddTanksDialog({
+  cellarId,
+  onAdded,
+  onClose,
+}: {
+  cellarId: string
+  onAdded: (cellarId: string) => void
+  onClose: () => void
+}) {
+  const { cellars, vessels } = useWinery().data.state
+  const add = useCommand(addTanks)
+  const last = vessels.at(-1)
+  const [draft, bind] = useDraft({
+    cellarId,
+    first: last ? nextTankName(last.name, vessels) : 'T01',
+    count: '6',
+    capacityL: last ? String(last.capacityL) : '',
+    tankType: (last?.tankType ?? 'standard') as Vessel['tankType'],
+    section: '',
+  })
+  const count = Number(draft.count)
+  const names = Number.isInteger(count) && count >= 1 && count <= maxTanksAtOnce ? tankRun(draft.first, count) : null
+  return (
+    <Dialog eyebrow={t.configEyebrow} onClose={onClose} size="wide" title={b.title}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (add.run(draft)) onAdded(draft.cellarId)
+        }}
+      >
+        <FormGrid>
+          <Field label={t.cellar}>
+            <Select {...bind('cellarId')}>
+              {cellars.map((cellar) => (
+                <option key={cellar.id} value={cellar.id}>
+                  {cellar.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t.section}>
+            <Input {...bind('section')} />
+          </Field>
+          <Field hint={names ? b.preview(count, names[0], names[count - 1]) : b.firstHint} label={b.first}>
+            <Input required {...bind('first')} />
+          </Field>
+          <Field label={b.count}>
+            <Input max={maxTanksAtOnce} min="1" required step="1" type="number" {...bind('count')} />
+          </Field>
+          <Field label={t.capacity}>
+            <Input min="1" required type="number" {...bind('capacityL')} />
+          </Field>
+          <Field label={t.type}>
+            <Select {...bind('tankType')}>
+              {(['standard', 'small', 'barrel-group'] as const).map((type) => (
+                <option key={type} value={type}>
+                  {t.types[type]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </FormGrid>
+        {add.error && <FormError>{add.error}</FormError>}
+        <DialogFooter>
+          <Button onClick={onClose}>{strings.common.cancel}</Button>
+          <Button type="submit" variant="primary">
+            {b.submit(names ? count : 0)}
+          </Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
+  )
+}

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { cardBatchLabel } from '../domain/domain'
 import { sampleWineryState } from '../storage/wineryData'
-import { nextTankName } from '../domain/domain'
-import { copyTank, deleteTank, saveTank, type TankInput } from './tanks'
+import { nextTankName, tankRun } from '../domain/domain'
+import { addTanks, copyTank, deleteTank, saveTank, type TankInput, type TanksInput } from './tanks'
 import type { CommandContext } from './winery'
 
 const state = sampleWineryState()
@@ -21,6 +21,37 @@ const tank: TankInput = {
 }
 
 describe('tank commands', () => {
+  const run: TanksInput = { cellarId: state.cellars[0].id, first: 'T01', count: '8', capacityL: '5000', tankType: 'standard', section: '' }
+
+  it('names a run of tanks from the first, keeping its zero padding', () => {
+    expect(tankRun('t01', 3)).toEqual(['T01', 'T02', 'T03'])
+    expect(tankRun('B9', 2)).toEqual(['B9', 'B10'])
+    expect(tankRun('Barrel', 2)).toBeNull()
+  })
+
+  it('adds a run of clean, empty tanks in rows', () => {
+    const empty = { ...state, vessels: [], cellarLayout: {} }
+    const { changes, notice } = addTanks(empty, run, context)
+    expect(changes.vessels?.map((vessel) => vessel.name)).toEqual(['T01', 'T02', 'T03', 'T04', 'T05', 'T06', 'T07', 'T08'])
+    expect(changes.vessels?.every((vessel) => vessel.cleanliness === 'clean' && vessel.capacityL === 5000 && !vessel.batchId)).toBe(true)
+    const rows = new Set(changes.vessels?.map((vessel) => changes.cellarLayout?.[vessel.id].yPercent))
+    expect(rows.size).toBe(2)
+    expect(notice).toBe('8 tanks added: T01 to T08.')
+  })
+
+  it('says how to tidy a cellar that already has tanks', () => {
+    expect(addTanks(state, { ...run, first: 'Z01', count: '2' }, context).notice).toBe(
+      '2 tanks added: Z01 to Z02. Choose Edit layout, then Arrange in rows, to tidy the map.',
+    )
+  })
+
+  it('refuses runs that clash, lack a number, or are too long', () => {
+    expect(() => addTanks(state, { ...run, first: 'A03', count: '3' }, context)).toThrow('These tanks already exist: A03, A04.')
+    expect(() => addTanks(state, { ...run, first: 'Barrel' }, context)).toThrow("End the first tank's name with a number, such as T01.")
+    expect(() => addTanks(state, { ...run, count: '0' }, context)).toThrow('Add between 1 and 100 tanks at a time.')
+    expect(() => addTanks(state, { ...run, first: 'Q1', capacityL: '' }, context)).toThrow('Tank capacity must be greater than zero.')
+  })
+
   it('copies a tank beside the original with the next free number and no wine', () => {
     const source = state.vessels.find((vessel) => vessel.name === 'A01')!
     const { changes, notice } = copyTank(state, { from: source.id, id: 'copy', cellarId: source.cellarId }, context)

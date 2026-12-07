@@ -80,6 +80,7 @@ import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
 import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
 import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
 import { SettingsView, type SettingsTab } from '../features/settings/SettingsView'
+import { AddTanksDialog } from '../features/tanks/AddTanksDialog'
 import { Button } from '../ui/Button'
 import { WineryContext, type Permissions } from '../systems/winery'
 import {
@@ -275,6 +276,8 @@ export function Workspace({
     metricId: string
   } | null>(null)
   const [receiveLotOpen, setReceiveLotOpen] = useState(false)
+  /** The cellar a run of new tanks goes into, while that dialog is open. */
+  const [addingTanksTo, setAddingTanksTo] = useState<string | null>(null)
   const [selectedLotId, setSelectedLotId] = useState<string | null>(null)
   const [vesselEditor, setVesselEditor] = useState<{
     mode: 'create' | 'edit'
@@ -1249,6 +1252,7 @@ export function Workspace({
                   onAddVessel={(cellarId) =>
                     setVesselEditor({ mode: 'create', cellarId })
                   }
+                  onAddVessels={setAddingTanksTo}
                   onEditVessel={(vesselId) =>
                     setVesselEditor({ mode: 'edit', vesselId })
                   }
@@ -1555,6 +1559,16 @@ export function Workspace({
               ? vessels.find((item) => item.id === vesselEditor.vesselId)
               : undefined
           }
+        />
+      )}
+      {addingTanksTo !== null && (
+        <AddTanksDialog
+          cellarId={addingTanksTo}
+          onAdded={(cellarId) => {
+            setSelectedCellarId(cellarId)
+            setAddingTanksTo(null)
+          }}
+          onClose={() => setAddingTanksTo(null)}
         />
       )}
       {newWorkOrderBatchId !== undefined && (

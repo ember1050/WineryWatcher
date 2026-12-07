@@ -524,6 +524,22 @@ export const en = {
     added: (name: string) => `${name} added to the cellar map.`,
     copied: (name: string, source: string) => `${name} added as a copy of ${source}.`,
     deleted: (name: string) => `${name} deleted.`,
+    bulk: {
+      open: 'Add several',
+      title: 'Add tanks',
+      first: 'First tank',
+      firstHint: 'The rest count up from it, such as T01, T02, T03.',
+      count: 'How many',
+      preview: (count: number, first: string, last: string) =>
+        count === 1 ? `Adds ${first}.` : `Adds ${count} tanks: ${first} to ${last}.`,
+      submit: (count: number) => (count === 1 ? 'Add 1 tank' : count > 1 ? `Add ${count} tanks` : 'Add tanks'),
+      countInvalid: (max: number) => `Add between 1 and ${max} tanks at a time.`,
+      firstInvalid: "End the first tank's name with a number, such as T01.",
+      taken: (names: string) => `These tanks already exist: ${names}.`,
+      added: (count: number, first: string, last: string) =>
+        count === 1 ? `${first} added to the cellar map.` : `${count} tanks added: ${first} to ${last}.`,
+      tidy: 'Choose Edit layout, then Arrange in rows, to tidy the map.',
+    },
   },
 
   table: {

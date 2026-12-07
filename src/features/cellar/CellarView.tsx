@@ -44,6 +44,7 @@ export function CellarView({
   layoutPositions,
   now,
   onAddVessel,
+  onAddVessels,
   onEditVessel,
   onLayoutChange,
   onNotice,
@@ -59,6 +60,8 @@ export function CellarView({
   layoutPositions: Record<string, CellarLayoutPosition>
   now: number
   onAddVessel: (cellarId: string) => void
+  /** Opens the dialog that adds a numbered run of tanks. */
+  onAddVessels: (cellarId: string) => void
   onEditVessel: (vesselId: string) => void
   onLayoutChange: (
     updater: (
@@ -526,6 +529,14 @@ export function CellarView({
                 >
                   <Icon name="plus" size={14} />
                   Add tank
+                </button>
+                <button
+                  className="layout-reset-button"
+                  onClick={() => onAddVessels(selectedCellarId)}
+                  type="button"
+                >
+                  <Icon name="plus" size={14} />
+                  {strings.tanks.bulk.open}
                 </button>
                 {!isEditingLayout ? (
                   <button

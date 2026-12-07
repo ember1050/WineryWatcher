@@ -388,6 +388,16 @@ export function nextTankName(name: string, vessels: Pick<Vessel, 'name'>[]) {
   }
 }
 
+/**
+ * Names for a run of tanks counting up from the first, keeping its zero
+ * padding: T01, T02, T03. Null when the first name doesn't end in a number.
+ */
+export function tankRun(first: string, count: number) {
+  const [, stem, digits] = /^(.*?)(\d+)$/.exec(first.trim().toUpperCase()) ?? []
+  if (digits === undefined) return null
+  return Array.from({ length: count }, (_, index) => `${stem}${String(Number(digits) + index).padStart(digits.length, '0')}`)
+}
+
 /** A tank's prefix and number, as on its card. */
 export const vesselLabel = (vessel: Pick<Vessel, 'name' | 'prefix'>) => `${vessel.prefix ?? ''}${vessel.name}`
 
