@@ -506,6 +506,11 @@ export const en = {
       minutes: (minutes: number) => `~${minutes} min`,
       fromPlan: 'Fermentation plan',
     },
+    perTank: {
+      title: 'One order for each tank',
+      target: (tank: string, batch?: string) => (batch ? `${batch} · ${tank}` : tank),
+      create: (count: number) => (count === 1 ? 'Create work order' : `Create ${count} work orders`),
+    },
     columns: {
       status: 'Status',
       code: 'Code',
@@ -614,6 +619,7 @@ export const en = {
       none: 'No tanks match this search.',
       noTanks: 'No tanks yet. Owners add them on the Cellars map.',
       markClean: (tank: string) => `Mark ${tank} as cleaned`,
+      newOrders: (count: number) => (count === 1 ? 'New work order for 1 tank' : `New work orders for ${count} tanks`),
       edit: (tank: string) => `Edit ${tank}`,
       open: (tank: string) => `Open ${tank}`,
     },

@@ -19,6 +19,7 @@ export function VesselsView({
   onAddVessel,
   onEditVessel,
   onMarkClean,
+  onNewWorkOrders,
   onOpenBatch,
   onOpenVessel,
   vessels,
@@ -29,6 +30,8 @@ export function VesselsView({
   onEditVessel: (vesselId: string) => void
   onOpenBatch: (batchId: string) => void
   onMarkClean: (vesselId: string) => void
+  /** One work order for each chosen tank; members who can edit only. */
+  onNewWorkOrders?: (vesselIds: string[]) => void
   onOpenVessel: (vessel: Vessel) => void
   vessels: Vessel[]
 }) {
@@ -171,6 +174,14 @@ export function VesselsView({
         rowKey={({ vessel }) => vessel.id}
         rowLabel={({ vessel }) => vesselLabel(vessel)}
         rows={rows}
+        tools={(chosen, selected) =>
+          selected &&
+          onNewWorkOrders && (
+            <Button icon="plus" onClick={() => onNewWorkOrders(chosen.map(({ vessel }) => vessel.id))} size="small">
+              {l.newOrders(chosen.length)}
+            </Button>
+          )
+        }
       />
       {historyVessel && (
         <TankHistoryDialog

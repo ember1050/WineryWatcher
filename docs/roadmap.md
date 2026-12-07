@@ -40,9 +40,9 @@ the commit that ships it, and add anything new that's found missing.
 27. [ ] Upload product documents to a shared winery. Products link to
         documents on the web today; uploads would need file storage, with
         its own backups and clean-up.
-28. [ ] Work orders as a selectable table, so the chosen orders can be
+28. [x] Work orders as a selectable table, so the chosen orders can be
         printed or exported, and one work order per selected tank from the
-        tank list. Today Print list prints the orders the filter shows.
+        tank list.
 29. [x] Each cellar's shape on the map: width and length within set limits,
         a quarter turn, and which side is north, with feet or meters as a
         winery setting.

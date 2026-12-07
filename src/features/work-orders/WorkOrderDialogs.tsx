@@ -7,6 +7,7 @@ import {
   localDateTimeValue,
   nextWorkOrderCode,
   plannedOrderTypes,
+  vesselLabel,
   workOrderStatus,
   workOrderStatusLabel,
   type WorkOrderAction,
@@ -86,7 +87,7 @@ function AssigneeField({
   )
 }
 
-/** Creates one work order, or one per tank for cleaning. */
+/** Creates one work order, or one per tank: for cleaning, or for tanks chosen in the tank list. */
 export function WorkOrderModal({
   batch,
   currentUserId,
@@ -95,6 +96,7 @@ export function WorkOrderModal({
   onSubmit,
   orders,
   plan,
+  tanks,
   vessels,
 }: {
   batch?: Batch
@@ -106,6 +108,8 @@ export function WorkOrderModal({
   orders: WorkOrder[]
   /** An operation planned from its dialog; finalizing the order carries it out. */
   plan?: PlannedOperation
+  /** Tanks chosen in the tank list; each gets its own order, of any type. */
+  tanks?: Vessel[]
   vessels: Vessel[]
 }) {
   const { state } = useWinery().data
@@ -129,7 +133,10 @@ export function WorkOrderModal({
   const dirtyTanks = vessels
     .filter((vessel) => !vessel.batchId && vessel.cleanliness !== 'clean')
     .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
-  const cleaning = type === 'Cleaning'
+  const cleaning = type === 'Cleaning' && !tanks
+  const perTank = strings.workOrders.perTank
+  const tankTarget = (vessel: Vessel) =>
+    perTank.target(vesselLabel(vessel), state.batches.find((item) => item.id === vessel.batchId)?.number)
   const assignedMember = members?.find((member) => member.userId === assigneeUserId)
 
   const changeType = (next: WorkOrderType) => {
@@ -166,11 +173,13 @@ export function WorkOrderModal({
           }
           setError(
             onSubmit(
-              cleaning
-                ? dirtyTanks
-                    .filter((vessel) => tankIds.includes(vessel.id))
-                    .map((vessel) => ({ ...common, target: vessel.name, vesselId: vessel.id }))
-                : [{ ...common, target }],
+              tanks
+                ? tanks.map((vessel) => ({ ...common, batchId: vessel.batchId, target: tankTarget(vessel), vesselId: vessel.id }))
+                : cleaning
+                  ? dirtyTanks
+                      .filter((vessel) => tankIds.includes(vessel.id))
+                      .map((vessel) => ({ ...common, target: vessel.name, vesselId: vessel.id }))
+                  : [{ ...common, target }],
             ),
           )
         }}
@@ -189,7 +198,9 @@ export function WorkOrderModal({
             <input onChange={(event) => setName(event.target.value)} required value={name} />
           </label>
           {plan && <Note title={strings.workOrders.planned}>{describeOperation(plan, state)}</Note>}
-          {cleaning ? (
+          {tanks ? (
+            <Note title={perTank.title}>{tanks.map(tankTarget).join('\n')}</Note>
+          ) : cleaning ? (
             <fieldset className="tank-checklist">
               <legend>Tanks to clean · one order each</legend>
               {dirtyTanks.length === 0 ? (
@@ -263,7 +274,7 @@ export function WorkOrderModal({
           </button>
           <button className="primary-button" disabled={cleaning && dirtyTanks.length === 0} type="submit">
             <Icon name="plus" size={16} />
-            {cleaning && tankIds.length > 1 ? `Create ${tankIds.length} work orders` : 'Create work order'}
+            {tanks ? perTank.create(tanks.length) : cleaning && tankIds.length > 1 ? `Create ${tankIds.length} work orders` : 'Create work order'}
           </button>
         </div>
       </form>
