@@ -172,6 +172,14 @@ export function Icon({
   )
 }
 
+/** An empty alt marks the logo as decoration: the heading or button label beside it names the app. */
+const decorative = ''
+
+/** The WineryWatcher logo: the same picture as the browser tab's icon. */
+export function BrandMark() {
+  return <img alt={decorative} className="brand-mark" src={`${import.meta.env.BASE_URL}icon.svg`} />
+}
+
 /** A centred message shown while the app loads or after a failure. */
 export function FullScreenMessage({
   children,
@@ -184,11 +192,7 @@ export function FullScreenMessage({
 }) {
   return (
     <div className="full-screen-message" role={role}>
-      <span aria-hidden="true" className="brand-mark">
-        <span />
-        <span />
-        <span />
-      </span>
+      <BrandMark />
       <h1>{title}</h1>
       {children}
     </div>

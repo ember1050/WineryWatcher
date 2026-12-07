@@ -44,35 +44,12 @@ button {
   text-align: left;
 }
 
+/* The logo is the app icon, so it matches the browser tab. */
 .brand-mark {
-  display: inline-flex;
+  display: block;
+  flex: none;
   height: 29px;
-  position: relative;
   width: 29px;
-}
-
-.brand-mark span {
-  background: var(--gold-400);
-  border: 2px solid var(--forest-950);
-  border-radius: 50%;
-  height: 14px;
-  position: absolute;
-  width: 14px;
-}
-
-.brand-mark span:nth-child(1) {
-  left: 2px;
-  top: 2px;
-}
-
-.brand-mark span:nth-child(2) {
-  right: 2px;
-  top: 2px;
-}
-
-.brand-mark span:nth-child(3) {
-  bottom: 1px;
-  left: 8px;
 }
 
 .brand-name {
@@ -2559,11 +2536,6 @@ button {
 .brand-mark {
   height: 28px;
   width: 28px;
-}
-
-.brand-mark span {
-  background: var(--gold-400);
-  border-color: var(--ink-900);
 }
 
 .brand-name,

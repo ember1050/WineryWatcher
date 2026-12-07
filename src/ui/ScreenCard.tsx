@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import styles from './ScreenCard.module.css'
+import { BrandMark } from './ui'
 
 /**
  * A full-page card for steps before a winery opens, such as choosing the demo,
@@ -22,11 +23,7 @@ export function ScreenCard({
     <main className={styles.screen}>
       <section aria-label={title} className={styles.card} data-surface="dark">
         <header className={styles.header}>
-          <span aria-hidden="true" className="brand-mark">
-            <span />
-            <span />
-            <span />
-          </span>
+          <BrandMark />
           <div>
             <p className={styles.eyebrow}>{eyebrow}</p>
             <h1 className={styles.title}>{title}</h1>

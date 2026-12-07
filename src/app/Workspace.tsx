@@ -52,7 +52,7 @@ import type {
   VolumeChangeInput,
   WorkOrder,
 } from '../domain/types'
-import { Icon, type IconName } from '../ui/ui'
+import { BrandMark, Icon, type IconName } from '../ui/ui'
 import type { Member, WineryRole } from '../storage/cloud/api'
 import { strings } from '../strings'
 import type { SyncStatus } from '../storage/cloud/useCloudWinery'
@@ -1015,11 +1015,7 @@ export function Workspace({
           title="WineryWatcher"
           type="button"
         >
-          <span className="brand-mark">
-            <span />
-            <span />
-            <span />
-          </span>
+          <BrandMark />
           <span className="brand-name">
             Winery<span>Watcher</span>
           </span>
@@ -1078,11 +1074,7 @@ export function Workspace({
       <main className="main-content">
         <header className="topbar">
           <div className="mobile-brand">
-            <span className="brand-mark">
-              <span />
-              <span />
-              <span />
-            </span>
+            <BrandMark />
             <strong>WineryWatcher</strong>
           </div>
           <div className="header-title">
