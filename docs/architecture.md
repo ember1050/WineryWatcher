@@ -56,7 +56,7 @@ screens and some domain rules still hold English text until then.
   redefines the semantic tokens, so the same component suits dark surfaces.
 - Each shared component in `src/ui` (Button, Field, Input, Select, Panel,
   List, EditableList, InlineForm, FormGrid, Note, LinkList, Avatar, Dialog,
-  DataTable, ScreenCard, ChoiceList) owns its look in a CSS module beside it. Module class names
+  DataTable, ScreenCard, ChoiceList, Tabs) owns its look in a CSS module beside it. Module class names
   read as `File_class`, such as `Button_primary`, so the browser
   inspector shows where a style comes from.
 - A screen's CSS module only arranges components (grid, gaps, padding).

@@ -28,6 +28,18 @@ export const en = {
 
   settings: {
     eyebrow: 'Administration',
+    tabs: {
+      label: 'Administration sections',
+      members: 'Members',
+      general: 'General',
+      cellars: 'Cellars',
+      wine: 'Wine',
+      grades: 'Grades',
+      analyses: 'Analyses',
+      products: 'Products',
+      plans: 'Plans',
+      data: 'Data',
+    },
     ownersOnly: 'Only owners can change these settings.',
     nameRequired: (thing: string) => `Enter a ${thing}.`,
     nameTaken: (thing: string) => `That ${thing} already exists.`,

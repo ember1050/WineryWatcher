@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { downloadJson } from '../../lib/download'
 import { isBatchNumberFormat, nextBatchNumber, winerySettings } from '../../domain/domain'
 import type {
@@ -34,6 +34,7 @@ import { Input, Select } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
+import { TabPanel, Tabs } from '../../ui/Tabs'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
 import { DeleteWineryDialog } from './DeleteWineryDialog'
@@ -46,11 +47,17 @@ const c = strings.common
 /** An item's form: empty to add one, filled in to edit it. */
 type FormProps<T> = { item?: T; onDone: () => void }
 
+export type SettingsTab = 'members' | 'general' | 'cellars' | 'wine' | 'grades' | 'analyses' | 'products' | 'plans' | 'data'
+
+const tabOrder: SettingsTab[] = ['members', 'general', 'cellars', 'wine', 'grades', 'analyses', 'products', 'plans', 'data']
+
 export function SettingsView({
   membersPanel,
   onDeleteWinery,
   onEditPlanTemplate,
   onReset,
+  onTabChange,
+  tab,
   wineryName,
 }: {
   membersPanel?: ReactNode
@@ -58,31 +65,56 @@ export function SettingsView({
   onDeleteWinery?: () => Promise<void>
   onEditPlanTemplate: (templateId?: string) => void
   onReset?: () => void
+  onTabChange: (tab: SettingsTab) => void
+  tab: SettingsTab
   wineryName: string
 }) {
   const { can } = useWinery()
+  const idPrefix = useId()
+  const tabs = tabOrder.filter((id) => id !== 'members' || membersPanel)
+  const current = tabs.includes(tab) ? tab : tabs[0]
+  const administration = current !== 'members' && current !== 'data'
   return (
     <div className={styles.page}>
-      {membersPanel}
-      {!can.manage && <Note>{s.ownersOnly}</Note>}
-      <fieldset className={styles.fieldset} disabled={!can.manage}>
-        <NumberingSection />
-        <PricesSection />
-        <CellarsSection />
-        <WineSection />
-        <GradesSection />
-        <AnalysesSection />
-        <ProductsSection />
-        <Panel description={s.plans.description} eyebrow={s.eyebrow} title={s.plans.title}>
-          <PlanTemplateList onEdit={onEditPlanTemplate} />
-          <div className={styles.actions}>
-            <Button icon="plus" onClick={() => onEditPlanTemplate()} variant="primary">
-              {s.plans.add}
-            </Button>
-          </div>
-        </Panel>
-      </fieldset>
-      <DataSection onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />
+      <Tabs
+        idPrefix={idPrefix}
+        label={s.tabs.label}
+        onChange={onTabChange}
+        tabs={tabs.map((id) => ({ id, label: s.tabs[id] }))}
+        value={current}
+      />
+      <TabPanel id={current} idPrefix={idPrefix}>
+        {current === 'members' && membersPanel}
+        {administration && !can.manage && <Note>{s.ownersOnly}</Note>}
+        {administration && (
+          <fieldset className={styles.fieldset} disabled={!can.manage}>
+            {current === 'general' && (
+              <>
+                <NumberingSection />
+                <PricesSection />
+              </>
+            )}
+            {current === 'cellars' && <CellarsSection />}
+            {current === 'wine' && <WineSection />}
+            {current === 'grades' && <GradesSection />}
+            {current === 'analyses' && <AnalysesSection />}
+            {current === 'products' && <ProductsSection />}
+            {current === 'plans' && (
+              <Panel description={s.plans.description} eyebrow={s.eyebrow} title={s.plans.title}>
+                <PlanTemplateList onEdit={onEditPlanTemplate} />
+                <div className={styles.actions}>
+                  <Button icon="plus" onClick={() => onEditPlanTemplate()} variant="primary">
+                    {s.plans.add}
+                  </Button>
+                </div>
+              </Panel>
+            )}
+          </fieldset>
+        )}
+        {current === 'data' && (
+          <DataSection onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />
+        )}
+      </TabPanel>
     </div>
   )
 }

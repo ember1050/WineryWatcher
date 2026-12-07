@@ -79,7 +79,7 @@ import { BatchWorkspace } from '../features/batches/BatchWorkspace'
 import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
 import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
 import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
-import { SettingsView } from '../features/settings/SettingsView'
+import { SettingsView, type SettingsTab } from '../features/settings/SettingsView'
 import { Button } from '../ui/Button'
 import { WineryContext, type Permissions } from '../systems/winery'
 import {
@@ -232,6 +232,10 @@ export function Workspace({
     workOrders: setWorkOrders,
   } = set
   const settings = winerySettings(state.settings)
+  const [settingsTab, setSettingsTab] = usePersistentState<SettingsTab>(
+    `${storagePrefix}.settings-tab`,
+    mode === 'cloud' ? 'members' : 'general',
+  )
   const [readNotificationIds, setReadNotificationIds] = usePersistentState<
     string[]
   >(`${storagePrefix}.notifications-read`, [])
@@ -1352,6 +1356,8 @@ export function Workspace({
                   onDeleteWinery={onDeleteWinery}
                   onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
                   onReset={mode === 'demo' ? resetDemoData : undefined}
+                  onTabChange={setSettingsTab}
+                  tab={settingsTab}
                   wineryName={wineryName}
                 />
               )}
