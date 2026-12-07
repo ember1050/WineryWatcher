@@ -418,7 +418,7 @@ function JoinScreen({
 
 type StartingPoint = 'sample' | 'starter' | 'backup'
 
-const startingPoints: StartingPoint[] = ['sample', 'starter', 'backup']
+const startingPoints: StartingPoint[] = ['starter', 'backup', 'sample']
 
 const SEED_CHUNK_CHANGES = 250
 const SEED_CHUNK_BYTES = 900_000
@@ -557,7 +557,7 @@ function CreateWineryForm({
 }) {
   const [name, setName] = useState('')
   const [displayName, setDisplayName] = useState(userName)
-  const [start, setStart] = useState<StartingPoint>('sample')
+  const [start, setStart] = useState<StartingPoint>('starter')
   const [backup, setBackup] = useState<{ fileName: string; state: WineryState } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
