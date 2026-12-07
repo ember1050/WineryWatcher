@@ -52,7 +52,7 @@ import type {
   VolumeChangeInput,
   WorkOrder,
 } from '../domain/types'
-import { BrandMark, Icon, type IconName } from '../ui/ui'
+import { BrandMark, Icon, Toast, type IconName } from '../ui/ui'
 import type { Member, WineryRole } from '../storage/cloud/api'
 import { strings } from '../strings'
 import type { SyncStatus } from '../storage/cloud/useCloudWinery'
@@ -1761,13 +1761,14 @@ export function Workspace({
           }}
         />
       )}
-      {(notice || externalMessage) && (
-        <div className={`toast${notice ? '' : ' toast-warning'}`} role="status">
-          <span>
-            <Icon name={notice ? 'check' : 'alert'} size={16} strokeWidth={2.2} />
-          </span>
-          {notice?.message ?? externalMessage}
-        </div>
+      {notice ? (
+        <Toast key={`notice-${notice.id}`}>{notice.message}</Toast>
+      ) : (
+        externalMessage && (
+          <Toast key={`sync-${externalNotice?.id}`} warning>
+            {externalMessage}
+          </Toast>
+        )
       )}
     </div>
     </WineryContext.Provider>

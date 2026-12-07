@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { strings } from '../strings'
 
 export type IconName =
@@ -199,6 +199,10 @@ export function FullScreenMessage({
   )
 }
 
+/**
+ * A modal form, such as an operation on a batch. It's the browser's own modal
+ * dialog, so Escape, or Back on Android, closes it like the Close button.
+ */
 export function ModalFrame({
   children,
   className,
@@ -214,15 +218,23 @@ export function ModalFrame({
   title: string
   wide?: boolean
 }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!ref.current?.open) ref.current?.showModal()
+  }, [])
   return (
-    <div className={`modal-backdrop ${className ?? ''}`} role="presentation">
-      <section
-        aria-label={title}
-        aria-modal="true"
-        className={`modal ${wide ? 'modal-wide' : 'modal-compact'}`}
-        data-surface="dark"
-        role="dialog"
-      >
+    <dialog
+      aria-label={title}
+      className={`modal-backdrop ${className ?? ''}`}
+      onCancel={(event) => {
+        // React passes cancel on to the dialogs around this one; only this one closes.
+        event.stopPropagation()
+        event.preventDefault()
+        onClose()
+      }}
+      ref={ref}
+    >
+      <section className={`modal ${wide ? 'modal-wide' : 'modal-compact'}`} data-surface="dark">
         <div className="modal-header">
           <div>
             <p>{eyebrow}</p>
@@ -239,6 +251,26 @@ export function ModalFrame({
         </div>
         {children}
       </section>
+    </dialog>
+  )
+}
+
+/**
+ * A short message at the foot of the screen. It's a popover, so it shows above
+ * a dialog that's already open; give each message its own key.
+ */
+export function Toast({ children, warning = false }: { children: ReactNode; warning?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = ref.current
+    if (node && 'showPopover' in node) node.showPopover()
+  }, [])
+  return (
+    <div className={`toast${warning ? ' toast-warning' : ''}`} popover="manual" ref={ref} role="status">
+      <span>
+        <Icon name={warning ? 'alert' : 'check'} size={16} strokeWidth={2.2} />
+      </span>
+      {children}
     </div>
   )
 }

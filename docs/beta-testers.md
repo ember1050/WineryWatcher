@@ -96,7 +96,8 @@ plain lists, with the owners' names to ask for changes.
 
 - Each screen has its own web address. Send a teammate the address of a
   batch to take them straight to it, and use Back to return to the previous
-  screen.
+  screen. On Android, Back closes an open form first; on a computer, so
+  does Escape.
 - The banner shows whether your changes are saved: **All changes saved**,
   **Saving…**, or **Offline · will retry**.
 - Changes made while you're offline are saved when the connection returns, as

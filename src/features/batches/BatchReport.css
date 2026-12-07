@@ -188,12 +188,16 @@
     display: none !important;
   }
 
+  /* The report is a dialog in the top layer; on paper it starts at the top of the page and runs on. */
   body.printing-report .report-backdrop {
     backdrop-filter: none !important;
     background: none !important;
     display: block !important;
+    height: auto !important;
+    inset: 0 0 auto !important;
+    overflow: visible !important;
     padding: 0 !important;
-    position: static !important;
+    position: absolute !important;
   }
 
   body.printing-report .report-backdrop .modal {

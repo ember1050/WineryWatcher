@@ -33,6 +33,8 @@ export function Dialog({
       className={cx(styles.dialog, size !== 'regular' && styles[size])}
       data-surface="dark"
       onCancel={(event) => {
+        // React passes cancel on to the dialogs around this one; only this one closes.
+        event.stopPropagation()
         event.preventDefault()
         onClose()
       }}

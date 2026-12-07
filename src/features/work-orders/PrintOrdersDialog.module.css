@@ -85,6 +85,11 @@
     display: none;
   }
 
+  /* An open operation form is a dialog too, but only the orders go on paper. */
+  :global(body).printing :global(.app-shell) > :global(.modal-backdrop) {
+    display: none;
+  }
+
   .order {
     break-inside: avoid;
   }

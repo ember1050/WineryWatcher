@@ -47,6 +47,11 @@ Back step; tabs and other choices within a screen pass `{ replace: true }`,
 so Back leaves the screen. `screens.back(fallback)` steps back within the
 app, or shows `fallback` when the app was opened at that screen.
 
+Dialogs are the browser's own modal dialogs (`Dialog`, and `ModalFrame` for
+operation forms), so Escape, or Back on Android, closes the top one before
+Back changes the screen. They sit above the page, so the toast is a popover
+to stay above them.
+
 ## Text: one strings file
 
 `src/strings/en.ts` holds the text, grouped by feature. Text with values is
