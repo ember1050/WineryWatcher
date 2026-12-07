@@ -9,7 +9,7 @@ import { Button } from '../../ui/Button'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
 import { Input, Select } from '../../ui/Input'
-import { Note } from '../../ui/Note'
+import { List, ListItem } from '../../ui/List'
 import { Panel } from '../../ui/Panel'
 import { TabPanel, Tabs } from '../../ui/Tabs'
 import { DeleteWineryDialog } from './DeleteWineryDialog'
@@ -31,6 +31,7 @@ export function SettingsView({
   onReset,
   onSignIn,
   onTabChange,
+  owners,
   tab,
   teamPanel,
   wineryName,
@@ -43,6 +44,8 @@ export function SettingsView({
   /** Leaves the demo for a shared winery. */
   onSignIn?: () => void
   onTabChange: (tab: SettingsTab) => void
+  /** The owners' names, for members who need to ask one of them. */
+  owners: string[]
   tab: SettingsTab
   teamPanel?: ReactNode
   wineryName: string
@@ -68,12 +71,15 @@ export function SettingsView({
         {current === 'winery' && (
           <>
             {wineryNamePanel}
-            {!can.manage && <Note>{s.ownersOnly}</Note>}
-            <fieldset className={styles.fieldset} disabled={!can.manage}>
-              <NumberingSection />
-              <PricesSection />
-              <UnitsSection />
-            </fieldset>
+            {can.manage ? (
+              <>
+                <NumberingSection />
+                <PricesSection />
+                <UnitsSection />
+              </>
+            ) : (
+              <WineryPreferences owners={owners} />
+            )}
             <DataSection onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />
           </>
         )}
@@ -94,6 +100,33 @@ function DemoAccount({ onSignIn }: { onSignIn?: () => void }) {
           </Button>
         </div>
       )}
+    </Panel>
+  )
+}
+
+/** The winery's preferences as plain values, for members who can't change them. */
+function WineryPreferences({ owners }: { owners: string[] }) {
+  const { data } = useWinery()
+  const settings = winerySettings(data.state.settings)
+  const prefs: Array<[string, string]> = [
+    [
+      s.numbering.title,
+      s.preferences.numbering(
+        settings.batchNumberFormat,
+        settings.autoBatchNumbers,
+        nextBatchNumber(data.state.batches, settings.batchNumberFormat),
+      ),
+    ],
+    [s.prices.currency, settings.currency],
+    [s.units.lengths, strings.units[settings.lengthUnit].name],
+  ]
+  return (
+    <Panel description={s.ownersManage(owners)} eyebrow={p.tabs.winery} title={s.preferences.title}>
+      <List label={s.preferences.title} scroll={false}>
+        {prefs.map(([label, value]) => (
+          <ListItem key={label} meta={value} title={label} />
+        ))}
+      </List>
     </Panel>
   )
 }

@@ -254,6 +254,8 @@ export function Workspace({
     manage: mode === 'demo' || account?.role === 'owner',
     edit: mode === 'demo' || (account !== undefined && account.role !== 'viewer'),
   }
+  // Members who can't change the setup are told whom to ask.
+  const owners = (account?.members ?? []).filter((member) => member.role === 'owner').map((member) => member.displayName)
   const currentUser: CurrentUser = account
     ? { name: account.displayName, userId: account.userId }
     : { name: currentActor() }
@@ -1393,6 +1395,7 @@ export function Workspace({
                 <AdministrationView
                   onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
                   onTabChange={setAdministrationTab}
+                  owners={owners}
                   tab={administrationTab}
                 />
               )}
@@ -1403,6 +1406,7 @@ export function Workspace({
                   onReset={mode === 'demo' ? resetDemoData : undefined}
                   onSignIn={onSignIn}
                   onTabChange={setSettingsTab}
+                  owners={owners}
                   tab={settingsTab}
                   teamPanel={settingsPanels?.team}
                   wineryName={wineryName}

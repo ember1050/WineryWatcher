@@ -804,25 +804,28 @@ export function PlanTemplateModal({
 }
 
 /** The winery's plan templates, as listed in Settings. */
-export function PlanTemplateList({ onEdit }: { onEdit: (templateId: string) => void }) {
+/** The winery's plan templates; read-only, only the ones in use, without buttons. */
+export function PlanTemplateList({ editable = true, onEdit }: { editable?: boolean; onEdit: (templateId: string) => void }) {
   const { planTemplates, treatmentProducts } = useWinery().data.state
   const toggle = useCommand(toggleActive)
   const p = strings.plans
   return (
     <List empty={p.empty} label={p.templates}>
-      {planTemplates.map((template) => (
+      {(editable ? planTemplates : planTemplates.filter((template) => template.active)).map((template) => (
         <ListItem
           actions={
-            <>
-              <Button aria-label={strings.common.editItem(template.name)} onClick={() => onEdit(template.id)} size="small">
-                {strings.common.edit}
-              </Button>
-              <ActiveToggle
-                active={template.active}
-                name={template.name}
-                onToggle={() => toggle.run({ collection: 'planTemplates', id: template.id })}
-              />
-            </>
+            editable && (
+              <>
+                <Button aria-label={strings.common.editItem(template.name)} onClick={() => onEdit(template.id)} size="small">
+                  {strings.common.edit}
+                </Button>
+                <ActiveToggle
+                  active={template.active}
+                  name={template.name}
+                  onToggle={() => toggle.run({ collection: 'planTemplates', id: template.id })}
+                />
+              </>
+            )
           }
           detail={p.stages(
             template.stages.map((stage) =>

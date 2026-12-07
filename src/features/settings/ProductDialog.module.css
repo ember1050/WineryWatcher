@@ -31,3 +31,8 @@
   font-size: var(--text-xs);
   margin: 0;
 }
+
+.details {
+  display: grid;
+  gap: var(--space-6);
+}

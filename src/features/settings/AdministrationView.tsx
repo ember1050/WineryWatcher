@@ -32,7 +32,7 @@ import { TabPanel, Tabs } from '../../ui/Tabs'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
 import styles from './AdministrationView.module.css'
-import { ProductDialog } from './ProductDialog'
+import { ProductDetails, ProductDialog } from './ProductDialog'
 
 const s = strings.settings
 const c = strings.common
@@ -44,14 +44,20 @@ export type AdministrationTab = 'cellars' | 'wine' | 'grades' | 'analyses' | 'pr
 
 const tabOrder: AdministrationTab[] = ['cellars', 'wine', 'grades', 'analyses', 'products', 'plans']
 
-/** The winery's operational setup: cellars, wine definitions, grades, analyses, products, and plans. */
+/**
+ * The winery's operational setup: cellars, wine definitions, grades, analyses,
+ * products, and plans. Owners change it; everyone else sees what's in use.
+ */
 export function AdministrationView({
   onEditPlanTemplate,
   onTabChange,
+  owners,
   tab,
 }: {
   onEditPlanTemplate: (templateId?: string) => void
   onTabChange: (tab: AdministrationTab) => void
+  /** The owners' names, for members who need to ask one of them. */
+  owners: string[]
   tab: AdministrationTab
 }) {
   const { can } = useWinery()
@@ -67,34 +73,36 @@ export function AdministrationView({
         value={current}
       />
       <TabPanel id={current} idPrefix={idPrefix}>
-        {!can.manage && <Note>{s.ownersOnly}</Note>}
-        <fieldset className={styles.fieldset} disabled={!can.manage}>
-          {current === 'cellars' && <CellarsSection />}
-          {current === 'wine' && <WineSection />}
-          {current === 'grades' && <GradesSection />}
-          {current === 'analyses' && <AnalysesSection />}
-          {current === 'products' && <ProductsSection />}
-          {current === 'plans' && (
-            <Panel description={s.plans.description} eyebrow={s.eyebrow} title={s.plans.title}>
-              <PlanTemplateList onEdit={onEditPlanTemplate} />
+        {!can.manage && <Note>{s.ownersManage(owners)}</Note>}
+        {current === 'cellars' && <CellarsSection />}
+        {current === 'wine' && <WineSection />}
+        {current === 'grades' && <GradesSection />}
+        {current === 'analyses' && <AnalysesSection />}
+        {current === 'products' && <ProductsSection />}
+        {current === 'plans' && (
+          <Panel description={s.plans.description} eyebrow={s.eyebrow} title={s.plans.title}>
+            <PlanTemplateList editable={can.manage} onEdit={onEditPlanTemplate} />
+            {can.manage && (
               <div className={styles.actions}>
                 <Button icon="plus" onClick={() => onEditPlanTemplate()} variant="primary">
                   {s.plans.add}
                 </Button>
               </div>
-            </Panel>
-          )}
-        </fieldset>
+            )}
+          </Panel>
+        )}
       </TabPanel>
     </div>
   )
 }
 
 function CellarsSection() {
-  const { cellars } = useWinery().data.state
+  const { can, data } = useWinery()
+  const { cellars } = data.state
   return (
     <Panel description={s.cellars.description} eyebrow={s.eyebrow} title={s.cellars.title}>
       <EditableList
+        editable={can.manage}
         form={(item, done) => <CellarForm item={item} onDone={done} />}
         items={cellars}
         label={s.cellars.title}
@@ -125,7 +133,8 @@ function CellarForm({ item, onDone }: FormProps<Cellar>) {
 }
 
 function WineSection() {
-  const { categories, varieties } = useWinery().data.state
+  const { can, data } = useWinery()
+  const { categories, varieties } = data.state
   const toggle = useCommand(toggleActive)
   const categoryName = (id: string) => categories.find((item) => item.id === id)?.name ?? s.wine.noCategory
   return (
@@ -141,6 +150,7 @@ function WineSection() {
                 onToggle={() => toggle.run({ collection: 'categories', id: item.id })}
               />
             )}
+            editable={can.manage}
             form={(item, done) => <CategoryForm item={item} onDone={done} />}
             items={categories}
             label={s.wine.categories}
@@ -157,6 +167,7 @@ function WineSection() {
                 onToggle={() => toggle.run({ collection: 'varieties', id: item.id })}
               />
             )}
+            editable={can.manage}
             form={(item, done) => <VarietyForm item={item} onDone={done} />}
             items={varieties}
             label={s.wine.varieties}
@@ -223,7 +234,8 @@ function VarietyForm({ item, onDone }: FormProps<VarietyDefinition>) {
 }
 
 function GradesSection() {
-  const { qualityGrades } = useWinery().data.state
+  const { can, data } = useWinery()
+  const { qualityGrades } = data.state
   const toggle = useCommand(toggleActive)
   return (
     <Panel description={s.grades.description} eyebrow={s.eyebrow} title={s.grades.title}>
@@ -235,6 +247,7 @@ function GradesSection() {
             onToggle={() => toggle.run({ collection: 'qualityGrades', id: item.id })}
           />
         )}
+        editable={can.manage}
         form={(item, done) => <GradeForm item={item} onDone={done} />}
         items={qualityGrades}
         label={s.grades.title}
@@ -261,7 +274,8 @@ function GradeForm({ item, onDone }: FormProps<QualityGradeDefinition>) {
 }
 
 function AnalysesSection() {
-  const { state } = useWinery().data
+  const { can, data } = useWinery()
+  const { state } = data
   const toggleHidden = useCommand(toggleAnalysisHidden)
   const remove = useCommand(deleteAnalysisDefinition)
   return (
@@ -288,8 +302,9 @@ function AnalysesSection() {
             )}
           </>
         )}
+        editable={can.manage}
         form={(item, done) => <AnalysisForm item={item} onDone={done} />}
-        items={state.analysisDefinitions}
+        items={can.manage ? state.analysisDefinitions : state.analysisDefinitions.filter((item) => !item.hidden)}
         label={s.analyses.title}
         meta={(item) => {
           const range = strings.readings.range(item.min, item.max, item.unit)
@@ -360,25 +375,34 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
 }
 
 function ProductsSection() {
-  const { treatmentProducts } = useWinery().data.state
+  const { can, data } = useWinery()
   const toggle = useCommand(toggleActive)
-  const [dialog, setDialog] = useState<{ product?: TreatmentProduct } | null>(null)
+  // Owners add and edit products; everyone else can view the ones in use.
+  const [editing, setEditing] = useState<{ product?: TreatmentProduct } | null>(null)
+  const [viewing, setViewing] = useState<TreatmentProduct | null>(null)
+  const products = can.manage ? data.state.treatmentProducts : data.state.treatmentProducts.filter((item) => item.active)
   return (
     <Panel description={s.products.description} eyebrow={s.eyebrow} title={s.products.title}>
       <List label={s.products.title}>
-        {treatmentProducts.map((product) => (
+        {products.map((product) => (
           <ListItem
             actions={
-              <>
-                <Button aria-label={c.editItem(product.name)} onClick={() => setDialog({ product })} size="small">
-                  {c.edit}
+              can.manage ? (
+                <>
+                  <Button aria-label={c.editItem(product.name)} onClick={() => setEditing({ product })} size="small">
+                    {c.edit}
+                  </Button>
+                  <ActiveToggle
+                    active={product.active}
+                    name={product.name}
+                    onToggle={() => toggle.run({ collection: 'treatmentProducts', id: product.id })}
+                  />
+                </>
+              ) : (
+                <Button aria-label={c.viewItem(product.name)} onClick={() => setViewing(product)} size="small">
+                  {c.view}
                 </Button>
-                <ActiveToggle
-                  active={product.active}
-                  name={product.name}
-                  onToggle={() => toggle.run({ collection: 'treatmentProducts', id: product.id })}
-                />
-              </>
+              )
             }
             key={product.id}
             detail={
@@ -393,12 +417,15 @@ function ProductsSection() {
           />
         ))}
       </List>
-      <div className={styles.actions}>
-        <Button icon="plus" onClick={() => setDialog({})} variant="primary">
-          {s.products.add}
-        </Button>
-      </div>
-      {dialog && <ProductDialog onClose={() => setDialog(null)} product={dialog.product} />}
+      {can.manage && (
+        <div className={styles.actions}>
+          <Button icon="plus" onClick={() => setEditing({})} variant="primary">
+            {s.products.add}
+          </Button>
+        </div>
+      )}
+      {editing && <ProductDialog onClose={() => setEditing(null)} product={editing.product} />}
+      {viewing && <ProductDetails onClose={() => setViewing(null)} product={viewing} />}
     </Panel>
   )
 }

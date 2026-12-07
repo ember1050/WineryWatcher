@@ -8,10 +8,43 @@ import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Field, FormError } from '../../ui/Field'
 import { FormGrid } from '../../ui/FormGrid'
 import { Input, Select, TextArea } from '../../ui/Input'
+import { LinkList } from '../../ui/LinkList'
+import { List, ListItem } from '../../ui/List'
+import { Note } from '../../ui/Note'
 import { useDraft } from '../../ui/useDraft'
 import styles from './ProductDialog.module.css'
 
 const s = strings.settings
+
+/** A treatment product's details, for members who can't change it. */
+export function ProductDetails({ onClose, product }: { onClose: () => void; product: TreatmentProduct }) {
+  const p = s.products
+  const facts: Array<[string, string]> = [
+    [p.type, product.type],
+    [p.producer, product.producer],
+    [p.dosage, `${product.standardDosage} ${product.dosageUnit}`],
+    [p.inventoryUnit, product.inventoryUnit],
+    [p.packSize, product.packSize ? `${product.packSize} ${product.packUnit ?? product.inventoryUnit}` : ''],
+  ]
+  return (
+    <Dialog eyebrow={p.dialogEyebrow} onClose={onClose} size="wide" title={product.name}>
+      <div className={styles.details}>
+        <List label={product.name} scroll={false}>
+          {facts
+            .filter(([, value]) => value)
+            .map(([label, value]) => (
+              <ListItem key={label} meta={value} title={label} />
+            ))}
+        </List>
+        {product.procedure && <Note title={product.procedureName || p.procedure}>{product.procedure}</Note>}
+        {(product.documents?.length ?? 0) > 0 && <LinkList label={p.documents} links={product.documents ?? []} />}
+      </div>
+      <DialogFooter>
+        <Button onClick={onClose}>{strings.common.close}</Button>
+      </DialogFooter>
+    </Dialog>
+  )
+}
 
 /** Adds a treatment product, or edits the one given. */
 export function ProductDialog({ onClose, product }: { onClose: () => void; product?: TreatmentProduct }) {

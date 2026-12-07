@@ -49,6 +49,10 @@ welcome screen, the demo, and your winery.
   settings, tank setup, or the map.
 - **Viewer**: see everything and print reports, but change nothing.
 
+Everyone can change their own name and password under **Settings → Account**.
+Members who aren't owners see Administration and the winery preferences as
+plain lists, with the owners' names to ask for changes.
+
 ## Things to try
 
 - As an owner, add a numbered run of tanks, such as T01 to T12, with

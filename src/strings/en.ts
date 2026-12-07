@@ -10,6 +10,8 @@ export const en = {
     close: 'Close',
     disable: 'Disable',
     edit: 'Edit',
+    view: 'View',
+    viewItem: (name: string) => `View ${name}`,
     enable: 'Enable',
     hide: 'Hide',
     save: 'Save',
@@ -49,7 +51,11 @@ export const en = {
         shared ? 'Your account, your team, and winery preferences' : 'Winery preferences and your demo data',
       tabs: { label: 'Settings sections', account: 'Account', team: 'Team', winery: 'Winery' },
     },
-    ownersOnly: 'Only owners can change these settings.',
+    /** Shown to members who aren't owners; `owners` lists the owners' names. */
+    ownersManage: (owners: string[]) =>
+      owners.length > 0
+        ? `Owners manage these settings: ${new Intl.ListFormat('en', { type: 'conjunction' }).format(owners)}.`
+        : 'Only owners can change these settings.',
     nameRequired: (thing: string) => `Enter a ${thing}.`,
     nameTaken: (thing: string) => `That ${thing} already exists.`,
     name: 'Name',
@@ -62,6 +68,13 @@ export const en = {
       currencyInvalid: 'Enter a currency code such as USD or EUR.',
       save: 'Save currency',
       saved: 'Currency saved.',
+    },
+
+    /** Settings → Winery for members who aren't owners. */
+    preferences: {
+      title: 'Winery preferences',
+      numbering: (format: string, automatic: boolean, next: string) =>
+        automatic ? `${format} · filled in automatically · next ${next}` : `${format} · entered by hand`,
     },
 
     units: {
