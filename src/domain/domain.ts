@@ -167,6 +167,7 @@ export const defaultSettings: Omit<WinerySettings, 'id'> = {
   autoBatchNumbers: true,
   currency: 'USD',
   lengthUnit: 'm',
+  workerAdds: [],
 }
 
 /** The winery's settings, with defaults for anything not set yet. */

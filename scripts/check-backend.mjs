@@ -241,6 +241,22 @@ try {
   ])
   check("viewers can't change records", denied(viewerWrite), describe(viewerWrite))
 
+  // Lists an owner opens to cellar workers
+  const closedAdd = await save(worker, [upsert('treatment-products', 'p-new', { name: 'Tannin W' })])
+  check("cellar workers can't add products until an owner allows it", denied(closedAdd), describe(closedAdd))
+  const selfOpen = await save(worker, [upsert('settings', 'winery', { workerAdds: ['treatmentProducts'] })])
+  check("cellar workers can't open lists themselves", denied(selfOpen), describe(selfOpen))
+  const opened = await save(owner, [upsert('settings', 'winery', { currency: 'USD', workerAdds: ['treatmentProducts'] })])
+  check('owners open a list to cellar workers', ok(opened), describe(opened))
+  const workerAdd = await save(worker, [upsert('treatment-products', 'p-new', { name: 'Tannin W' })])
+  check('cellar workers add to an opened list', ok(workerAdd), describe(workerAdd))
+  const workerEdit = await save(worker, [upsert('treatment-products', 'p-new', { name: 'Tannin W2' })])
+  check("cellar workers can't change items in an opened list", denied(workerEdit), describe(workerEdit))
+  const stillClosed = await save(worker, [upsert('varieties', 'v-new', { name: 'Gamay' })])
+  check('other lists stay closed to cellar workers', denied(stillClosed), describe(stillClosed))
+  const viewerAdd = await save(viewer, [upsert('treatment-products', 'p-viewer', { name: 'Tannin V' })])
+  check("viewers can't add to an opened list", denied(viewerAdd), describe(viewerAdd))
+
   // Membership administration
   const promote = await rpc(worker, 'update_winery_member', {
     p_winery_id: wineryId,

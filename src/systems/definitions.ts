@@ -7,6 +7,7 @@ import type {
   LengthUnit,
   MapSide,
   ProductDocument,
+  WorkerAddable,
   QualityGradeDefinition,
   TreatmentProduct,
   VarietyDefinition,
@@ -67,6 +68,11 @@ export const saveCurrency: Command<string> = (state, input) => {
   if (!isCurrencyCode(currency)) throw new CommandError(s.prices.currencyInvalid)
   return { changes: { settings: [{ ...winerySettings(state.settings), currency }] }, notice: s.prices.saved }
 }
+
+export const saveWorkerAdds: Command<WorkerAddable[]> = (state, workerAdds) => ({
+  changes: { settings: [{ ...winerySettings(state.settings), workerAdds }] },
+  notice: s.workerAdds.saved,
+})
 
 export const saveLengthUnit: Command<LengthUnit> = (state, lengthUnit) => ({
   changes: { settings: [{ ...winerySettings(state.settings), lengthUnit }] },

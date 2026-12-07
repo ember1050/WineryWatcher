@@ -1,9 +1,9 @@
 import { useId, useState, type ReactNode } from 'react'
 import { downloadJson } from '../../lib/download'
 import { isBatchNumberFormat, nextBatchNumber, winerySettings } from '../../domain/domain'
-import type { Batch, LengthUnit, WinerySettings } from '../../domain/types'
+import type { Batch, LengthUnit, WinerySettings, WorkerAddable } from '../../domain/types'
 import { strings } from '../../strings'
-import { saveCurrency, saveLengthUnit, saveNumbering } from '../../systems/definitions'
+import { saveCurrency, saveLengthUnit, saveNumbering, saveWorkerAdds } from '../../systems/definitions'
 import { useCommand, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
@@ -67,7 +67,12 @@ export function SettingsView({
       />
       <TabPanel id={current} idPrefix={idPrefix}>
         {current === 'account' && (accountPanel ?? <DemoAccount onSignIn={onSignIn} />)}
-        {current === 'team' && teamPanel}
+        {current === 'team' && (
+          <>
+            {teamPanel}
+            {can.manage && <WorkerAddsSection />}
+          </>
+        )}
         {current === 'winery' && (
           <>
             {wineryNamePanel}
@@ -101,6 +106,48 @@ function DemoAccount({ onSignIn }: { onSignIn?: () => void }) {
         </div>
       )}
     </Panel>
+  )
+}
+
+const addableLists: WorkerAddable[] = ['treatmentProducts', 'varieties', 'analysisDefinitions']
+
+/** Owners choose which setup lists cellar workers may add to. */
+function WorkerAddsSection() {
+  const { workerAdds } = winerySettings(useWinery().data.state.settings)
+  return (
+    <Panel description={s.workerAdds.description} eyebrow={p.tabs.team} padded title={s.workerAdds.title}>
+      <WorkerAddsForm key={workerAdds.join('|')} saved={workerAdds} />
+    </Panel>
+  )
+}
+
+function WorkerAddsForm({ saved }: { saved: WorkerAddable[] }) {
+  const save = useCommand(saveWorkerAdds)
+  const [chosen, setChosen] = useState(saved)
+  const changed = addableLists.some((list) => chosen.includes(list) !== saved.includes(list))
+  return (
+    <form
+      aria-label={s.workerAdds.title}
+      className={styles.choices}
+      onSubmit={(event) => {
+        event.preventDefault()
+        save.run(addableLists.filter((list) => chosen.includes(list)))
+      }}
+    >
+      {addableLists.map((list) => (
+        <CheckboxField
+          checked={chosen.includes(list)}
+          key={list}
+          label={s.workerAdds.lists[list]}
+          onChange={(event) =>
+            setChosen((current) => (event.target.checked ? [...current, list] : current.filter((item) => item !== list)))
+          }
+        />
+      ))}
+      <Button disabled={!changed} type="submit" variant="primary">
+        {strings.common.save}
+      </Button>
+    </form>
   )
 }
 

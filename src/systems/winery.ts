@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react'
 import type { CurrentUser } from '../domain/domain'
+import type { WorkerAddable } from '../domain/types'
 import type { WineryData, WineryKey, WineryState } from '../storage/wineryData'
 
 export interface Permissions {
@@ -7,6 +8,8 @@ export interface Permissions {
   manage: boolean
   /** Record cellar work. */
   edit: boolean
+  /** Add items to a setup list: owners always, cellar workers when an owner allows it. */
+  add: (list: WorkerAddable) => boolean
 }
 
 /** The open winery: its data, who is working, and what they may do. */

@@ -27,7 +27,9 @@ deliberately outside the product scope.
   invites), and the winery (batch numbers, currency, feet or meters, backup,
   and deleting it). **Administration**, the cog, holds the operational setup:
   cellars, wine, grades, analyses, products, and plans. Members who aren't
-  owners see the setup and preferences read-only, with the owners to ask.
+  owners see the setup and preferences read-only, with the owners to ask;
+  owners can let cellar workers add new treatment products, varieties, or
+  analyses.
 - Work orders and fermentation plans can be assigned to winery members, with
   an **Assigned to me** filter and a notification for new assignments.
 - Search across tanks, batches, work orders, and supplier lots (Ctrl or

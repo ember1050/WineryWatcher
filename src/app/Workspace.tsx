@@ -253,6 +253,7 @@ export function Workspace({
   const can: Permissions = {
     manage: mode === 'demo' || account?.role === 'owner',
     edit: mode === 'demo' || (account !== undefined && account.role !== 'viewer'),
+    add: (list) => mode === 'demo' || account?.role === 'owner' || (account?.role === 'cellar_worker' && settings.workerAdds.includes(list)),
   }
   // Members who can't change the setup are told whom to ask.
   const owners = (account?.members ?? []).filter((member) => member.role === 'owner').map((member) => member.displayName)

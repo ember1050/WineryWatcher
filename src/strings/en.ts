@@ -3,6 +3,9 @@
  * values are functions. Another language would be a file of the same shape
  * (see `Strings` in ./index.ts).
  */
+/** Names joined for a sentence: Olive, Sam, and Ana. */
+const listOf = (items: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(items)
+
 export const en = {
   common: {
     add: 'Add',
@@ -53,9 +56,18 @@ export const en = {
     },
     /** Shown to members who aren't owners; `owners` lists the owners' names. */
     ownersManage: (owners: string[]) =>
-      owners.length > 0
-        ? `Owners manage these settings: ${new Intl.ListFormat('en', { type: 'conjunction' }).format(owners)}.`
-        : 'Only owners can change these settings.',
+      owners.length > 0 ? `Owners manage these settings: ${listOf(owners)}.` : 'Only owners can change these settings.',
+    /** Administration, for a cellar worker an owner lets add to this tab's list. */
+    youCanAdd: (things: string, owners: string[]) =>
+      `You can add new ${things}. Owners manage everything else here${owners.length > 0 ? `: ${listOf(owners)}` : ''}.`,
+    workerAdds: {
+      title: 'What cellar workers can add',
+      description:
+        'Cellar workers record cellar work. They can also add to the lists ticked here, such as a product that has just arrived. Changing or removing items stays with owners.',
+      lists: { treatmentProducts: 'Treatment products', varieties: 'Varieties', analysisDefinitions: 'Analyses' },
+      things: { treatmentProducts: 'treatment products', varieties: 'varieties', analysisDefinitions: 'analyses' },
+      saved: 'Saved what cellar workers can add.',
+    },
     nameRequired: (thing: string) => `Enter a ${thing}.`,
     nameTaken: (thing: string) => `That ${thing} already exists.`,
     name: 'Name',
@@ -222,7 +234,7 @@ export const en = {
     roles: { owner: 'Owner', cellar_worker: 'Cellar worker', viewer: 'Viewer' },
     roleHelp: {
       owner: 'Everything, including settings, tanks, and members.',
-      cellar_worker: 'Records cellar work; cannot change settings or tanks.',
+      cellar_worker: 'Records cellar work, and adds to any lists owners open to them. Cannot change settings or tanks.',
       viewer: 'Can look at records but not change them.',
     },
     wineryName: 'Winery name',

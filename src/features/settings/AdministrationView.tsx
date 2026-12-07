@@ -6,6 +6,7 @@ import type {
   QualityGradeDefinition,
   TreatmentProduct,
   VarietyDefinition,
+  WorkerAddable,
 } from '../../domain/types'
 import { strings } from '../../strings'
 import {
@@ -44,6 +45,13 @@ export type AdministrationTab = 'cellars' | 'wine' | 'grades' | 'analyses' | 'pr
 
 const tabOrder: AdministrationTab[] = ['cellars', 'wine', 'grades', 'analyses', 'products', 'plans']
 
+/** The list on each tab that an owner can let cellar workers add to. */
+const addableOn: Partial<Record<AdministrationTab, WorkerAddable>> = {
+  wine: 'varieties',
+  analyses: 'analysisDefinitions',
+  products: 'treatmentProducts',
+}
+
 /**
  * The winery's operational setup: cellars, wine definitions, grades, analyses,
  * products, and plans. Owners change it; everyone else sees what's in use.
@@ -63,6 +71,7 @@ export function AdministrationView({
   const { can } = useWinery()
   const idPrefix = useId()
   const current = tabOrder.includes(tab) ? tab : tabOrder[0]
+  const addable = addableOn[current]
   return (
     <div className={styles.page}>
       <Tabs
@@ -73,7 +82,11 @@ export function AdministrationView({
         value={current}
       />
       <TabPanel id={current} idPrefix={idPrefix}>
-        {!can.manage && <Note>{s.ownersManage(owners)}</Note>}
+        {!can.manage && (
+          <Note>
+            {addable && can.add(addable) ? s.youCanAdd(s.workerAdds.things[addable], owners) : s.ownersManage(owners)}
+          </Note>
+        )}
         {current === 'cellars' && <CellarsSection />}
         {current === 'wine' && <WineSection />}
         {current === 'grades' && <GradesSection />}
@@ -167,6 +180,7 @@ function WineSection() {
                 onToggle={() => toggle.run({ collection: 'varieties', id: item.id })}
               />
             )}
+            addable={can.add('varieties')}
             editable={can.manage}
             form={(item, done) => <VarietyForm item={item} onDone={done} />}
             items={varieties}
@@ -302,6 +316,7 @@ function AnalysesSection() {
             )}
           </>
         )}
+        addable={can.add('analysisDefinitions')}
         editable={can.manage}
         form={(item, done) => <AnalysisForm item={item} onDone={done} />}
         items={can.manage ? state.analysisDefinitions : state.analysisDefinitions.filter((item) => !item.hidden)}
@@ -417,7 +432,7 @@ function ProductsSection() {
           />
         ))}
       </List>
-      {can.manage && (
+      {can.add('treatmentProducts') && (
         <div className={styles.actions}>
           <Button icon="plus" onClick={() => setEditing({})} variant="primary">
             {s.products.add}

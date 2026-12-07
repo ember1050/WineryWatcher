@@ -201,7 +201,7 @@ describe('definition commands', () => {
       'running number',
     )
     expect(saveNumbering(state, { batchNumberFormat: ' WW-{NN} ', autoBatchNumbers: false }, context).changes.settings).toEqual([
-      { id: 'winery', batchNumberFormat: 'WW-{NN}', autoBatchNumbers: false, currency: 'USD', lengthUnit: 'm' },
+      { id: 'winery', batchNumberFormat: 'WW-{NN}', autoBatchNumbers: false, currency: 'USD', lengthUnit: 'm', workerAdds: [] },
     ])
   })
 })

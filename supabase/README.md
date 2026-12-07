@@ -17,7 +17,9 @@ schema; apply new ones in filename order.
   `winery_activity`.
 - Roles: owners can change everything; cellar workers can record batch work,
   work orders, treatments, and stock but not settings or tank details;
-  viewers are read-only.
+  viewers are read-only. Owners can let cellar workers add treatment
+  products, varieties, or analyses (`workerAdds` in the settings record);
+  workers add new items only.
 - Invite links carry a random token. Only its SHA-256 hash is stored, and a
   link works once.
 - Owners can delete a winery (`delete_winery`), which removes its members,

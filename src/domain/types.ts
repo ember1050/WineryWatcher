@@ -71,6 +71,9 @@ export interface CategoryDefinition {
   active: boolean
 }
 
+/** Setup lists an owner can let cellar workers add to. */
+export type WorkerAddable = 'treatmentProducts' | 'varieties' | 'analysisDefinitions'
+
 /** Winery-wide preferences, kept as one record. */
 export interface WinerySettings {
   id: 'winery'
@@ -82,6 +85,8 @@ export interface WinerySettings {
   currency: string
   /** The unit room sizes are entered and shown in. Stored sizes are in meters either way. */
   lengthUnit: LengthUnit
+  /** Lists cellar workers may add to. Changing or removing items stays with owners; the database enforces both. */
+  workerAdds: WorkerAddable[]
 }
 
 export interface QualityGradeDefinition {

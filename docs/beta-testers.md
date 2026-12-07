@@ -46,7 +46,8 @@ welcome screen, the demo, and your winery.
 - **Cellar worker**: start and finish batches, record readings, rack, split,
   blend, adjust volumes, apply treatments and fermentation plans, receive
   stock, clean tanks, and create, update, or complete work orders. Not
-  settings, tank setup, or the map.
+  settings, tank setup, or the map, though owners can let them add new
+  treatment products, varieties, or analyses under **Settings → Team**.
 - **Viewer**: see everything and print reports, but change nothing.
 
 Everyone can change their own name and password under **Settings → Account**.
