@@ -10,6 +10,7 @@
       "files": [
         "src/ui/**",
         "src/features/settings/**",
+        "src/features/shared-winery/CloudApp.tsx",
         "src/features/shared-winery/MembersPanel.tsx",
         "src/features/batches/BatchesView.tsx",
         "src/features/batches/CorrectReading.tsx",

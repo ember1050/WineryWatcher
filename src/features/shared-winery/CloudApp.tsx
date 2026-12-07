@@ -1,8 +1,10 @@
 import type { AuthError, Session, SupabaseClient } from '@supabase/supabase-js'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Workspace } from '../../app/Workspace'
 import { setActorName } from '../../domain/domain'
 import { setErrorReporter } from '../../app/errorReporting'
+import { ChoiceList } from '../../ui/ChoiceList'
+import { ScreenCard } from '../../ui/ScreenCard'
 import { FullScreenMessage, Icon } from '../../ui/ui'
 import { usePersistentState } from '../../lib/usePersistentState'
 import {
@@ -32,6 +34,8 @@ import { useCloudWinery } from '../../storage/cloud/useCloudWinery'
 import { strings } from '../../strings'
 import './cloud.css'
 
+const s = strings.sharedWinery
+
 export default function CloudApp({ onExitToDemo }: { onExitToDemo: () => void }) {
   const client = useMemo(() => getClient(), [])
   const [session, setSession] = useState<Session | null | undefined>(undefined)
@@ -55,7 +59,7 @@ export default function CloudApp({ onExitToDemo }: { onExitToDemo: () => void })
     setJoinToken(null)
   }, [])
 
-  if (session === undefined) return <FullScreenMessage title="Opening WineryWatcher…" />
+  if (session === undefined) return <FullScreenMessage title={s.opening} />
   if (!session) {
     return <AuthScreen client={client} invited={joinToken !== null} onExitToDemo={onExitToDemo} />
   }
@@ -71,61 +75,28 @@ export default function CloudApp({ onExitToDemo }: { onExitToDemo: () => void })
   )
 }
 
-function CloudScreen({
-  children,
-  footer,
-  subtitle,
-  title,
-}: {
-  children: ReactNode
-  footer?: ReactNode
-  subtitle?: string
-  title: string
-}) {
-  return (
-    <main className="cloud-screen">
-      <section className="cloud-card" aria-label={title}>
-        <header className="cloud-card-header">
-          <span aria-hidden="true" className="brand-mark">
-            <span />
-            <span />
-            <span />
-          </span>
-          <div>
-            <p>WINERYWATCHER BETA</p>
-            <h1>{title}</h1>
-            {subtitle && <span>{subtitle}</span>}
-          </div>
-        </header>
-        <div className="cloud-card-body">{children}</div>
-        {footer && <footer className="cloud-card-footer">{footer}</footer>}
-      </section>
-    </main>
-  )
-}
-
 function authMessage(error: unknown) {
   const { code, message } = (error ?? {}) as Partial<AuthError> & { message?: string }
   if (/failed to fetch|networkerror|load failed/i.test(message ?? '')) {
-    return "You're offline. Check your connection and try again."
+    return s.auth.errors.offline
   }
   switch (code) {
     case 'invalid_credentials':
-      return "That email and password don't match an account."
+      return s.auth.errors.invalidCredentials
     case 'user_already_exists':
     case 'email_exists':
-      return 'An account with this email already exists. Sign in instead.'
+      return s.auth.errors.accountExists
     case 'weak_password':
-      return 'Choose a longer password of at least 8 characters.'
+      return s.auth.errors.weakPassword
     case 'email_address_invalid':
-      return 'Enter a valid email address.'
+      return s.auth.errors.invalidEmail
     case 'over_request_rate_limit':
     case 'over_email_send_rate_limit':
-      return 'Too many attempts. Wait a minute, then try again.'
+      return s.auth.errors.rateLimited
     case 'signup_disabled':
-      return 'New accounts are closed right now.'
+      return s.auth.errors.signUpClosed
     default:
-      return message || 'Something went wrong. Try again.'
+      return message || s.auth.errors.unknown
   }
 }
 
@@ -151,11 +122,11 @@ function AuthScreen({
     setError(null)
     setMessage(null)
     if (mode === 'sign-up' && !name.trim()) {
-      setError('Enter your name. It appears on the records you make.')
+      setError(s.auth.nameRequired)
       return
     }
     if (mode === 'sign-up' && password.length < 8) {
-      setError('Choose a password of at least 8 characters.')
+      setError(s.auth.passwordShort)
       return
     }
     setBusy(true)
@@ -173,7 +144,7 @@ function AuthScreen({
           options: { data: { display_name: name.trim() } },
         })
         if (signUpError) throw signUpError
-        if (!data.session) setMessage('Check your email to confirm your account, then sign in.')
+        if (!data.session) setMessage(s.auth.confirmEmail)
       }
     } catch (caught) {
       setError(authMessage(caught))
@@ -183,19 +154,20 @@ function AuthScreen({
   }
 
   return (
-    <CloudScreen
+    <ScreenCard
+      eyebrow={s.eyebrow}
       footer={
         <button className="cloud-link" onClick={onExitToDemo} type="button">
           <Icon name="arrow-left" size={14} />
-          Back to the demo
+          {s.backToDemo}
         </button>
       }
-      subtitle="Shared wineries keep every member's records in sync."
-      title={mode === 'sign-in' ? 'Sign in' : 'Create your account'}
+      subtitle={s.auth.subtitle}
+      title={mode === 'sign-in' ? s.auth.signInTitle : s.auth.signUpTitle}
     >
       {invited && (
         <p className="cloud-note" role="note">
-          You've been invited to a winery. Sign in or create an account to join it.
+          {s.auth.invited}
         </p>
       )}
       <div className="cloud-tabs" role="tablist">
@@ -206,7 +178,7 @@ function AuthScreen({
           role="tab"
           type="button"
         >
-          Sign in
+          {s.auth.signInTab}
         </button>
         <button
           aria-selected={mode === 'sign-up'}
@@ -215,13 +187,13 @@ function AuthScreen({
           role="tab"
           type="button"
         >
-          Create account
+          {s.auth.signUpTab}
         </button>
       </div>
       <form className="cloud-form form-stack" onSubmit={submit}>
         {mode === 'sign-up' && (
           <label>
-            <span>Your name</span>
+            <span>{s.auth.name}</span>
             <input
               autoComplete="name"
               maxLength={80}
@@ -232,7 +204,7 @@ function AuthScreen({
           </label>
         )}
         <label>
-          <span>Email</span>
+          <span>{s.auth.email}</span>
           <input
             autoComplete="email"
             inputMode="email"
@@ -243,7 +215,7 @@ function AuthScreen({
           />
         </label>
         <label>
-          <span>Password</span>
+          <span>{s.auth.password}</span>
           <input
             autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
             minLength={mode === 'sign-up' ? 8 : undefined}
@@ -256,16 +228,15 @@ function AuthScreen({
         {error && <p className="form-error">{error}</p>}
         {message && <p className="cloud-note">{message}</p>}
         <button className="primary-button cloud-submit" disabled={busy} type="submit">
-          {busy ? 'One moment…' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
+          {busy ? s.auth.working : mode === 'sign-in' ? s.auth.signIn : s.auth.signUp}
         </button>
         {mode === 'sign-in' && (
           <p className="cloud-hint">
-            Forgot your password? Email resets aren't switched on during the beta yet, so contact
-            whoever runs your beta.
+            {s.auth.forgotPassword}
           </p>
         )}
       </form>
-    </CloudScreen>
+    </ScreenCard>
   )
 }
 
@@ -332,12 +303,6 @@ function SignedIn({
   )
 }
 
-const inviteStatusMessages: Record<Exclude<InvitationPreview['status'], 'open'>, string> = {
-  revoked: 'This invite was cancelled. Ask the winery owner for a new link.',
-  accepted: 'This invite has already been used. Ask the winery owner for a new link.',
-  expired: 'This invite has expired. Ask the winery owner for a new link.',
-}
-
 function JoinScreen({
   client,
   defaultName,
@@ -371,51 +336,52 @@ function JoinScreen({
 
   const later = (
     <button className="cloud-link" onClick={() => onDone(null)} type="button">
-      Not now
+      {s.notNow}
     </button>
   )
 
   if (loadError) {
     return (
-      <CloudScreen footer={later} title="Couldn't check the invite">
+      <ScreenCard eyebrow={s.eyebrow} footer={later} title={s.join.checkFailed}>
         <p className="form-error">{loadError}</p>
         <button className="primary-button" onClick={() => window.location.reload()} type="button">
-          Try again
+          {s.tryAgain}
         </button>
-      </CloudScreen>
+      </ScreenCard>
     )
   }
-  if (preview === undefined) return <FullScreenMessage title="Checking your invite…" />
+  if (preview === undefined) return <FullScreenMessage title={s.join.checking} />
   if (preview === null) {
     return (
-      <CloudScreen footer={later} title="Invite not found">
-        <p>This invite link isn't valid. Check that you copied all of it.</p>
-      </CloudScreen>
+      <ScreenCard eyebrow={s.eyebrow} footer={later} title={s.join.notFound}>
+        <p>{s.join.notFoundHelp}</p>
+      </ScreenCard>
     )
   }
   if (preview.alreadyMember) {
     return (
-      <CloudScreen title={preview.wineryName}>
-        <p>You're already a member of this winery.</p>
+      <ScreenCard eyebrow={s.eyebrow} title={preview.wineryName}>
+        <p>{s.join.alreadyMember}</p>
         <button className="primary-button" onClick={() => onDone(preview.wineryId)} type="button">
-          Open {preview.wineryName}
+          {s.join.open(preview.wineryName)}
         </button>
-      </CloudScreen>
+      </ScreenCard>
     )
   }
   if (preview.status !== 'open') {
     return (
-      <CloudScreen footer={later} title={preview.wineryName}>
-        <p>{inviteStatusMessages[preview.status]}</p>
-      </CloudScreen>
+      <ScreenCard eyebrow={s.eyebrow} footer={later} title={preview.wineryName}>
+        <p>{s.join.status[preview.status]}</p>
+      </ScreenCard>
     )
   }
 
   return (
-    <CloudScreen
+    <ScreenCard
+      eyebrow={s.eyebrow}
       footer={later}
-      subtitle={`You're invited as ${strings.members.roles[preview.role].toLocaleLowerCase()}.`}
-      title={`Join ${preview.wineryName}`}
+      subtitle={s.join.invitedAs(strings.members.roles[preview.role])}
+      title={s.join.title(preview.wineryName)}
     >
       <form
         className="cloud-form form-stack"
@@ -432,7 +398,7 @@ function JoinScreen({
         }}
       >
         <label>
-          <span>Your name at this winery</span>
+          <span>{s.join.name}</span>
           <input
             maxLength={80}
             onChange={(event) => setName(event.target.value)}
@@ -442,32 +408,16 @@ function JoinScreen({
         </label>
         {error && <p className="form-error">{error}</p>}
         <button className="primary-button cloud-submit" disabled={busy} type="submit">
-          {busy ? 'Joining…' : 'Join winery'}
+          {busy ? s.join.joining : s.join.join}
         </button>
       </form>
-    </CloudScreen>
+    </ScreenCard>
   )
 }
 
 type StartingPoint = 'sample' | 'starter' | 'backup'
 
-const startingPoints: Array<{ id: StartingPoint; title: string; copy: string }> = [
-  {
-    id: 'sample',
-    title: 'Sample records',
-    copy: 'Example tanks, batches, and work orders to practise with.',
-  },
-  {
-    id: 'starter',
-    title: 'Starter settings',
-    copy: 'One cellar plus standard varieties, measurements, and products. No tanks or wine yet.',
-  },
-  {
-    id: 'backup',
-    title: 'A backup file',
-    copy: 'Records from a JSON backup, such as one downloaded from the demo.',
-  },
-]
+const startingPoints: StartingPoint[] = ['sample', 'starter', 'backup']
 
 const SEED_CHUNK_CHANGES = 250
 const SEED_CHUNK_BYTES = 900_000
@@ -531,36 +481,37 @@ function WineryPicker({
     <>
       <button className="cloud-link" onClick={onExitToDemo} type="button">
         <Icon name="arrow-left" size={14} />
-        Back to the demo
+        {s.backToDemo}
       </button>
       <button className="cloud-link" onClick={() => void onSignOut()} type="button">
-        Sign out
+        {s.signOut}
       </button>
     </>
   )
 
   if (loadError) {
     return (
-      <CloudScreen footer={footer} subtitle={email} title="Your wineries">
+      <ScreenCard eyebrow={s.eyebrow} footer={footer} subtitle={email} title={s.picker.title}>
         <p className="form-error">{loadError}</p>
         <button className="primary-button" onClick={() => window.location.reload()} type="button">
-          Try again
+          {s.tryAgain}
         </button>
-      </CloudScreen>
+      </ScreenCard>
     )
   }
-  if (!wineries) return <FullScreenMessage title="Loading your wineries…" />
+  if (!wineries) return <FullScreenMessage title={s.picker.loading} />
 
   if (creating || wineries.length === 0) {
     return (
-      <CloudScreen
+      <ScreenCard
+        eyebrow={s.eyebrow}
         footer={footer}
         subtitle={
           wineries.length === 0
-            ? 'You are not part of a winery yet. Create one, or open an invite link from your winery.'
+            ? s.create.noWineries
             : email
         }
-        title="Create a winery"
+        title={s.create.title}
       >
         <CreateWineryForm
           client={client}
@@ -568,33 +519,27 @@ function WineryPicker({
           onCreated={onOpen}
           userName={userName}
         />
-      </CloudScreen>
+      </ScreenCard>
     )
   }
 
   return (
-    <CloudScreen footer={footer} subtitle={email} title="Your wineries">
-      <ul className="winery-choices">
-        {wineries.map((winery) => (
-          <li key={winery.wineryId}>
-            <button onClick={() => onOpen(winery.wineryId)} type="button">
-              <span className="winery-avatar">{winery.name.slice(0, 2).toUpperCase()}</span>
-              <span>
-                <strong>{winery.name}</strong>
-                <small>
-                  {strings.members.roles[winery.role]} · as {winery.displayName}
-                </small>
-              </span>
-              <Icon name="chevron-right" size={16} />
-            </button>
-          </li>
-        ))}
-      </ul>
+    <ScreenCard eyebrow={s.eyebrow} footer={footer} subtitle={email} title={s.picker.title}>
+      <ChoiceList
+        choices={wineries.map((winery) => ({
+          id: winery.wineryId,
+          title: winery.name,
+          description: s.picker.membership(strings.members.roles[winery.role], winery.displayName),
+          mark: winery.name.slice(0, 2).toUpperCase(),
+        }))}
+        label={s.picker.label}
+        onChoose={onOpen}
+      />
       <button className="secondary-button cloud-create" onClick={() => setCreating(true)} type="button">
         <Icon name="plus" size={15} />
-        Create another winery
+        {s.picker.createAnother}
       </button>
-    </CloudScreen>
+    </ScreenCard>
   )
 }
 
@@ -625,10 +570,10 @@ function CreateWineryForm({
     } catch (caught) {
       setError(
         caught instanceof SyntaxError
-          ? 'That file is not a WineryWatcher backup.'
+          ? s.create.notBackup
           : caught instanceof Error
             ? caught.message
-            : 'That backup could not be read.',
+            : s.create.unreadable,
       )
     }
   }
@@ -636,7 +581,7 @@ function CreateWineryForm({
   const submit = async (event: FormEvent) => {
     event.preventDefault()
     if (start === 'backup' && !backup) {
-      setError('Choose a backup file first.')
+      setError(s.create.chooseBackup)
       return
     }
     setBusy(true)
@@ -650,16 +595,16 @@ function CreateWineryForm({
         client,
         wineryId,
         state,
-        start === 'backup' ? `Imported ${backup!.fileName}` : `Added ${start} records`,
+        start === 'backup' ? s.create.importedSummary(backup!.fileName) : s.create.seededSummary[start],
       )
       onCreated(wineryId)
     } catch (caught) {
       const message = toCloudError(caught as Error).message
       if (wineryId) {
         const createdId = wineryId
-        setError(`The winery was created, but some records weren't added: ${message}`)
+        setError(s.create.partlySeeded(message))
         setBusy(false)
-        if (window.confirm(`${message}\n\nOpen the new winery anyway?`)) onCreated(createdId)
+        if (window.confirm(s.create.openAnyway(message))) onCreated(createdId)
         return
       }
       setError(message)
@@ -670,18 +615,18 @@ function CreateWineryForm({
   return (
     <form className="cloud-form form-stack" onSubmit={submit}>
       <label>
-        <span>Winery name</span>
+        <span>{s.create.name}</span>
         <input
           autoFocus
           maxLength={120}
           onChange={(event) => setName(event.target.value)}
-          placeholder="e.g. Hillside Cellars"
+          placeholder={s.create.namePlaceholder}
           required
           value={name}
         />
       </label>
       <label>
-        <span>Your name</span>
+        <span>{s.create.yourName}</span>
         <input
           autoComplete="name"
           maxLength={80}
@@ -691,26 +636,26 @@ function CreateWineryForm({
         />
       </label>
       <fieldset className="cloud-choices">
-        <legend>Start with</legend>
+        <legend>{s.create.startWith}</legend>
         {startingPoints.map((option) => (
-          <label className={start === option.id ? 'active' : undefined} key={option.id}>
+          <label className={start === option ? 'active' : undefined} key={option}>
             <input
-              checked={start === option.id}
+              checked={start === option}
               name="starting-point"
-              onChange={() => setStart(option.id)}
+              onChange={() => setStart(option)}
               type="radio"
-              value={option.id}
+              value={option}
             />
             <span>
-              <strong>{option.title}</strong>
-              <small>{option.copy}</small>
+              <strong>{s.create.starts[option].title}</strong>
+              <small>{s.create.starts[option].copy}</small>
             </span>
           </label>
         ))}
       </fieldset>
       {start === 'backup' && (
         <label>
-          <span>Backup file</span>
+          <span>{s.create.backupFile}</span>
           <input
             accept="application/json,.json"
             onChange={(event) => void readBackup(event.target.files?.[0])}
@@ -718,8 +663,11 @@ function CreateWineryForm({
           />
           {backup && (
             <small className="cloud-hint">
-              {backup.state.vessels.length} tanks, {backup.state.batches.length} batches,{' '}
-              {backup.state.workOrders.length} work orders
+              {s.create.backupSummary(
+                backup.state.vessels.length,
+                backup.state.batches.length,
+                backup.state.workOrders.length,
+              )}
             </small>
           )}
         </label>
@@ -728,11 +676,11 @@ function CreateWineryForm({
       <div className="cloud-actions">
         {onCancel && (
           <button className="secondary-button" onClick={onCancel} type="button">
-            Cancel
+            {strings.common.cancel}
           </button>
         )}
         <button className="primary-button cloud-submit" disabled={busy} type="submit">
-          {busy ? 'Creating…' : 'Create winery'}
+          {busy ? s.create.creating : s.create.create}
         </button>
       </div>
     </form>
@@ -764,7 +712,7 @@ function CloudWorkspace({
   const me = cloud.members.find((member) => member.userId === userId)
   const displayName =
     me?.displayName ??
-    ((session.user.user_metadata?.display_name as string | undefined) || session.user.email || 'Member')
+    ((session.user.user_metadata?.display_name as string | undefined) || session.user.email || s.workspace.member)
 
   useEffect(() => {
     setActorName(displayName)
@@ -780,7 +728,7 @@ function CloudWorkspace({
   const leaveIfSaved = (action: () => void) => () => {
     if (
       cloud.hasUnsavedChanges() &&
-      !window.confirm('Some changes are still being saved. Leave anyway and lose them?')
+      !window.confirm(s.workspace.unsaved)
     ) {
       return
     }
@@ -789,22 +737,23 @@ function CloudWorkspace({
 
   if (cloud.loadError) {
     return (
-      <CloudScreen
+      <ScreenCard
+        eyebrow={s.eyebrow}
         footer={
           <button className="cloud-link" onClick={onLeave} type="button">
-            Choose another winery
+            {s.workspace.chooseAnother}
           </button>
         }
-        title="Couldn't open this winery"
+        title={s.workspace.openFailed}
       >
         <p className="form-error">{cloud.loadError}</p>
         <button className="primary-button" onClick={() => window.location.reload()} type="button">
-          Try again
+          {s.tryAgain}
         </button>
-      </CloudScreen>
+      </ScreenCard>
     )
   }
-  if (!cloud.data || !cloud.role) return <FullScreenMessage title="Loading your winery…" />
+  if (!cloud.data || !cloud.role) return <FullScreenMessage title={s.workspace.loading} />
 
   const memberCount = cloud.members.length
   return (
@@ -839,7 +788,7 @@ function CloudWorkspace({
       storagePrefix={`winerywatcher.cloud.${wineryId}`}
       syncStatus={cloud.status}
       wineryName={cloud.wineryName}
-      winerySubtitle={`${strings.members.roles[cloud.role]} · ${memberCount} member${memberCount === 1 ? '' : 's'}`}
+      winerySubtitle={s.workspace.subtitle(strings.members.roles[cloud.role], memberCount)}
     />
     {changingPassword && (
       <PasswordDialog
@@ -847,7 +796,7 @@ function CloudWorkspace({
         email={session.user.email ?? ''}
         onChanged={() => {
           setChangingPassword(false)
-          showNotice('Password changed.')
+          showNotice(s.workspace.passwordChanged)
         }}
         onClose={() => setChangingPassword(false)}
       />
