@@ -149,6 +149,9 @@ export function estimatedSugar(density: number, startDensity: number, startBrix:
   return Math.round(startSugar * share)
 }
 
+/** The coldest and warmest target temperatures, in °C, for a plan stage or a batch. */
+export const targetLimitsC = { min: -5, max: 40 }
+
 /** Day 1 is the first 24 hours after the start. */
 export function fermentationDay(startedAt: string, at: number) {
   return Math.max(1, Math.floor((at - Date.parse(startedAt)) / DAY_MS) + 1)
@@ -270,10 +273,10 @@ export function validatePlanTemplate(
     if (
       stage.targetTemperatureC !== null &&
       (!Number.isFinite(stage.targetTemperatureC) ||
-        stage.targetTemperatureC < -5 ||
-        stage.targetTemperatureC > 40)
+        stage.targetTemperatureC < targetLimitsC.min ||
+        stage.targetTemperatureC > targetLimitsC.max)
     ) {
-      return `The target temperature for ${label} must be between -5 and 40 °C.`
+      return `The target temperature for ${label} must be between ${targetLimitsC.min} and ${targetLimitsC.max} °C.`
     }
     for (const addition of stage.additions) {
       if (!addition.productId) return `Choose a product for ${label}.`

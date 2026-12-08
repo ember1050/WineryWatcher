@@ -4,11 +4,12 @@ import {
   niceScale,
   readingsWithLineage,
   stackLabels,
+  targetSeries,
   timeTicks,
   valueAt,
 } from './chart'
-import { initialBatches } from '../storage/sampleData'
-import type { Batch, BatchLineage, Observation } from './types'
+import { initialBatches, initialFermentationPlans } from '../storage/sampleData'
+import type { Batch, BatchLineage, FermentationPlan, Observation } from './types'
 
 const density = (id: string, value: number, observedAt: string): Observation => ({
   id,
@@ -114,5 +115,61 @@ describe('chart helpers', () => {
       end: 100,
     })
     expect(clampWindow({ start: -10, end: 200 }, extent)).toEqual(extent)
+  })
+})
+
+describe('targetSeries', () => {
+  const day = (date: number) => Date.parse(`2026-10-${String(date).padStart(2, '0')}T08:00:00.000Z`)
+  const iso = (date: number) => new Date(day(date)).toISOString()
+  const batch: Batch = { ...initialBatches[0], targetTemperatureC: 15, targetChanges: undefined }
+  const series = (changes: Batch['targetChanges'], plan?: FermentationPlan) =>
+    targetSeries({ ...batch, targetChanges: changes }, plan, day(1), day(20))
+
+  it('draws the current target across the chart when nothing changed it', () => {
+    expect(series(undefined)).toEqual([
+      { at: day(1), value: 15 },
+      { at: day(20), value: 15 },
+    ])
+  })
+
+  it('steps through targets set by hand, leaving a gap while none was set', () => {
+    const points = series([
+      { at: iso(5), valueC: 12, fromC: 15 },
+      { at: iso(8), valueC: null, fromC: 12 },
+      { at: iso(11), valueC: 10, fromC: null },
+    ])
+    expect(points).toEqual([
+      { at: day(1), value: 15 },
+      { at: day(5), value: 12 },
+      { at: day(8), value: 12 },
+      { at: day(11), value: 10, breakBefore: true },
+      { at: day(20), value: 10 },
+    ])
+    expect(valueAt(points, day(3), 0, true)?.value).toBe(15)
+    expect(valueAt(points, day(6), 0, true)?.value).toBe(12)
+    expect(valueAt(points, day(9), 0, true)).toBeNull()
+    expect(valueAt(points, day(11), 0, true)?.value).toBe(10)
+  })
+
+  it("merges a plan's stage targets with targets set by hand, ending the plan's with the plan", () => {
+    const template = initialFermentationPlans[0]
+    const plan: FermentationPlan = {
+      ...template,
+      status: 'completed',
+      completedAt: iso(12),
+      stages: template.stages.map((stage, index) => ({
+        ...stage,
+        reachedAt: index === 0 ? iso(2) : index === 1 ? iso(6) : null,
+        targetTemperatureC: index === 0 ? 22 : index === 1 ? 24 : null,
+      })),
+    }
+    expect(series([{ at: iso(4), valueC: 20, fromC: 22 }, { at: iso(15), valueC: 12, fromC: 24 }], plan)).toEqual([
+      { at: day(2), value: 22 },
+      { at: day(4), value: 20 },
+      { at: day(6), value: 24 },
+      { at: day(12), value: 24 },
+      { at: day(15), value: 12, breakBefore: true },
+      { at: day(20), value: 12 },
+    ])
   })
 })

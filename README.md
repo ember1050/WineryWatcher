@@ -100,6 +100,10 @@ deliberately outside the product scope.
   - Under each density, the readout estimates the sugar left in g/L, from
     the batch's starting sugar and how far the density has fallen towards
     dry (0.993 SG).
+  - Choose the **Target** under the chart to set or clear a batch's target
+    temperature, with or without a plan. The target line steps through each
+    one from when it was set, with a gap while there was none, and the
+    batch's history records every change.
   - A batch created by a split also shows its parent's readings from before
     the split.
 - Fermentation plans:

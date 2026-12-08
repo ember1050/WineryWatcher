@@ -466,6 +466,21 @@
   margin: 0;
 }
 
+.mc-summary-edit {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--forest-400);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+}
+
+.mc-summary-edit:hover,
+.mc-summary-edit:focus-visible {
+  color: var(--forest-700);
+}
+
 .plan-chip {
   align-items: center;
   background: var(--metal);

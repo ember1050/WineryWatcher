@@ -19,6 +19,8 @@ export interface SeriesPoint {
   at: number
   value: number
   inheritedFrom?: string
+  /** A step series has a gap before this point, such as while no target was set. */
+  breakBefore?: boolean
 }
 
 export type WindowPreset = '1h' | '6h' | '12h' | '1d' | '3d' | '7d' | '14d' | '30d' | 'all'
@@ -84,8 +86,10 @@ export function metricSeries(
 }
 
 /**
- * Target temperature as a step series: from the plan's reached stages when a
- * plan exists, otherwise the batch's current target across the chart.
+ * Target temperature as a step series, from the plan's reached stages and the
+ * targets set by hand, each holding until the next. A plan's targets end with
+ * the plan and a cleared target leaves a gap. A batch with neither shows its
+ * current target across the chart.
  */
 export function targetSeries(
   batch: Batch,
@@ -93,30 +97,47 @@ export function targetSeries(
   extentStart: number,
   extentEnd: number,
 ): SeriesPoint[] {
-  const points: SeriesPoint[] = []
-  if (plan) {
-    plan.stages.forEach((stage) => {
-      if (!stage.reachedAt || stage.targetTemperatureC === null) return
-      points.push({
-        at: Date.parse(stage.reachedAt),
-        value: stage.targetTemperatureC,
-      })
-    })
-    points.sort((left, right) => left.at - right.at)
-    const planEnd =
-      plan.status !== 'active' && plan.completedAt
-        ? Date.parse(plan.completedAt)
-        : extentEnd
-    if (points.length > 0) {
-      points.push({ at: Math.max(planEnd, points.at(-1)!.at), value: points.at(-1)!.value })
-      return points
-    }
+  const planEnd =
+    plan && plan.status !== 'active' && plan.completedAt ? Date.parse(plan.completedAt) : Infinity
+  const changes: Array<{ at: number; value: number | null; ends: number }> = [
+    ...(plan?.stages ?? []).flatMap((stage) =>
+      stage.reachedAt && stage.targetTemperatureC !== null
+        ? [{ at: Date.parse(stage.reachedAt), value: stage.targetTemperatureC, ends: planEnd }]
+        : [],
+    ),
+    ...(batch.targetChanges ?? []).map((change) => ({ at: Date.parse(change.at), value: change.valueC, ends: Infinity })),
+  ].sort((left, right) => left.at - right.at)
+  if (changes.length === 0) {
+    if (batch.targetTemperatureC === null) return []
+    return [
+      { at: extentStart, value: batch.targetTemperatureC },
+      { at: extentEnd, value: batch.targetTemperatureC },
+    ]
   }
-  if (batch.targetTemperatureC === null) return []
-  return [
-    { at: extentStart, value: batch.targetTemperatureC },
-    { at: extentEnd, value: batch.targetTemperatureC },
-  ]
+  // Before the first change, the target that change replaced, if it came first.
+  const first = batch.targetChanges?.[0]
+  if (first && first.fromC !== null && Date.parse(first.at) === changes[0].at && extentStart < changes[0].at) {
+    changes.unshift({ at: extentStart, value: first.fromC, ends: Infinity })
+  }
+
+  const spans = changes.flatMap((change, index) => {
+    if (change.value === null) return []
+    const next = changes[index + 1]
+    const end = next
+      ? Math.min(next.at, change.ends)
+      : Number.isFinite(change.ends)
+        ? Math.max(change.ends, change.at)
+        : Math.max(extentEnd, change.at)
+    return [{ start: change.at, end, value: change.value }]
+  })
+  const points: SeriesPoint[] = []
+  spans.forEach((span, index) => {
+    const joined = index === 0 || spans[index - 1].end === span.start
+    points.push(joined ? { at: span.start, value: span.value } : { at: span.start, value: span.value, breakBefore: true })
+    const following = spans[index + 1]
+    if (!following || following.start !== span.end) points.push({ at: span.end, value: span.value })
+  })
+  return points
 }
 
 export function planSeries(plan: FermentationPlan | undefined): SeriesPoint[] {
@@ -150,6 +171,7 @@ export function valueAt(
     const previous = series[index - 1]
     const next = series[index]
     if (at <= next.at) {
+      if (step && next.breakBefore) return at === next.at ? { value: next.value, exact: true } : null
       if (step) return { value: previous.value, exact: true }
       const span = next.at - previous.at
       const value =

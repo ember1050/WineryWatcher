@@ -280,6 +280,7 @@ export function BatchWorkspace({
               lineage={lineage}
               lots={lots}
               now={now}
+              onEditTarget={can.edit && batch.status === 'active' ? () => onOpenDialog('target') : undefined}
               plan={plan}
             />
           </section>

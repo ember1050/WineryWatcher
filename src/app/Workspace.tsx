@@ -97,6 +97,7 @@ import {
   ObservationModal,
   AnalysisHistoryModal,
 } from '../features/batches/BatchDialogs'
+import { TargetDialog } from '../features/batches/TargetDialog'
 
 
 export type BatchDialogType =
@@ -108,6 +109,7 @@ export type BatchDialogType =
   | 'treatment'
   | 'finish'
   | 'work-order'
+  | 'target'
 
 const navItems: Array<{ id: ViewId; label: string; icon: IconName }> = [
   { id: 'cellar', label: 'Cellars', icon: 'cellar' },
@@ -1550,6 +1552,9 @@ export function Workspace({
           onUpdateDetails={handleUpdateBatchDetails}
           qualityGrades={qualityGrades}
         />
+      )}
+      {dialogBatch && batchDialog?.type === 'target' && (
+        <TargetDialog batch={dialogBatch} onClose={closeBatchDialog} />
       )}
       {dialogBatch && batchDialog?.type === 'rack' && (
         <RackDialog

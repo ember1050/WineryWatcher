@@ -186,11 +186,22 @@ export interface Batch {
   updatedAt: string
   currentTemperatureC: number | null
   targetTemperatureC: number | null
+  /** Targets set by hand, oldest first, so the chart shows when each applied. Older records lack it. */
+  targetChanges?: TargetChange[]
   analyses: AnalysisSnapshot[]
   observations: Observation[]
   events: TimelineEvent[]
   /** Documents about the wine, such as lab reports. */
   links?: WebLink[]
+}
+
+/** A target temperature set by hand. A fermentation plan sets its own at each stage. */
+export interface TargetChange {
+  at: string
+  /** Null when the target was cleared. */
+  valueC: number | null
+  /** The target it replaced. */
+  fromC: number | null
 }
 
 export interface BatchLocation {

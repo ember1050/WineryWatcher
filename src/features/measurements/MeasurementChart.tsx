@@ -87,6 +87,7 @@ export function MeasurementChart({
   lineage,
   lots,
   now,
+  onEditTarget,
   plan,
   variant = 'interactive',
 }: {
@@ -97,6 +98,8 @@ export function MeasurementChart({
   lineage: BatchLineage[]
   lots: InventoryLot[]
   now: number
+  /** Makes the target under the chart a button that changes it. */
+  onEditTarget?: () => void
   plan?: FermentationPlan
   variant?: 'interactive' | 'report'
 }) {
@@ -537,6 +540,8 @@ export function MeasurementChart({
     { key: 'operations', label: 'Operations', available: markers.operations.length > 0 },
   ]
 
+  const targetText = batch.targetTemperatureC !== null ? `${batch.targetTemperatureC.toFixed(1)} °C` : null
+
   const hoverX = activeHover === null ? null : x(activeHover)
   const tooltipLeft =
     hoverX === null ? 0 : hoverX > width * 0.6 ? undefined : Math.min(width - 190, hoverX + 12)
@@ -769,7 +774,7 @@ export function MeasurementChart({
                   className="mc-line target"
                   d={target
                     .map((point, index) =>
-                      index === 0
+                      index === 0 || point.breakBefore
                         ? `M${x(point.at)},${yLeft(point.value)}`
                         : `H${x(point.at)}V${yLeft(point.value)}`,
                     )
@@ -949,9 +954,18 @@ export function MeasurementChart({
         <div>
           <dt>Target</dt>
           <dd>
-            {batch.targetTemperatureC !== null
-              ? `${batch.targetTemperatureC.toFixed(1)} °C`
-              : '—'}
+            {onEditTarget && !isReport ? (
+              <button
+                aria-label={targetText ? strings.targets.change(targetText) : strings.targets.add}
+                className="mc-summary-edit"
+                onClick={onEditTarget}
+                type="button"
+              >
+                {targetText ?? strings.targets.none}
+              </button>
+            ) : (
+              targetText ?? '—'
+            )}
           </dd>
         </div>
         <div>

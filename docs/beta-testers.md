@@ -89,6 +89,8 @@ plain lists, with the owners' names to ask for changes.
 - Record a density reading on a fermenting tank and watch the chart and the
   fermentation plan update. Hover over a density on the chart to see the
   estimated sugar left.
+- On a batch without a plan, choose **Target** under the chart and set a
+  target temperature; the chart's target line steps to it from now on.
 - Assign a work order to a teammate. They get a notification, and
   **Assigned to me** under **Work orders** shows their list.
 - Open a work order, enter **Minutes worked**, and choose **Mark done**; the

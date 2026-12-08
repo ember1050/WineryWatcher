@@ -901,6 +901,28 @@ export const en = {
     chooseFirst: 'Choose a tank',
   },
 
+  targets: {
+    title: 'Target temperature',
+    label: 'Target (°C)',
+    hint: 'Drawn on the chart from now on. Leave it empty for no target. A fermentation plan sets its own at each stage.',
+    clear: 'Clear target',
+    save: 'Save target',
+    /** The target under the chart, as a button that opens the dialog. */
+    change: (current: string) => `Change the target temperature, now ${current}`,
+    add: 'Set a target temperature',
+    none: 'Set',
+    invalid: (min: number, max: number) => `Enter a target from ${min} to ${max} °C, or leave it empty for none.`,
+    unchanged: 'That is already the target.',
+    noneToClear: 'There is no target to clear. Enter one, or choose Cancel.',
+    batchMissing: 'This batch no longer exists.',
+    setTitle: 'Target temperature set',
+    clearedTitle: 'Target temperature cleared',
+    setDetail: (from: number | null, to: number) => (from === null ? `${to.toFixed(1)} °C.` : `${from.toFixed(1)} °C → ${to.toFixed(1)} °C.`),
+    clearedDetail: (from: number) => `Was ${from.toFixed(1)} °C.`,
+    saved: (value: number) => `Target set to ${value.toFixed(1)} °C.`,
+    cleared: 'Target cleared.',
+  },
+
   readings: {
     range: (min: number | null | undefined, max: number | null | undefined, unit: string) => {
       const suffix = unit ? ` ${unit}` : ''
