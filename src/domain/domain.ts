@@ -27,7 +27,7 @@ import type {
 import { batchMention, tankMention } from './activity'
 import { formatNumber, formatVolume } from './format'
 
-export { formatMoney, formatNumber, formatVolume } from './format'
+export { formatDate, formatDateTime, formatMoney, formatNumber, formatVolume } from './format'
 
 let ACTOR = 'Emma Pinnell'
 
@@ -93,19 +93,6 @@ export function workOrderStatus(
   return 'open'
 }
 
-const dateFormatter = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-})
-
-const dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-})
-
 /** A date in the format datetime-local inputs use, in local time. */
 export function localDateTimeValue(date = new Date()) {
   const offset = date.getTimezoneOffset()
@@ -137,14 +124,6 @@ export function workOrderStatusLabel(status: WorkOrderStatus) {
   return orderStatusLabels[status]
 }
 
-export function formatDate(value: string) {
-  return dateFormatter.format(new Date(value))
-}
-
-export function formatDateTime(value: string) {
-  return dateTimeFormatter.format(new Date(value))
-}
-
 /** True for a currency the browser knows, such as EUR. */
 export function isCurrencyCode(code: string) {
   return Intl.supportedValuesOf('currency').includes(code)
@@ -174,6 +153,7 @@ export const defaultSettings: Omit<WinerySettings, 'id'> = {
   autoBatchNumbers: true,
   currency: 'USD',
   lengthUnit: 'm',
+  dateStyle: 'month-first',
   workerAdds: [],
 }
 

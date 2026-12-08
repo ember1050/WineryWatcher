@@ -98,6 +98,18 @@ export const en = {
         automatic ? `${format} · filled in automatically · next ${next}` : `${format} · entered by hand`,
     },
 
+    dates: {
+      title: 'Dates and times',
+      description: 'How dates and times read for everyone in this winery, on screen and in printed reports.',
+      label: 'Format',
+      styles: {
+        'month-first': (example: string) => `Month first, 12-hour clock: ${example}`,
+        'day-first': (example: string) => `Day first, 24-hour clock: ${example}`,
+      },
+      save: 'Save format',
+      saved: 'Date format saved.',
+    },
+
     units: {
       title: 'Measurements',
       description: 'The unit for room sizes on the cellar map. Sizes already entered are converted.',

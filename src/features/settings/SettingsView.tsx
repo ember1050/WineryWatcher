@@ -2,9 +2,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { downloadJson } from '../../lib/download'
 import { phoneLayout, useMediaQuery } from '../../lib/useMediaQuery'
 import { isBatchNumberFormat, nextBatchNumber, winerySettings } from '../../domain/domain'
-import type { Batch, LengthUnit, WinerySettings, WorkerAddable } from '../../domain/types'
+import { dateStyleExample } from '../../domain/format'
+import type { Batch, DateStyle, LengthUnit, WinerySettings, WorkerAddable } from '../../domain/types'
 import { strings } from '../../strings'
-import { saveCurrency, saveLengthUnit, saveNumbering, saveWorkerAdds } from '../../systems/definitions'
+import { saveCurrency, saveDateStyle, saveLengthUnit, saveNumbering, saveWorkerAdds } from '../../systems/definitions'
 import { useCommand, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
@@ -146,6 +147,7 @@ export function SettingsView({
                   <NumberingSection />
                   <PricesSection />
                   <UnitsSection />
+                  <DatesSection />
                 </>
               ) : (
                 <WineryPreferences owners={owners} />
@@ -235,6 +237,7 @@ function WineryPreferences({ owners }: { owners: string[] }) {
     ],
     [s.prices.currency, settings.currency],
     [s.units.lengths, strings.units[settings.lengthUnit].name],
+    [s.dates.title, s.dates.styles[settings.dateStyle](dateStyleExample(settings.dateStyle))],
   ]
   return (
     <Panel description={s.ownersManage(owners)} eyebrow={p.sections.preferences} title={s.preferences.title}>
@@ -344,6 +347,35 @@ function UnitsForm({ unit }: { unit: LengthUnit }) {
           {(['m', 'ft'] as const).map((id) => (
             <option key={id} value={id}>
               {strings.units[id].name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </InlineForm>
+  )
+}
+
+const dateStyles: DateStyle[] = ['month-first', 'day-first']
+
+function DatesSection() {
+  const { dateStyle } = winerySettings(useWinery().data.state.settings)
+  return (
+    <Panel description={s.dates.description} eyebrow={p.sections.preferences} padded title={s.dates.title}>
+      <DatesForm key={dateStyle} saved={dateStyle} />
+    </Panel>
+  )
+}
+
+function DatesForm({ saved }: { saved: DateStyle }) {
+  const save = useCommand(saveDateStyle)
+  const [value, setValue] = useState(saved)
+  return (
+    <InlineForm error={save.error} onSubmit={() => save.run(value)} submitDisabled={value === saved} submitLabel={s.dates.save}>
+      <Field label={s.dates.label}>
+        <Select onChange={(event) => setValue(event.target.value as DateStyle)} value={value}>
+          {dateStyles.map((style) => (
+            <option key={style} value={style}>
+              {s.dates.styles[style](dateStyleExample(style))}
             </option>
           ))}
         </Select>

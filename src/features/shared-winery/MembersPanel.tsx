@@ -12,6 +12,7 @@ import {
   type Member,
   type WineryRole,
 } from '../../storage/cloud/api'
+import { formatDay } from '../../domain/format'
 import { strings } from '../../strings'
 import { Avatar } from '../../ui/Avatar'
 import { Button } from '../../ui/Button'
@@ -25,7 +26,6 @@ import styles from './MembersPanel.module.css'
 const m = strings.members
 const roles: WineryRole[] = ['owner', 'cellar_worker', 'viewer']
 
-const formatDay = (value: string) => new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 
 function RoleOptions() {
   return roles.map((role) => (

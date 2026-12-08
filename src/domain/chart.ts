@@ -1,4 +1,5 @@
 import { expectedCurve } from './fermentation'
+import { formatDay, formatHour, formatMonth, formatTime } from './format'
 import type {
   Batch,
   BatchLineage,
@@ -231,11 +232,6 @@ const tickSteps = [
   { ms: 91 * DAY_MS, unit: 'month' as const, count: 3 },
 ]
 
-const dayLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
-const hourLabel = new Intl.DateTimeFormat('en-US', { hour: 'numeric' })
-const minuteLabel = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
-const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' })
-
 /** Local-time axis ticks with at most maxTicks labels. */
 export function timeTicks(start: number, end: number, maxTicks = 7) {
   const span = Math.max(1, end - start)
@@ -269,12 +265,12 @@ export function timeTicks(start: number, end: number, maxTicks = 7) {
       at,
       label:
         step.unit === 'month'
-          ? monthLabel.format(cursor)
+          ? formatMonth(cursor)
           : step.unit === 'day' || midnight
-            ? dayLabel.format(cursor)
+            ? formatDay(cursor)
             : step.unit === 'minute'
-              ? minuteLabel.format(cursor)
-              : hourLabel.format(cursor),
+              ? formatTime(cursor)
+              : formatHour(cursor),
     })
     if (step.unit === 'minute') cursor.setMinutes(cursor.getMinutes() + step.count)
     else if (step.unit === 'hour') cursor.setHours(cursor.getHours() + step.count)

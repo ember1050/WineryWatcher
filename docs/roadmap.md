@@ -27,7 +27,8 @@ the commit that ships it, and add anything new that's found missing.
 18. [x] A winery-wide audit screen.
 19. [x] A web address for each screen, so links work and Back stays in the
         app on phones.
-20. [ ] Languages, regional formats, and units.
+20. [ ] Languages, regional formats, and units. Dates can read day first
+        with a 24-hour clock; decimal commas and other languages remain.
 21. [ ] Finishing a batch with a final volume and disposition, and reopening
         it.
 22. [ ] Batch history that a cellar worker's save can't rewrite (enforced by

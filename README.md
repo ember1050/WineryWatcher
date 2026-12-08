@@ -29,7 +29,8 @@ deliberately outside the product scope.
   **This winery**: the team (members, roles, and invites), activity (every
   save, with who made it, when, and the batches, tanks, orders, and lots it
   changed, filtered by person, records, and dates; owners only), preferences
-  (the winery's name, batch numbers, currency, feet or meters), and data and
+  (the winery's name, batch numbers, currency, feet or meters, and dates
+  month first with a 12-hour clock or day first with a 24-hour one), and data and
   backup (download a backup, or delete the winery). **Cellar setup**:
   cellars, wine, grades, analyses, products, plans, and work-order
   templates. On a phone, Settings

@@ -26,6 +26,7 @@ import {
   type WorkOrderAction,
   type WorkOrderEdit,
 } from '../domain/domain'
+import { setDateStyle } from '../domain/format'
 import { BatchReport } from '../features/batches/BatchReport'
 import { downloadWorkbook } from '../lib/download'
 import { ApplyPlanModal, PlanTemplateModal } from '../features/fermentation/FermentationPlans'
@@ -242,6 +243,8 @@ export function Workspace({
     workOrders: setWorkOrders,
   } = set
   const settings = winerySettings(state.settings)
+  // Before anything below renders a date.
+  setDateStyle(settings.dateStyle)
   const [settingsSection, setSettingsSection] = usePersistentState<SettingsSection>(
     `${storagePrefix}.settings-section`,
     'account',

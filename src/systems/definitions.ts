@@ -4,6 +4,7 @@ import type {
   AnalysisDefinition,
   CategoryDefinition,
   Cellar,
+  DateStyle,
   LengthUnit,
   MapSide,
   WebLink,
@@ -80,6 +81,11 @@ export const saveWorkerAdds: Command<WorkerAddable[]> = (state, workerAdds) => (
 export const saveLengthUnit: Command<LengthUnit> = (state, lengthUnit) => ({
   changes: { settings: [{ ...winerySettings(state.settings), lengthUnit }] },
   notice: s.units.saved,
+})
+
+export const saveDateStyle: Command<DateStyle> = (state, dateStyle) => ({
+  changes: { settings: [{ ...winerySettings(state.settings), dateStyle }] },
+  notice: s.dates.saved,
 })
 
 export const saveCellar: Command<{ id?: string; name: string; description: string }> = (state, input) => {

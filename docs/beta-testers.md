@@ -90,6 +90,8 @@ plain lists, with the owners' names to ask for changes.
 - In **Edit layout**, enter the cellar's width and length under **Room** to
   draw it to scale, then try **Rotate 90°** and **North side**. Choose feet
   or meters under **Settings → Preferences**.
+- Outside the US? Owners can set dates to read day first with a 24-hour
+  clock under **Settings → Preferences → Dates and times**.
 - Record a density reading on a fermenting tank and watch the chart and the
   fermentation plan update. Hover over a density on the chart to see the
   estimated sugar left.

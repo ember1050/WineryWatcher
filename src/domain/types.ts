@@ -13,6 +13,9 @@ export type MapSide = 'top' | 'right' | 'bottom' | 'left'
 /** The unit for lengths, such as a room's size: meters or feet. */
 export type LengthUnit = 'm' | 'ft'
 
+/** How dates and times read: month first with a 12-hour clock, or day first with a 24-hour clock. */
+export type DateStyle = 'month-first' | 'day-first'
+
 export interface Cellar {
   id: string
   name: string
@@ -97,6 +100,8 @@ export interface WinerySettings {
   currency: string
   /** The unit room sizes are entered and shown in. Stored sizes are in meters either way. */
   lengthUnit: LengthUnit
+  /** How dates and times read for everyone in the winery. */
+  dateStyle: DateStyle
   /** Lists cellar workers may add to. Changing or removing items stays with owners; the database enforces both. */
   workerAdds: WorkerAddable[]
 }
