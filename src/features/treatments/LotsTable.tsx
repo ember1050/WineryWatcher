@@ -115,6 +115,7 @@ export function LotsTable({
             icon="chevron-right"
             onClick={() => onOpenLot(lot.id)}
             size="small"
+            title={s.lots.open(lot.lotNumber)}
             variant="ghost"
           />
         )}

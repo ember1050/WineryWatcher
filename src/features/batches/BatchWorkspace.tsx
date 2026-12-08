@@ -382,9 +382,10 @@ export function BatchWorkspace({
               </div>
               {can.edit && batch.status === 'active' && (
                 <button
-                  aria-label="Record analysis"
+                  aria-label={strings.batches.recordAnalysis}
                   className="small-add-button"
                   onClick={onAddObservation}
+                  title={strings.batches.recordAnalysis}
                   type="button"
                 >
                   <Icon name="plus" size={18} />
@@ -483,9 +484,10 @@ export function BatchWorkspace({
               </div>
               {can.edit && batch.status === 'active' && (
                 <button
-                  aria-label="New work order for this batch"
+                  aria-label={strings.batches.newOrder}
                   className="small-add-button"
                   onClick={() => onOpenDialog('work-order')}
+                  title={strings.batches.newOrder}
                   type="button"
                 >
                   <Icon name="plus" size={18} />

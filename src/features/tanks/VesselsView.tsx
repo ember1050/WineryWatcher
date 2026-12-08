@@ -155,6 +155,7 @@ export function VesselsView({
                 icon="pencil"
                 onClick={() => onEditVessel(vessel.id)}
                 size="small"
+                title={l.edit(vessel.name)}
                 variant="ghost"
               />
             )}
@@ -163,6 +164,7 @@ export function VesselsView({
               icon="chevron-right"
               onClick={() => onOpenVessel(vessel)}
               size="small"
+              title={l.open(vessel.name)}
               variant="ghost"
             />
           </>

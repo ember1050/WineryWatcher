@@ -47,7 +47,7 @@ export function Dialog({
             {title}
           </h2>
         </div>
-        <Button aria-label={strings.common.close} icon="close" onClick={onClose} variant="ghost" />
+        <Button aria-label={strings.common.close} icon="close" onClick={onClose} title={strings.common.close} variant="ghost" />
       </header>
       <div className={styles.body}>{children}</div>
     </dialog>

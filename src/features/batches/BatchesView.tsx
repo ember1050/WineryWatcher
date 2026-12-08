@@ -92,6 +92,7 @@ export function BatchesView({
               icon="chevron-right"
               onClick={() => onOpenBatch(batch.id)}
               size="small"
+              title={l.open(batch.number)}
               variant="ghost"
             />
           )}

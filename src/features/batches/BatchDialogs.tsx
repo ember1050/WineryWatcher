@@ -110,7 +110,13 @@ export function StartBatchModal({
             <p>START IN {vessel.name}</p>
             <h2 id="start-batch-title">New wine batch</h2>
           </div>
-          <button aria-label="Close" className="icon-button" onClick={onClose} type="button">
+          <button
+            aria-label={strings.common.close}
+            className="icon-button"
+            onClick={onClose}
+            title={strings.common.close}
+            type="button"
+          >
             <Icon name="close" />
           </button>
         </div>
@@ -317,7 +323,13 @@ export function ObservationModal({
             <p>{batch.number}</p>
             <h2 id="observation-title">Record a reading</h2>
           </div>
-          <button aria-label="Close" className="icon-button" onClick={onClose} type="button">
+          <button
+            aria-label={strings.common.close}
+            className="icon-button"
+            onClick={onClose}
+            title={strings.common.close}
+            type="button"
+          >
             <Icon name="close" />
           </button>
         </div>

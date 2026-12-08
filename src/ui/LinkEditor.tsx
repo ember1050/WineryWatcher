@@ -45,6 +45,7 @@ export function LinkEditor({
             aria-label={l.remove(link.name || link.url || legend)}
             icon="close"
             onClick={() => onChange(links.filter((item) => item.id !== link.id))}
+            title={l.remove(link.name || link.url || legend)}
             variant="ghost"
           />
         </div>

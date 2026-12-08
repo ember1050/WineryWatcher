@@ -262,6 +262,7 @@ export function ModalFrame({
             aria-label={strings.common.close}
             className="icon-button"
             onClick={onClose}
+            title={strings.common.close}
             type="button"
           >
             <Icon name="close" />

@@ -526,6 +526,7 @@ export const en = {
 
   blend: {
     receive: (tank: string, batch: string) => `${tank} · ${batch} (this batch receives the others)`,
+    removeSource: 'Remove source',
   },
 
   split: {
@@ -647,6 +648,9 @@ export const en = {
   },
 
   batches: {
+    /** The + buttons on a batch's analyses and on its work orders. */
+    recordAnalysis: 'Record analysis',
+    newOrder: 'New work order for this batch',
     list: {
       active: 'Active',
       finished: 'Finished',
@@ -1120,5 +1124,6 @@ export const en = {
         .filter(Boolean)
         .join(' · '),
     stages: (stages: string[]) => stages.join('  →  '),
+    removeAddition: 'Remove addition',
   },
 }

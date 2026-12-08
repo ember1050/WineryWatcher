@@ -704,7 +704,7 @@ export function PlanTemplateModal({
                           <b>{product?.dosageUnit ?? 'g/hL'}</b>
                         </div>
                         <button
-                          aria-label="Remove addition"
+                          aria-label={strings.plans.removeAddition}
                           className="row-button"
                           onClick={() =>
                             updateStage(index, {
@@ -713,6 +713,7 @@ export function PlanTemplateModal({
                               ),
                             })
                           }
+                          title={strings.plans.removeAddition}
                           type="button"
                         >
                           <Icon name="close" size={14} />

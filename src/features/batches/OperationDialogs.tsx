@@ -992,7 +992,7 @@ export function BlendDialog({
                     </label>
                     {blendContributions.length > 1 && (
                       <button
-                        aria-label="Remove source"
+                        aria-label={strings.blend.removeSource}
                         className="row-button"
                         onClick={() =>
                           setBlendContributions((current) =>
@@ -1001,6 +1001,7 @@ export function BlendDialog({
                             ),
                           )
                         }
+                        title={strings.blend.removeSource}
                         type="button"
                       >
                         <Icon name="close" size={16} />

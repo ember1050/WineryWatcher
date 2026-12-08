@@ -151,6 +151,7 @@ export function MembersPanel({
                         }
                       }}
                       size="small"
+                      title={m.remove(member.displayName)}
                       variant="ghost"
                     />
                   </>

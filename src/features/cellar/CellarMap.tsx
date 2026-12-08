@@ -28,6 +28,7 @@ export function MapZoom({ onZoom, zoom }: { onZoom: (zoom: number) => void; zoom
         icon="zoom-out"
         onClick={() => onZoom(zoomSteps[step - 1])}
         size="small"
+        title={m.zoomOut}
         variant="ghost"
       />
       <Button onClick={() => onZoom(1)} size="small" title={m.zoomReset} variant="ghost">
@@ -39,6 +40,7 @@ export function MapZoom({ onZoom, zoom }: { onZoom: (zoom: number) => void; zoom
         icon="zoom-in"
         onClick={() => onZoom(zoomSteps[step + 1])}
         size="small"
+        title={m.zoomIn}
         variant="ghost"
       />
     </div>
