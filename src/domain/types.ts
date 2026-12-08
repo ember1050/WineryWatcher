@@ -32,7 +32,8 @@ export interface Vessel {
   cellarId: string
   name: string
   description: string
-  tankType: 'standard' | 'small' | 'barrel-group'
+  /** A barrel is one cask, grouped with others by the section it stands in; a barrel rack is an older single record for a whole rack. */
+  tankType: 'standard' | 'small' | 'barrel' | 'barrel-group'
   capacityL: number
   cleanliness: Cleanliness
   lastSanitizedAt: string

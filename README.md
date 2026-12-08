@@ -38,8 +38,11 @@ deliberately outside the product scope.
 - Search across tanks, batches, work orders, and supplier lots (Ctrl or
   Cmd+K).
 - Coordinate-based cellar map with operational status, zoom, and zoom to a
-  section. Barrel groups appear as racks of barrels filled in proportion to
-  their contents.
+  section. Each barrel is a tank of its own, drawn as a numbered round top,
+  and a barrel group is the section the barrels stand in: draw a section
+  such as B1, then **Add several** barrels (B1 1, B1 2, and so on) into it.
+  Barrel racks from before, one record for a whole rack, still show as racks
+  filled in proportion to their contents.
 - Layout editor, with changes kept as a draft until saved:
   - Move tanks by pointer or keyboard, resize them, and copy and paste them
     with the next free number.

@@ -3,7 +3,7 @@ import { tankRun, nextTankName } from '../../domain/domain'
 import { sectionChoice } from '../../domain/layout'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
-import { addTanks, maxTanksAtOnce } from '../../systems/tanks'
+import { addTanks, maxTanksAtOnce, tankTypes } from '../../systems/tanks'
 import { useCommand, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Dialog, DialogFooter } from '../../ui/Dialog'
@@ -35,7 +35,8 @@ export function AddTanksDialog({
     first: last ? nextTankName(last.name, vessels) : 'T01',
     count: '6',
     capacityL: last ? String(last.capacityL) : '',
-    tankType: (last?.tankType ?? 'standard') as Vessel['tankType'],
+    // A run continues the last tank's kind, unless that kind is no longer offered.
+    tankType: (last && tankTypes.includes(last.tankType) ? last.tankType : 'standard') as Vessel['tankType'],
   })
   const [sectionId, setSectionId] = useState('')
   const count = Number(draft.count)
@@ -67,12 +68,12 @@ export function AddTanksDialog({
           <Field label={b.count}>
             <Input max={maxTanksAtOnce} min="1" required step="1" type="number" {...bind('count')} />
           </Field>
-          <Field label={t.capacity}>
+          <Field hint={draft.tankType === 'barrel' ? t.barrelCapacity : undefined} label={t.capacity}>
             <Input min="1" required type="number" {...bind('capacityL')} />
           </Field>
           <Field label={t.type}>
             <Select {...bind('tankType')}>
-              {(['standard', 'small', 'barrel-group'] as const).map((type) => (
+              {tankTypes.map((type) => (
                 <option key={type} value={type}>
                   {t.types[type]}
                 </option>
@@ -84,7 +85,7 @@ export function AddTanksDialog({
         <DialogFooter>
           <Button onClick={onClose}>{strings.common.cancel}</Button>
           <Button type="submit" variant="primary">
-            {b.submit(names ? count : 0)}
+            {b.submit(names ? count : 0, draft.tankType === 'barrel')}
           </Button>
         </DialogFooter>
       </form>

@@ -7,6 +7,9 @@ import { CommandError, type Command } from './winery'
 
 const t = strings.tanks
 
+/** The kinds of tank a new one can be. Barrel racks, one record for a whole rack, are kept only for tanks that have them. */
+export const tankTypes: Vessel['tankType'][] = ['standard', 'small', 'barrel']
+
 export interface TankInput {
   id?: string
   cellarId: string
@@ -127,7 +130,7 @@ export const addTanks: Command<TanksInput> = (state, input, { at }) => {
     Object.fromEntries(added.map((vessel) => [vessel.id, { xPercent: 50, yPercent: 50, scale: 1 }])),
     section ? sectionBounds(section) : mapBounds,
   )
-  const notice = t.bulk.added(count, names[0], names[count - 1])
+  const notice = t.bulk.added(count, names[0], names[count - 1], input.tankType === 'barrel')
   return {
     changes: { vessels: [...state.vessels, ...added], cellarLayout: { ...state.cellarLayout, ...positions } },
     notice: crowded ? `${notice} ${t.bulk.tidy}` : notice,

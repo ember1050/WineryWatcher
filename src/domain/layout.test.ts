@@ -68,6 +68,13 @@ describe('layout tools', () => {
     expect(new Set(Object.values(inBay).map((position) => position.xPercent)).size).toBe(2)
   })
 
+  it('sits barrels closer, up to twenty to a row', () => {
+    const barrels = Array.from({ length: 27 }, (_, index) => ({ ...initialVessels[0], id: `b${index}`, name: `B1 ${index + 1}`, tankType: 'barrel' as const }))
+    const rows = arrangeInRows(barrels, {}, { left: 20, right: 80, top: 30, bottom: 60 })
+    const counts = Object.values(rows).reduce<Record<number, number>>((tally, { yPercent }) => ({ ...tally, [yPercent]: (tally[yPercent] ?? 0) + 1 }), {})
+    expect(Object.values(counts)).toEqual([17, 10])
+  })
+
   it("finds the drawn section a tank stands in, the topmost where they overlap, and only in the tank's cellar", () => {
     const low = { id: 'low', cellarId: 'c', name: 'Low', xPercent: 0, yPercent: 0, widthPercent: 50, heightPercent: 50, layer: 1 }
     const high = { ...low, id: 'high', xPercent: 20, yPercent: 20, layer: 2 }

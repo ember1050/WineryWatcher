@@ -683,7 +683,8 @@ export const en = {
       'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Edit layout, then Add section.',
     capacity: 'Capacity (L)',
     type: 'Tank type',
-    types: { standard: 'Standard', small: 'Small lot', 'barrel-group': 'Barrel group' },
+    types: { standard: 'Standard', small: 'Small lot', barrel: 'Barrel', 'barrel-group': 'Barrel rack' },
+    barrelCapacity: 'A standard barrel holds 225 L.',
     cleanliness: 'Sanitation state',
     cleanlinessOptions: { clean: 'Clean', 'needs-cleaning': 'Needs cleaning', unknown: 'Unknown' },
     lastSanitized: 'Last sanitized',
@@ -712,12 +713,16 @@ export const en = {
       sectionHint: 'The tanks go in rows inside this section of the map.',
       preview: (count: number, first: string, last: string) =>
         count === 1 ? `Adds ${first}.` : `Adds ${count} tanks: ${first} to ${last}.`,
-      submit: (count: number) => (count === 1 ? 'Add 1 tank' : count > 1 ? `Add ${count} tanks` : 'Add tanks'),
+      /** `barrels` when the run is of barrels, which are named as such. */
+      submit: (count: number, barrels: boolean) => {
+        const things = barrels ? 'barrels' : 'tanks'
+        return count === 1 ? `Add 1 ${barrels ? 'barrel' : 'tank'}` : count > 1 ? `Add ${count} ${things}` : `Add ${things}`
+      },
       countInvalid: (max: number) => `Add between 1 and ${max} tanks at a time.`,
       firstInvalid: "End the first tank's name with a number, such as T01.",
       taken: (names: string) => `These tanks already exist: ${names}.`,
-      added: (count: number, first: string, last: string) =>
-        count === 1 ? `${first} added to the cellar map.` : `${count} tanks added: ${first} to ${last}.`,
+      added: (count: number, first: string, last: string, barrels: boolean) =>
+        count === 1 ? `${first} added to the cellar map.` : `${count} ${barrels ? 'barrels' : 'tanks'} added: ${first} to ${last}.`,
       tidy: 'Choose Edit layout, then Arrange in rows, to tidy the map.',
     },
   },

@@ -122,13 +122,15 @@ export function tankSections({
 
 /**
  * Lays tanks out in rows within bounds, by default the map's: in name order,
- * up to six to a row, fewer where the space is narrow. Each tank stands in the
- * middle of an equal share of the space, and a single row spreads across it.
+ * up to six to a row, fewer where the space is narrow; barrels, being small,
+ * sit closer and up to twenty to a row. Each stands in the middle of an equal
+ * share of the space, and a single row spreads across it.
  */
 export function arrangeInRows(vessels: Vessel[], positions: Positions, bounds: Bounds = mapBounds): Positions {
   const across = bounds.right - bounds.left
   const down = bounds.bottom - bounds.top
-  const perRow = Math.max(1, Math.min(6, Math.floor(across / 10)))
+  const barrels = vessels.length > 0 && vessels.every((vessel) => vessel.tankType === 'barrel')
+  const perRow = Math.max(1, barrels ? Math.min(20, Math.floor(across / 3.5)) : Math.min(6, Math.floor(across / 10)))
   const tanks = [...vessels].sort((first, second) => first.name.localeCompare(second.name, undefined, { numeric: true }))
   const rows: Vessel[][] = []
   for (let index = 0; index < tanks.length; index += perRow) rows.push(tanks.slice(index, index + perRow))

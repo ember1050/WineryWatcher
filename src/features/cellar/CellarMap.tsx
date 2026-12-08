@@ -275,7 +275,7 @@ export function MapVessel({
           : m.vessel(label, stateLabel, behindPlan)
       }
       aria-pressed={isSelected}
-      className={`map-vessel state-${state} size-${size} ${
+      className={`map-vessel state-${state} size-${size} type-${vessel.tankType} ${
         moving ? 'editing' : ''
       } ${isSelected ? 'selected' : ''} ${behindPlan ? 'behind-plan' : ''}`}
       disabled={disabled}
@@ -300,7 +300,12 @@ export function MapVessel({
         <span>{stateLabel}</span>
         {behindPlan && <b className="map-plan-flag">{m.behindPlan}</b>}
       </span>
-      {vessel.tankType === 'barrel-group' ? (
+      {vessel.tankType === 'barrel' ? (
+        // A barrel is its round top, numbered as in its row; its section names the row.
+        <span className="map-barrel-top">
+          <b>{/(\d+)$/.exec(label)?.[1] ?? label}</b>
+        </span>
+      ) : vessel.tankType === 'barrel-group' ? (
         <span className="map-barrel-rack">
           <span
             aria-hidden="true"

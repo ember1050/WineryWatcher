@@ -3,7 +3,7 @@ import { localDateTimeValue, vesselLabel } from '../../domain/domain'
 import { sectionChoice } from '../../domain/layout'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
-import { deleteTank, saveTank } from '../../systems/tanks'
+import { deleteTank, saveTank, tankTypes } from '../../systems/tanks'
 import { useCommand, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Dialog, DialogFooter } from '../../ui/Dialog'
@@ -87,12 +87,12 @@ export function TankDialog({
           <Field label={t.description} wide>
             <Input {...bind('description')} />
           </Field>
-          <Field label={t.capacity}>
+          <Field hint={draft.tankType === 'barrel' ? t.barrelCapacity : undefined} label={t.capacity}>
             <Input min="1" required type="number" {...bind('capacityL')} />
           </Field>
           <Field label={t.type}>
             <Select {...bind('tankType')}>
-              {(['standard', 'small', 'barrel-group'] as const).map((type) => (
+              {(vessel?.tankType === 'barrel-group' ? [...tankTypes, vessel.tankType] : tankTypes).map((type) => (
                 <option key={type} value={type}>
                   {t.types[type]}
                 </option>
