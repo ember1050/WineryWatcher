@@ -61,7 +61,8 @@ deliberately outside the product scope.
   it held.
 - Tank cleaning: mark an empty tank as cleaned, or create cleaning work orders
   for dirty tanks that mark each tank clean when done. Starting a batch in a
-  dirty tank asks you to clean it first or record why not.
+  dirty tank asks you to clean it first or record why not. Each tank's
+  history lists who cleaned it and when.
 - Batch lifecycle operations:
   - Start (with its start date) and finish batches, and see how long each
     batch has been in its tank.

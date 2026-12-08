@@ -11,6 +11,7 @@ import {
   initialLineage,
   initialPlanTemplates,
   initialQualityGrades,
+  initialSanitationRecords,
   initialTreatmentApplications,
   initialTreatmentProducts,
   initialVarieties,
@@ -30,6 +31,7 @@ import type {
   InventoryLot,
   InventoryMovement,
   QualityGradeDefinition,
+  SanitationRecord,
   TreatmentApplication,
   TreatmentProduct,
   VarietyDefinition,
@@ -59,6 +61,7 @@ export interface WineryState {
   fermentationPlans: FermentationPlan[]
   settings: WinerySettings[]
   qualityGrades: QualityGradeDefinition[]
+  sanitationRecords: SanitationRecord[]
 }
 
 export type WineryKey = keyof WineryState
@@ -137,6 +140,7 @@ export const collections: CollectionSpec[] = [
   },
   { key: 'settings', storage: 'settings', kind: 'list', order: 'append' },
   { key: 'qualityGrades', storage: 'quality-grades', kind: 'list', order: 'append' },
+  { key: 'sanitationRecords', storage: 'sanitation-records', kind: 'list', order: 'prepend' },
 ]
 
 export function emptyWineryState(): WineryState {
@@ -159,6 +163,7 @@ export function emptyWineryState(): WineryState {
     fermentationPlans: [],
     settings: [],
     qualityGrades: [],
+    sanitationRecords: [],
   }
 }
 
@@ -183,6 +188,7 @@ export function sampleWineryState(): WineryState {
     fermentationPlans: initialFermentationPlans,
     settings: [],
     qualityGrades: initialQualityGrades,
+    sanitationRecords: initialSanitationRecords,
   })
 }
 

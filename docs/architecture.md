@@ -36,6 +36,11 @@ const save = useCommand(saveCellar)
 <InlineForm error={save.error} onSubmit={() => save.run(draft) && onDone()} submitLabel={c.save}>
 ```
 
+Cleaning history keeps itself: any change that leaves a tank clean with a
+new last-cleaned time adds a sanitation record, by `cleaningsBetween` in
+`useCommand` and in the workspace's `setVessels`. On a shared winery,
+cellar workers can add records but only owners can change them.
+
 ## Addresses and Back
 
 Every screen has an address after the `#`, such as `#/demo/batches/<id>` or

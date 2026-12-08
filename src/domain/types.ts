@@ -44,6 +44,16 @@ export interface Vessel {
   cardLabel?: 'number' | 'designation'
 }
 
+/** One cleaning of a tank, kept as its history. */
+export interface SanitationRecord {
+  id: string
+  vesselId: string
+  /** ISO time the tank was cleaned. */
+  at: string
+  /** Who recorded it. */
+  by: string
+}
+
 /** A named area drawn on a cellar map, such as a row or bay. Tanks sit on top of sections. */
 export interface CellarSection {
   id: string

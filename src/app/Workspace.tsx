@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode, type SetStateAction } from 'react'
 import {
   applyTreatment,
   blendBatches,
   changeBatchVolume,
+  cleaningsBetween,
   currentActor,
   finalizesOperation,
   finishBatch,
@@ -235,7 +236,6 @@ export function Workspace({
     lineage: setLineage,
     planTemplates: setPlanTemplates,
     treatmentApplications: setTreatmentApplications,
-    vessels: setVessels,
     workOrders: setWorkOrders,
   } = set
   const settings = winerySettings(state.settings)
@@ -259,6 +259,12 @@ export function Workspace({
   const currentUser: CurrentUser = account
     ? { name: account.displayName, userId: account.userId }
     : { name: currentActor() }
+  // Cleanings a change makes go into each tank's history, as commands do.
+  const setVessels = (next: SetStateAction<Vessel[]>) => {
+    const cleanings = cleaningsBetween(vessels, typeof next === 'function' ? next(vessels) : next, currentUser.name)
+    set.vessels(next)
+    if (cleanings.length > 0) set.sanitationRecords((current) => [...cleanings, ...current])
+  }
   const assignableMembers = account?.members.filter((member) => member.role !== 'viewer')
   const [searchOpen, setSearchOpen] = useState(false)
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
@@ -458,7 +464,9 @@ export function Workspace({
   const handleMarkClean = (vesselId: string): string | null => {
     try {
       const vessel = vessels.find((item) => item.id === vesselId)
-      setVessels((current) => markVesselClean(current, vesselId, new Date().toISOString()))
+      // oxlint-disable-next-line react/purity -- runs when a tank is marked cleaned, not while rendering
+      const at = new Date().toISOString()
+      setVessels((current) => markVesselClean(current, vesselId, at))
       showNotice(`${vessel?.name ?? 'Tank'} recorded as cleaned.`)
       return null
     } catch (error) {
@@ -865,6 +873,7 @@ export function Workspace({
     const order = workOrders.find((item) => item.id === orderId)
     if (!order) return 'That work order no longer exists.'
     try {
+      // oxlint-disable-next-line react/purity -- runs when an order changes status, not while rendering
       const at = new Date().toISOString()
       const next = changeWorkOrderStatus(order, action, { at, comment })
       setWorkOrders((current) => current.map((item) => (item.id === orderId ? next : item)))

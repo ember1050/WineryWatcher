@@ -87,7 +87,8 @@ plain lists, with the owners' names to ask for changes.
 - Open a work order and mark it **Cannot proceed** with a reason. The team
   sees why, and it can be returned to open, cancelled, or marked done later.
 - Clean an empty tank from **Tanks**, or create a cleaning work order for
-  several dirty tanks; finishing it marks each tank clean.
+  several dirty tanks; finishing it marks each tank clean. The tank's
+  **History** shows who cleaned it and when.
 - Open the same winery on two devices, or alongside a teammate. Changes
   appear on the other screen within a few seconds.
 - Install the app from the account menu (your initials, top right) when your

@@ -1,5 +1,5 @@
-import { formatDate, tankHistory } from '../../domain/domain'
-import type { Vessel } from '../../domain/types'
+import { formatDate, formatDateTime, tankHistory } from '../../domain/domain'
+import type { SanitationRecord, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
@@ -8,7 +8,11 @@ import { List, ListItem } from '../../ui/List'
 
 const t = strings.tanks
 
-/** The batches a tank has held, and when. */
+type Entry =
+  | { kind: 'stay'; at: string; stay: ReturnType<typeof tankHistory>[number] }
+  | { kind: 'cleaning'; at: string; cleaning: SanitationRecord }
+
+/** The batches a tank has held and when it was cleaned, newest first. */
 export function TankHistoryDialog({
   onClose,
   onOpenBatch,
@@ -18,22 +22,35 @@ export function TankHistoryDialog({
   onOpenBatch: (batchId: string) => void
   vessel: Vessel
 }) {
-  const stays = tankHistory(vessel.id, useWinery().data.state.batches)
+  const { batches, sanitationRecords } = useWinery().data.state
+  const entries: Entry[] = [
+    ...tankHistory(vessel.id, batches).map((stay) => ({ kind: 'stay' as const, at: stay.from, stay })),
+    ...sanitationRecords
+      .filter((cleaning) => cleaning.vesselId === vessel.id)
+      .map((cleaning) => ({ kind: 'cleaning' as const, at: cleaning.at, cleaning })),
+  ].sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
   return (
     <Dialog eyebrow={t.eyebrow} onClose={onClose} title={t.historyTitle(vessel.name)}>
       <List empty={t.historyEmpty} label={t.historyTitle(vessel.name)} scroll={false}>
-        {stays.map(({ batch, from, to }) => (
-          <ListItem
-            actions={
-              <Button aria-label={t.openBatch(batch.number)} onClick={() => onOpenBatch(batch.id)} size="small">
-                {t.open}
-              </Button>
-            }
-            key={`${batch.id}-${from}`}
-            meta={to ? t.stay(formatDate(from), formatDate(to)) : t.stayNow(formatDate(from))}
-            title={t.batchTitle(batch.number, batch.variety)}
-          />
-        ))}
+        {entries.map((entry) => {
+          if (entry.kind === 'cleaning') {
+            const { at, by, id } = entry.cleaning
+            return <ListItem key={id} meta={t.cleanedBy(formatDateTime(at), by)} title={t.cleaned} />
+          }
+          const { batch, from, to } = entry.stay
+          return (
+            <ListItem
+              actions={
+                <Button aria-label={t.openBatch(batch.number)} onClick={() => onOpenBatch(batch.id)} size="small">
+                  {t.open}
+                </Button>
+              }
+              key={`${batch.id}-${from}`}
+              meta={to ? t.stay(formatDate(from), formatDate(to)) : t.stayNow(formatDate(from))}
+              title={t.batchTitle(batch.number, batch.variety)}
+            />
+          )
+        })}
       </List>
     </Dialog>
   )

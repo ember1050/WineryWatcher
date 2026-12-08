@@ -9,6 +9,7 @@ import type {
   InventoryMovement,
   InventoryUnit,
   RackBatchInput,
+  SanitationRecord,
   SplitBatchInput,
   StartBatchInput,
   TreatmentApplication,
@@ -357,6 +358,19 @@ export function markVesselClean(vessels: Vessel[], vesselId: string, at: string)
   return vessels.map((item) =>
     item.id === vesselId ? { ...item, cleanliness: 'clean' as const, lastSanitizedAt: at } : item,
   )
+}
+
+/**
+ * The cleanings a change to the tanks records: each existing tank it leaves
+ * clean with a different last-cleaned time, such as after Mark cleaned.
+ */
+export function cleaningsBetween(before: Vessel[], after: Vessel[], by: string): SanitationRecord[] {
+  return after.flatMap((vessel) => {
+    const previous = before.find((item) => item.id === vessel.id)
+    return previous && vessel.cleanliness === 'clean' && vessel.lastSanitizedAt !== previous.lastSanitizedAt
+      ? [{ id: crypto.randomUUID(), vesselId: vessel.id, at: vessel.lastSanitizedAt, by }]
+      : []
+  })
 }
 
 /**

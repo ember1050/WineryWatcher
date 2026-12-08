@@ -232,6 +232,13 @@ try {
     upsert('vessels', 't2', { name: 'T2', capacityL: 500, cleanliness: 'needs-cleaning' }),
   ])
   check('cellar workers can mark a tank for cleaning', ok(workerClean), describe(workerClean))
+  const cleaning = { vesselId: 't2', at: '2026-12-07T08:00:00.000Z', by: 'Worker' }
+  const workerCleaning = await save(worker, [upsert('sanitation-records', 's1', cleaning)])
+  check('cellar workers add to the cleaning history', ok(workerCleaning), describe(workerCleaning))
+  const rewrite = await save(worker, [upsert('sanitation-records', 's1', { ...cleaning, by: 'Someone else' })])
+  check("cellar workers can't change the cleaning history", denied(rewrite) && /cleaning history/.test(rewrite.json?.message ?? ''), describe(rewrite))
+  const ownerFix = await save(owner, [upsert('sanitation-records', 's1', { ...cleaning, by: 'Owner' })])
+  check('owners can correct the cleaning history', ok(ownerFix), describe(ownerFix))
   const workerDelete = await save(worker, [
     { collection: 'cellars', id: 'c1', op: 'delete', baseVersion: versions.get('cellars/c1') },
   ])

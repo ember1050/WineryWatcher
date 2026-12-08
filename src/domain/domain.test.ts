@@ -22,6 +22,7 @@ import {
   markVesselClean,
   nextBatchNumbers,
   placeBatch,
+  cleaningsBetween,
   proposeSplitVolumes,
   tankHistory,
   dosageFromQuantity,
@@ -560,6 +561,21 @@ describe('markVesselClean', () => {
     expect(() => markVesselClean(initialVessels, occupiedVessel.id, '2026-10-30T07:30:00.000Z')).toThrow(
       "A01 holds a batch, so it can't be cleaned now.",
     )
+  })
+})
+
+describe('cleaningsBetween', () => {
+  it('records a cleaning only for a tank left clean at a new time', () => {
+    const cleaned = markVesselClean(initialVessels, emptyDirtyVessel.id, '2026-10-30T07:30:00.000Z')
+    expect(cleaningsBetween(initialVessels, cleaned, 'Avery Stone')).toEqual([
+      { id: expect.any(String), vesselId: emptyDirtyVessel.id, at: '2026-10-30T07:30:00.000Z', by: 'Avery Stone' },
+    ])
+    const emptied = initialVessels.map((item) =>
+      item.id === emptyCleanVessel.id ? { ...item, cleanliness: 'needs-cleaning' as const } : item,
+    )
+    const added = [...initialVessels, { ...emptyCleanVessel, id: 'v-new', lastSanitizedAt: '2026-10-30T07:30:00.000Z' }]
+    expect(cleaningsBetween(initialVessels, emptied, 'Avery Stone')).toEqual([])
+    expect(cleaningsBetween(initialVessels, added, 'Avery Stone')).toEqual([])
   })
 })
 

@@ -19,6 +19,7 @@ import type {
   InventoryLot,
   Observation,
   QualityGradeDefinition,
+  SanitationRecord,
   TreatmentApplication,
   TreatmentProduct,
   VarietyDefinition,
@@ -334,6 +335,14 @@ export const initialVessels: Vessel[] = [
     lastSanitizedAt: demoTime('2026-10-26T09:05:00-07:00'),
   },
 ]
+
+/** Each sample tank's last cleaning, by the sample team. */
+export const initialSanitationRecords: SanitationRecord[] = initialVessels.map((vessel, index) => ({
+  id: `cleaning-${vessel.id}`,
+  vesselId: vessel.id,
+  at: vessel.lastSanitizedAt,
+  by: ['Avery Stone', 'Luca Moretti', 'Maya Chen'][index % 3],
+}))
 
 /** The sample cellar's floor plan: its rows, small lot bay, and forklift aisle. */
 export const initialCellarSections: CellarSection[] = [
