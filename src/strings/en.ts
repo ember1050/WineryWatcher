@@ -530,6 +530,11 @@ export const en = {
       minutes: (minutes: number) => `~${minutes} min`,
       fromPlan: 'Fermentation plan',
     },
+    perBatch: {
+      title: 'One order for each batch',
+      /** An analysis is the usual job for several batches at once, such as a lab panel. */
+      name: 'Analysis panel',
+    },
     perTank: {
       title: 'One order for each tank',
       target: (tank: string, batch?: string) => (batch ? `${batch} · ${tank}` : tank),
@@ -618,6 +623,7 @@ export const en = {
       noneFinished: 'No finished batches yet.',
       noBatches: 'No batches yet. Start one by choosing an empty tank on the Cellars map.',
       open: (batch: string) => `Open ${batch}`,
+      newOrders: (count: number) => (count === 1 ? 'New work order for 1 batch' : `New work orders for ${count} batches`),
     },
     columns: {
       batch: 'Batch',

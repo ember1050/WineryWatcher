@@ -72,7 +72,8 @@ plain lists, with the owners' names to ask for changes.
   **Print list**, including each treatment product's procedure. On a
   computer, tick some orders to print or export just those.
 - In **Tanks**, tick some tanks and choose **New work orders for … tanks**
-  to give each its own order, of any type.
+  to give each its own order, of any type. In **Batches**, ticked batches
+  get one analysis order each with **New work orders for … batches**.
 - In the tank, batch, lot, and work order lists, sort and filter columns,
   choose **Columns**, select rows, and **Export to Excel**. On a phone, work
   orders stay as cards.

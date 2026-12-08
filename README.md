@@ -127,6 +127,9 @@ deliberately outside the product scope.
     finalize as treatments.
   - Print one order or the whole list, with each treatment product's
     procedure and documents.
+  - Tick tanks in **Tanks**, or batches in **Batches**, to give each its own
+    order; from batches the orders start as analyses, finished by recording
+    the batch's reading.
 - Links to documents on the web, such as a calibration chart, lab report, or
   procedure, on tanks, batches, and work orders, as products have.
 - Reports:

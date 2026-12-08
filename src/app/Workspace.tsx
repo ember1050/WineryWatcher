@@ -325,6 +325,8 @@ export function Workspace({
   // Tanks chosen in the tank list, each getting its own new work order.
   const [orderTankIds, setOrderTankIds] = useState<string[] | null>(null)
   const orderTanks = orderTankIds?.flatMap((id) => vessels.filter((vessel) => vessel.id === id))
+  const [orderBatchIds, setOrderBatchIds] = useState<string[] | null>(null)
+  const orderBatches = orderBatchIds?.flatMap((id) => batches.filter((batch) => batch.id === id))
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
 
   useEffect(() => {
@@ -866,6 +868,7 @@ export function Workspace({
     setWorkOrders((current) => [...created, ...current])
     setNewWorkOrderBatchId(undefined)
     setOrderTankIds(null)
+    setOrderBatchIds(null)
     setBatchDialog(null)
     setPlannedOrder(null)
     showNotice(
@@ -1419,6 +1422,7 @@ export function Workspace({
               {activeView === 'batches' && (
                 <BatchesView
                   batches={batches}
+                  onNewWorkOrders={can.edit ? setOrderBatchIds : undefined}
                   onOpenBatch={openBatch}
                   vessels={vessels}
                 />
@@ -1681,18 +1685,20 @@ export function Workspace({
           onClose={() => setAddingTanksTo(null)}
         />
       )}
-      {(newWorkOrderBatchId !== undefined || orderTanks) && (
+      {(newWorkOrderBatchId !== undefined || orderTanks || orderBatches) && (
         <WorkOrderModal
           batch={
             newWorkOrderBatchId
               ? batches.find((item) => item.id === newWorkOrderBatchId)
               : undefined
           }
+          batches={orderBatches}
           currentUserId={account?.userId}
           members={assignableMembers}
           onClose={() => {
             setNewWorkOrderBatchId(undefined)
             setOrderTankIds(null)
+            setOrderBatchIds(null)
           }}
           onSubmit={handleCreateWorkOrders}
           orders={workOrders}

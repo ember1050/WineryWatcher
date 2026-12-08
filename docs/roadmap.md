@@ -50,7 +50,7 @@ the commit that ships it, and add anything new that's found missing.
         winery setting.
 30. [ ] Password reset by email. It needs an email sender (SMTP) set up in
         Supabase first.
-31. [ ] Analysis work orders for several batches at once, one order per
+31. [x] Analysis work orders for several batches at once, one order per
         batch, as VinPilot does.
 32. [ ] Recording the time worked on a work order, beside its estimate.
 33. [ ] Work-order templates, for jobs that repeat.

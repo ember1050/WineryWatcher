@@ -89,9 +89,13 @@ function AssigneeField({
   )
 }
 
-/** Creates one work order, or one per tank: for cleaning, or for tanks chosen in the tank list. */
+/**
+ * Creates one work order, or one per tank (for cleaning, or tanks chosen in
+ * the tank list), or one per batch chosen in the batch list.
+ */
 export function WorkOrderModal({
   batch,
+  batches,
   currentUserId,
   members,
   onClose,
@@ -102,6 +106,8 @@ export function WorkOrderModal({
   vessels,
 }: {
   batch?: Batch
+  /** Batches chosen in the batch list; each gets its own order, an analysis unless changed. */
+  batches?: Batch[]
   currentUserId?: string
   /** Shared wineries assign to members; the demo uses free text. */
   members?: Member[]
@@ -116,9 +122,15 @@ export function WorkOrderModal({
 }) {
   const { state } = useWinery().data
   const sections = useTankSections()
-  const [type, setType] = useState<WorkOrderType>(plan ? plannedOrderTypes[plan.kind] : 'General')
+  const [type, setType] = useState<WorkOrderType>(plan ? plannedOrderTypes[plan.kind] : batches ? 'Analysis' : 'General')
   const [name, setName] = useState(
-    plan && batch ? strings.workOrders.planName[plan.kind](batch.number) : batch ? `Work on ${batch.number}` : '',
+    plan && batch
+      ? strings.workOrders.planName[plan.kind](batch.number)
+      : batch
+        ? `Work on ${batch.number}`
+        : batches
+          ? strings.workOrders.perBatch.name
+          : '',
   )
   const [target, setTarget] = useState(batch?.number ?? '')
   const [assignee, setAssignee] = useState(currentActor())
@@ -136,10 +148,14 @@ export function WorkOrderModal({
   const dirtyTanks = vessels
     .filter((vessel) => !vessel.batchId && vessel.cleanliness !== 'clean')
     .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
-  const cleaning = type === 'Cleaning' && !tanks
+  const cleaning = type === 'Cleaning' && !tanks && !batches
   const perTank = strings.workOrders.perTank
   const tankTarget = (vessel: Vessel) =>
     perTank.target(vesselLabel(vessel), state.batches.find((item) => item.id === vessel.batchId)?.number)
+  const batchTarget = (item: Batch) => {
+    const vessel = vessels.find((candidate) => candidate.id === item.vesselId)
+    return vessel ? perTank.target(vesselLabel(vessel), item.number) : item.number
+  }
   const assignedMember = members?.find((member) => member.userId === assigneeUserId)
 
   const changeType = (next: WorkOrderType) => {
@@ -178,11 +194,13 @@ export function WorkOrderModal({
             onSubmit(
               tanks
                 ? tanks.map((vessel) => ({ ...common, batchId: vessel.batchId, target: tankTarget(vessel), vesselId: vessel.id }))
-                : cleaning
-                  ? dirtyTanks
-                      .filter((vessel) => tankIds.includes(vessel.id))
-                      .map((vessel) => ({ ...common, target: vessel.name, vesselId: vessel.id }))
-                  : [{ ...common, target }],
+                : batches
+                  ? batches.map((item) => ({ ...common, batchId: item.id, target: batchTarget(item), vesselId: item.vesselId ?? undefined }))
+                  : cleaning
+                    ? dirtyTanks
+                        .filter((vessel) => tankIds.includes(vessel.id))
+                        .map((vessel) => ({ ...common, target: vessel.name, vesselId: vessel.id }))
+                    : [{ ...common, target }],
             ),
           )
         }}
@@ -203,6 +221,8 @@ export function WorkOrderModal({
           {plan && <Note title={strings.workOrders.planned}>{describeOperation(plan, state)}</Note>}
           {tanks ? (
             <Note title={perTank.title}>{tanks.map(tankTarget).join('\n')}</Note>
+          ) : batches ? (
+            <Note title={strings.workOrders.perBatch.title}>{batches.map(batchTarget).join('\n')}</Note>
           ) : cleaning ? (
             <fieldset className="tank-checklist">
               <legend>Tanks to clean · one order each</legend>
@@ -277,7 +297,11 @@ export function WorkOrderModal({
           </button>
           <button className="primary-button" disabled={cleaning && dirtyTanks.length === 0} type="submit">
             <Icon name="plus" size={16} />
-            {tanks ? perTank.create(tanks.length) : cleaning && tankIds.length > 1 ? `Create ${tankIds.length} work orders` : 'Create work order'}
+            {tanks || batches
+              ? perTank.create((tanks ?? batches ?? []).length)
+              : cleaning && tankIds.length > 1
+                ? `Create ${tankIds.length} work orders`
+                : 'Create work order'}
           </button>
         </div>
       </form>

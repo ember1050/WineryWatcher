@@ -10,10 +10,13 @@ const c = strings.batches.columns
 
 export function BatchesView({
   batches,
+  onNewWorkOrders,
   onOpenBatch,
   vessels,
 }: {
   batches: Batch[]
+  /** One work order for each chosen active batch; left out for people who can't plan work. */
+  onNewWorkOrders?: (batchIds: string[]) => void
   onOpenBatch: (id: string) => void
   vessels: Vessel[]
 }) {
@@ -99,6 +102,15 @@ export function BatchesView({
           key={status}
           label={active ? l.activeTitle : l.finishedTitle}
           rowKey={(batch) => batch.id}
+          tools={(chosen, selected) =>
+            selected &&
+            active &&
+            onNewWorkOrders && (
+              <Button icon="plus" onClick={() => onNewWorkOrders(chosen.map((batch) => batch.id))} size="small">
+                {l.newOrders(chosen.length)}
+              </Button>
+            )
+          }
           rowLabel={(batch) => batch.number}
           rows={filtered}
         />
