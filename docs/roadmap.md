@@ -54,5 +54,5 @@ the commit that ships it, and add anything new that's found missing.
         batch, as VinPilot does.
 32. [x] Recording the time worked on a work order, beside its estimate.
 33. [ ] Work-order templates, for jobs that repeat.
-34. [ ] Estimated sugar (g/L) in the chart's tooltip, worked out from
+34. [x] Estimated sugar (g/L) in the chart's tooltip, worked out from
         density.

@@ -613,6 +613,9 @@ export const en = {
   },
 
   chart: {
+    /** Worked out from the density and the batch's starting sugar, as a guide. */
+    sugar: 'Sugar (estimated)',
+    sugarValue: (grams: number) => `${grams} g/L`,
     start: 'Chart start',
     end: 'Chart end',
     alsoShow: 'Also show',

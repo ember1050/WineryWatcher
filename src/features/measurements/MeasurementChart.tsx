@@ -22,7 +22,7 @@ import {
 } from '../../domain/chart'
 import { formatDateTime } from '../../domain/domain'
 import { downloadWorkbook } from '../../lib/download'
-import { fermentationDay, planProgress, planStateLabels } from '../../domain/fermentation'
+import { estimatedSugar, fermentationDay, planProgress, planStateLabels } from '../../domain/fermentation'
 import { strings } from '../../strings'
 import { Icon } from '../../ui/ui'
 import type {
@@ -442,9 +442,23 @@ export function MeasurementChart({
   const hasData =
     readings.length > 0 || markers.additions.length > 0 || target.length > 0
 
+  // The first density on record, from which the estimated sugar is worked out.
+  const startDensity = readings
+    .filter((reading) => reading.metricId === 'density')
+    .reduce<{ at: number; value: number } | null>((first, reading) => {
+      const at = Date.parse(reading.observedAt)
+      return !first || at < first.at ? { at, value: reading.value } : first
+    }, null)?.value
+
   const tooltipRows = (() => {
     if (activeHover === null) return []
     const rows: Array<{ key: string; label: string; value: string; tone: string }> = []
+    /** Under a density, the sugar it suggests is left, as VinPilot's chart shows. */
+    const addSugar = (id: string, result: { value: number } | null) => {
+      if (id !== 'density' || !result || startDensity === undefined) return
+      const sugar = estimatedSugar(result.value, startDensity, batch.startingSugarBrix)
+      if (sugar !== null) rows.push({ key: 'sugar', label: strings.chart.sugar, value: strings.chart.sugarValue(sugar), tone: 'muted' })
+    }
     const describe = (
       result: { value: number; exact: boolean } | null,
       decimals: number,
@@ -462,16 +476,16 @@ export function MeasurementChart({
       if (value) rows.push({ key: 'target', label: 'Target', value, tone: 'target' })
     }
     if (showMetric && metricDefinition) {
-      const value = describe(
-        valueAt(metric, activeHover, SNAP_TOLERANCE_MS),
-        metricDecimals,
-        metricDefinition.unit,
-      )
+      const result = valueAt(metric, activeHover, SNAP_TOLERANCE_MS)
+      const value = describe(result, metricDecimals, metricDefinition.unit)
       if (value) rows.push({ key: 'metric', label: metricDefinition.name, value, tone: 'metric' })
+      addSugar(metricDefinition.id, result)
     }
     extraLines.forEach(({ definition, series, tone }) => {
-      const value = describe(valueAt(series, activeHover, SNAP_TOLERANCE_MS), definition.decimals, definition.unit)
+      const result = valueAt(series, activeHover, SNAP_TOLERANCE_MS)
+      const value = describe(result, definition.decimals, definition.unit)
       if (value) rows.push({ key: definition.id, label: definition.name, value, tone })
+      addSugar(definition.id, result)
     })
     if (showPlan) {
       const result = valueAt(planCurve, activeHover, 0)

@@ -87,7 +87,8 @@ plain lists, with the owners' names to ask for changes.
   draw it to scale, then try **Rotate 90°** and **North side**. Choose feet
   or meters under **Settings → Preferences**.
 - Record a density reading on a fermenting tank and watch the chart and the
-  fermentation plan update.
+  fermentation plan update. Hover over a density on the chart to see the
+  estimated sugar left.
 - Assign a work order to a teammate. They get a notification, and
   **Assigned to me** under **Work orders** shows their list.
 - Open a work order, enter **Minutes worked**, and choose **Mark done**; the

@@ -5,6 +5,7 @@ import {
   advanceFermentationPlan,
   applyFermentationPlan,
   closePlansForInactiveBatches,
+  estimatedSugar,
   expectedCurve,
   planProgress,
   validatePlanTemplate,
@@ -298,5 +299,23 @@ describe('validatePlanTemplate', () => {
         ],
       }),
     ).toBe('Stage densities must decrease from one stage to the next.')
+  })
+})
+
+describe('estimatedSugar', () => {
+  // VinPilot's chart shows about 224 g/L at 1.089, 9 at 0.999, and 2 at 0.994 for a must starting near 1.095.
+  it('follows the density from the starting sugar down to dry', () => {
+    const start = 1.095
+    const estimates = [1.095, 1.089, 0.999, 0.994].map((density) => estimatedSugar(density, start, 22.7))
+    expect(estimates[0]).toBeGreaterThan(220)
+    expect(estimates[0]).toBeLessThan(250)
+    expect(estimates[1]! / estimates[0]!).toBeCloseTo(0.94, 2)
+    expect(estimates.slice(2)).toEqual([14, 2])
+    expect(estimatedSugar(0.991, start, 22.7)).toBe(0)
+  })
+
+  it('makes no estimate without a starting sugar or a starting density above dry', () => {
+    expect(estimatedSugar(1.05, 1.095, 0)).toBeNull()
+    expect(estimatedSugar(0.99, 0.99, 22)).toBeNull()
   })
 })

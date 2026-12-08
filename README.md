@@ -97,6 +97,9 @@ deliberately outside the product scope.
   - Separate °C and measurement axes, with addition labels on the curve.
   - Event lanes for additions and operations, a hover or keyboard readout,
     and a fermentation-day summary.
+  - Under each density, the readout estimates the sugar left in g/L, from
+    the batch's starting sugar and how far the density has fallen towards
+    dry (0.993 SG).
   - A batch created by a split also shows its parent's readings from before
     the split.
 - Fermentation plans:

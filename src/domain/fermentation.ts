@@ -130,6 +130,25 @@ export function expectedDensityAt(curve: CurvePoint[], at: number) {
   return curve[curve.length - 1].density
 }
 
+/** The specific gravity of a must with this much sugar, in °Brix (the usual conversion). */
+const gravityFromBrix = (brix: number) => 1 + brix / (258.6 - (brix / 258.2) * 227.1)
+
+/** A dry wine's usual specific gravity, once all its sugar has fermented. */
+const dryGravity = 0.993
+
+/**
+ * Sugar left in a fermenting wine, estimated in g/L from its density: the
+ * starting sugar, scaled by how far the density has fallen from where it
+ * started towards dry. Brix counts every dissolved solid; about 95% is sugar.
+ * Null without a starting sugar or a starting density above dry.
+ */
+export function estimatedSugar(density: number, startDensity: number, startBrix: number): number | null {
+  if (!(startBrix > 0) || !(startDensity > dryGravity)) return null
+  const startSugar = startBrix * 10 * gravityFromBrix(startBrix) * 0.95
+  const share = Math.min(1, Math.max(0, (density - dryGravity) / (startDensity - dryGravity)))
+  return Math.round(startSugar * share)
+}
+
 /** Day 1 is the first 24 hours after the start. */
 export function fermentationDay(startedAt: string, at: number) {
   return Math.max(1, Math.floor((at - Date.parse(startedAt)) / DAY_MS) + 1)
