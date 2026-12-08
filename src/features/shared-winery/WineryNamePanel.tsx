@@ -38,7 +38,7 @@ export function WineryNamePanel({
     }
   }
   return (
-    <Panel description={m.wineryNameDescription} eyebrow={strings.settings.page.tabs.winery} padded title={m.wineryName}>
+    <Panel description={m.wineryNameDescription} eyebrow={strings.settings.page.sections.preferences} padded title={m.wineryName}>
       <InlineForm
         error={error}
         onSubmit={() => void rename()}

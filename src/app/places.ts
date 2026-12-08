@@ -6,10 +6,9 @@ export type ViewId =
   | 'batches'
   | 'work-orders'
   | 'treatments'
-  | 'administration'
   | 'settings'
 
-/** A workspace screen, and what it shows: a batch, cellar, tab, or report. */
+/** A workspace screen, and what it shows: a batch, cellar, settings section, or report. */
 export interface Screen {
   view: ViewId
   item?: string
@@ -30,7 +29,6 @@ const paths: Record<ViewId, string> = {
   batches: 'batches',
   'work-orders': 'work-orders',
   treatments: 'treatments',
-  administration: 'administration',
   settings: 'settings',
 }
 
@@ -47,6 +45,9 @@ const decode = (part: string) => {
 }
 
 function parseScreen([path, item]: string[]): Screen {
+  // Addresses from before Administration became Settings' cellar setup, and Winery its preferences.
+  if (path === 'administration') return { view: 'settings', item: item ?? 'cellars' }
+  if (path === 'settings' && item === 'winery') return { view: 'settings', item: 'preferences' }
   const view = (Object.keys(paths) as ViewId[]).find((id) => paths[id] === path)
   if (!view) return { view: 'cellar' }
   return item ? { view, item } : { view }

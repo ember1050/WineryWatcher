@@ -1,8 +1,9 @@
 # Architecture
 
 How the code is organised, and the rules that keep it small enough for one
-person to maintain. Settings, Administration, and Members are the reference
-screens; other screens move over to these rules as they are next changed.
+person to maintain. Settings (with its Cellar setup sections) and Members are
+the reference screens; other screens move over to these rules as they are
+next changed.
 
 ## Folders
 
@@ -77,7 +78,7 @@ screens and some domain rules still hold English text until then.
   redefines the semantic tokens, so the same component suits dark surfaces.
 - Each shared component in `src/ui` (Button, Field, Input, Select, Panel,
   List, EditableList, InlineForm, FormGrid, Note, LinkList, Avatar, Dialog,
-  DataTable, ScreenCard, ChoiceList, Tabs, StepMark) owns its look in a CSS module beside it. Module class names
+  DataTable, ScreenCard, ChoiceList, StepMark) owns its look in a CSS module beside it. Module class names
   read as `File_class`, such as `Button_primary`, so the browser
   inspector shows where a style comes from.
 - A screen's CSS module only arranges components (grid, gaps, padding).

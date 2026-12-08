@@ -117,7 +117,7 @@ export function MembersPanel({
   const ownerCount = members.filter((member) => member.role === 'owner').length
 
   return (
-    <Panel description={isOwner ? m.ownerDescription : m.memberDescription} eyebrow={strings.settings.page.tabs.team} title={m.title}>
+    <Panel description={isOwner ? m.ownerDescription : m.memberDescription} eyebrow={strings.settings.page.sections.team} title={m.title}>
       <List label={m.title} scroll={false}>
         {members.map((member) => {
           const isMe = member.userId === currentUserId

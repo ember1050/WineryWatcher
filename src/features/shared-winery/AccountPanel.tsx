@@ -13,7 +13,7 @@ import styles from './AccountPanel.module.css'
 
 const a = strings.account
 const m = strings.members
-const eyebrow = strings.settings.page.tabs.account
+const eyebrow = strings.settings.page.sections.account
 
 /** The signed-in member: the name on their records, the email they sign in with, their role, and their password. */
 export function AccountPanel({

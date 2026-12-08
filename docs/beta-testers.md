@@ -34,7 +34,7 @@ there's nothing to download.
 3. Follow the setup checklist: add your tanks, look over the settings, invite
    your team, start your first batch, plan work, and record your treatment
    stock. **Collapse** shrinks it to its heading, which names the next step.
-   **Dismiss** removes it; **Settings › Winery** can bring it back.
+   **Dismiss** removes it; **Settings → Preferences** can bring it back.
 
 Switch between the demo and your wineries from the account menu (your
 initials, top right). The browser's Back button also steps back between the
@@ -52,7 +52,7 @@ welcome screen, the demo, and your winery.
 - **Viewer**: see everything and print reports, but change nothing.
 
 Everyone can change their own name and password under **Settings → Account**.
-Members who aren't owners see Administration and the winery preferences as
+Members who aren't owners see the cellar setup and the winery preferences as
 plain lists, with the owners' names to ask for changes.
 
 ## Things to try
@@ -80,7 +80,7 @@ plain lists, with the owners' names to ask for changes.
   layout**.
 - In **Edit layout**, enter the cellar's width and length under **Room** to
   draw it to scale, then try **Rotate 90°** and **North side**. Choose feet
-  or meters under **Settings → Winery**.
+  or meters under **Settings → Preferences**.
 - Record a density reading on a fermenting tank and watch the chart and the
   fermentation plan update.
 - Assign a work order to a teammate. They get a notification, and
@@ -119,7 +119,7 @@ plain lists, with the owners' names to ask for changes.
   Account**. Forgot your password? Email resets aren't switched on during the
   beta, so contact whoever runs your beta.
 - Each account can create up to 5 wineries during the beta. Owners can delete
-  a winery under **Settings → Winery**; this frees its place but removes
+  a winery under **Settings → Data and backup**; this frees its place but removes
   every record for all members and can't be undone, so download a backup
   first.
 

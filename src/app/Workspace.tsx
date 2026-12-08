@@ -71,6 +71,7 @@ import {
   VolumeDialog,
 } from '../features/batches/OperationDialogs'
 import { usePersistentState } from '../lib/usePersistentState'
+import { phoneLayout, useMediaQuery } from '../lib/useMediaQuery'
 import { sampleWineryState, type WineryData } from '../storage/wineryData'
 import { CellarView } from '../features/cellar/CellarView'
 import { TankDialog } from '../features/tanks/TankDialog'
@@ -82,8 +83,8 @@ import { BatchWorkspace } from '../features/batches/BatchWorkspace'
 import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
 import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
 import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
-import { AdministrationView, type AdministrationTab } from '../features/settings/AdministrationView'
-import { SettingsView, type SettingsTab } from '../features/settings/SettingsView'
+import { settingsGroups, type SettingsSection } from '../features/settings/sections'
+import { SettingsView } from '../features/settings/SettingsView'
 import { AddTanksDialog } from '../features/tanks/AddTanksDialog'
 import { DismissedSetup, SetupChecklist } from '../features/setup/SetupChecklist'
 import { setupSteps } from '../domain/setup'
@@ -135,10 +136,6 @@ const headings: Record<ViewId, { title: string; copy: string }> = {
   treatments: {
     title: 'Treatments',
     copy: 'Product lots, available stock, and recall exposure',
-  },
-  administration: {
-    title: 'Administration',
-    copy: 'Cellars, wine definitions, analyses, products, and fermentation plans',
   },
   settings: {
     title: strings.settings.page.title,
@@ -210,6 +207,7 @@ export function Workspace({
   winerySubtitle,
 }: WorkspaceProps) {
   const activeView = screen.view
+  const phone = useMediaQuery(phoneLayout)
   const { state, set } = data
   const {
     analysisDefinitions,
@@ -241,10 +239,9 @@ export function Workspace({
     workOrders: setWorkOrders,
   } = set
   const settings = winerySettings(state.settings)
-  const [settingsTab, setSettingsTab] = usePersistentState<SettingsTab>(`${storagePrefix}.settings-tab`, 'account')
-  const [administrationTab, setAdministrationTab] = usePersistentState<AdministrationTab>(
-    `${storagePrefix}.administration-tab`,
-    'cellars',
+  const [settingsSection, setSettingsSection] = usePersistentState<SettingsSection>(
+    `${storagePrefix}.settings-section`,
+    'account',
   )
   // Collapsing keeps the checklist's heading; dismissing removes it until Settings brings it back.
   const [setupCollapsed, setSetupCollapsed] = usePersistentState(`${storagePrefix}.setup-collapsed`, false)
@@ -448,17 +445,16 @@ export function Workspace({
     return null
   }
 
-  const changeView = (view: ViewId) => {
-    if (view === 'administration') setSettingsSeen(true)
-    screens.show({ view })
+  const changeView = (view: ViewId) => screens.show({ view })
+  /**
+   * Shows a Settings section. Choosing between sections on a computer passes
+   * `replace`, so Back leaves Settings; otherwise it adds a step, so a phone's
+   * Back returns to the list of sections.
+   */
+  const openSettings = (section: SettingsSection, { replace = false } = {}) => {
+    setSettingsSection(section)
+    screens.show({ view: 'settings', item: section }, { replace })
   }
-  const openSettings = (tab: SettingsTab) => {
-    setSettingsTab(tab)
-    screens.show({ view: 'settings', item: tab })
-  }
-  /** Changing tab changes the address without adding a history step, so Back leaves the screen. */
-  const showTab = (view: 'settings' | 'administration', tab: string) =>
-    screens.show({ view, item: tab }, { replace: true })
   const switchWinery = mode === 'cloud' ? onSwitchWinery : onSignIn
   const badgeAction = mode === 'cloud' ? strings.account.switchWinery : strings.welcome.team.title
   // Owners of a shared winery see its first steps on the home screen until done or dismissed.
@@ -1034,22 +1030,34 @@ export function Workspace({
     showNotice('Local data reset to the WineryWatcher demo.')
   }
 
+  // On a phone, one Settings section at a time has the screen, with Back to the list.
+  const settingsGroup =
+    phone && activeView === 'settings'
+      ? settingsGroups(mode === 'cloud').find((group) => group.sections.some((id) => id === screen.item))
+      : undefined
+  const openSection = settingsGroup?.sections.find((id) => id === screen.item)
   const header = selectedBatch
     ? {
         eyebrow: `${selectedVessel?.name ?? 'BATCH'} · ${selectedBatch.status.toUpperCase()}`,
         title: selectedBatch.number,
         copy: `${selectedBatch.variety} · ${selectedBatch.designation}`,
       }
-    : {
-        ...headings[activeView],
-        eyebrow: wineryName.toUpperCase(),
-        copy:
-          activeView === 'cellar'
-            ? `${cellars.find((cellar) => cellar.id === selectedCellarId)?.name ?? 'Cellar'} · Cellar operations`
-            : activeView === 'settings'
-              ? strings.settings.page.copy(mode === 'cloud')
-              : headings[activeView].copy,
-      }
+    : settingsGroup && openSection
+      ? {
+          eyebrow: wineryName.toUpperCase(),
+          title: strings.settings.page.sections[openSection],
+          copy: strings.settings.page.place(strings.settings.page.groups[settingsGroup.id]),
+        }
+      : {
+          ...headings[activeView],
+          eyebrow: wineryName.toUpperCase(),
+          copy:
+            activeView === 'cellar'
+              ? `${cellars.find((cellar) => cellar.id === selectedCellarId)?.name ?? 'Cellar'} · Cellar operations`
+              : activeView === 'settings'
+                ? strings.settings.page.copy(mode === 'cloud')
+                : headings[activeView].copy,
+        }
 
   return (
     <WineryContext.Provider value={{ can, data, mode, notify: showNotice, user: currentUser }}>
@@ -1092,13 +1100,13 @@ export function Workspace({
 
         <div className="sidebar-footer">
           <button
-            className={activeView === 'administration' ? 'active' : undefined}
-            onClick={() => changeView('administration')}
-            title="Administration"
+            className={activeView === 'settings' ? 'active' : undefined}
+            onClick={() => changeView('settings')}
+            title={strings.settings.page.title}
             type="button"
           >
             <Icon name="settings" />
-            <span>Administration</span>
+            <span>{strings.settings.page.title}</span>
           </button>
           {/* The open winery; in a shared winery it switches to another, in the demo to a team winery. */}
           <button
@@ -1125,11 +1133,11 @@ export function Workspace({
             <strong>WineryWatcher</strong>
           </div>
           <div className="header-title">
-            {selectedBatch && (
+            {(selectedBatch || openSection) && (
               <button
                 aria-label="Back"
                 className="back-button"
-                onClick={() => screens.back({ view: 'batches' })}
+                onClick={() => screens.back(selectedBatch ? { view: 'batches' } : { view: 'settings' })}
                 type="button"
               >
                 <Icon name="arrow-left" size={18} />
@@ -1158,7 +1166,7 @@ export function Workspace({
             >
               <Icon name="download" size={16} />
             </button>
-            {can.edit && (selectedBatch || (activeView !== 'settings' && activeView !== 'administration')) && (
+            {can.edit && (selectedBatch || activeView !== 'settings') && (
             <button
               aria-label="Create a new record"
               className="context-create"
@@ -1307,7 +1315,7 @@ export function Workspace({
                 <SetupChecklist
                   actions={{
                     addTanks: () => setAddingTanksTo(selectedCellarId),
-                    openAdministration: () => changeView('administration'),
+                    openSetup: () => openSettings('wine'),
                     inviteTeam: () => openSettings('team'),
                     startBatch: () => setChoosingTank(true),
                     newWorkOrder: () => setNewWorkOrderBatchId(null),
@@ -1317,7 +1325,7 @@ export function Workspace({
                   onCollapsedChange={setSetupCollapsed}
                   onDismiss={() => {
                     setSetupDismissed(true)
-                    showNotice(strings.setup.dismissed(strings.settings.page.place(strings.settings.page.tabs.winery)))
+                    showNotice(strings.setup.dismissed(strings.settings.page.place(strings.settings.page.sections.preferences)))
                   }}
                   steps={steps}
                   wineryName={wineryName}
@@ -1436,27 +1444,16 @@ export function Workspace({
                   onReceiveLot={() => setReceiveLotOpen(true)}
                 />
               )}
-              {activeView === 'administration' && (
-                <AdministrationView
-                  onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
-                  onTabChange={(tab) => {
-                    setAdministrationTab(tab)
-                    showTab('administration', tab)
-                  }}
-                  owners={owners}
-                  tab={(screen.item as AdministrationTab | undefined) ?? administrationTab}
-                />
-              )}
               {activeView === 'settings' && (
                 <SettingsView
                   accountPanel={settingsPanels?.account}
+                  lastSection={settingsSection}
                   onDeleteWinery={onDeleteWinery}
+                  onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
                   onReset={mode === 'demo' ? resetDemoData : undefined}
+                  onSectionChange={openSettings}
+                  onSetupSeen={setSettingsSeen}
                   onSignIn={onSignIn}
-                  onTabChange={(tab) => {
-                    setSettingsTab(tab)
-                    showTab('settings', tab)
-                  }}
                   owners={owners}
                   setupPanel={
                     setupOffered && setupDismissed ? (
@@ -1470,7 +1467,7 @@ export function Workspace({
                       />
                     ) : undefined
                   }
-                  tab={(screen.item as SettingsTab | undefined) ?? settingsTab}
+                  section={screen.item}
                   teamPanel={settingsPanels?.team}
                   wineryName={wineryName}
                   wineryNamePanel={settingsPanels?.wineryName}
@@ -1484,7 +1481,7 @@ export function Workspace({
       <nav aria-label="Mobile navigation" className="mobile-nav">
         {[
           ...navItems,
-          { id: 'administration' as const, label: 'Admin', icon: 'settings' as const },
+          { id: 'settings' as const, label: strings.settings.page.title, icon: 'settings' as const },
         ].map((item) => (
           <button
             aria-current={

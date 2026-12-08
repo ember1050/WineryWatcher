@@ -8,7 +8,7 @@ export interface SetupStep {
 /**
  * A new winery's first steps, each done once its records show it. Looking
  * over the settings can't be read from records, so the caller says whether
- * Administration has been opened.
+ * a Cellar setup section of Settings has been opened.
  */
 export function setupSteps(
   records: { vessels: unknown[]; batches: unknown[]; workOrders: unknown[]; inventoryLots: unknown[] },

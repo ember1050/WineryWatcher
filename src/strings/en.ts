@@ -37,29 +37,34 @@ export const en = {
   },
 
   settings: {
-    eyebrow: 'Administration',
-    tabs: {
-      label: 'Administration sections',
-      cellars: 'Cellars',
-      wine: 'Wine',
-      grades: 'Grades',
-      analyses: 'Analyses',
-      products: 'Products',
-      plans: 'Plans',
-    },
-    /** The Settings page, opened from the account menu: the account, the team, and winery preferences. */
+    /** Eyebrow on the Cellar setup sections' panels. */
+    eyebrow: 'Cellar setup',
+    /** Settings, from the cog or the account menu: you, this winery, and its cellar setup. */
     page: {
       title: 'Settings',
       copy: (shared: boolean) =>
-        shared ? 'Your account, your team, and winery preferences' : 'Winery preferences and your demo data',
-      tabs: { label: 'Settings sections', account: 'Account', team: 'Team', winery: 'Winery' },
+        shared ? 'Your account, this winery, and its cellar setup' : 'This winery and its cellar setup',
+      nav: 'Settings sections',
+      groups: { you: 'You', winery: 'This winery', setup: 'Cellar setup' },
+      sections: {
+        account: 'Account',
+        team: 'Team',
+        preferences: 'Preferences',
+        data: 'Data and backup',
+        cellars: 'Cellars',
+        wine: 'Wine',
+        grades: 'Grades',
+        analyses: 'Analyses',
+        products: 'Products',
+        plans: 'Plans',
+      },
       /** Where something is in Settings, for directions. */
       place: (section: string) => `Settings › ${section}`,
     },
     /** Shown to members who aren't owners; `owners` lists the owners' names. */
     ownersManage: (owners: string[]) =>
       owners.length > 0 ? `Owners manage these settings: ${listOf(owners)}.` : 'Only owners can change these settings.',
-    /** Administration, for a cellar worker an owner lets add to this tab's list. */
+    /** Cellar setup, for a cellar worker an owner lets add to this section's list. */
     youCanAdd: (things: string, owners: string[]) =>
       `You can add new ${things}. Owners manage everything else here${owners.length > 0 ? `: ${listOf(owners)}` : ''}.`,
     workerAdds: {
@@ -321,7 +326,7 @@ export const en = {
       settings: {
         title: 'Look over your setup',
         description: "Starter varieties, analyses, products, and plans are filled in. Change anything that doesn't suit your winery.",
-        action: 'Open Administration',
+        action: 'Open Cellar setup',
       },
       team: {
         title: 'Invite your team',
@@ -970,6 +975,8 @@ export const en = {
   plans: {
     templates: 'Plan templates',
     empty: 'No plan templates yet.',
+    /** `{place}` is where in Settings plan templates are made. */
+    noTemplate: (place: string) => `Create a plan template in ${place} first.`,
     disabledName: (name: string) => `${name} · disabled`,
     summary: (stages: number, endsAt: string, tolerance: string) =>
       `${stages === 1 ? '1 stage' : `${stages} stages`} · ends at ${endsAt} SG · behind after ${tolerance} SG`,

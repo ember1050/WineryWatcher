@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type {
   AnalysisDefinition,
   CategoryDefinition,
@@ -29,11 +29,11 @@ import { Input, Select } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
-import { TabPanel, Tabs } from '../../ui/Tabs'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
-import styles from './AdministrationView.module.css'
+import styles from './CellarSetup.module.css'
 import { ProductDetails, ProductDialog } from './ProductDialog'
+import type { SetupSection } from './sections'
 
 const s = strings.settings
 const c = strings.common
@@ -41,71 +41,54 @@ const c = strings.common
 /** An item's form: empty to add one, filled in to edit it. */
 type FormProps<T> = { item?: T; onDone: () => void }
 
-export type AdministrationTab = 'cellars' | 'wine' | 'grades' | 'analyses' | 'products' | 'plans'
-
-const tabOrder: AdministrationTab[] = ['cellars', 'wine', 'grades', 'analyses', 'products', 'plans']
-
-/** The list on each tab that an owner can let cellar workers add to. */
-const addableOn: Partial<Record<AdministrationTab, WorkerAddable>> = {
+/** The list in each section that an owner can let cellar workers add to. */
+const addableOn: Partial<Record<SetupSection, WorkerAddable>> = {
   wine: 'varieties',
   analyses: 'analysisDefinitions',
   products: 'treatmentProducts',
 }
 
 /**
- * The winery's operational setup: cellars, wine definitions, grades, analyses,
- * products, and plans. Owners change it; everyone else sees what's in use.
+ * One section of the winery's cellar setup: cellars, wine definitions, grades,
+ * analyses, products, or plans. Owners change it; everyone else sees what's in use.
  */
-export function AdministrationView({
+export function CellarSetupSection({
   onEditPlanTemplate,
-  onTabChange,
   owners,
-  tab,
+  section,
 }: {
   onEditPlanTemplate: (templateId?: string) => void
-  onTabChange: (tab: AdministrationTab) => void
   /** The owners' names, for members who need to ask one of them. */
   owners: string[]
-  tab: AdministrationTab
+  section: SetupSection
 }) {
   const { can } = useWinery()
-  const idPrefix = useId()
-  const current = tabOrder.includes(tab) ? tab : tabOrder[0]
-  const addable = addableOn[current]
+  const addable = addableOn[section]
   return (
-    <div className={styles.page}>
-      <Tabs
-        idPrefix={idPrefix}
-        label={s.tabs.label}
-        onChange={onTabChange}
-        tabs={tabOrder.map((id) => ({ id, label: s.tabs[id] }))}
-        value={current}
-      />
-      <TabPanel id={current} idPrefix={idPrefix}>
-        {!can.manage && (
-          <Note>
-            {addable && can.add(addable) ? s.youCanAdd(s.workerAdds.things[addable], owners) : s.ownersManage(owners)}
-          </Note>
-        )}
-        {current === 'cellars' && <CellarsSection />}
-        {current === 'wine' && <WineSection />}
-        {current === 'grades' && <GradesSection />}
-        {current === 'analyses' && <AnalysesSection />}
-        {current === 'products' && <ProductsSection />}
-        {current === 'plans' && (
-          <Panel description={s.plans.description} eyebrow={s.eyebrow} title={s.plans.title}>
-            <PlanTemplateList editable={can.manage} onEdit={onEditPlanTemplate} />
-            {can.manage && (
-              <div className={styles.actions}>
-                <Button icon="plus" onClick={() => onEditPlanTemplate()} variant="primary">
-                  {s.plans.add}
-                </Button>
-              </div>
-            )}
-          </Panel>
-        )}
-      </TabPanel>
-    </div>
+    <>
+      {!can.manage && (
+        <Note>
+          {addable && can.add(addable) ? s.youCanAdd(s.workerAdds.things[addable], owners) : s.ownersManage(owners)}
+        </Note>
+      )}
+      {section === 'cellars' && <CellarsSection />}
+      {section === 'wine' && <WineSection />}
+      {section === 'grades' && <GradesSection />}
+      {section === 'analyses' && <AnalysesSection />}
+      {section === 'products' && <ProductsSection />}
+      {section === 'plans' && (
+        <Panel description={s.plans.description} eyebrow={s.eyebrow} title={s.plans.title}>
+          <PlanTemplateList editable={can.manage} onEdit={onEditPlanTemplate} />
+          {can.manage && (
+            <div className={styles.actions}>
+              <Button icon="plus" onClick={() => onEditPlanTemplate()} variant="primary">
+                {s.plans.add}
+              </Button>
+            </div>
+          )}
+        </Panel>
+      )}
+    </>
   )
 }
 

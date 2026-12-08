@@ -1,7 +1,107 @@
-.page {
+/* A computer shows the sections beside the chosen one. */
+.settings {
+  align-items: start;
+  display: grid;
+  gap: var(--space-5);
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+
+.nav {
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  padding: var(--space-3) 0 var(--space-4);
+}
+
+.group + .group {
+  border-top: 1px solid var(--color-divider);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+}
+
+.groupTitle {
+  color: var(--color-eyebrow);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-heavy);
+  letter-spacing: 1.15px;
+  margin: 0;
+  padding: var(--space-3) var(--space-6) var(--space-2);
+  text-transform: uppercase;
+}
+
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.link {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  box-shadow: inset 3px 0 0 transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  display: flex;
+  font-family: var(--sans);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  gap: var(--space-3);
+  justify-content: space-between;
+  min-height: 36px;
+  padding: var(--space-2) var(--space-6);
+  text-align: left;
+  width: 100%;
+}
+
+.link:hover {
+  background: var(--color-row-hover);
+}
+
+.link[aria-current='page'] {
+  background: var(--color-row-selected);
+  box-shadow: inset 3px 0 0 var(--color-button-primary);
+  color: var(--color-text-strong);
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+/* The arrow says a row opens a page, which only a phone does. */
+.link :global(.icon) {
+  display: none;
+}
+
+.content {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  min-width: 0;
+}
+
+/* Focus moves here when a phone opens a section; it isn't something to click. */
+.content:focus {
+  outline: none;
+}
+
+/* A phone lists the sections, then opens one at a time. */
+@media (max-width: 640px) {
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .link {
+    font-size: var(--text-md);
+    min-height: 48px;
+  }
+
+  .link :global(.icon) {
+    color: var(--color-text-subtle);
+    display: block;
+  }
 }
 
 .numbering {

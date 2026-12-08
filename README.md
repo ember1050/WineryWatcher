@@ -24,14 +24,15 @@ deliberately outside the product scope.
   - Owners get a setup checklist they can collapse or dismiss, and empty screens point to the next step.
   - Invites come with a ready-made message to share or copy.
   - Owners can delete a winery and everything in it.
-- **Settings**, from the account menu: your account (the name on your
-  records, your email, role, and password), the team (members, roles, and
-  invites), and the winery (batch numbers, currency, feet or meters, backup,
-  and deleting it). **Administration**, the cog, holds the operational setup:
-  cellars, wine, grades, analyses, products, and plans. Members who aren't
-  owners see the setup and preferences read-only, with the owners to ask;
-  owners can let cellar workers add new treatment products, varieties, or
-  analyses.
+- **Settings**, from the cog or the account menu, in three groups. **You**:
+  your account (the name on your records, your email, role, and password).
+  **This winery**: the team (members, roles, and invites), preferences (the
+  winery's name, batch numbers, currency, feet or meters), and data and
+  backup (download a backup, or delete the winery). **Cellar setup**:
+  cellars, wine, grades, analyses, products, and plans. On a phone, Settings
+  lists the sections and opens one at a time. Members who aren't owners see
+  the setup and preferences read-only, with the owners to ask; owners can let
+  cellar workers add new treatment products, varieties, or analyses.
 - Work orders and fermentation plans can be assigned to winery members, with
   an **Assigned to me** filter and a notification for new assignments.
 - Search across tanks, batches, work orders, and supplier lots (Ctrl or
@@ -90,7 +91,7 @@ deliberately outside the product scope.
   - A batch created by a split also shows its parent's readings from before
     the split.
 - Fermentation plans:
-  - Templates in Administration, with stages keyed to density: target
+  - Templates in Settings → Plans, with stages keyed to density: target
     temperature, planned additions, instructions, and planned days.
   - Applied per batch. Each density reading moves the plan forward and
     creates the next stage's work orders, with the dosage calculation in
@@ -168,7 +169,7 @@ pure rules and types, `src/storage` the demo and shared-winery data stores,
 shared components. See
 [docs/architecture.md](docs/architecture.md) for the rules each follows.
 
-Use **Settings → Winery → Reset demo data** to restore the original
+Use **Settings → Data and backup → Reset demo data** to restore the original
 fixtures.
 Demo data is not synchronized between devices; a banner reminds visitors not
 to enter real winery records. A JSON backup downloaded from the demo can be
@@ -256,11 +257,12 @@ public registry in CI.
 6. Apply a treatment from a supplier lot and review the inventory movement,
    the recall record, and the new label on the chart.
 7. Apply a fermentation plan to another batch, or edit the plan templates
-   under **Administration**.
+   under **Settings → Plans**.
 8. Open **Tanks → Stock report**, and a batch's **Report**, to print or save
    them as PDF.
-9. Add cellar definitions, analysis fields, treatment products, or tanks from
-   Administration, or download a JSON backup from **Settings → Winery**.
+9. Add cellar definitions, analysis fields, or treatment products under
+   **Settings → Cellar setup**, or download a JSON backup from
+   **Settings → Data and backup**.
 10. To try a shared winery, choose **Use with your team** on the welcome
     screen or in the demo banner. Create an account and a winery, then
     invite a second account from **Settings → Team** and open the

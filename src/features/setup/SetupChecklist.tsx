@@ -11,7 +11,8 @@ const g = strings.setup
 
 export interface SetupActions {
   addTanks: () => void
-  openAdministration: () => void
+  /** Opens Settings at its Cellar setup. */
+  openSetup: () => void
   /** Shared wineries only. */
   inviteTeam?: () => void
   startBatch: () => void
@@ -42,7 +43,7 @@ export function SetupChecklist({
   const { vessels } = useWinery().data.state
   const run: Record<SetupStepId, (() => void) | undefined> = {
     tanks: actions.addTanks,
-    settings: actions.openAdministration,
+    settings: actions.openSetup,
     team: actions.inviteTeam,
     batch: actions.startBatch,
     work: actions.newWorkOrder,

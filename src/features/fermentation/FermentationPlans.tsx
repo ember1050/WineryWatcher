@@ -286,7 +286,7 @@ export function ApplyPlanModal({
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     if (!template) {
-      setError('Create a plan template in Administration first.')
+      setError(strings.plans.noTemplate(strings.settings.page.place(strings.settings.page.sections.plans)))
       return
     }
     setError(

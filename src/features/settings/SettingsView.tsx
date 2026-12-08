@@ -1,5 +1,6 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { downloadJson } from '../../lib/download'
+import { phoneLayout, useMediaQuery } from '../../lib/useMediaQuery'
 import { isBatchNumberFormat, nextBatchNumber, winerySettings } from '../../domain/domain'
 import type { Batch, LengthUnit, WinerySettings, WorkerAddable } from '../../domain/types'
 import { strings } from '../../strings'
@@ -11,45 +12,57 @@ import { InlineForm } from '../../ui/InlineForm'
 import { Input, Select } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Panel } from '../../ui/Panel'
-import { TabPanel, Tabs } from '../../ui/Tabs'
+import { Icon } from '../../ui/ui'
+import { CellarSetupSection } from './CellarSetup'
 import { DeleteWineryDialog } from './DeleteWineryDialog'
+import { isSetupSection, settingsGroups, type SettingsSection } from './sections'
 import styles from './SettingsView.module.css'
 
 const s = strings.settings
 const p = s.page
 
-export type SettingsTab = 'account' | 'team' | 'winery'
-
 /**
- * Settings, opened from the account menu: the signed-in account, the team,
- * and the winery's preferences and data. Shared wineries supply the account
- * and team panels; the demo has neither.
+ * Settings, from the cog or the account menu, in three groups: you, this
+ * winery (its team, preferences, and data), and its cellar setup. A computer
+ * shows the sections beside the chosen one; a phone lists them and opens one
+ * at a time. Shared wineries supply the account and team panels; the demo has
+ * neither.
  */
 export function SettingsView({
   accountPanel,
+  lastSection,
   onDeleteWinery,
+  onEditPlanTemplate,
   onReset,
+  onSectionChange,
+  onSetupSeen,
   onSignIn,
-  onTabChange,
   owners,
+  section,
   setupPanel,
-  tab,
   teamPanel,
   wineryName,
   wineryNamePanel,
 }: {
   accountPanel?: ReactNode
+  /** The section a computer shows when the address names none. */
+  lastSection: SettingsSection
   /** Shared wineries, owners only. */
   onDeleteWinery?: () => Promise<void>
+  onEditPlanTemplate: (templateId?: string) => void
   onReset?: () => void
+  /** `replace` is true on computers, where choosing a section doesn't add a Back step. */
+  onSectionChange: (section: SettingsSection, options: { replace: boolean }) => void
+  /** Called with true while a Cellar setup section shows, which ticks off that setup step. */
+  onSetupSeen: (seen: true) => void
   /** Leaves the demo for a shared winery. */
   onSignIn?: () => void
-  onTabChange: (tab: SettingsTab) => void
   /** The owners' names, for members who need to ask one of them. */
   owners: string[]
+  /** The section the address names, if any. */
+  section?: string
   /** Brings back a dismissed setup checklist; owners only, while steps are left. */
   setupPanel?: ReactNode
-  tab: SettingsTab
   teamPanel?: ReactNode
   wineryName: string
   /** Renames a shared winery; owners only. */
@@ -57,42 +70,90 @@ export function SettingsView({
 }) {
   const { can } = useWinery()
   const idPrefix = useId()
-  const tabs: SettingsTab[] = teamPanel ? ['account', 'team', 'winery'] : ['account', 'winery']
-  const current = tabs.includes(tab) ? tab : tabs[0]
+  const phone = useMediaQuery(phoneLayout)
+  const groups = settingsGroups(Boolean(teamPanel))
+  const sections = groups.flatMap((group) => group.sections)
+  const named = sections.find((id) => id === section)
+  // A phone lists the sections until one is chosen; a computer always shows one.
+  const current = named ?? (phone ? undefined : sections.includes(lastSection) ? lastSection : sections[0])
+
+  const content = useRef<HTMLElement>(null)
+  const links = useRef(new Map<SettingsSection, HTMLButtonElement>())
+  const opened = useRef<SettingsSection | undefined>(undefined)
+  // On a phone the list and a section take turns, so focus follows: into the
+  // section when it opens, and back to its place in the list after Back.
+  useEffect(() => {
+    if (phone && named) content.current?.focus()
+    else if (phone && opened.current) links.current.get(opened.current)?.focus()
+    opened.current = named
+  }, [phone, named])
+
+  useEffect(() => {
+    if (isSetupSection(current)) onSetupSeen(true)
+  }, [current, onSetupSeen])
+
   return (
-    <div className={styles.page}>
-      <Tabs
-        idPrefix={idPrefix}
-        label={p.tabs.label}
-        onChange={onTabChange}
-        tabs={tabs.map((id) => ({ id, label: p.tabs[id] }))}
-        value={current}
-      />
-      <TabPanel id={current} idPrefix={idPrefix}>
-        {current === 'account' && (accountPanel ?? <DemoAccount onSignIn={onSignIn} />)}
-        {current === 'team' && (
-          <>
-            {teamPanel}
-            {can.manage && <WorkerAddsSection />}
-          </>
-        )}
-        {current === 'winery' && (
-          <>
-            {setupPanel}
-            {wineryNamePanel}
-            {can.manage ? (
-              <>
-                <NumberingSection />
-                <PricesSection />
-                <UnitsSection />
-              </>
-            ) : (
-              <WineryPreferences owners={owners} />
-            )}
-            <DataSection onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />
-          </>
-        )}
-      </TabPanel>
+    <div className={styles.settings}>
+      {(!phone || !current) && (
+        <nav aria-label={p.nav} className={styles.nav}>
+          {groups.map((group) => (
+            <section aria-labelledby={`${idPrefix}-${group.id}`} className={styles.group} key={group.id}>
+              <h2 className={styles.groupTitle} id={`${idPrefix}-${group.id}`}>
+                {p.groups[group.id]}
+              </h2>
+              <ul className={styles.links}>
+                {group.sections.map((id) => (
+                  <li key={id}>
+                    <button
+                      aria-current={id === current ? 'page' : undefined}
+                      className={styles.link}
+                      onClick={() => onSectionChange(id, { replace: !phone })}
+                      ref={(node) => {
+                        if (node) links.current.set(id, node)
+                        else links.current.delete(id)
+                      }}
+                      type="button"
+                    >
+                      {p.sections[id]}
+                      <Icon name="chevron-right" size={16} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </nav>
+      )}
+      {current && (
+        <section aria-label={p.sections[current]} className={styles.content} ref={content} tabIndex={-1}>
+          {current === 'account' && (accountPanel ?? <DemoAccount onSignIn={onSignIn} />)}
+          {current === 'team' && (
+            <>
+              {teamPanel}
+              {can.manage && <WorkerAddsSection />}
+            </>
+          )}
+          {current === 'preferences' && (
+            <>
+              {setupPanel}
+              {wineryNamePanel}
+              {can.manage ? (
+                <>
+                  <NumberingSection />
+                  <PricesSection />
+                  <UnitsSection />
+                </>
+              ) : (
+                <WineryPreferences owners={owners} />
+              )}
+            </>
+          )}
+          {current === 'data' && <DataSection onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />}
+          {isSetupSection(current) && (
+            <CellarSetupSection onEditPlanTemplate={onEditPlanTemplate} owners={owners} section={current} />
+          )}
+        </section>
+      )}
     </div>
   )
 }
@@ -101,7 +162,7 @@ export function SettingsView({
 function DemoAccount({ onSignIn }: { onSignIn?: () => void }) {
   const a = strings.account.panel
   return (
-    <Panel description={a.demoDescription} eyebrow={p.tabs.account} title={a.demoTitle}>
+    <Panel description={a.demoDescription} eyebrow={p.sections.account} title={a.demoTitle}>
       {onSignIn && (
         <div className={styles.actions}>
           <Button icon="cellar" onClick={onSignIn} variant="primary">
@@ -119,7 +180,7 @@ const addableLists: WorkerAddable[] = ['treatmentProducts', 'varieties', 'analys
 function WorkerAddsSection() {
   const { workerAdds } = winerySettings(useWinery().data.state.settings)
   return (
-    <Panel description={s.workerAdds.description} eyebrow={p.tabs.team} padded title={s.workerAdds.title}>
+    <Panel description={s.workerAdds.description} eyebrow={p.sections.team} padded title={s.workerAdds.title}>
       <WorkerAddsForm key={workerAdds.join('|')} saved={workerAdds} />
     </Panel>
   )
@@ -172,7 +233,7 @@ function WineryPreferences({ owners }: { owners: string[] }) {
     [s.units.lengths, strings.units[settings.lengthUnit].name],
   ]
   return (
-    <Panel description={s.ownersManage(owners)} eyebrow={p.tabs.winery} title={s.preferences.title}>
+    <Panel description={s.ownersManage(owners)} eyebrow={p.sections.preferences} title={s.preferences.title}>
       <List label={s.preferences.title} scroll={false}>
         {prefs.map(([label, value]) => (
           <ListItem key={label} meta={value} title={label} />
@@ -186,7 +247,7 @@ function NumberingSection() {
   const { data } = useWinery()
   const settings = winerySettings(data.state.settings)
   return (
-    <Panel description={s.numbering.description} eyebrow={p.tabs.winery} title={s.numbering.title}>
+    <Panel description={s.numbering.description} eyebrow={p.sections.preferences} title={s.numbering.title}>
       <NumberingForm
         batches={data.state.batches}
         key={`${settings.batchNumberFormat}|${settings.autoBatchNumbers}`}
@@ -232,7 +293,7 @@ function NumberingForm({ batches, settings }: { batches: Batch[]; settings: Wine
 function PricesSection() {
   const { currency } = winerySettings(useWinery().data.state.settings)
   return (
-    <Panel description={s.prices.description} eyebrow={p.tabs.winery} padded title={s.prices.title}>
+    <Panel description={s.prices.description} eyebrow={p.sections.preferences} padded title={s.prices.title}>
       <CurrencyForm currency={currency} key={currency} />
     </Panel>
   )
@@ -258,7 +319,7 @@ function CurrencyForm({ currency }: { currency: string }) {
 function UnitsSection() {
   const { lengthUnit } = winerySettings(useWinery().data.state.settings)
   return (
-    <Panel description={s.units.description} eyebrow={p.tabs.winery} padded title={s.units.title}>
+    <Panel description={s.units.description} eyebrow={p.sections.preferences} padded title={s.units.title}>
       <UnitsForm key={lengthUnit} unit={lengthUnit} />
     </Panel>
   )
@@ -302,7 +363,7 @@ function DataSection({
   return (
     <Panel
       description={demo ? s.data.demoDescription : s.data.sharedDescription}
-      eyebrow={p.tabs.winery}
+      eyebrow={p.sections.data}
       title={demo ? s.data.demoTitle : s.data.sharedTitle}
     >
       <div className={styles.actions}>
