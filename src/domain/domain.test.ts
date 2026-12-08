@@ -546,6 +546,13 @@ describe('work-order lifecycle', () => {
     expect(linked.history?.at(-1)?.comment).toBe('Changed links')
     expect(editWorkOrder(order, { links: [] }, at)).toBe(order)
   })
+
+  it('records time worked, and refuses a negative time', () => {
+    const worked = editWorkOrder(order, { workedMinutes: 45 }, at)
+    expect(worked.workedMinutes).toBe(45)
+    expect(worked.history?.at(-1)?.comment).toBe('Changed time worked')
+    expect(() => editWorkOrder(order, { workedMinutes: -5 }, at)).toThrow('Time worked must be zero or more minutes.')
+  })
 })
 
 describe('fillInOrder', () => {

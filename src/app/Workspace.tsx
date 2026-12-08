@@ -889,8 +889,12 @@ export function Workspace({
     try {
       // oxlint-disable-next-line react/purity -- runs when an order changes status, not while rendering
       const at = new Date().toISOString()
-      const next = changeWorkOrderStatus(order, action, { at, comment })
-      setWorkOrders((current) => current.map((item) => (item.id === orderId ? next : item)))
+      // Checked here so a refusal can be shown; applied to the latest copy, so a change
+      // saved in the same click (such as time worked) isn't lost.
+      changeWorkOrderStatus(order, action, { at, comment })
+      setWorkOrders((current) =>
+        current.map((item) => (item.id === orderId ? changeWorkOrderStatus(item, action, { at, comment }) : item)),
+      )
       let message = `${order.code}: ${workOrderActionLabel(action).toLocaleLowerCase()}.`
       // Finishing a cleaning order records the cleaning, as finishing it in the cellar would.
       const vessel = order.vesselId ? vessels.find((item) => item.id === order.vesselId) : undefined
@@ -914,9 +918,9 @@ export function Workspace({
     if (!order) return 'That work order no longer exists.'
     try {
       const cleaned = changes.links ? { ...changes, links: cleanLinks(changes.links) } : changes
-      const next = editWorkOrder(order, cleaned, new Date().toISOString())
-      if (next === order) return null
-      setWorkOrders((current) => current.map((item) => (item.id === orderId ? next : item)))
+      const at = new Date().toISOString()
+      if (editWorkOrder(order, cleaned, at) === order) return null
+      setWorkOrders((current) => current.map((item) => (item.id === orderId ? editWorkOrder(item, cleaned, at) : item)))
       showNotice(`${order.code} updated.`)
       return null
     } catch (error) {
@@ -996,6 +1000,8 @@ export function Workspace({
           Assignee: order.assignee,
           Scheduled: at(order.scheduledAt),
           Status: workOrderStatusLabel(workOrderStatus(order, now)),
+          'Estimated minutes': order.estimatedMinutes ?? '',
+          'Minutes worked': order.workedMinutes ?? '',
           Instructions: order.comment ?? '',
         })),
       )

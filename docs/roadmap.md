@@ -52,7 +52,7 @@ the commit that ships it, and add anything new that's found missing.
         Supabase first.
 31. [x] Analysis work orders for several batches at once, one order per
         batch, as VinPilot does.
-32. [ ] Recording the time worked on a work order, beside its estimate.
+32. [x] Recording the time worked on a work order, beside its estimate.
 33. [ ] Work-order templates, for jobs that repeat.
 34. [ ] Estimated sugar (g/L) in the chart's tooltip, worked out from
         density.

@@ -530,6 +530,12 @@ export const en = {
       minutes: (minutes: number) => `~${minutes} min`,
       fromPlan: 'Fermentation plan',
     },
+    /** Time spent on an order, recorded by whoever did the work. */
+    worked: {
+      label: 'Minutes worked',
+      summary: 'Worked',
+      invalid: 'Time worked must be a whole number of minutes.',
+    },
     perBatch: {
       title: 'One order for each batch',
       /** An analysis is the usual job for several batches at once, such as a lab panel. */
@@ -549,6 +555,7 @@ export const en = {
       assignee: 'Assigned to',
       scheduled: 'Scheduled',
       estimate: 'Estimated minutes',
+      worked: 'Minutes worked',
       description: 'Description',
     },
     noOrders: 'No work orders yet. Use New work order to plan cellar work and assign it.',
@@ -593,6 +600,7 @@ export const en = {
     assignee: 'Assigned to',
     scheduled: 'Scheduled',
     estimate: 'Estimated time',
+    worked: 'Time worked',
     minutes: (minutes: number) => `${minutes} min`,
     status: 'Status',
     description: 'Description',

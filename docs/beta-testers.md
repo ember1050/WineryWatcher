@@ -90,6 +90,8 @@ plain lists, with the owners' names to ask for changes.
   fermentation plan update.
 - Assign a work order to a teammate. They get a notification, and
   **Assigned to me** under **Work orders** shows their list.
+- Open a work order, enter **Minutes worked**, and choose **Mark done**; the
+  time stays with the order, its printout, and the Excel export.
 - Open a work order and mark it **Cannot proceed** with a reason. The team
   sees why, and it can be returned to open, cancelled, or marked done later.
 - Add **Links** to documents on the web: a tank's in its details (owners),

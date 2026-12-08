@@ -47,6 +47,7 @@ function OrderSheet({ now, order, state }: { now: number; order: WorkOrder; stat
     [p.status, workOrderStatusLabel(workOrderStatus(order, now))],
   ]
   if (order.estimatedMinutes !== undefined) details.push([p.estimate, p.minutes(order.estimatedMinutes)])
+  if (order.workedMinutes !== undefined) details.push([p.worked, p.minutes(order.workedMinutes)])
   return (
     <article className={styles.order}>
       <h3 className={styles.title}>{p.heading(order.code, order.name)}</h3>

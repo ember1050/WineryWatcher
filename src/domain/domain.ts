@@ -301,6 +301,7 @@ export type WorkOrderEdit = Partial<
     | 'assigneeUserId'
     | 'scheduledAt'
     | 'estimatedMinutes'
+    | 'workedMinutes'
     | 'comment'
     | 'links'
   >
@@ -324,6 +325,9 @@ export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: stri
   ) {
     throw new Error('Estimated time must be zero or more minutes.')
   }
+  if (next.workedMinutes !== undefined && (!Number.isFinite(next.workedMinutes) || next.workedMinutes < 0)) {
+    throw new Error('Time worked must be zero or more minutes.')
+  }
   next.assigneeInitials = initialsFor(next.assignee)
   const labels: Partial<Record<keyof WorkOrderEdit, string>> = {
     type: 'type',
@@ -332,6 +336,7 @@ export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: stri
     assignee: 'assignee',
     scheduledAt: 'schedule',
     estimatedMinutes: 'estimated time',
+    workedMinutes: 'time worked',
     comment: 'description',
     links: 'links',
   }

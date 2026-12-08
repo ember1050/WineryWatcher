@@ -114,6 +114,7 @@ export function WorkOrdersView({
       render: (order) => formatDateTime(order.scheduledAt),
     },
     { id: 'estimate', label: c.estimate, value: (order) => order.estimatedMinutes, hidden: true },
+    { id: 'worked', label: c.worked, value: (order) => order.workedMinutes, hidden: true },
     { id: 'description', label: c.description, value: (order) => order.comment, hidden: true },
   ]
 

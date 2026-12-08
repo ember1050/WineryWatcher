@@ -257,6 +257,8 @@ export interface WorkOrder {
   /** The tank a cleaning order is for; finishing the order cleans it. */
   vesselId?: string
   estimatedMinutes?: number
+  /** Time spent on the work, recorded by whoever did it. */
+  workedMinutes?: number
   /** Why the order can't proceed; set while its status is blocked. */
   blockedReason?: string
   history?: WorkOrderHistoryEntry[]

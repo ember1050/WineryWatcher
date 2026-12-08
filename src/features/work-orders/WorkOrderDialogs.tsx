@@ -42,11 +42,11 @@ const workTypes: WorkOrderType[] = [
   'Volume change',
 ]
 
-function parseMinutes(value: string) {
+function parseMinutes(value: string, invalid = 'Estimated time must be a whole number of minutes.') {
   if (!value.trim()) return { minutes: undefined }
   const minutes = Number(value)
   if (!Number.isFinite(minutes) || minutes < 0 || !Number.isInteger(minutes)) {
-    return { error: 'Estimated time must be a whole number of minutes.' }
+    return { error: invalid }
   }
   return { minutes }
 }
@@ -374,6 +374,7 @@ export function WorkOrderDialog({
   const [assigneeUserId, setAssigneeUserId] = useState(assignedToMember ? order.assigneeUserId! : '')
   const [scheduledAt, setScheduledAt] = useState(() => localDateTimeValue(new Date(order.scheduledAt)))
   const [estimate, setEstimate] = useState(order.estimatedMinutes?.toString() ?? '')
+  const [worked, setWorked] = useState(order.workedMinutes?.toString() ?? '')
   const [comment, setComment] = useState(order.comment ?? '')
   const [links, setLinks] = useState(order.links ?? [])
   const [pending, setPending] = useState<'block' | 'cancel' | null>(null)
@@ -386,6 +387,8 @@ export function WorkOrderDialog({
   const scheduledMs = Date.parse(scheduledAt)
   const nextScheduled = Number.isFinite(scheduledMs) ? new Date(scheduledMs).toISOString() : null
   const { minutes, error: minutesError } = parseMinutes(estimate)
+  const { minutes: workedMinutes, error: workedError } = parseMinutes(worked, strings.workOrders.worked.invalid)
+  const workedChanged = workedMinutes !== order.workedMinutes
   const dirty =
     name.trim() !== order.name ||
     (!order.vesselId && target.trim() !== order.target) ||
@@ -393,6 +396,7 @@ export function WorkOrderDialog({
     (selectedMember?.userId ?? order.assigneeUserId) !== order.assigneeUserId ||
     nextScheduled !== new Date(order.scheduledAt).toISOString() ||
     minutes !== order.estimatedMinutes ||
+    workedChanged ||
     (comment.trim() || undefined) !== order.comment ||
     JSON.stringify(links) !== JSON.stringify(order.links ?? [])
   const history = [...(order.history ?? [])].reverse()
@@ -404,6 +408,17 @@ export function WorkOrderDialog({
       setPending(null)
       setReason('')
     }
+  }
+  /** Time worked typed in just before finishing is kept with it, without a separate Save. */
+  const keepWorked = () => {
+    if (!workedChanged) return true
+    if (workedError) {
+      setError(workedError)
+      return false
+    }
+    const result = onSave({ workedMinutes })
+    setError(result)
+    return !result
   }
 
   return (
@@ -431,6 +446,12 @@ export function WorkOrderDialog({
               <div>
                 <dt>Estimated</dt>
                 <dd>{order.estimatedMinutes} min</dd>
+              </div>
+            )}
+            {order.workedMinutes !== undefined && (
+              <div>
+                <dt>{strings.workOrders.worked.summary}</dt>
+                <dd>{strings.print.minutes(order.workedMinutes)}</dd>
               </div>
             )}
             <div>
@@ -464,8 +485,8 @@ export function WorkOrderDialog({
             className="form-stack order-edit"
             onSubmit={(event) => {
               event.preventDefault()
-              if (minutesError) {
-                setError(minutesError)
+              if (minutesError || workedError) {
+                setError(minutesError ?? workedError ?? null)
                 return
               }
               if (!nextScheduled) {
@@ -480,6 +501,7 @@ export function WorkOrderDialog({
                   assigneeUserId: selectedMember?.userId ?? order.assigneeUserId,
                   scheduledAt: nextScheduled,
                   estimatedMinutes: minutes,
+                  workedMinutes,
                   comment,
                   links,
                 }),
@@ -527,6 +549,18 @@ export function WorkOrderDialog({
                   value={estimate}
                 />
               </label>
+              <label>
+                <span>{strings.workOrders.worked.label}</span>
+                <input
+                  inputMode="numeric"
+                  min="0"
+                  onChange={(event) => setWorked(event.target.value)}
+                  placeholder="Optional"
+                  step="1"
+                  type="number"
+                  value={worked}
+                />
+              </label>
             </div>
             <label>
               <span>Description</span>
@@ -571,13 +605,12 @@ export function WorkOrderDialog({
                 <button
                   className={actionButtons[action].className}
                   key={action}
-                  onClick={() =>
-                    action === 'done' && onFinalize
-                      ? onFinalize()
-                      : action === 'block' || action === 'cancel'
-                        ? setPending(action)
-                        : run(action)
-                  }
+                  onClick={() => {
+                    if (action === 'block' || action === 'cancel') setPending(action)
+                    else if (action === 'done' && !keepWorked()) return
+                    else if (action === 'done' && onFinalize) onFinalize()
+                    else run(action)
+                  }}
                   type="button"
                 >
                   {action === 'done' && onFinalize ? strings.workOrders.finalizeAction : actionButtons[action].label}

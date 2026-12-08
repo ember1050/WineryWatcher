@@ -120,6 +120,8 @@ deliberately outside the product scope.
   - Statuses: open, done, cannot proceed (with a required reason), and
     cancelled, plus due-today and overdue derived from the schedule.
   - Edit details with a change history, estimated minutes, and an assignee.
+    Whoever does the work records the minutes worked, even as they mark it
+    done.
   - Orders created from a batch appear in that batch's **Planned work**, and
     search and notifications open the order itself.
   - A rack, split, blend, volume change, or treatment can be planned as an
