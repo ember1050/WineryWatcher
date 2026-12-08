@@ -144,6 +144,15 @@
   width: 34px;
 }
 
+/* Row checkboxes large enough to tap on a phone. */
+@media (max-width: 760px) {
+  .table .check input,
+  .table thead input {
+    height: 22px;
+    width: 22px;
+  }
+}
+
 .openable {
   cursor: pointer;
 }

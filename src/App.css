@@ -2382,9 +2382,13 @@ button {
     align-items: flex-start;
   }
 
+  /* Only the arrow shows, but the whole 44-pixel square answers a tap. */
   .attention-banner button {
     align-self: center;
     font-size: 0;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
   }
 
   .cellar-heading,
@@ -4256,9 +4260,16 @@ button {
     white-space: nowrap;
   }
 
-  /* The arrow alone leaves room for the batch number. */
+  /* The arrow alone leaves room for the batch number; it still answers a 44-pixel tap. */
   .back-button span {
     display: none;
+  }
+
+  .back-button {
+    justify-content: center;
+    margin-inline: -13px;
+    min-height: 44px;
+    min-width: 44px;
   }
 
   /* Phones navigate with the bottom tabs; export and + stay in the header. */
