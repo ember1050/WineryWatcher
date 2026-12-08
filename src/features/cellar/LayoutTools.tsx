@@ -201,7 +201,7 @@ function RoomTools({
     >
       <p className={styles.roomAbout}>
         <strong>{r.title}</strong>
-        <span>{sized ? r.help(strings.units[unit].one) : r.unsized}</span>
+        <span>{sized ? `${r.help(strings.units[unit].one)} ${r.dragHint}` : r.unsized}</span>
       </p>
       <Field className={styles.side} label={r.width(short)}>
         {side(width, setWidth)}

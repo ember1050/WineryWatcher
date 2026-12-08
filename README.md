@@ -59,9 +59,10 @@ deliberately outside the product scope.
     by it, the tank list shows and searches it, and **Add tank** and **Add
     several** place new tanks inside the section you choose.
   - Enter a cellar's width and length, in meters or feet, to draw its room
-    to scale with one grid square per unit. Resizing keeps tanks where they
-    stand and won't leave any outside the walls; the room can be turned a
-    quarter turn, and its north side chosen.
+    to scale with one grid square per unit, or drag the room's far corner
+    (arrow keys work on it too). Resizing keeps tanks where they stand and
+    won't leave any outside the walls; the room can be turned a quarter
+    turn, and its north side chosen.
 - Quality grades the winery maintains, offered when batches start, blend, or
   have their details edited.
 - Batch numbering set by the winery, such as `{YYYY}-WW-{NNN}`, filled in

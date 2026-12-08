@@ -14,16 +14,20 @@ import {
   matchSize,
   moveSection,
   moveTanks,
+  fromMeters,
+  lengthIn,
   pixelsPerMeter,
   resizeRoom,
   resizeSection,
   resizeTanks,
   roomBounds,
+  roomLimits,
   roomSize,
   rotateRoom,
   sectionAt,
   spaceEvenly,
   tankSizes,
+  toMeters,
   type RoomSize,
 } from '../../domain/layout'
 import { planProgress } from '../../domain/fermentation'
@@ -44,7 +48,7 @@ import { copyTank } from '../../systems/tanks'
 import { useCommand, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
-import { MapRoom, MapSection, MapSections, MapVessel, MapZoom, SectionHandle } from './CellarMap'
+import { MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
 
@@ -360,20 +364,77 @@ export function CellarView({
   const cellarPositions = () => Object.fromEntries(cellarVessels.map((vessel) => [vessel.id, positionOf(vessel.id)]))
   const changeRoom = (next: Room) => setDraftRooms((drafts) => ({ ...drafts, [selectedCellarId]: next }))
 
+  /** Says which tanks and sections a new size would leave outside the room. */
+  const roomOutside = (ids: string[]) =>
+    strings.map.room.outside(
+      ids
+        .map((id) => {
+          const vessel = cellarVessels.find((item) => item.id === id)
+          return vessel ? vesselLabel(vessel) : (sections.find((section) => section.id === id)?.name ?? id)
+        })
+        .join(', '),
+    )
+
   /** Gives the room a new size, keeping everything where it stands, or says what would end up outside. */
   const resizeRoomTo = (next: RoomSize) => {
     const resized = resizeRoom(size, next, cellarPositions(), sections)
-    if (resized.outside.length > 0) {
-      const names = resized.outside.map((id) => {
-        const vessel = cellarVessels.find((item) => item.id === id)
-        return vessel ? vesselLabel(vessel) : (sections.find((section) => section.id === id)?.name ?? id)
-      })
-      return strings.map.room.outside(names.join(', '))
-    }
+    if (resized.outside.length > 0) return roomOutside(resized.outside)
+    setWallError(null)
     setDraftLayout((current) => ({ ...current, ...resized.positions }))
     changeSections(() => resized.sections)
     changeRoom({ ...room, ...next })
     return null
+  }
+
+  // Why the room's far walls stopped short while dragging or with the arrow keys.
+  const [wallError, setWallError] = useState<string | null>(null)
+  /** A side `units` whole feet or meters longer, within the room limits. */
+  const sideBy = (meters: number, units: number) => {
+    const { min, max } = roomLimits[unit]
+    return toMeters(Math.min(max, Math.max(min, fromMeters(meters, unit) + units)), unit)
+  }
+
+  /**
+   * Moves the room's far walls with the pointer, in whole feet or meters. Each
+   * step starts from where everything stood when the drag began, so nothing
+   * drifts; the walls stop before leaving a tank or section outside.
+   */
+  const startRoomDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!size || !roomRef.current) return
+    event.preventDefault()
+    event.currentTarget.focus({ preventScroll: true })
+    const start = { size, positions: cellarPositions(), sections, x: event.clientX, y: event.clientY }
+    const unitsPerPixel = fromMeters(size.widthM, unit) / roomRef.current.getBoundingClientRect().width
+    const follow = (move: PointerEvent) => {
+      const next = {
+        widthM: sideBy(start.size.widthM, Math.round((move.clientX - start.x) * unitsPerPixel)),
+        lengthM: sideBy(start.size.lengthM, Math.round((move.clientY - start.y) * unitsPerPixel)),
+      }
+      const resized = resizeRoom(start.size, next, start.positions, start.sections)
+      if (resized.outside.length > 0) {
+        setWallError(roomOutside(resized.outside))
+        return
+      }
+      setWallError(null)
+      setDraftLayout((current) => ({ ...current, ...resized.positions }))
+      changeSections(() => resized.sections)
+      changeRoom({ ...room, ...next })
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', follow)
+      window.removeEventListener('pointerup', stop)
+    }
+    window.addEventListener('pointermove', follow)
+    window.addEventListener('pointerup', stop)
+  }
+
+  /** Arrow keys on the room's corner move its far walls one foot or meter, or five with Shift. */
+  const resizeRoomFromKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    const direction = { ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1] }[event.key]
+    if (!direction || !size) return
+    event.preventDefault()
+    const step = event.shiftKey ? 5 : 1
+    setWallError(resizeRoomTo({ widthM: sideBy(size.widthM, direction[0] * step), lengthM: sideBy(size.lengthM, direction[1] * step) }))
   }
 
   const turnRoom = () => {
@@ -398,6 +459,7 @@ export function CellarView({
 
   const finishEditing = () => {
     setDraggingVesselId(null)
+    setWallError(null)
     setIsEditingLayout(false)
     setSelectedIds([])
     setSelectedSectionId(null)
@@ -746,6 +808,15 @@ export function CellarView({
                     vessel={vessel}
                   />
                 ))}
+                {isEditingLayout && size && (
+                  <RoomHandle
+                    label={strings.map.room.resize(
+                      strings.map.room.size(lengthIn(size.widthM, unit), lengthIn(size.lengthM, unit), strings.units[unit].short),
+                    )}
+                    onKeyDown={resizeRoomFromKeyboard}
+                    onPointerDown={startRoomDrag}
+                  />
+                )}
                 {isEditingLayout && selectedSection && (
                   <SectionHandle
                     onKeyDown={(event) => editSectionFromKeyboard(event, 'resize', selectedSection)}
@@ -761,7 +832,7 @@ export function CellarView({
           {isEditingLayout && (
             <LayoutTools
               copied={vessels.find((vessel) => vessel.id === copiedId)}
-              error={roomSave.error ?? sectionsSave.error ?? copy.error}
+              error={wallError ?? roomSave.error ?? sectionsSave.error ?? copy.error}
               onAddSection={addSection}
               onDeleteSection={() => {
                 changeSections((current) => current.filter((section) => section.id !== selectedSectionId))

@@ -211,6 +211,29 @@ export function SectionHandle({
   )
 }
 
+/** The room's far corner while the layout is edited; dragging it, or the arrow keys, move the far walls. */
+export function RoomHandle({
+  label,
+  onKeyDown,
+  onPointerDown,
+}: {
+  label: string
+  onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+  onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
+}) {
+  return (
+    <button
+      aria-label={label}
+      className={styles.handle}
+      data-room-handle
+      onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown}
+      style={{ left: '100%', top: '100%' }}
+      type="button"
+    />
+  )
+}
+
 /**
  * A tank on the cellar map. Clicking it opens the tank, selects it to move
  * while the layout is edited, or chooses it as an operation's destination.
