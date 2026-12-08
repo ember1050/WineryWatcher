@@ -75,6 +75,9 @@ plain lists, with the owners' names to ask for changes.
 - In **Tanks**, tick some tanks and choose **New work orders for … tanks**
   to give each its own order, of any type. In **Batches**, ticked batches
   get one analysis order each with **New work orders for … batches**.
+- As an owner, keep templates for jobs that repeat under **Settings →
+  Cellar setup → Work orders**, then choose one under **Start from** in a
+  new work order.
 - In the tank, batch, lot, and work order lists, sort and filter columns,
   choose **Columns**, select rows, and **Export to Excel**. On a phone, work
   orders stay as cards.

@@ -10,6 +10,7 @@ import {
   vesselLabel,
   workOrderStatus,
   workOrderStatusLabel,
+  workOrderTypes,
   type WorkOrderAction,
   type WorkOrderEdit,
 } from '../../domain/domain'
@@ -30,17 +31,6 @@ interface Member {
   userId: string
   displayName: string
 }
-
-const workTypes: WorkOrderType[] = [
-  'General',
-  'Analysis',
-  'Blending',
-  'Cleaning',
-  'Treatment',
-  'Racking',
-  'Splitting',
-  'Volume change',
-]
 
 function parseMinutes(value: string, invalid = 'Estimated time must be a whole number of minutes.') {
   if (!value.trim()) return { minutes: undefined }
@@ -144,6 +134,18 @@ export function WorkOrderModal({
   const [comment, setComment] = useState('')
   const [tankIds, setTankIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
+  const templates = state.workOrderTemplates.filter((template) => template.active)
+  const [templateId, setTemplateId] = useState('')
+  /** Fills in the order from a template; choosing a blank order keeps what's there. */
+  const startFrom = (id: string) => {
+    setTemplateId(id)
+    const template = templates.find((item) => item.id === id)
+    if (!template) return
+    setType(template.type)
+    setName(template.name)
+    setEstimate(template.estimatedMinutes === undefined ? '' : String(template.estimatedMinutes))
+    setComment(template.description)
+  }
 
   const dirtyTanks = vessels
     .filter((vessel) => !vessel.batchId && vessel.cleanliness !== 'clean')
@@ -206,10 +208,23 @@ export function WorkOrderModal({
         }}
       >
         <div className="form-stack">
+          {!plan && templates.length > 0 && (
+            <label>
+              <span>{strings.workOrders.fromTemplate.label}</span>
+              <select onChange={(event) => startFrom(event.target.value)} value={templateId}>
+                <option value="">{strings.workOrders.fromTemplate.none}</option>
+                {templates.map((template) => (
+                  <option key={template.id} value={template.id}>
+                    {template.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             <span>Work type</span>
             <select disabled={Boolean(plan)} onChange={(event) => changeType(event.target.value as WorkOrderType)} value={type}>
-              {workTypes.map((item) => (
+              {workOrderTypes.map((item) => (
                 <option key={item}>{item}</option>
               ))}
             </select>

@@ -1,11 +1,11 @@
 /** Cellar setup: what the cellar works with. Owners change it; everyone else sees what's in use. */
-export type SetupSection = 'cellars' | 'wine' | 'grades' | 'analyses' | 'products' | 'plans'
+export type SetupSection = 'cellars' | 'wine' | 'grades' | 'analyses' | 'products' | 'plans' | 'orders'
 
 export type SettingsSection = 'account' | 'team' | 'activity' | 'preferences' | 'data' | SetupSection
 
 export type SettingsGroup = { id: 'you' | 'winery' | 'setup'; sections: SettingsSection[] }
 
-export const setupSections: SetupSection[] = ['cellars', 'wine', 'grades', 'analyses', 'products', 'plans']
+export const setupSections: SetupSection[] = ['cellars', 'wine', 'grades', 'analyses', 'products', 'plans', 'orders']
 
 /**
  * Settings in its groups: you, this winery, and its cellar setup. Only shared

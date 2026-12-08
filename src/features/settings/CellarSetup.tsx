@@ -7,7 +7,10 @@ import type {
   TreatmentProduct,
   VarietyDefinition,
   WorkerAddable,
+  WorkOrderTemplate,
+  WorkOrderType,
 } from '../../domain/types'
+import { workOrderTypes } from '../../domain/domain'
 import { strings } from '../../strings'
 import {
   canDeleteAnalysis,
@@ -17,6 +20,7 @@ import {
   saveCellar,
   saveGrade,
   saveVariety,
+  saveWorkOrderTemplate,
   toggleActive,
   toggleAnalysisHidden,
 } from '../../systems/definitions'
@@ -25,7 +29,7 @@ import { ActiveToggle, Button } from '../../ui/Button'
 import { EditableList } from '../../ui/EditableList'
 import { Field } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
-import { Input, Select } from '../../ui/Input'
+import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
@@ -50,7 +54,8 @@ const addableOn: Partial<Record<SetupSection, WorkerAddable>> = {
 
 /**
  * One section of the winery's cellar setup: cellars, wine definitions, grades,
- * analyses, products, or plans. Owners change it; everyone else sees what's in use.
+ * analyses, products, plans, or work-order templates. Owners change it;
+ * everyone else sees what's in use.
  */
 export function CellarSetupSection({
   onEditPlanTemplate,
@@ -76,6 +81,7 @@ export function CellarSetupSection({
       {section === 'grades' && <GradesSection />}
       {section === 'analyses' && <AnalysesSection />}
       {section === 'products' && <ProductsSection />}
+      {section === 'orders' && <OrderTemplatesSection />}
       {section === 'plans' && (
         <Panel description={s.plans.description} eyebrow={s.eyebrow} title={s.plans.title}>
           <PlanTemplateList editable={can.manage} onEdit={onEditPlanTemplate} />
@@ -225,6 +231,64 @@ function VarietyForm({ item, onDone }: FormProps<VarietyDefinition>) {
             </option>
           ))}
         </Select>
+      </Field>
+    </InlineForm>
+  )
+}
+
+function OrderTemplatesSection() {
+  const { can, data } = useWinery()
+  const toggle = useCommand(toggleActive)
+  return (
+    <Panel description={s.orders.description} eyebrow={s.eyebrow} title={s.orders.title}>
+      <EditableList
+        actions={(item) => (
+          <ActiveToggle
+            active={item.active}
+            name={item.name}
+            onToggle={() => toggle.run({ collection: 'workOrderTemplates', id: item.id })}
+          />
+        )}
+        editable={can.manage}
+        form={(item, done) => <OrderTemplateForm item={item} onDone={done} />}
+        items={data.state.workOrderTemplates}
+        label={s.orders.title}
+        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes)}
+      />
+    </Panel>
+  )
+}
+
+function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
+  const save = useCommand(saveWorkOrderTemplate)
+  const [draft, bind] = useDraft({
+    name: item?.name ?? '',
+    type: item?.type ?? 'General',
+    estimate: item?.estimatedMinutes === undefined ? '' : String(item.estimatedMinutes),
+    description: item?.description ?? '',
+  })
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ ...draft, type: draft.type as WorkOrderType, id: item?.id }) && onDone()}
+      submitLabel={item ? c.save : s.orders.add}
+    >
+      <Field label={s.name}>
+        <Input {...bind('name')} />
+      </Field>
+      <Field label={s.orders.type}>
+        <Select {...bind('type')}>
+          {workOrderTypes.map((type) => (
+            <option key={type}>{type}</option>
+          ))}
+        </Select>
+      </Field>
+      <Field label={s.orders.estimate}>
+        <Input inputMode="numeric" min="0" step="1" type="number" {...bind('estimate')} />
+      </Field>
+      <Field label={s.orders.details} wide>
+        <TextArea rows={2} {...bind('description')} />
       </Field>
     </InlineForm>
   )

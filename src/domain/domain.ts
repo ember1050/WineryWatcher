@@ -126,6 +126,18 @@ const orderStatusLabels: Record<WorkOrderStatus, string> = {
   cancelled: 'Cancelled',
 }
 
+/** The kinds of work order, in the order they're offered. */
+export const workOrderTypes: WorkOrderType[] = [
+  'General',
+  'Analysis',
+  'Blending',
+  'Cleaning',
+  'Treatment',
+  'Racking',
+  'Splitting',
+  'Volume change',
+]
+
 export function workOrderStatusLabel(status: WorkOrderStatus) {
   return orderStatusLabels[status]
 }

@@ -31,7 +31,8 @@ deliberately outside the product scope.
   changed, filtered by person, records, and dates; owners only), preferences
   (the winery's name, batch numbers, currency, feet or meters), and data and
   backup (download a backup, or delete the winery). **Cellar setup**:
-  cellars, wine, grades, analyses, products, and plans. On a phone, Settings
+  cellars, wine, grades, analyses, products, plans, and work-order
+  templates. On a phone, Settings
   lists the sections and opens one at a time. Members who aren't owners see
   the setup and preferences read-only, with the owners to ask; owners can let
   cellar workers add new treatment products, varieties, or analyses.
@@ -144,6 +145,9 @@ deliberately outside the product scope.
   - Tick tanks in **Tanks**, or batches in **Batches**, to give each its own
     order; from batches the orders start as analyses, finished by recording
     the batch's reading.
+  - Templates for jobs that repeat, kept under **Settings → Cellar setup →
+    Work orders**: a new order can **Start from** one, which fills in its
+    type, name, estimate, and description.
 - Links to documents on the web, such as a calibration chart, lab report, or
   procedure, on tanks, batches, and work orders, as products have.
 - Reports:

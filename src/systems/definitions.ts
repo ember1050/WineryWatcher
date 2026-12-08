@@ -12,6 +12,8 @@ import type {
   TreatmentProduct,
   VarietyDefinition,
   WinerySettings,
+  WorkOrderTemplate,
+  WorkOrderType,
 } from '../domain/types'
 import { strings } from '../strings'
 import type { WineryState } from '../storage/wineryData'
@@ -138,8 +140,44 @@ export const saveGrade: Command<{ id?: string; name: string }> = (state, input) 
   return { changes: { qualityGrades: upsert(state.qualityGrades, grade) }, notice: savedNotice(input.id, name) }
 }
 
+export interface TemplateInput {
+  id?: string
+  name: string
+  type: WorkOrderType
+  /** As typed; empty for none. */
+  estimate: string
+  description: string
+}
+
+export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
+  const name = uniqueName(input.name, state.workOrderTemplates, input.id, s.orders.template)
+  const estimate = input.estimate.trim()
+  const minutes = estimate === '' ? undefined : Number(estimate)
+  if (minutes !== undefined && !(Number.isInteger(minutes) && minutes >= 0)) {
+    throw new CommandError(s.orders.estimateInvalid)
+  }
+  const template: WorkOrderTemplate = {
+    id: input.id ?? newId(name),
+    name,
+    type: input.type,
+    estimatedMinutes: minutes,
+    description: input.description.trim(),
+    active: state.workOrderTemplates.find((item) => item.id === input.id)?.active ?? true,
+  }
+  return {
+    changes: { workOrderTemplates: upsert(state.workOrderTemplates, template) },
+    notice: savedNotice(input.id, name),
+  }
+}
+
 /** Collections whose items are switched off rather than deleted. */
-export type Switchable = 'categories' | 'varieties' | 'qualityGrades' | 'treatmentProducts' | 'planTemplates'
+export type Switchable =
+  | 'categories'
+  | 'varieties'
+  | 'qualityGrades'
+  | 'treatmentProducts'
+  | 'planTemplates'
+  | 'workOrderTemplates'
 
 export const toggleActive: Command<{ collection: Switchable; id: string }> = (state, { collection, id }) => {
   const items = state[collection] as Array<{ id: string; active: boolean }>

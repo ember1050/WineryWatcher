@@ -16,6 +16,7 @@ import {
   initialTreatmentProducts,
   initialVarieties,
   initialVessels,
+  initialWorkOrderTemplates,
   initialWorkOrders,
 } from './sampleData'
 import type {
@@ -38,6 +39,7 @@ import type {
   Vessel,
   WinerySettings,
   WorkOrder,
+  WorkOrderTemplate,
 } from '../domain/types'
 import type { Dispatch, SetStateAction } from 'react'
 
@@ -62,6 +64,7 @@ export interface WineryState {
   settings: WinerySettings[]
   qualityGrades: QualityGradeDefinition[]
   sanitationRecords: SanitationRecord[]
+  workOrderTemplates: WorkOrderTemplate[]
 }
 
 export type WineryKey = keyof WineryState
@@ -141,6 +144,7 @@ export const collections: CollectionSpec[] = [
   { key: 'settings', storage: 'settings', kind: 'list', order: 'append' },
   { key: 'qualityGrades', storage: 'quality-grades', kind: 'list', order: 'append' },
   { key: 'sanitationRecords', storage: 'sanitation-records', kind: 'list', order: 'prepend' },
+  { key: 'workOrderTemplates', storage: 'work-order-templates', kind: 'list', order: 'append' },
 ]
 
 export function emptyWineryState(): WineryState {
@@ -164,6 +168,7 @@ export function emptyWineryState(): WineryState {
     settings: [],
     qualityGrades: [],
     sanitationRecords: [],
+    workOrderTemplates: [],
   }
 }
 
@@ -189,6 +194,7 @@ export function sampleWineryState(): WineryState {
     settings: [],
     qualityGrades: initialQualityGrades,
     sanitationRecords: initialSanitationRecords,
+    workOrderTemplates: initialWorkOrderTemplates,
   })
 }
 
@@ -210,6 +216,7 @@ export function starterWineryState(): WineryState {
     treatmentProducts: sample.treatmentProducts,
     qualityGrades: sample.qualityGrades,
     planTemplates: sample.planTemplates,
+    workOrderTemplates: sample.workOrderTemplates,
   }
 }
 

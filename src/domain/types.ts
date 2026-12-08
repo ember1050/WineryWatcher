@@ -230,6 +230,18 @@ export interface BatchLineage {
   occurredAt: string
 }
 
+/** A job that repeats, kept so a new work order can start from it. Owners keep the list. */
+export interface WorkOrderTemplate {
+  id: string
+  name: string
+  type: WorkOrderType
+  estimatedMinutes?: number
+  /** Copied into each new order's description. */
+  description: string
+  /** Templates are switched off rather than deleted; only active ones are offered. */
+  active: boolean
+}
+
 export type WorkOrderType =
   | 'General'
   | 'Analysis'

@@ -58,6 +58,7 @@ export const en = {
         analyses: 'Analyses',
         products: 'Products',
         plans: 'Plans',
+        orders: 'Work orders',
       },
       /** Where something is in Settings, for directions. */
       place: (section: string) => `Settings › ${section}`,
@@ -212,6 +213,18 @@ export const en = {
       description:
         'Stages by density with a target temperature, planned additions, and instructions. Applying a plan to a batch copies the template.',
       add: 'New plan template',
+    },
+
+    orders: {
+      title: 'Work-order templates',
+      description: 'Jobs that repeat, such as a pump-over or an analysis panel. A new work order can start from one.',
+      template: 'template name',
+      add: 'Add template',
+      type: 'Work type',
+      estimate: 'Estimated minutes',
+      estimateInvalid: 'Estimated minutes must be a whole number, 0 or more.',
+      details: 'Description',
+      summary: (type: string, minutes?: number) => (minutes === undefined ? type : `${type} · ${minutes} min`),
     },
 
     data: {
@@ -537,6 +550,8 @@ export const en = {
       summary: 'Worked',
       invalid: 'Time worked must be a whole number of minutes.',
     },
+    /** New work order: fill it in from a template kept in Cellar setup. */
+    fromTemplate: { label: 'Start from', none: 'A blank order' },
     perBatch: {
       title: 'One order for each batch',
       /** An analysis is the usual job for several batches at once, such as a lab panel. */

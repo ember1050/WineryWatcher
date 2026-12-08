@@ -19,6 +19,7 @@ import type {
   InventoryLot,
   Observation,
   QualityGradeDefinition,
+  WorkOrderTemplate,
   SanitationRecord,
   TreatmentApplication,
   TreatmentProduct,
@@ -108,6 +109,33 @@ export const initialVarieties: VarietyDefinition[] = [
     name: 'Cabernet Franc',
     categoryId: 'category-red',
     abbreviation: 'CF',
+    active: true,
+  },
+]
+
+export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
+  {
+    id: 'template-pump-over',
+    name: 'Pump over',
+    type: 'General',
+    estimatedMinutes: 20,
+    description: 'Pump juice from the bottom over the cap until it is fully wetted.',
+    active: true,
+  },
+  {
+    id: 'template-analysis-panel',
+    name: 'Analysis panel',
+    type: 'Analysis',
+    estimatedMinutes: 15,
+    description: 'Take a sample and record density, temperature, pH, and free SO2.',
+    active: true,
+  },
+  {
+    id: 'template-clean-tank',
+    name: 'Clean and sanitize tank',
+    type: 'Cleaning',
+    estimatedMinutes: 45,
+    description: 'Rinse, clean with caustic, rinse, sanitize with citric acid, and drain.',
     active: true,
   },
 ]

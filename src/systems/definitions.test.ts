@@ -14,6 +14,7 @@ import {
   saveVariety,
   toggleActive,
   type ProductInput,
+  saveWorkOrderTemplate,
 } from './definitions'
 import { CommandError, type CommandContext } from './winery'
 
@@ -203,5 +204,24 @@ describe('definition commands', () => {
     expect(saveNumbering(state, { batchNumberFormat: ' WW-{NN} ', autoBatchNumbers: false }, context).changes.settings).toEqual([
       { id: 'winery', batchNumberFormat: 'WW-{NN}', autoBatchNumbers: false, currency: 'USD', lengthUnit: 'm', workerAdds: [] },
     ])
+  })
+})
+
+describe('work-order templates', () => {
+  const save = (input: Partial<Parameters<typeof saveWorkOrderTemplate>[1]>, from = state) =>
+    saveWorkOrderTemplate(from, { name: 'Top up barrels', type: 'General', estimate: '30', description: ' Fill to the bung. ', ...input }, context)
+
+  it('saves a template with its type, estimate, and description', () => {
+    const templates = save({}).changes.workOrderTemplates!
+    expect(templates.at(-1)).toMatchObject({ name: 'Top up barrels', type: 'General', estimatedMinutes: 30, description: 'Fill to the bung.', active: true })
+    expect(save({ estimate: '' }).changes.workOrderTemplates!.at(-1)!.estimatedMinutes).toBeUndefined()
+  })
+
+  it('keeps an edited template switched off, and refuses a bad estimate or a name in use', () => {
+    const [first] = state.workOrderTemplates
+    const off = { ...state, workOrderTemplates: state.workOrderTemplates.map((item) => (item.id === first.id ? { ...item, active: false } : item)) }
+    expect(save({ id: first.id, name: first.name }, off).changes.workOrderTemplates![0].active).toBe(false)
+    expect(() => save({ estimate: '12.5' })).toThrow(CommandError)
+    expect(() => save({ name: first.name.toUpperCase() })).toThrow('That template name already exists.')
   })
 })

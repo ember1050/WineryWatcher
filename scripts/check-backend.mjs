@@ -239,6 +239,11 @@ try {
   check("cellar workers can't change the cleaning history", denied(rewrite) && /cleaning history/.test(rewrite.json?.message ?? ''), describe(rewrite))
   const ownerFix = await save(owner, [upsert('sanitation-records', 's1', { ...cleaning, by: 'Owner' })])
   check('owners can correct the cleaning history', ok(ownerFix), describe(ownerFix))
+  const template = { name: 'Pump over', type: 'General', description: 'Pump over the cap.', active: true }
+  const ownerTemplate = await save(owner, [upsert('work-order-templates', 'wot1', template)])
+  check('owners keep work-order templates', ok(ownerTemplate), describe(ownerTemplate))
+  const workerTemplate = await save(worker, [upsert('work-order-templates', 'wot2', template)])
+  check("cellar workers can't change work-order templates", denied(workerTemplate), describe(workerTemplate))
   const workerDelete = await save(worker, [
     { collection: 'cellars', id: 'c1', op: 'delete', baseVersion: versions.get('cellars/c1') },
   ])
