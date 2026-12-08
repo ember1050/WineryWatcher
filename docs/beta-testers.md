@@ -33,8 +33,9 @@ there's nothing to download.
    - **Sample records** to practise with.
 3. Follow the setup checklist: add your tanks, look over the settings, invite
    your team, start your first batch, plan work, and record your treatment
-   stock. **Collapse** shrinks it to its heading, which names the next step.
-   **Dismiss** removes it; **Settings → Preferences** can bring it back.
+   stock. The arrow at its top right shrinks it to its heading, which names
+   the next step, and opens it again. The **×** removes it; **Settings →
+   Preferences** can bring it back.
 
 Switch between the demo and your wineries from the account menu (your
 initials, top right). The browser's Back button also steps back between the

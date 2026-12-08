@@ -321,15 +321,13 @@ export const en = {
   setup: {
     eyebrow: 'Getting started',
     title: (winery: string) => `Set up ${winery}`,
+    /** Read out for the progress bar of filled and empty steps. */
     progress: (done: number, total: number) => `${done} of ${total} done`,
-    /** The collapsed checklist's line: progress, then the step to take next. */
-    next: (progress: string, step: string) => `${progress} · Next: ${step}`,
+    /** Beside the progress bar while the checklist is collapsed. */
+    next: (step: string) => `Next: ${step}`,
     label: 'Setup steps',
-    collapse: 'Collapse',
     collapseLabel: 'Collapse the setup checklist',
-    expand: 'Expand',
     expandLabel: 'Expand the setup checklist',
-    dismiss: 'Dismiss',
     dismissLabel: 'Dismiss the setup checklist',
     /** `{place}` is where in Settings to bring it back. */
     dismissed: (place: string) => `Setup checklist dismissed. To bring it back, open ${place}.`,
@@ -340,6 +338,7 @@ export const en = {
         `You dismissed it with ${left} ${left === 1 ? 'step' : 'steps'} still to do. It shows at the top of the Cellars page.`,
       show: 'Show it again',
     },
+    /** Read out for a done step's tick. */
     done: 'Done',
     /** Why Start a batch is greyed out in a winery with no tanks. */
     needsTank: 'Add a tank first. Each batch starts in an empty tank.',

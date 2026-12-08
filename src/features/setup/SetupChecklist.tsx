@@ -5,6 +5,7 @@ import { Button } from '../../ui/Button'
 import { List, ListItem } from '../../ui/List'
 import { Panel } from '../../ui/Panel'
 import { StepMark } from '../../ui/StepMark'
+import { Icon } from '../../ui/ui'
 import styles from './SetupChecklist.module.css'
 
 const g = strings.setup
@@ -21,9 +22,10 @@ export interface SetupActions {
 }
 
 /**
- * A new winery's first steps for owners, each with a button to take it.
- * Collapsed, only its heading shows, naming the next step. Dismissed, it's
- * gone until Settings brings it back.
+ * A new winery's first steps for owners, each with a button to take it, or
+ * a tick once taken. A bar of filled and empty steps shows progress. Its
+ * arrow collapses it to its heading, which then names the next step, and
+ * opens it again; its × dismisses it until Settings brings it back.
  */
 export function SetupChecklist({
   actions,
@@ -56,22 +58,37 @@ export function SetupChecklist({
   return (
     <Panel
       actions={
-        <>
+        <span className={styles.controls}>
           <Button
             aria-expanded={!collapsed}
             aria-label={collapsed ? g.expandLabel : g.collapseLabel}
+            className={styles.iconButton}
+            icon={collapsed ? 'chevron-left' : 'chevron-down'}
             onClick={() => onCollapsedChange(!collapsed)}
-            size="small"
-          >
-            {collapsed ? g.expand : g.collapse}
-          </Button>
-          <Button aria-label={g.dismissLabel} onClick={onDismiss} size="small" variant="ghost">
-            {g.dismiss}
-          </Button>
-        </>
+            title={collapsed ? g.expandLabel : g.collapseLabel}
+            variant="ghost"
+          />
+          <Button
+            aria-label={g.dismissLabel}
+            className={styles.iconButton}
+            icon="close"
+            onClick={onDismiss}
+            title={g.dismissLabel}
+            variant="ghost"
+          />
+        </span>
       }
       className={styles.checklist}
-      description={collapsed && next ? g.next(progress, g.steps[next.id].title) : progress}
+      description={
+        <span className={styles.status}>
+          <span aria-label={progress} className={styles.progress} role="img">
+            {steps.map((step) => (
+              <i className={step.done ? styles.filled : undefined} key={step.id} />
+            ))}
+          </span>
+          {collapsed && next && <span>{g.next(g.steps[next.id].title)}</span>}
+        </span>
+      }
       eyebrow={g.eyebrow}
       title={g.title(wineryName)}
     >
@@ -81,7 +98,9 @@ export function SetupChecklist({
             <ListItem
               actions={
                 step.done ? (
-                  g.done
+                  <span aria-label={g.done} className={styles.tick} role="img">
+                    <Icon name="check" size={18} strokeWidth={2.6} />
+                  </span>
                 ) : (
                   <Button
                     onClick={run[step.id]}

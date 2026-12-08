@@ -11,6 +11,7 @@ export type IconName =
   | 'calendar'
   | 'cellar'
   | 'check'
+  | 'chevron-down'
   | 'chevron-left'
   | 'chevron-right'
   | 'clipboard'
@@ -141,6 +142,7 @@ export function Icon({
       {name === 'check' && <path {...common} d="m5 12 4 4L19 6" />}
       {name === 'chevron-right' && <path {...common} d="m9 5 7 7-7 7" />}
       {name === 'chevron-left' && <path {...common} d="m15 5-7 7 7 7" />}
+      {name === 'chevron-down' && <path {...common} d="m5 9 7 7 7-7" />}
       {name === 'first' && <path {...common} d="M6 5v14M18 5l-7 7 7 7" />}
       {name === 'last' && <path {...common} d="M18 5v14M6 5l7 7-7 7" />}
       {name === 'arrow-left' && <path {...common} d="m15 18-6-6 6-6M9 12h11" />}

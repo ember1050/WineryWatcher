@@ -1,3 +1,53 @@
 .checklist {
   margin-bottom: var(--space-5);
 }
+
+/* The arrow that collapses and opens the checklist, and the × that dismisses it, side by side. */
+.controls {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.iconButton {
+  min-width: var(--control-height);
+  padding: 0;
+}
+
+@media (max-width: 760px) {
+  .iconButton {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Progress as a bar of steps, filled once done; collapsed, the next step follows it. */
+.status {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.progress {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.progress i {
+  background: var(--color-divider);
+  border-radius: var(--radius-full);
+  height: 6px;
+  width: 16px;
+}
+
+/* Dark enough to read against the panel and the empty steps (3:1 or more). */
+.progress .filled {
+  background: var(--gold-700);
+}
+
+/* A done step's tick, where its button was. */
+.tick {
+  color: var(--gold-700);
+  display: inline-flex;
+  padding-inline: var(--space-3);
+}
