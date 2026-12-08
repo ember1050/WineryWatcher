@@ -537,6 +537,14 @@ describe('work-order lifecycle', () => {
     expect(editWorkOrder(order, { name: order.name }, at)).toBe(order)
     expect(() => editWorkOrder(order, { target: ' ' }, at)).toThrow('Enter a target.')
   })
+
+  it('records changed links, and treats no links as none', () => {
+    const links = [{ id: 'l1', name: 'Procedure', url: 'https://example.com/sop.pdf' }]
+    const linked = editWorkOrder(order, { links }, at)
+    expect(linked.links).toEqual(links)
+    expect(linked.history?.at(-1)?.comment).toBe('Changed links')
+    expect(editWorkOrder(order, { links: [] }, at)).toBe(order)
+  })
 })
 
 describe('proposeSplitVolumes', () => {

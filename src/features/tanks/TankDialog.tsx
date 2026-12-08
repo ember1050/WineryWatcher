@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { localDateTimeValue, vesselLabel } from '../../domain/domain'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
@@ -8,6 +9,7 @@ import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Field, FormError } from '../../ui/Field'
 import { FormGrid } from '../../ui/FormGrid'
 import { Input, Select } from '../../ui/Input'
+import { LinkEditor } from '../../ui/LinkEditor'
 import { useDraft } from '../../ui/useDraft'
 import styles from './TankDialog.module.css'
 
@@ -41,6 +43,7 @@ export function TankDialog({
     lastSanitizedAt: localDateTimeValue(vessel ? new Date(vessel.lastSanitizedAt) : undefined),
     cardLabel: vessel?.cardLabel ?? ('number' as NonNullable<Vessel['cardLabel']>),
   })
+  const [links, setLinks] = useState(vessel?.links ?? [])
   const preview = vesselLabel({ prefix: draft.prefix.trimStart(), name: draft.name.trim().toUpperCase() })
   return (
     <Dialog
@@ -52,7 +55,7 @@ export function TankDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (save.run({ ...draft, id: vessel?.id, lastSanitizedAt: new Date(draft.lastSanitizedAt).toISOString() })) {
+          if (save.run({ ...draft, id: vessel?.id, lastSanitizedAt: new Date(draft.lastSanitizedAt).toISOString(), links })) {
             onSaved(draft.cellarId)
           }
         }}
@@ -113,6 +116,7 @@ export function TankDialog({
             </Select>
           </Field>
         </FormGrid>
+        <LinkEditor links={links} onChange={setLinks} />
         {(save.error ?? remove.error) && <FormError>{save.error ?? remove.error}</FormError>}
         <DialogFooter>
           {vessel && (

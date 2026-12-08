@@ -51,6 +51,7 @@ import type {
   TreatmentApplicationInput,
   Vessel,
   VolumeChangeInput,
+  WebLink,
   WorkOrder,
 } from '../domain/types'
 import { BrandMark, Icon, Toast, type IconName } from '../ui/ui'
@@ -87,6 +88,7 @@ import { AddTanksDialog } from '../features/tanks/AddTanksDialog'
 import { SetupChecklist } from '../features/setup/SetupChecklist'
 import { setupSteps } from '../domain/setup'
 import { Button } from '../ui/Button'
+import { cleanLinks } from '../systems/links'
 import { WineryContext, type Permissions } from '../systems/winery'
 import {
   StartBatchModal,
@@ -806,8 +808,15 @@ export function Workspace({
     batchId: string,
     designation: string,
     qualityGrade: string,
+    links: WebLink[],
   ): string | null => {
     if (!designation.trim()) return 'Enter a designation.'
+    let cleaned: WebLink[]
+    try {
+      cleaned = cleanLinks(links)
+    } catch (error) {
+      return error instanceof Error ? error.message : 'The links could not be saved.'
+    }
     setBatches((current) =>
       current.map((batch) =>
         batch.id === batchId
@@ -815,6 +824,7 @@ export function Workspace({
               ...batch,
               designation: designation.trim(),
               qualityGrade,
+              links: cleaned.length > 0 ? cleaned : undefined,
               updatedAt: new Date().toISOString(),
               events: [
                 {
@@ -899,7 +909,8 @@ export function Workspace({
     const order = workOrders.find((item) => item.id === orderId)
     if (!order) return 'That work order no longer exists.'
     try {
-      const next = editWorkOrder(order, changes, new Date().toISOString())
+      const cleaned = changes.links ? { ...changes, links: cleanLinks(changes.links) } : changes
+      const next = editWorkOrder(order, cleaned, new Date().toISOString())
       if (next === order) return null
       setWorkOrders((current) => current.map((item) => (item.id === orderId ? next : item)))
       showNotice(`${order.code} updated.`)

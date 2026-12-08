@@ -302,6 +302,7 @@ export type WorkOrderEdit = Partial<
     | 'scheduledAt'
     | 'estimatedMinutes'
     | 'comment'
+    | 'links'
   >
 >
 
@@ -312,6 +313,7 @@ export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: stri
   next.target = next.target.trim()
   next.assignee = next.assignee.trim()
   next.comment = next.comment?.trim() || undefined
+  if (!next.links?.length) next.links = undefined
   if (!next.name) throw new Error('Enter a work-order name.')
   if (!next.target) throw new Error('Enter a target.')
   if (!next.assignee) throw new Error('Choose who the work is assigned to.')
@@ -331,9 +333,10 @@ export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: stri
     scheduledAt: 'schedule',
     estimatedMinutes: 'estimated time',
     comment: 'description',
+    links: 'links',
   }
   const changed = (Object.keys(labels) as Array<keyof WorkOrderEdit>).filter(
-    (key) => (order[key] ?? '') !== (next[key] ?? ''),
+    (key) => JSON.stringify(order[key] ?? '') !== JSON.stringify(next[key] ?? ''),
   )
   if (changed.length === 0) return order
   return {

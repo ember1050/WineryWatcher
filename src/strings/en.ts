@@ -185,11 +185,7 @@ export const en = {
       documents: 'Documents',
       documentsHint: 'Links to safety data sheets, technical sheets, and other files.',
       documentName: 'Document name',
-      documentUrl: 'Web address',
-      documentUrlPlaceholder: 'https://',
       addDocument: 'Add document',
-      removeDocument: (name: string) => `Remove ${name}`,
-      documentUrlInvalid: (name: string) => `Enter a web address starting with https:// for ${name}.`,
       summary: (type: string, producer: string, dosage: number, unit: string) =>
         [type, producer, `${dosage} ${unit}`].filter(Boolean).join(' · '),
       details: (pack: string, procedureName: string, documents: number) =>
@@ -697,6 +693,17 @@ export const en = {
         count === 1 ? `${first} added to the cellar map.` : `${count} tanks added: ${first} to ${last}.`,
       tidy: 'Choose Edit layout, then Arrange in rows, to tidy the map.',
     },
+  },
+
+  links: {
+    title: 'Links',
+    name: 'Link name',
+    url: 'Web address',
+    placeholder: 'https://',
+    add: 'Add link',
+    remove: (name: string) => `Remove ${name}`,
+    hint: 'Links to documents, photos, or pages on the web, such as a calibration chart or a lab report.',
+    invalid: (name: string) => `Enter a web address starting with https:// for ${name}.`,
   },
 
   table: {

@@ -20,12 +20,14 @@ import type {
   TreatmentProduct,
   Vessel,
   VolumeChangeInput,
+  WebLink,
   WinerySettings,
 } from '../../domain/types'
 import { isLotUsable } from '../../domain/inventory'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import footerStyles from './OperationFooter.module.css'
+import { LinkEditor } from '../../ui/LinkEditor'
 import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
@@ -130,11 +132,12 @@ export function BatchDetailsDialog({
 }: {
   batch: Batch
   onClose: () => void
-  onUpdateDetails: (batchId: string, designation: string, qualityGrade: string) => string | null
+  onUpdateDetails: (batchId: string, designation: string, qualityGrade: string, links: WebLink[]) => string | null
   qualityGrades: QualityGradeDefinition[]
 }) {
   const [designation, setDesignation] = useState(batch.designation)
   const [qualityGrade, setQualityGrade] = useState(batch.qualityGrade)
+  const [links, setLinks] = useState(batch.links ?? [])
   const [error, setError] = useState<string | null>(null)
 
   return (
@@ -151,6 +154,7 @@ export function BatchDetailsDialog({
               batch.id,
               designation,
               qualityGrade,
+              links,
             ),
           )
         }}
@@ -173,6 +177,7 @@ export function BatchDetailsDialog({
               <GradeOptions current={qualityGrade} grades={qualityGrades} />
             </select>
           </label>
+          <LinkEditor links={links} onChange={setLinks} />
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="modal-footer">

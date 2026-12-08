@@ -117,6 +117,8 @@ deliberately outside the product scope.
     finalize as treatments.
   - Print one order or the whole list, with each treatment product's
     procedure and documents.
+- Links to documents on the web, such as a calibration chart, lab report, or
+  procedure, on tanks, batches, and work orders, as products have.
 - Reports:
   - A printable batch report with the curve, plan, treatments, blend and
     split sources, analyses, work orders, and activity.

@@ -16,6 +16,8 @@ import {
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
+import { LinkEditor } from '../../ui/LinkEditor'
+import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type { Batch, PlannedOperation, Vessel, WorkOrder, WorkOrderHistoryEntry, WorkOrderType } from '../../domain/types'
@@ -348,6 +350,7 @@ export function WorkOrderDialog({
   const [scheduledAt, setScheduledAt] = useState(() => localDateTimeValue(new Date(order.scheduledAt)))
   const [estimate, setEstimate] = useState(order.estimatedMinutes?.toString() ?? '')
   const [comment, setComment] = useState(order.comment ?? '')
+  const [links, setLinks] = useState(order.links ?? [])
   const [pending, setPending] = useState<'block' | 'cancel' | null>(null)
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -365,7 +368,8 @@ export function WorkOrderDialog({
     (selectedMember?.userId ?? order.assigneeUserId) !== order.assigneeUserId ||
     nextScheduled !== new Date(order.scheduledAt).toISOString() ||
     minutes !== order.estimatedMinutes ||
-    (comment.trim() || undefined) !== order.comment
+    (comment.trim() || undefined) !== order.comment ||
+    JSON.stringify(links) !== JSON.stringify(order.links ?? [])
   const history = [...(order.history ?? [])].reverse()
 
   const run = (action: WorkOrderAction, actionComment?: string) => {
@@ -427,6 +431,7 @@ export function WorkOrderDialog({
             <p className="order-note">Marking this order done records {vessel.name} as cleaned.</p>
           )}
           {!canEdit && order.comment && <p className="order-description">{order.comment}</p>}
+          <LinkList label={strings.links.title} links={order.links ?? []} />
         </div>
 
         {canEdit && (
@@ -451,6 +456,7 @@ export function WorkOrderDialog({
                   scheduledAt: nextScheduled,
                   estimatedMinutes: minutes,
                   comment,
+                  links,
                 }),
               )
             }}
@@ -501,6 +507,7 @@ export function WorkOrderDialog({
               <span>Description</span>
               <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
             </label>
+            <LinkEditor links={links} onChange={setLinks} />
             <div className="order-save">
               <button className="secondary-button" disabled={!dirty} type="submit">
                 <Icon name="check" size={15} />

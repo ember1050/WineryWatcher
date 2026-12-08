@@ -1,7 +1,8 @@
 import { formatVolume, mapPosition, nextTankName, tankRun, vesselLabel } from '../domain/domain'
 import { arrangeInRows, mapBounds } from '../domain/layout'
-import type { Vessel } from '../domain/types'
+import type { Vessel, WebLink } from '../domain/types'
 import { strings } from '../strings'
+import { cleanLinks } from './links'
 import { CommandError, type Command } from './winery'
 
 const t = strings.tanks
@@ -19,6 +20,7 @@ export interface TankInput {
   /** ISO time. */
   lastSanitizedAt: string
   cardLabel: NonNullable<Vessel['cardLabel']>
+  links: WebLink[]
 }
 
 /** Adds a tank, placed near the middle of the map, or edits one. */
@@ -34,6 +36,7 @@ export const saveTank: Command<TankInput> = (state, input) => {
   const wine = state.batches.find((batch) => batch.id === existing?.batchId)
   if (wine && capacityL < wine.currentVolumeL) throw new CommandError(t.capacityBelowWine(formatVolume(wine.currentVolumeL)))
   if (Number.isNaN(Date.parse(input.lastSanitizedAt))) throw new CommandError(t.dateInvalid)
+  const links = cleanLinks(input.links)
   const vessel: Vessel = {
     ...existing,
     id: existing?.id ?? crypto.randomUUID(),
@@ -47,6 +50,7 @@ export const saveTank: Command<TankInput> = (state, input) => {
     cleanliness: input.cleanliness,
     lastSanitizedAt: input.lastSanitizedAt,
     cardLabel: input.cardLabel,
+    links: links.length > 0 ? links : undefined,
   }
   if (existing) {
     return {

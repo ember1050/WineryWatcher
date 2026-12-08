@@ -90,6 +90,9 @@ screens and some domain rules still hold English text until then.
   rows, such as printing work orders. Work orders are a table on a computer
   and cards on a phone (`useMediaQuery(phoneLayout)`), where people mostly
   check and finish their own.
+- Web links (`WebLink`: a name and an https address) are edited with
+  `LinkEditor`, shown with `LinkList`, and checked by `cleanLinks`, for
+  product documents and the links on tanks, batches, and work orders.
 - Dialogs print as plain content. Their header, and anything marked
   `data-print="hide"`, is left off, and dark surfaces print light.
 - `npm run lint` runs `scripts/check-styles.mjs`, which fails on raw

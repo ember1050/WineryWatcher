@@ -4,6 +4,7 @@ import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Dialog } from '../../ui/Dialog'
+import { LinkList } from '../../ui/LinkList'
 import { List, ListItem } from '../../ui/List'
 
 const t = strings.tanks
@@ -12,7 +13,7 @@ type Entry =
   | { kind: 'stay'; at: string; stay: ReturnType<typeof tankHistory>[number] }
   | { kind: 'cleaning'; at: string; cleaning: SanitationRecord }
 
-/** The batches a tank has held and when it was cleaned, newest first. */
+/** A tank's links, then the batches it has held and when it was cleaned, newest first. */
 export function TankHistoryDialog({
   onClose,
   onOpenBatch,
@@ -31,6 +32,7 @@ export function TankHistoryDialog({
   ].sort((left, right) => Date.parse(right.at) - Date.parse(left.at))
   return (
     <Dialog eyebrow={t.eyebrow} onClose={onClose} title={t.historyTitle(vessel.name)}>
+      <LinkList label={strings.links.title} links={vessel.links ?? []} />
       <List empty={t.historyEmpty} label={t.historyTitle(vessel.name)} scroll={false}>
         {entries.map((entry) => {
           if (entry.kind === 'cleaning') {

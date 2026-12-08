@@ -86,6 +86,9 @@ plain lists, with the owners' names to ask for changes.
   **Assigned to me** under **Work orders** shows their list.
 - Open a work order and mark it **Cannot proceed** with a reason. The team
   sees why, and it can be returned to open, cancelled, or marked done later.
+- Add **Links** to documents on the web: a tank's in its details (owners),
+  a batch's under **Details**, and a work order's in the order. They show on
+  the tank's **History**, the batch page, and the order and its printout.
 - Clean an empty tank from **Tanks**, or create a cleaning work order for
   several dirty tanks; finishing it marks each tank clean. The tank's
   **History** shows who cleaned it and when.

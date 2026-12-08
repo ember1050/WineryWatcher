@@ -66,6 +66,9 @@ function OrderSheet({ now, order, state }: { now: number; order: WorkOrder; stat
           {product.documents.map((document) => p.document(document.name, document.url)).join('\n')}
         </Section>
       )}
+      {order.links && order.links.length > 0 && (
+        <Section title={strings.links.title}>{order.links.map((link) => p.document(link.name, link.url)).join('\n')}</Section>
+      )}
       <div className={styles.signoff}>
         {[p.doneBy, p.doneAt, p.notes].map((label) => (
           <span key={label}>{label}</span>

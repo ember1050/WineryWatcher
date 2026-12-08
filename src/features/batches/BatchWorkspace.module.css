@@ -1,0 +1,14 @@
+/* The batch's links, under its details and lineage. */
+.links {
+  border-top: 1px solid var(--color-divider);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-7) var(--space-7);
+}
+
+.title {
+  color: var(--color-label);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}

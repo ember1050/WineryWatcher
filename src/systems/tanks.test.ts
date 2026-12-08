@@ -18,6 +18,7 @@ const tank: TankInput = {
   cleanliness: 'clean',
   lastSanitizedAt: '2026-04-01T08:00:00.000Z',
   cardLabel: 'designation',
+  links: [],
 }
 
 describe('tank commands', () => {

@@ -42,6 +42,8 @@ export interface Vessel {
   prefix?: string
   /** What its card shows of the batch inside. */
   cardLabel?: 'number' | 'designation'
+  /** Documents about the tank, such as its calibration chart. */
+  links?: WebLink[]
 }
 
 /** One cleaning of a tank, kept as its history. */
@@ -187,6 +189,8 @@ export interface Batch {
   analyses: AnalysisSnapshot[]
   observations: Observation[]
   events: TimelineEvent[]
+  /** Documents about the wine, such as lab reports. */
+  links?: WebLink[]
 }
 
 export interface BatchLocation {
@@ -258,6 +262,8 @@ export interface WorkOrder {
   history?: WorkOrderHistoryEntry[]
   /** The operation the order plans; finalizing the order carries it out. */
   operation?: PlannedOperation
+  /** Documents for the job, such as a procedure. */
+  links?: WebLink[]
 }
 
 /** A batch operation saved for later, with the same input the direct action takes. */
@@ -336,10 +342,11 @@ export interface TreatmentProduct {
   procedureName?: string
   procedure?: string
   /** Links to safety data sheets and other files. */
-  documents?: ProductDocument[]
+  documents?: WebLink[]
 }
 
-export interface ProductDocument {
+/** A named link to a document or page on the web, such as a safety data sheet. */
+export interface WebLink {
   id: string
   name: string
   url: string

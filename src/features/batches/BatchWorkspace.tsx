@@ -19,9 +19,12 @@ import type {
   Vessel,
   WorkOrder,
 } from '../../domain/types'
+import { LinkList } from '../../ui/LinkList'
 import { Icon } from '../../ui/ui'
 import type { BatchDialogType } from '../../app/Workspace'
 import type { Permissions } from '../../systems/winery'
+import { strings } from '../../strings'
+import styles from './BatchWorkspace.module.css'
 
 export function BatchWorkspace({
   analysisDefinitions,
@@ -421,6 +424,12 @@ export function BatchWorkspace({
                     {childLinks.map((edge) => lineLink(edge, 'child'))}
                   </div>
                 )}
+              </div>
+            )}
+            {(batch.links?.length ?? 0) > 0 && (
+              <div className={styles.links}>
+                <strong className={styles.title}>{strings.links.title}</strong>
+                <LinkList label={strings.links.title} links={batch.links ?? []} />
               </div>
             )}
           </section>
