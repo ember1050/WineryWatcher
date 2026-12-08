@@ -2948,13 +2948,18 @@ button {
   color: var(--white);
 }
 
+/* A section's name wraps rather than cutting off; a very long one stops at three lines. */
 .cellar-switcher b {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  display: -webkit-box;
   font-size: var(--text-2xs);
+  line-height: 1.2;
   margin-top: 4px;
   max-width: 65px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: center;
 }
 
 .cellar-switcher small {

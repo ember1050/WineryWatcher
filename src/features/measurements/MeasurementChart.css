@@ -556,7 +556,8 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .mc-summary .plan-chip {
+  .mc-summary .plan-chip,
+  .mc-summary dt {
     white-space: normal;
   }
 }

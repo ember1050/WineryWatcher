@@ -596,6 +596,7 @@ export function CellarView({
               className={shownSection === section.id ? 'active' : undefined}
               key={section.id}
               onClick={() => setSectionFilter(section.id)}
+              title={section.name}
               type="button"
             >
               <span className="cellar-thumbnail compact">
