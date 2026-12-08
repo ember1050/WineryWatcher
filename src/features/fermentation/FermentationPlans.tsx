@@ -13,7 +13,7 @@ import {
 import { strings } from '../../strings'
 import { toggleActive } from '../../systems/definitions'
 import { useCommand, useWinery } from '../../systems/winery'
-import { ActiveToggle, Button } from '../../ui/Button'
+import { ActiveToggle, EditButton } from '../../ui/Button'
 import { List, ListItem } from '../../ui/List'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type {
@@ -815,9 +815,7 @@ export function PlanTemplateList({ editable = true, onEdit }: { editable?: boole
           actions={
             editable && (
               <>
-                <Button aria-label={strings.common.editItem(template.name)} onClick={() => onEdit(template.id)} size="small">
-                  {strings.common.edit}
-                </Button>
+                <EditButton name={template.name} onClick={() => onEdit(template.id)} />
                 <ActiveToggle
                   active={template.active}
                   name={template.name}

@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { strings } from '../strings'
-import { Button } from './Button'
+import { EditButton } from './Button'
 import styles from './EditableList.module.css'
 import { List, ListItem } from './List'
 
@@ -19,7 +18,7 @@ export function EditableList<T extends { id: string; name: string; active?: bool
   label,
   meta,
 }: {
-  /** Buttons after Edit, such as Disable. */
+  /** Buttons after the pencil, such as the eye that takes an item out of use. */
   actions?: (item: T) => ReactNode
   /** Shows the add form; by default, when the list is editable. */
   addable?: boolean
@@ -43,9 +42,7 @@ export function EditableList<T extends { id: string; name: string; active?: bool
               actions={
                 editable && (
                   <>
-                    <Button aria-label={strings.common.editItem(item.name)} onClick={() => setEditingId(item.id)} size="small">
-                      {strings.common.edit}
-                    </Button>
+                    <EditButton name={item.name} onClick={() => setEditingId(item.id)} />
                     {actions?.(item)}
                   </>
                 )

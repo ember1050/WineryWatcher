@@ -106,3 +106,8 @@ Panels are named by their title, list rows' buttons by their item
 (`Edit North Hall`), and every field has a label. Screen readers rely on
 this, and so do browser checks, which select by what people see rather than
 by class names.
+
+Where a shape says it as precisely as a word, a button shows only its icon:
+a pencil edits, and an open eye means in use, a struck one not. It keeps its
+words for those who need them: give it an `aria-label` and a `title`, which
+shows on hover.

@@ -25,7 +25,7 @@ import {
   toggleAnalysisHidden,
 } from '../../systems/definitions'
 import { useCommand, useWinery } from '../../systems/winery'
-import { ActiveToggle, Button } from '../../ui/Button'
+import { ActiveToggle, Button, EditButton } from '../../ui/Button'
 import { EditableList } from '../../ui/EditableList'
 import { Field } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
@@ -451,9 +451,7 @@ function ProductsSection() {
             actions={
               can.manage ? (
                 <>
-                  <Button aria-label={c.editItem(product.name)} onClick={() => setEditing({ product })} size="small">
-                    {c.edit}
-                  </Button>
+                  <EditButton name={product.name} onClick={() => setEditing({ product })} />
                   <ActiveToggle
                     active={product.active}
                     name={product.name}

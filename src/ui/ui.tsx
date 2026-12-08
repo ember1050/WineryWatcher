@@ -17,10 +17,13 @@ export type IconName =
   | 'clipboard'
   | 'close'
   | 'download'
+  | 'eye'
+  | 'eye-off'
   | 'file'
   | 'first'
   | 'flask'
   | 'last'
+  | 'pencil'
   | 'plus'
   | 'search'
   | 'settings'
@@ -152,6 +155,19 @@ export function Icon({
         </>
       )}
       {name === 'activity' && <path {...common} d="M3 12h4l2.5-7 5 14 2.5-7h4" />}
+      {(name === 'eye' || name === 'eye-off') && (
+        <>
+          <path {...common} d="M2 12c2.5-4.5 6-7 10-7s7.5 2.5 10 7c-2.5 4.5-6 7-10 7s-7.5-2.5-10-7Z" />
+          <circle {...common} cx="12" cy="12" r="3" />
+          {name === 'eye-off' && <path {...common} d="m3 3 18 18" />}
+        </>
+      )}
+      {name === 'pencil' && (
+        <>
+          <path {...common} d="m4 20 1-5L16 4l4 4L9 19l-5 1Z" />
+          <path {...common} d="m14 6 4 4" />
+        </>
+      )}
       {name === 'flask' && (
         <>
           <path {...common} d="M9 3h6M10 3v5l-5 9a2.5 2.5 0 0 0 2.2 4h9.6A2.5 2.5 0 0 0 19 17l-5-9V3" />

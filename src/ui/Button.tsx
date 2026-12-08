@@ -96,15 +96,38 @@ function UnavailableButton({ reason, ...props }: ButtonHTMLAttributes<HTMLButton
   )
 }
 
-/** Switches an item between enabled and disabled; the label says which it does. */
-export function ActiveToggle({ active, name, onToggle }: { active: boolean; name: string; onToggle: () => void }) {
+/** Opens an item's form: a pencil, named on hover and to screen readers. */
+export function EditButton({ name, onClick }: { name: string; onClick: () => void }) {
+  const label = strings.common.editItem(name)
   return (
     <Button
-      aria-label={active ? strings.common.disableItem(name) : strings.common.enableItem(name)}
+      aria-label={label}
+      className={styles.iconOnly}
+      icon="pencil"
+      onClick={onClick}
+      size="small"
+      title={label}
+      variant="ghost"
+    />
+  )
+}
+
+/**
+ * Switches an item between in use and not: an open eye while in use, struck
+ * through while not. Its name, on hover and to screen readers, says what a
+ * click does.
+ */
+export function ActiveToggle({ active, name, onToggle }: { active: boolean; name: string; onToggle: () => void }) {
+  const label = active ? strings.common.disableItem(name) : strings.common.enableItem(name)
+  return (
+    <Button
+      aria-label={label}
+      className={styles.iconOnly}
+      icon={active ? 'eye' : 'eye-off'}
       onClick={onToggle}
       size="small"
-    >
-      {active ? strings.common.disable : strings.common.enable}
-    </Button>
+      title={label}
+      variant="ghost"
+    />
   )
 }
