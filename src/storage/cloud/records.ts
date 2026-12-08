@@ -184,3 +184,44 @@ export function summarizeChanges(changes: RecordChange[]) {
     return `${count} ${count === 1 ? one : many}`
   }).join(', ')
 }
+
+/** How a logged change names its record, by collection, most useful first. */
+const recordNames: Partial<Record<string, (state: WineryState, id: string) => string | undefined>> = {
+  batches: (state, id) => state.batches.find((item) => item.id === id)?.number,
+  vessels: (state, id) => state.vessels.find((item) => item.id === id)?.name,
+  'work-orders': (state, id) => state.workOrders.find((item) => item.id === id)?.code,
+  'inventory-lots': (state, id) => state.inventoryLots.find((item) => item.id === id)?.lotNumber,
+  cellars: (state, id) => state.cellars.find((item) => item.id === id)?.name,
+  'treatment-products': (state, id) => state.treatmentProducts.find((item) => item.id === id)?.name,
+  'plan-templates': (state, id) => state.planTemplates.find((item) => item.id === id)?.name,
+}
+const namedOrder = Object.keys(recordNames)
+
+export interface NamedRecord {
+  collection: string
+  id: string
+  name: string
+}
+
+/**
+ * The records a logged save changed that still exist and have a name, once
+ * each: batches by number, then tanks, work orders, lots, cellars, products,
+ * and plan templates. Records of the `first` kind come before the rest.
+ */
+export function namedRecords(
+  changes: Array<{ collection: string; id: string; op: string }>,
+  state: WineryState,
+  first?: string,
+): NamedRecord[] {
+  const seen = new Set<string>()
+  const rank = (collection: string) => (collection === first ? -1 : namedOrder.indexOf(collection))
+  return changes
+    .flatMap((change) => {
+      const key = recordKey(change.collection, change.id)
+      if (change.op === 'delete' || seen.has(key)) return []
+      seen.add(key)
+      const name = recordNames[change.collection]?.(state, change.id)
+      return name ? [{ collection: change.collection, id: change.id, name }] : []
+    })
+    .sort((left, right) => rank(left.collection) - rank(right.collection))
+}

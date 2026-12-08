@@ -30,6 +30,7 @@ import {
 } from '../../storage/cloud/api'
 import { getClient } from '../../storage/cloud/client'
 import { AccountPanel } from './AccountPanel'
+import { ActivityPanel } from './ActivityPanel'
 import { MembersPanel } from './MembersPanel'
 import { WineryNamePanel } from './WineryNamePanel'
 import { diffState, type RecordChange } from '../../storage/cloud/records'
@@ -849,6 +850,15 @@ function CloudWorkspace({
             wineryName={cloud.wineryName}
           />
         ),
+        activity:
+          cloud.role === 'owner' ? (
+            <ActivityPanel
+              client={client}
+              members={cloud.members}
+              onOpenBatch={(batchId) => screens.show({ view: 'batches', item: batchId })}
+              wineryId={wineryId}
+            />
+          ) : undefined,
         wineryName:
           cloud.role === 'owner' ? (
             <WineryNamePanel client={client} onChanged={cloud.refresh} wineryId={wineryId} wineryName={cloud.wineryName} />

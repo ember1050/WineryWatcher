@@ -179,7 +179,7 @@ export interface WorkspaceProps {
   syncStatus?: SyncStatus
   externalNotice?: { id: number; message: string } | null
   /** Shared wineries: the account, team, and (owners) winery name panels of Settings. */
-  settingsPanels?: { account: ReactNode; team: ReactNode; wineryName?: ReactNode }
+  settingsPanels?: { account: ReactNode; team: ReactNode; activity?: ReactNode; wineryName?: ReactNode }
   /** Shared wineries, owners only: deletes the open winery, then leaves it. */
   onDeleteWinery?: () => Promise<void>
   /** Leaves the shared winery for the demo; the session and chosen winery stay for coming back. */
@@ -1046,7 +1046,9 @@ export function Workspace({
   // On a phone, one Settings section at a time has the screen, with Back to the list.
   const settingsGroup =
     phone && activeView === 'settings'
-      ? settingsGroups(mode === 'cloud').find((group) => group.sections.some((id) => id === screen.item))
+      ? settingsGroups(mode === 'cloud', Boolean(settingsPanels?.activity)).find((group) =>
+          group.sections.some((id) => id === screen.item),
+        )
       : undefined
   const openSection = settingsGroup?.sections.find((id) => id === screen.item)
   const header = selectedBatch
@@ -1462,6 +1464,7 @@ export function Workspace({
               {activeView === 'settings' && (
                 <SettingsView
                   accountPanel={settingsPanels?.account}
+                  activityPanel={settingsPanels?.activity}
                   lastSection={settingsSection}
                   onDeleteWinery={onDeleteWinery}
                   onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}

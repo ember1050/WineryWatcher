@@ -180,6 +180,61 @@ export async function listInvitations(client: SupabaseClient, wineryId: string):
   }))
 }
 
+/** One record a save changed, as the server logs it. */
+export interface ActivityChange {
+  collection: string
+  id: string
+  op: 'insert' | 'update' | 'delete'
+}
+
+/** One save to a winery: who made it, when, and what it changed. */
+export interface ActivityEntry {
+  id: number
+  actorId: string | null
+  actorName: string | null
+  summary: string
+  changes: ActivityChange[]
+  createdAt: string
+}
+
+export interface ActivityFilter {
+  actorId?: string
+  collection?: string
+  /** ISO times: from `since`, up to but not including `until`. */
+  since?: string
+  until?: string
+}
+
+/** A page of a winery's saves, newest first, older than the save numbered `before` when given. */
+export async function listActivity(
+  client: SupabaseClient,
+  wineryId: string,
+  filter: ActivityFilter,
+  before?: number,
+  limit = 50,
+): Promise<ActivityEntry[]> {
+  let query = client
+    .from('winery_activity')
+    .select('id, actor, actor_name, summary, changes, created_at')
+    .eq('winery_id', wineryId)
+  if (filter.actorId) query = query.eq('actor', filter.actorId)
+  // As JSON text: supabase-js would write an array as a Postgres array, not JSON.
+  if (filter.collection) query = query.contains('changes', JSON.stringify([{ collection: filter.collection }]))
+  if (filter.since) query = query.gte('created_at', filter.since)
+  if (filter.until) query = query.lt('created_at', filter.until)
+  if (before !== undefined) query = query.lt('id', before)
+  const { data, error } = await query.order('id', { ascending: false }).limit(limit)
+  if (error) throw toCloudError(error)
+  return (data ?? []).map((row) => ({
+    id: Number(row.id),
+    actorId: row.actor,
+    actorName: row.actor_name,
+    summary: row.summary,
+    changes: row.changes ?? [],
+    createdAt: row.created_at,
+  }))
+}
+
 export const revokeInvitation = (client: SupabaseClient, invitationId: string) =>
   rpc<null>(client, 'revoke_winery_invitation', { p_invitation_id: invitationId })
 

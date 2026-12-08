@@ -43,7 +43,8 @@ welcome screen, the demo, and your winery.
 ## What each role can do
 
 - **Owner**: everything, including settings, tanks, the cellar map,
-  inviting or removing members, and deleting the winery.
+  inviting or removing members, and deleting the winery. Owners also see
+  every change anyone made under **Settings → Activity**.
 - **Cellar worker**: start and finish batches, record readings, rack, split,
   blend, adjust volumes, apply treatments and fermentation plans, receive
   stock, clean tanks, and create, update, or complete work orders. Not

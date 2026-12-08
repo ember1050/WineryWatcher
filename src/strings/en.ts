@@ -49,6 +49,7 @@ export const en = {
       sections: {
         account: 'Account',
         team: 'Team',
+        activity: 'Activity',
         preferences: 'Preferences',
         data: 'Data and backup',
         cellars: 'Cellars',
@@ -901,8 +902,24 @@ export const en = {
     chooseFirst: 'Choose a tank',
   },
 
-  /** The activity log of a shared winery. */
+  /** Settings › Activity: every save to a shared winery. */
   activityLog: {
+    title: 'Who changed what',
+    description: 'Every save to this winery, newest first: who made it, when, and what it changed. Only owners see this.',
+    person: 'Person',
+    everyone: 'Everyone',
+    records: 'Records',
+    allRecords: 'All records',
+    from: 'From',
+    to: 'To',
+    label: 'Saves',
+    empty: 'No saves match these filters.',
+    older: 'Show older saves',
+    loading: 'Loading saves…',
+    formerMember: 'A former member',
+    meta: (who: string, when: string) => `${who} · ${when}`,
+    more: (count: number) => `and ${count} more`,
+    openBatch: (number: string) => `Open batch ${number}`,
     /** Each kind of record, one and many, for summaries such as "2 batches, 1 tank". */
     kinds: {
       cellars: ['cellar', 'cellars'],

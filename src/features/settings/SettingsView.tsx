@@ -30,6 +30,7 @@ const p = s.page
  */
 export function SettingsView({
   accountPanel,
+  activityPanel,
   lastSection,
   onDeleteWinery,
   onEditPlanTemplate,
@@ -45,6 +46,8 @@ export function SettingsView({
   wineryNamePanel,
 }: {
   accountPanel?: ReactNode
+  /** Every save to a shared winery; owners only. */
+  activityPanel?: ReactNode
   /** The section a computer shows when the address names none. */
   lastSection: SettingsSection
   /** Shared wineries, owners only. */
@@ -71,7 +74,7 @@ export function SettingsView({
   const { can } = useWinery()
   const idPrefix = useId()
   const phone = useMediaQuery(phoneLayout)
-  const groups = settingsGroups(Boolean(teamPanel))
+  const groups = settingsGroups(Boolean(teamPanel), Boolean(activityPanel))
   const sections = groups.flatMap((group) => group.sections)
   const named = sections.find((id) => id === section)
   // A phone lists the sections until one is chosen; a computer always shows one.
@@ -133,6 +136,7 @@ export function SettingsView({
               {can.manage && <WorkerAddsSection />}
             </>
           )}
+          {current === 'activity' && activityPanel}
           {current === 'preferences' && (
             <>
               {setupPanel}

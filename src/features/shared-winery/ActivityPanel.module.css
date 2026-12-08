@@ -1,0 +1,32 @@
+.status {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  margin: 0;
+}
+
+.more {
+  display: flex;
+  justify-content: center;
+}
+
+.names {
+  color: var(--color-text);
+}
+
+/* A batch named under a save, which opens it. */
+.batch {
+  background: none;
+  border: 0;
+  color: var(--color-link);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.batch:hover,
+.batch:focus-visible {
+  text-decoration-thickness: 2px;
+}

@@ -4,6 +4,7 @@ import {
   applySaved,
   baseFromRecords,
   diffState,
+  namedRecords,
   stableStringify,
   stateFromRecords,
   summarizeChanges,
@@ -93,5 +94,39 @@ describe('the activity log', () => {
     expect(summarizeChanges([change('cellar-sections'), change('sanitation-records'), change('sanitation-records')])).toBe(
       '1 cellar section, 2 cleaning records',
     )
+  })
+
+  it('names the records a save changed that still exist, once each', () => {
+    const state = sampleWineryState()
+    const [batch] = state.batches
+    const [order] = state.workOrders
+    const named = namedRecords(
+      [
+        { collection: 'batches', id: batch.id, op: 'update' },
+        { collection: 'vessels', id: 'v-a01', op: 'update' },
+        { collection: 'batches', id: batch.id, op: 'update' },
+        { collection: 'work-orders', id: order.id, op: 'insert' },
+        { collection: 'vessels', id: 'v-gone', op: 'update' },
+        { collection: 'vessels', id: 'v-a02', op: 'delete' },
+        { collection: 'lineage', id: 'l-1', op: 'insert' },
+      ],
+      state,
+    )
+    expect(named).toEqual([
+      { collection: 'batches', id: batch.id, name: batch.number },
+      { collection: 'vessels', id: 'v-a01', name: 'A01' },
+      { collection: 'work-orders', id: order.id, name: order.code },
+    ])
+  })
+
+  it('names batches first in a large save, or the kind being looked for', () => {
+    const state = sampleWineryState()
+    const changes = [
+      { collection: 'cellars', id: state.cellars[0].id, op: 'insert' },
+      { collection: 'vessels', id: 'v-a01', op: 'insert' },
+      { collection: 'batches', id: state.batches[0].id, op: 'insert' },
+    ]
+    expect(namedRecords(changes, state).map((record) => record.collection)).toEqual(['batches', 'vessels', 'cellars'])
+    expect(namedRecords(changes, state, 'cellars').map((record) => record.collection)).toEqual(['cellars', 'batches', 'vessels'])
   })
 })

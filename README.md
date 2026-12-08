@@ -26,8 +26,10 @@ deliberately outside the product scope.
   - Owners can delete a winery and everything in it.
 - **Settings**, from the cog or the account menu, in three groups. **You**:
   your account (the name on your records, your email, role, and password).
-  **This winery**: the team (members, roles, and invites), preferences (the
-  winery's name, batch numbers, currency, feet or meters), and data and
+  **This winery**: the team (members, roles, and invites), activity (every
+  save, with who made it, when, and the batches, tanks, orders, and lots it
+  changed, filtered by person, records, and dates; owners only), preferences
+  (the winery's name, batch numbers, currency, feet or meters), and data and
   backup (download a backup, or delete the winery). **Cellar setup**:
   cellars, wine, grades, analyses, products, and plans. On a phone, Settings
   lists the sections and opens one at a time. Members who aren't owners see
