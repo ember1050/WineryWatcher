@@ -901,6 +901,32 @@ export const en = {
     chooseFirst: 'Choose a tank',
   },
 
+  /** The activity log of a shared winery. */
+  activityLog: {
+    /** Each kind of record, one and many, for summaries such as "2 batches, 1 tank". */
+    kinds: {
+      cellars: ['cellar', 'cellars'],
+      vessels: ['tank', 'tanks'],
+      layout: ['map position', 'map positions'],
+      'cellar-sections': ['cellar section', 'cellar sections'],
+      categories: ['category', 'categories'],
+      varieties: ['variety', 'varieties'],
+      'analysis-definitions': ['analysis definition', 'analysis definitions'],
+      batches: ['batch', 'batches'],
+      lineage: ['lineage link', 'lineage links'],
+      'work-orders': ['work order', 'work orders'],
+      'treatment-products': ['treatment product', 'treatment products'],
+      'inventory-lots': ['lot', 'lots'],
+      'inventory-movements': ['stock movement', 'stock movements'],
+      'treatment-applications': ['treatment', 'treatments'],
+      'plan-templates': ['plan template', 'plan templates'],
+      'fermentation-plans': ['fermentation plan', 'fermentation plans'],
+      settings: ['winery setting', 'winery settings'],
+      'quality-grades': ['quality grade', 'quality grades'],
+      'sanitation-records': ['cleaning record', 'cleaning records'],
+    } as Record<string, [string, string]>,
+  },
+
   activity: {
     /** The name of a batch, tank, or lot in an activity entry, as a button that opens it. */
     openBatch: (number: string) => `Open batch ${number}`,

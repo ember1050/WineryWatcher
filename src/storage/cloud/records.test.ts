@@ -86,3 +86,12 @@ describe('cloud records', () => {
     )
   })
 })
+
+describe('the activity log', () => {
+  it('names every kind of record in a save summary', () => {
+    const change = (collection: string) => ({ key: collection, op: 'upsert' as const, collection, id: collection, data: {}, baseVersion: null })
+    expect(summarizeChanges([change('cellar-sections'), change('sanitation-records'), change('sanitation-records')])).toBe(
+      '1 cellar section, 2 cleaning records',
+    )
+  })
+})

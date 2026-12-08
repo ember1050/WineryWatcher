@@ -1,3 +1,4 @@
+import { strings } from '../../strings'
 import { collections, emptyWineryState, type WineryState } from '../wineryData'
 
 /** One row of winery_records as the database returns it. */
@@ -172,24 +173,6 @@ export function applySaved(
   return next
 }
 
-const labels: Record<string, [string, string]> = {
-  cellars: ['cellar', 'cellars'],
-  vessels: ['tank', 'tanks'],
-  layout: ['map position', 'map positions'],
-  categories: ['category', 'categories'],
-  varieties: ['variety', 'varieties'],
-  'analysis-definitions': ['analysis definition', 'analysis definitions'],
-  batches: ['batch', 'batches'],
-  lineage: ['lineage link', 'lineage links'],
-  'work-orders': ['work order', 'work orders'],
-  'treatment-products': ['treatment product', 'treatment products'],
-  'inventory-lots': ['lot', 'lots'],
-  'inventory-movements': ['stock movement', 'stock movements'],
-  'treatment-applications': ['treatment', 'treatments'],
-  'plan-templates': ['plan template', 'plan templates'],
-  'fermentation-plans': ['fermentation plan', 'fermentation plans'],
-}
-
 /** A short description of a save for the activity log, e.g. "2 batches, 1 tank". */
 export function summarizeChanges(changes: RecordChange[]) {
   const counts = new Map<string, number>()
@@ -197,7 +180,7 @@ export function summarizeChanges(changes: RecordChange[]) {
     counts.set(change.collection, (counts.get(change.collection) ?? 0) + 1)
   }
   return Array.from(counts, ([collection, count]) => {
-    const [one, many] = labels[collection] ?? [collection, collection]
+    const [one, many] = strings.activityLog.kinds[collection] ?? [collection, collection]
     return `${count} ${count === 1 ? one : many}`
   }).join(', ')
 }
