@@ -32,7 +32,9 @@ the commit that ships it, and add anything new that's found missing.
         it.
 22. [ ] Batch history that a cellar worker's save can't rewrite (enforced by
         the server).
-23. [ ] Barrel group members, sanitation history, and attachments.
+23. [x] Barrel group members, sanitation history, and attachments. Barrels
+        are tanks of their own, grouped by the section they stand in;
+        attachments are web links.
 24. [ ] Install checks on a real iPhone and Android phone.
 25. [ ] Archiving cellars, per-user batch layouts, and saved views.
 26. [ ] Catch a missed live update sooner. In one test run an owner didn't

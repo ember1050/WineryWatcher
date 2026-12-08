@@ -376,18 +376,23 @@ export function cleaningsBetween(before: Vessel[], after: Vessel[], by: string):
   })
 }
 
+/** Fills tanks in order, each up to its capacity, until the wine runs out; the last ones may get none. */
+export function fillInOrder(sourceVolumeL: number, capacitiesL: number[]): number[] {
+  let remaining = sourceVolumeL
+  return capacitiesL.map((capacity) => {
+    const volume = Math.floor(Math.max(0, Math.min(capacity, remaining)))
+    remaining -= volume
+    return volume
+  })
+}
+
 /**
  * Proposes split volumes by filling destinations in order up to their
  * capacity. When earlier tanks would take all the wine, it is shared out so
  * every destination gets some.
  */
 export function proposeSplitVolumes(sourceVolumeL: number, capacitiesL: number[]): number[] {
-  let remaining = sourceVolumeL
-  const sequential = capacitiesL.map((capacity) => {
-    const volume = Math.floor(Math.max(0, Math.min(capacity, remaining)))
-    remaining -= volume
-    return volume
-  })
+  const sequential = fillInOrder(sourceVolumeL, capacitiesL)
   if (sequential.every((volume) => volume > 0)) return sequential
   const share = Math.floor(sourceVolumeL / Math.max(1, capacitiesL.length))
   return capacitiesL.map((capacity) => Math.min(capacity, share))

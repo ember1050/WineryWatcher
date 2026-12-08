@@ -4787,6 +4787,12 @@ button {
   gap: 9px;
 }
 
+/* Choosing several destinations at once sits above the rows it replaces. */
+.split-choose-several {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .blend-source-list h3 {
   color: var(--metal);
   font-size: var(--text-sm);

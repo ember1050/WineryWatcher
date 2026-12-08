@@ -66,7 +66,8 @@ plain lists, with the owners' names to ask for changes.
   order** to hand the job to the team. Whoever does it chooses **Finalize…**
   on the order to record it.
 - When racking, splitting, or blending, pick the tanks with **Choose on
-  map**.
+  map**. When splitting, **Choose several on map** fills many at once, such
+  as a whole section of barrels with **All of B1**.
 - Print one work order with **Print**, or every order the filter shows with
   **Print list**, including each treatment product's procedure. On a
   computer, tick some orders to print or export just those.

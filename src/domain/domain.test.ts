@@ -23,6 +23,7 @@ import {
   nextBatchNumbers,
   placeBatch,
   cleaningsBetween,
+  fillInOrder,
   proposeSplitVolumes,
   tankHistory,
   dosageFromQuantity,
@@ -544,6 +545,13 @@ describe('work-order lifecycle', () => {
     expect(linked.links).toEqual(links)
     expect(linked.history?.at(-1)?.comment).toBe('Changed links')
     expect(editWorkOrder(order, { links: [] }, at)).toBe(order)
+  })
+})
+
+describe('fillInOrder', () => {
+  it('fills each tank in turn until the wine runs out', () => {
+    expect(fillInOrder(2_000, Array(12).fill(225))).toEqual([...Array(8).fill(225), 200, 0, 0, 0])
+    expect(fillInOrder(9_000, [5_000, 2_500])).toEqual([5_000, 2_500])
   })
 })
 

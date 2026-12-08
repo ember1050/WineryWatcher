@@ -506,6 +506,12 @@ export const en = {
     receive: (tank: string, batch: string) => `${tank} · ${batch} (this batch receives the others)`,
   },
 
+  split: {
+    /** After choosing several tanks, when the wine runs out before the last of them. */
+    unneeded: (count: number, volume: string) =>
+      `${volume} fills the first tanks chosen, so ${count === 1 ? 'the last one was' : `the last ${count} were`} left out.`,
+  },
+
   workOrders: {
     list: {
       all: 'All',
@@ -864,6 +870,13 @@ export const en = {
     pickDestination: 'Choose the destination tank',
     pickTarget: 'Choose the target tank',
     pickNote: "Choose a tank on the map. Tanks that can't be used here are dimmed.",
+    pickSeveral: 'Choose several on map',
+    pickSeveralTitle: 'Choose the destination tanks',
+    pickSeveralNote:
+      "Choose each tank, or a whole section at once. They fill in the order chosen, each up to its capacity. Tanks that can't be used here are dimmed.",
+    pickGroups: 'Whole sections',
+    pickGroup: (section: string, count: number) => `All of ${section} (${count})`,
+    useSeveral: (count: number) => (count === 1 ? 'Use this one' : `Use these ${count}`),
     cellar: 'Cellar',
     mapOf: (cellar: string) => `Map of ${cellar}`,
     noTanks: 'This cellar has no tanks yet.',

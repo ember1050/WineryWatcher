@@ -6,6 +6,7 @@ import {
   localDateTimeValue,
   nextBatchNumber,
   nextBatchNumbers,
+  fillInOrder,
   proposeSplitVolumes,
   quantityFromDosage,
 } from '../../domain/domain'
@@ -31,7 +32,7 @@ import { LinkEditor } from '../../ui/LinkEditor'
 import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
-import { ChooseOnMap } from '../cellar/TankPicker'
+import { ChooseOnMap, ChooseSeveralOnMap } from '../cellar/TankPicker'
 
 /** How an operation dialog is used: done now, planned as a work order, or finishing an order's plan. */
 type PlanProps<Input> = {
@@ -429,6 +430,24 @@ export function SplitDialog({
       destinationVesselId: id,
       confirmClean: vessels.find((vessel) => vessel.id === id)?.cleanliness === 'clean',
     })
+  // Tanks chosen together fill in the order chosen, each up to its capacity; any the wine doesn't reach are left out.
+  const [leftOut, setLeftOut] = useState(0)
+  const useTanks = (ids: string[]) => {
+    const chosen = ids.flatMap((id) => emptyVessels.filter((vessel) => vessel.id === id))
+    const volumes = fillInOrder(batch.currentVolumeL, chosen.map((vessel) => vessel.capacityL))
+    const reached = chosen.filter((_, index) => volumes[index] > 0)
+    setSplitRows(
+      reached.map((vessel, index) => ({
+        key: crypto.randomUUID(),
+        destinationVesselId: vessel.id,
+        volumeL: String(volumes[index]),
+        childBatchNumber: childNumbers[index] ?? '',
+        designation: `${batch.designation} split ${index + 1}`,
+        confirmClean: vessel.cleanliness === 'clean',
+      })),
+    )
+    setLeftOut(chosen.length - reached.length)
+  }
 
   return (
     <ModalFrame
@@ -462,6 +481,10 @@ export function SplitDialog({
           </p>
         ) : (
           <div className="split-destination-list">
+            <div className="split-choose-several">
+              <ChooseSeveralOnMap allowed={emptyVessels} onPick={useTanks} title={strings.map.pickSeveralTitle} />
+            </div>
+            {leftOut > 0 && <Note>{strings.split.unneeded(leftOut, formatVolume(batch.currentVolumeL))}</Note>}
             {splitRows.map((row, index) => {
               const destination = vessels.find(
                 (vessel) => vessel.id === row.destinationVesselId,

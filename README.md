@@ -76,7 +76,9 @@ deliberately outside the product scope.
     batch has been in its tank.
   - Rack while preserving batch identity, with a summary of what arrives.
   - Split into child batches with lineage; volumes are proposed by tank
-    capacity.
+    capacity. **Choose several on map** picks many destinations at once,
+    such as a whole section of barrels, and fills them in order, each up to
+    its capacity.
   - Blend into a new or existing batch, including the open one, with
     contribution lineage and a composition breakdown.
   - Choose destination tanks on the cellar map; tanks that can't be used are

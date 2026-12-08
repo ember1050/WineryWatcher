@@ -9,3 +9,9 @@
   display: grid;
   gap: var(--space-6);
 }
+
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

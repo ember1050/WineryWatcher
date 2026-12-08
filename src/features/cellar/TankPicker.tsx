@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
+import { sectionAt } from '../../domain/layout'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -47,8 +48,8 @@ export function ChooseOnMap({
           <TankPickerDialog
             allowed={allowed}
             onClose={() => setOpen(false)}
-            onPick={onPick}
-            selectedId={selectedId}
+            onPick={([vesselId]) => onPick(vesselId)}
+            selectedIds={selectedId ? [selectedId] : []}
             title={title}
           />,
           document.body,
@@ -57,31 +58,87 @@ export function ChooseOnMap({
   )
 }
 
-/** The cellar map in selection mode: tanks that can't be used are dimmed, and the choice is confirmed. */
+/** A button to choose several tanks on the cellar map at once, such as a whole section of barrels. */
+export function ChooseSeveralOnMap({
+  allowed,
+  onPick,
+  title,
+}: {
+  /** The tanks that can be chosen; the map dims the rest. */
+  allowed: Vessel[]
+  /** The chosen tanks, in the order they were chosen. */
+  onPick: (vesselIds: string[]) => void
+  title: string
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button icon="cellar" onClick={() => setOpen(true)} size="small">
+        {m.pickSeveral}
+      </Button>
+      {open &&
+        createPortal(
+          <TankPickerDialog allowed={allowed} multiple onClose={() => setOpen(false)} onPick={onPick} title={title} />,
+          document.body,
+        )}
+    </>
+  )
+}
+
+/**
+ * The cellar map in selection mode: tanks that can't be used are dimmed, and
+ * the choice is confirmed. With `multiple`, each click adds or removes a tank,
+ * and a section's tanks can be chosen all at once.
+ */
 function TankPickerDialog({
   allowed,
+  multiple = false,
   onClose,
   onPick,
-  selectedId,
+  selectedIds = [],
   title,
 }: {
   allowed: Vessel[]
+  multiple?: boolean
   onClose: () => void
-  onPick: (vesselId: string) => void
-  selectedId?: string
+  /** The chosen tanks' ids: just one unless `multiple`, in the order chosen. */
+  onPick: (vesselIds: string[]) => void
+  selectedIds?: string[]
   title: string
 }) {
   const { batches, cellarLayout, cellarSections, cellars, settings, vessels } = useWinery().data.state
   const allowedIds = new Set(allowed.map((vessel) => vessel.id))
-  const [chosenId, setChosenId] = useState(selectedId && allowedIds.has(selectedId) ? selectedId : '')
-  const chosen = allowed.find((vessel) => vessel.id === chosenId)
-  const [cellarId, setCellarId] = useState((chosen ?? allowed[0])?.cellarId ?? cellars[0]?.id ?? '')
+  const [chosenIds, setChosenIds] = useState(selectedIds.filter((id) => allowedIds.has(id)))
+  const first = allowed.find((vessel) => vessel.id === chosenIds[0])
+  const [cellarId, setCellarId] = useState((first ?? allowed[0])?.cellarId ?? cellars[0]?.id ?? '')
   const shown = vessels.filter((vessel) => vessel.cellarId === cellarId)
   const cellar = cellars.find((item) => item.id === cellarId)
+  const sections = cellarSections
+    .filter((section) => section.cellarId === cellarId)
+    .sort((left, right) => left.layer - right.layer)
+  // Each drawn section's usable tanks, in name order, for choosing a whole section at once.
+  const groups = sections
+    .map((section) => ({
+      section,
+      tanks: allowed
+        .filter((vessel) => sectionAt(sections, vessel.cellarId, mapPosition(cellarLayout, vessel.id))?.id === section.id)
+        .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true })),
+    }))
+    .filter((group) => group.tanks.length > 0)
+  const toggle = (vesselId: string) =>
+    setChosenIds((current) =>
+      !multiple ? [vesselId] : current.includes(vesselId) ? current.filter((id) => id !== vesselId) : [...current, vesselId],
+    )
+  const toggleGroup = (tanks: Vessel[]) =>
+    setChosenIds((current) =>
+      tanks.every((vessel) => current.includes(vessel.id))
+        ? current.filter((id) => !tanks.some((vessel) => vessel.id === id))
+        : [...current, ...tanks.map((vessel) => vessel.id).filter((id) => !current.includes(id))],
+    )
   return (
     <Dialog eyebrow={m.pickEyebrow} onClose={onClose} size="full" title={title}>
       <div className={styles.picker}>
-        <Note>{m.pickNote}</Note>
+        <Note>{multiple ? m.pickSeveralNote : m.pickNote}</Note>
         {cellars.length > 1 && (
           <Field label={m.cellar}>
             <Select onChange={(event) => setCellarId(event.target.value)} value={cellarId}>
@@ -92,6 +149,20 @@ function TankPickerDialog({
               ))}
             </Select>
           </Field>
+        )}
+        {multiple && groups.length > 0 && (
+          <div aria-label={m.pickGroups} className={styles.groups} role="group">
+            {groups.map(({ section, tanks }) => (
+              <Button
+                aria-pressed={tanks.every((vessel) => chosenIds.includes(vessel.id))}
+                key={section.id}
+                onClick={() => toggleGroup(tanks)}
+                size="small"
+              >
+                {m.pickGroup(section.name, tanks.length)}
+              </Button>
+            ))}
+          </div>
         )}
         <div className="cellar-map-scroll">
           <MapRoom
@@ -107,21 +178,18 @@ function TankPickerDialog({
             unit={winerySettings(settings).lengthUnit}
           >
             <MapSections>
-              {cellarSections
-                .filter((section) => section.cellarId === cellarId)
-                .sort((left, right) => left.layer - right.layer)
-                .map((section) => (
-                  <MapSection key={section.id} section={section} />
-                ))}
+              {sections.map((section) => (
+                <MapSection key={section.id} section={section} />
+              ))}
             </MapSections>
             {shown.map((vessel) => (
               <MapVessel
                 action="choose"
                 batch={batches.find((batch) => batch.id === vessel.batchId)}
                 disabled={!allowedIds.has(vessel.id)}
-                isSelected={vessel.id === chosenId}
+                isSelected={chosenIds.includes(vessel.id)}
                 key={vessel.id}
-                onClick={() => setChosenId(vessel.id)}
+                onClick={() => toggle(vessel.id)}
                 position={mapPosition(cellarLayout, vessel.id)}
                 showDetails
                 vessel={vessel}
@@ -133,15 +201,19 @@ function TankPickerDialog({
       <DialogFooter>
         <Button onClick={onClose}>{strings.common.cancel}</Button>
         <Button
-          disabled={!chosen}
+          disabled={chosenIds.length === 0}
           onClick={() => {
-            if (!chosen) return
-            onPick(chosen.id)
+            if (chosenIds.length === 0) return
+            onPick(chosenIds)
             onClose()
           }}
           variant="primary"
         >
-          {chosen ? m.use(vesselLabel(chosen)) : m.chooseFirst}
+          {chosenIds.length === 0
+            ? m.chooseFirst
+            : multiple
+              ? m.useSeveral(chosenIds.length)
+              : first && m.use(vesselLabel(first))}
         </Button>
       </DialogFooter>
     </Dialog>
