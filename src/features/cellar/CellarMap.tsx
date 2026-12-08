@@ -348,13 +348,7 @@ export function MapVessel({
           </span>
           <span className="map-barrel-copy">
             <strong>{label}</strong>
-            <small>
-              {batch
-                ? m.barrelsFull(fillPercent, formatVolume(batch.currentVolumeL))
-                : state === 'ready'
-                  ? m.readyEmpty
-                  : m.cleaningEmpty}
-            </small>
+            <small>{batch ? m.barrelsFull(fillPercent, formatVolume(batch.currentVolumeL)) : m.empty}</small>
           </span>
         </span>
       ) : (
@@ -369,21 +363,19 @@ export function MapVessel({
                 <b>{formatVolume(batch.currentVolumeL)}</b>
               </>
             ) : (
-              <>
-                <small>{state === 'ready' ? m.ready : m.cleaning}</small>
-                <b>{m.empty}</b>
-              </>
+              // The badge above says whether it's ready or needs cleaning.
+              <b>{m.empty}</b>
             )}
           </span>
         </span>
       )}
       {showDetails && (
         <span className="map-vessel-caption">
-          <b>{batch ? cardBatchLabel(vessel, batch) : stateLabel}</b>
+          {batch && <b>{cardBatchLabel(vessel, batch)}</b>}
           <small>
             {batch
               ? m.batchCaption(batch.variety, formatVolume(vessel.capacityL), vessel.tankType === 'barrel-group')
-              : m.emptyCaption(formatVolume(vessel.capacityL), state === 'ready')}
+              : m.emptyCaption(formatVolume(vessel.capacityL), vessel.tankType === 'barrel-group')}
           </small>
         </span>
       )}

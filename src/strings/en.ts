@@ -845,14 +845,11 @@ export const en = {
     behindPlan: 'Behind plan',
     full: (percent: number) => `${percent}% full`,
     barrelsFull: (percent: number, volume: string) => `${percent}% full · ${volume}`,
-    readyEmpty: 'Ready · empty',
-    cleaningEmpty: 'Cleaning · empty',
-    ready: 'Ready',
-    cleaning: 'Cleaning',
     empty: 'Empty',
     batchCaption: (variety: string, capacity: string, barrels: boolean) =>
       `${variety} · ${capacity} ${barrels ? 'barrels' : 'tank'}`,
-    emptyCaption: (capacity: string, ready: boolean) => `${capacity} · ${ready ? 'Available' : 'Sanitation required'}`,
+    /** An empty tank's caption; its badge already says whether it's ready or needs cleaning. */
+    emptyCaption: (capacity: string, barrels: boolean) => `${capacity} ${barrels ? 'barrels' : 'tank'}`,
     northMark: 'N',
     zoom: 'Map zoom',
     zoomIn: 'Zoom in',
