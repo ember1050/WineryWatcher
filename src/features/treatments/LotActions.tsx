@@ -1,3 +1,4 @@
+import { formatNumber } from '../../domain/format'
 import { useState } from 'react'
 import { winerySettings } from '../../domain/domain'
 import type { InventoryLot } from '../../domain/types'
@@ -102,7 +103,7 @@ function CloseForm({ lot, onDone }: FormProps) {
   const left = lot.currentQuantity > 0
   return (
     <div className={styles.actions}>
-      <Note>{left ? t.closeLeft(lot.currentQuantity.toLocaleString(), lot.unit) : t.closeEmpty}</Note>
+      <Note>{left ? t.closeLeft(formatNumber(lot.currentQuantity), lot.unit) : t.closeEmpty}</Note>
       <InlineForm
         error={closeIt.error}
         onCancel={onDone}

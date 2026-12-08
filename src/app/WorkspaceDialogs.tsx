@@ -1,3 +1,4 @@
+import { formatNumber } from '../domain/format'
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { formatVolume, workOrderStatus, workOrderStatusLabel } from '../domain/domain'
 import {
@@ -117,7 +118,7 @@ export function SearchDialog({
                 key: `lot-${lot.id}`,
                 icon: 'treatment' as const,
                 title: `${lot.product} · ${lot.lotNumber}`,
-                detail: `${lot.currentQuantity.toLocaleString()} ${lot.unit} in stock`,
+                detail: `${formatNumber(lot.currentQuantity)} ${lot.unit} in stock`,
                 open: go(() => onOpenLot(lot.id)),
               })),
           },

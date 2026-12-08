@@ -1,3 +1,4 @@
+import { formatNumber } from '../../domain/format'
 import { useState, type FormEvent } from 'react'
 import {
   currentActor,
@@ -1378,7 +1379,7 @@ export function TreatmentDialog({
               >
                 {productLots.map((lot) => (
                   <option key={lot.id} value={lot.id}>
-                    {lot.lotNumber} · {lot.currentQuantity.toLocaleString()}{' '}
+                    {lot.lotNumber} · {formatNumber(lot.currentQuantity)}{' '}
                     {lot.unit} available
                   </option>
                 ))}

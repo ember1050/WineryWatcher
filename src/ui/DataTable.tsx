@@ -1,3 +1,4 @@
+import { formatNumber } from '../domain/format'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatDate } from '../domain/domain'
 import { downloadWorkbook } from '../lib/download'
@@ -28,7 +29,7 @@ const asText = (value: Cell) =>
       ? ''
       : formatDate(value.toISOString())
     : typeof value === 'number'
-      ? value.toLocaleString()
+      ? formatNumber(value)
       : (value ?? '')
 
 const isEmpty = (value: Cell) => value === null || value === undefined || value === ''

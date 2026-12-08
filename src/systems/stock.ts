@@ -1,3 +1,4 @@
+import { formatNumber } from '../domain/format'
 import type { InventoryLot, InventoryMovement } from '../domain/types'
 import { strings } from '../strings'
 import { CommandError, type Command } from './winery'
@@ -154,12 +155,12 @@ export const writeOffLot: Command<{ lotId: string; quantity: string; reason: str
   const lot = openLot(state.inventoryLots, input.lotId)
   const quantity = round(Number(input.quantity))
   if (!(quantity > 0) || quantity > lot.currentQuantity) {
-    throw new CommandError(t.writeOffInvalid(lot.currentQuantity.toLocaleString(), lot.unit))
+    throw new CommandError(t.writeOffInvalid(formatNumber(lot.currentQuantity), lot.unit))
   }
   const comment = reasonFrom(input.reason)
   return {
     changes: moveStock(state, lot, { kind: 'disposal', quantity: -quantity, occurredAt: at, actor, comment }),
-    notice: t.wroteOff(quantity.toLocaleString(), lot.unit, lot.lotNumber),
+    notice: t.wroteOff(formatNumber(quantity), lot.unit, lot.lotNumber),
   }
 }
 

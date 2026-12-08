@@ -1,3 +1,4 @@
+import { formatNumber } from '../../domain/format'
 import { useState, type FormEvent } from 'react'
 import { formatDateTime, localDateTimeValue, quantityFromDosage, workOrderStatus } from '../../domain/domain'
 import {
@@ -44,9 +45,7 @@ function additionLabel(
         product.dosageUnit,
         product.inventoryUnit,
       )
-      quantity = ` (${amount.toLocaleString('en-US', {
-        maximumFractionDigits: 2,
-      })} ${product.inventoryUnit})`
+      quantity = ` (${formatNumber(amount, 2)} ${product.inventoryUnit})`
     } catch {
       quantity = ''
     }

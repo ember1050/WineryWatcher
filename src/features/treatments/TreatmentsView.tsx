@@ -1,3 +1,4 @@
+import { formatNumber } from '../../domain/format'
 import { useState } from 'react'
 import { formatDate, formatDateTime, formatMoney, winerySettings } from '../../domain/domain'
 import { downloadWorkbook } from '../../lib/download'
@@ -133,13 +134,13 @@ export function LotDetailModal({
         <span>
           <small>Available stock</small>
           <strong>
-            {lot.currentQuantity.toLocaleString()} {lot.unit}
+            {formatNumber(lot.currentQuantity)} {lot.unit}
           </strong>
         </span>
         <span>
           <small>Received</small>
           <strong>
-            {formatDate(lot.receivedAt)} · {lot.startingQuantity.toLocaleString()} {lot.unit}
+            {formatDate(lot.receivedAt)} · {formatNumber(lot.startingQuantity)} {lot.unit}
           </strong>
         </span>
         <span>
@@ -243,7 +244,7 @@ export function LotDetailModal({
                   <td>{strings.stock.movements[movement.kind]}</td>
                   <td>
                     {movement.quantity > 0 ? '+' : ''}
-                    {movement.quantity.toLocaleString()} {lot.unit}
+                    {formatNumber(movement.quantity)} {lot.unit}
                   </td>
                   <td>
                     {batch ? (

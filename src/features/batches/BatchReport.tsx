@@ -1,3 +1,4 @@
+import { formatNumber } from '../../domain/format'
 import { useEffect } from 'react'
 import { MeasurementChart } from '../measurements/MeasurementChart'
 import {
@@ -25,9 +26,7 @@ import './BatchReport.css'
 const byTime = <T,>(read: (item: T) => string) => (left: T, right: T) =>
   Date.parse(read(left)) - Date.parse(read(right))
 
-function amount(value: number) {
-  return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
-}
+const amount = (value: number) => formatNumber(value, 2)
 
 export function BatchReport({
   applications,

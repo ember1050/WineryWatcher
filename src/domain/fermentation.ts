@@ -1,3 +1,4 @@
+import { formatNumber } from './format'
 import {
   formatVolume,
   initialsFor,
@@ -62,9 +63,7 @@ export interface PlanProgress {
 
 const sg = (value: number) => value.toFixed(3)
 
-function formatAmount(value: number) {
-  return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
-}
+const formatAmount = (value: number) => formatNumber(value, 2)
 
 /** The deepest stage whose density threshold a reading has reached. */
 export function stageIndexForDensity(

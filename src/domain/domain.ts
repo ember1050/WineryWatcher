@@ -25,6 +25,9 @@ import type {
   WorkOrderType,
 } from './types'
 import { batchMention, tankMention } from './activity'
+import { formatNumber, formatVolume } from './format'
+
+export { formatMoney, formatNumber, formatVolume } from './format'
 
 let ACTOR = 'Emma Pinnell'
 
@@ -90,10 +93,6 @@ export function workOrderStatus(
   return 'open'
 }
 
-const volumeFormatter = new Intl.NumberFormat('en-US', {
-  maximumFractionDigits: 1,
-})
-
 const dateFormatter = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
@@ -106,10 +105,6 @@ const dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
   minute: '2-digit',
 })
-
-export function formatVolume(volumeL: number) {
-  return `${volumeFormatter.format(volumeL)} L`
-}
 
 /** A date in the format datetime-local inputs use, in local time. */
 export function localDateTimeValue(date = new Date()) {
@@ -155,9 +150,7 @@ export function isCurrencyCode(code: string) {
   return Intl.supportedValuesOf('currency').includes(code)
 }
 
-export function formatMoney(value: number, currency: string) {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value)
-}
+
 
 export function getVesselState(
   vessel: Vessel,
@@ -1367,7 +1360,7 @@ export function applyTreatment(
   }
   if (input.quantity > lot.currentQuantity) {
     throw new Error(
-      `Only ${lot.currentQuantity.toLocaleString()} ${lot.unit} remains in this lot.`,
+      `Only ${formatNumber(lot.currentQuantity)} ${lot.unit} remains in this lot.`,
     )
   }
 
@@ -1419,9 +1412,9 @@ export function applyTreatment(
                 id: crypto.randomUUID(),
                 kind: 'treatment' as const,
                 title: `${lot.product} added`,
-                detail: `${input.quantity.toLocaleString()} ${lot.unit} from lot ${
+                detail: `${formatNumber(input.quantity)} ${lot.unit} from lot ${
                   lot.lotNumber
-                } at ${input.dosage.toLocaleString()} ${
+                } at ${formatNumber(input.dosage)} ${
                   product.dosageUnit
                 }.${input.comment ? ` ${input.comment}` : ''}`,
                 occurredAt: input.appliedAt,

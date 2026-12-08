@@ -1,3 +1,4 @@
+import { formatNumber } from '../../domain/format'
 import {
   useEffect,
   useRef,
@@ -67,9 +68,7 @@ function toTimeInput(ms: number) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-function formatAmount(value: number) {
-  return value.toLocaleString('en-US', { maximumFractionDigits: 2 })
-}
+const formatAmount = (value: number) => formatNumber(value, 2)
 
 function pointsAttribute(
   series: SeriesPoint[],

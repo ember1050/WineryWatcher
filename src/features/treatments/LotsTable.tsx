@@ -1,3 +1,4 @@
+import { formatNumber } from '../../domain/format'
 import { formatDate, formatMoney, winerySettings } from '../../domain/domain'
 import { lotStatus } from '../../domain/inventory'
 import type { Batch, InventoryLot, TreatmentApplication } from '../../domain/types'
@@ -65,7 +66,7 @@ export function LotsTable({
             <i style={{ width: `${Math.round((lot.currentQuantity / lot.startingQuantity) * 100)}%` }} />
           </span>
           <small>
-            {c.stockOf(lot.currentQuantity.toLocaleString(), lot.startingQuantity.toLocaleString(), lot.unit)}
+            {c.stockOf(formatNumber(lot.currentQuantity), formatNumber(lot.startingQuantity), lot.unit)}
           </small>
         </div>
       ),
