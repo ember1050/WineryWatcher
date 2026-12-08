@@ -19,15 +19,23 @@ export interface SetupActions {
   receiveStock: () => void
 }
 
-/** A new winery's first steps for owners, each with a button to take it. */
+/**
+ * A new winery's first steps for owners, each with a button to take it.
+ * Collapsed, only its heading shows, naming the next step. Dismissed, it's
+ * gone until Settings brings it back.
+ */
 export function SetupChecklist({
   actions,
-  onHide,
+  collapsed,
+  onCollapsedChange,
+  onDismiss,
   steps,
   wineryName,
 }: {
   actions: SetupActions
-  onHide: () => void
+  collapsed: boolean
+  onCollapsedChange: (collapsed: boolean) => void
+  onDismiss: () => void
   steps: SetupStep[]
   wineryName: string
 }) {
@@ -41,42 +49,69 @@ export function SetupChecklist({
     stock: actions.receiveStock,
   }
   const done = steps.filter((step) => step.done).length
+  const progress = g.progress(done, steps.length)
+  const nextIndex = steps.findIndex((step) => !step.done)
+  const next = nextIndex === -1 ? undefined : steps[nextIndex]
   return (
     <Panel
       actions={
-        <Button aria-label={g.hideLabel} onClick={onHide} size="small">
-          {g.hide}
-        </Button>
+        <>
+          <Button
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? g.expandLabel : g.collapseLabel}
+            onClick={() => onCollapsedChange(!collapsed)}
+            size="small"
+          >
+            {collapsed ? g.expand : g.collapse}
+          </Button>
+          <Button aria-label={g.dismissLabel} onClick={onDismiss} size="small" variant="ghost">
+            {g.dismiss}
+          </Button>
+        </>
       }
       className={styles.checklist}
-      description={g.progress(done, steps.length)}
+      description={collapsed && next ? g.next(progress, g.steps[next.id].title) : progress}
       eyebrow={g.eyebrow}
       title={g.title(wineryName)}
     >
-      <List label={g.label} scroll={false}>
-        {steps.map((step, index) => (
-          <ListItem
-            actions={
-              step.done ? (
-                g.done
-              ) : (
-                <Button
-                  onClick={run[step.id]}
-                  size="small"
-                  unavailable={step.id === 'batch' && vessels.length === 0 ? g.needsTank : undefined}
-                  variant={steps.findIndex((item) => !item.done) === index ? 'primary' : 'secondary'}
-                >
-                  {g.steps[step.id].action}
-                </Button>
-              )
-            }
-            key={step.id}
-            leading={<StepMark done={step.done} number={index + 1} />}
-            meta={g.steps[step.id].description}
-            title={g.steps[step.id].title}
-          />
-        ))}
-      </List>
+      {!collapsed && (
+        <List label={g.label} scroll={false}>
+          {steps.map((step, index) => (
+            <ListItem
+              actions={
+                step.done ? (
+                  g.done
+                ) : (
+                  <Button
+                    onClick={run[step.id]}
+                    size="small"
+                    unavailable={step.id === 'batch' && vessels.length === 0 ? g.needsTank : undefined}
+                    variant={index === nextIndex ? 'primary' : 'secondary'}
+                  >
+                    {g.steps[step.id].action}
+                  </Button>
+                )
+              }
+              key={step.id}
+              leading={<StepMark done={step.done} number={index + 1} />}
+              meta={g.steps[step.id].description}
+              title={g.steps[step.id].title}
+            />
+          ))}
+        </List>
+      )}
     </Panel>
+  )
+}
+
+/** In Settings once the checklist is dismissed with steps still to do, to bring it back. */
+export function DismissedSetup({ left, onShow }: { left: number; onShow: () => void }) {
+  return (
+    <Panel
+      actions={<Button onClick={onShow}>{g.restore.show}</Button>}
+      description={g.restore.description(left)}
+      eyebrow={g.eyebrow}
+      title={g.restore.title}
+    />
   )
 }

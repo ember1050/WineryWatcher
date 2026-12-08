@@ -21,7 +21,7 @@ deliberately outside the product scope.
 - Setting up a shared winery:
   - New wineries start from starter settings (no tanks or wine), a backup,
     or sample records.
-  - Owners get a setup checklist, and empty screens point to the next step.
+  - Owners get a setup checklist they can collapse or dismiss, and empty screens point to the next step.
   - Invites come with a ready-made message to share or copy.
   - Owners can delete a winery and everything in it.
 - **Settings**, from the account menu: your account (the name on your

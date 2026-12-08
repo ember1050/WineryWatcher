@@ -85,7 +85,7 @@ import { TreatmentsView, LotDetailModal } from '../features/treatments/Treatment
 import { AdministrationView, type AdministrationTab } from '../features/settings/AdministrationView'
 import { SettingsView, type SettingsTab } from '../features/settings/SettingsView'
 import { AddTanksDialog } from '../features/tanks/AddTanksDialog'
-import { SetupChecklist } from '../features/setup/SetupChecklist'
+import { DismissedSetup, SetupChecklist } from '../features/setup/SetupChecklist'
 import { setupSteps } from '../domain/setup'
 import { Button } from '../ui/Button'
 import { cleanLinks } from '../systems/links'
@@ -246,7 +246,9 @@ export function Workspace({
     `${storagePrefix}.administration-tab`,
     'cellars',
   )
-  const [setupHidden, setSetupHidden] = usePersistentState(`${storagePrefix}.setup-hidden`, false)
+  // Collapsing keeps the checklist's heading; dismissing removes it until Settings brings it back.
+  const [setupCollapsed, setSetupCollapsed] = usePersistentState(`${storagePrefix}.setup-collapsed`, false)
+  const [setupDismissed, setSetupDismissed] = usePersistentState(`${storagePrefix}.setup-dismissed`, false)
   const [settingsSeen, setSettingsSeen] = usePersistentState(`${storagePrefix}.settings-seen`, false)
   const [readNotificationIds, setReadNotificationIds] = usePersistentState<
     string[]
@@ -459,9 +461,11 @@ export function Workspace({
     screens.show({ view, item: tab }, { replace: true })
   const switchWinery = mode === 'cloud' ? onSwitchWinery : onSignIn
   const badgeAction = mode === 'cloud' ? strings.account.switchWinery : strings.welcome.team.title
-  // Owners of a shared winery see its first steps on the home screen until done or hidden.
+  // Owners of a shared winery see its first steps on the home screen until done or dismissed.
   const steps = setupSteps(state, { memberCount: account?.members.length ?? 1, settingsSeen, shared: mode === 'cloud' })
-  const showSetup = mode === 'cloud' && can.manage && !setupHidden && steps.some((step) => !step.done)
+  const setupLeft = steps.filter((step) => !step.done).length
+  const setupOffered = mode === 'cloud' && can.manage && setupLeft > 0
+  const showSetup = setupOffered && !setupDismissed
 
   const handleMarkClean = (vesselId: string): string | null => {
     try {
@@ -1309,7 +1313,12 @@ export function Workspace({
                     newWorkOrder: () => setNewWorkOrderBatchId(null),
                     receiveStock: () => setReceiveLotOpen(true),
                   }}
-                  onHide={() => setSetupHidden(true)}
+                  collapsed={setupCollapsed}
+                  onCollapsedChange={setSetupCollapsed}
+                  onDismiss={() => {
+                    setSetupDismissed(true)
+                    showNotice(strings.setup.dismissed(strings.settings.page.place(strings.settings.page.tabs.winery)))
+                  }}
                   steps={steps}
                   wineryName={wineryName}
                 />
@@ -1449,6 +1458,18 @@ export function Workspace({
                     showTab('settings', tab)
                   }}
                   owners={owners}
+                  setupPanel={
+                    setupOffered && setupDismissed ? (
+                      <DismissedSetup
+                        left={setupLeft}
+                        onShow={() => {
+                          setSetupDismissed(false)
+                          setSetupCollapsed(false)
+                          changeView('cellar')
+                        }}
+                      />
+                    ) : undefined
+                  }
                   tab={(screen.item as SettingsTab | undefined) ?? settingsTab}
                   teamPanel={settingsPanels?.team}
                   wineryName={wineryName}

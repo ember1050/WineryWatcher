@@ -32,6 +32,7 @@ export function SettingsView({
   onSignIn,
   onTabChange,
   owners,
+  setupPanel,
   tab,
   teamPanel,
   wineryName,
@@ -46,6 +47,8 @@ export function SettingsView({
   onTabChange: (tab: SettingsTab) => void
   /** The owners' names, for members who need to ask one of them. */
   owners: string[]
+  /** Brings back a dismissed setup checklist; owners only, while steps are left. */
+  setupPanel?: ReactNode
   tab: SettingsTab
   teamPanel?: ReactNode
   wineryName: string
@@ -75,6 +78,7 @@ export function SettingsView({
         )}
         {current === 'winery' && (
           <>
+            {setupPanel}
             {wineryNamePanel}
             {can.manage ? (
               <>

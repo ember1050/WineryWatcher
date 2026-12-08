@@ -53,6 +53,8 @@ export const en = {
       copy: (shared: boolean) =>
         shared ? 'Your account, your team, and winery preferences' : 'Winery preferences and your demo data',
       tabs: { label: 'Settings sections', account: 'Account', team: 'Team', winery: 'Winery' },
+      /** Where something is in Settings, for directions. */
+      place: (section: string) => `Settings › ${section}`,
     },
     /** Shown to members who aren't owners; `owners` lists the owners' names. */
     ownersManage: (owners: string[]) =>
@@ -289,9 +291,24 @@ export const en = {
     eyebrow: 'Getting started',
     title: (winery: string) => `Set up ${winery}`,
     progress: (done: number, total: number) => `${done} of ${total} done`,
+    /** The collapsed checklist's line: progress, then the step to take next. */
+    next: (progress: string, step: string) => `${progress} · Next: ${step}`,
     label: 'Setup steps',
-    hide: 'Hide',
-    hideLabel: 'Hide the setup checklist',
+    collapse: 'Collapse',
+    collapseLabel: 'Collapse the setup checklist',
+    expand: 'Expand',
+    expandLabel: 'Expand the setup checklist',
+    dismiss: 'Dismiss',
+    dismissLabel: 'Dismiss the setup checklist',
+    /** `{place}` is where in Settings to bring it back. */
+    dismissed: (place: string) => `Setup checklist dismissed. To bring it back, open ${place}.`,
+    /** In Settings, after the checklist is dismissed with steps still to do. */
+    restore: {
+      title: 'Setup checklist',
+      description: (left: number) =>
+        `You dismissed it with ${left} ${left === 1 ? 'step' : 'steps'} still to do. It shows at the top of the Cellars page.`,
+      show: 'Show it again',
+    },
     done: 'Done',
     /** Why Start a batch is greyed out in a winery with no tanks. */
     needsTank: 'Add a tank first. Each batch starts in an empty tank.',
