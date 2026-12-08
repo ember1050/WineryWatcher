@@ -12,3 +12,21 @@
   letter-spacing: 0.5px;
   text-transform: uppercase;
 }
+
+/* A batch, tank, or lot named in an activity entry, which opens it. */
+.mention {
+  background: none;
+  border: 0;
+  color: var(--color-link);
+  cursor: pointer;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mention:hover,
+.mention:focus-visible {
+  text-decoration-thickness: 2px;
+}

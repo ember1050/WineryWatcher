@@ -410,6 +410,10 @@ describe('batch operations', () => {
     expect(target.analyses.length).toBeGreaterThan(0)
     expect(target.analyses.every((analysis) => analysis.value === null)).toBe(true)
     expect(vesselSince(target)).toBe('2026-10-29T12:00:00.000Z')
+    // Each side's activity links the other.
+    const gamay = result.batches.find((item) => item.id === 'batch-gamay')!
+    expect(target.events[0].mentions?.map((mention) => mention.id)).toEqual(['batch-gamay', 'batch-cab-franc'])
+    expect(gamay.events[0].mentions).toEqual([{ kind: 'batch', id: target.id, label: '2026-BL-001' }])
   })
 
   it('falls back to the last rack for records made before tank dates were stored', () => {

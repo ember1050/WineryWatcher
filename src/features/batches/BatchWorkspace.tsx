@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { mentionParts } from '../../domain/activity'
 import {
   formatDate,
   formatDateTime,
@@ -12,6 +14,7 @@ import type {
   AnalysisDefinition,
   Batch,
   BatchLineage,
+  EventMention,
   FermentationPlan,
   InventoryLot,
   TreatmentApplication,
@@ -22,8 +25,9 @@ import type {
 import { LinkList } from '../../ui/LinkList'
 import { Icon } from '../../ui/ui'
 import type { BatchDialogType } from '../../app/Workspace'
-import type { Permissions } from '../../systems/winery'
+import { useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
+import { TankHistoryDialog } from '../tanks/TankHistoryDialog'
 import styles from './BatchWorkspace.module.css'
 
 export function BatchWorkspace({
@@ -39,6 +43,7 @@ export function BatchWorkspace({
   onOpenAnalysis,
   onOpenBatch,
   onOpenDialog,
+  onOpenLot,
   onOpenReport,
   onOpenWorkOrder,
   onStopPlan,
@@ -60,6 +65,7 @@ export function BatchWorkspace({
   onOpenAnalysis: (metricId: string) => void
   onOpenBatch: (batchId: string) => void
   onOpenDialog: (type: BatchDialogType) => void
+  onOpenLot: (lotId: string) => void
   onOpenReport: () => void
   onOpenWorkOrder: (orderId: string) => void
   onStopPlan: (planId: string) => void
@@ -69,6 +75,25 @@ export function BatchWorkspace({
   vessel?: Vessel
   workOrders: WorkOrder[]
 }) {
+  const { vessels } = useWinery().data.state
+  const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
+  const mentioned = (mention: EventMention) =>
+    mention.kind === 'batch'
+      ? mention.id !== batch.id && batches.some((item) => item.id === mention.id)
+      : mention.kind === 'tank'
+        ? vessels.some((item) => item.id === mention.id)
+        : lots.some((item) => item.id === mention.id)
+  const openMention = (mention: EventMention) => {
+    if (mention.kind === 'batch') onOpenBatch(mention.id)
+    else if (mention.kind === 'tank') setHistoryVessel(vessels.find((item) => item.id === mention.id) ?? null)
+    else onOpenLot(mention.id)
+  }
+  const mentionLabel = (mention: EventMention) =>
+    mention.kind === 'batch'
+      ? strings.activity.openBatch(mention.label)
+      : mention.kind === 'tank'
+        ? strings.activity.openTank(mention.label)
+        : strings.activity.openLot(mention.label)
   const recentEvents = [...batch.events].sort(
     (left, right) =>
       new Date(right.occurredAt).getTime() -
@@ -311,7 +336,23 @@ export function BatchWorkspace({
                   </span>
                   <div>
                     <strong>{event.title}</strong>
-                    <p>{event.detail}</p>
+                    <p>
+                      {mentionParts(event.detail, event.mentions).map((part, index) =>
+                        typeof part === 'string' || !mentioned(part) ? (
+                          typeof part === 'string' ? part : part.label
+                        ) : (
+                          <button
+                            aria-label={mentionLabel(part)}
+                            className={styles.mention}
+                            key={index}
+                            onClick={() => openMention(part)}
+                            type="button"
+                          >
+                            {part.label}
+                          </button>
+                        ),
+                      )}
+                    </p>
                     <small>
                       {formatDateTime(event.occurredAt)} · {event.actor}
                     </small>
@@ -474,6 +515,16 @@ export function BatchWorkspace({
           </section>
         </div>
       </div>
+      {historyVessel && (
+        <TankHistoryDialog
+          onClose={() => setHistoryVessel(null)}
+          onOpenBatch={(batchId) => {
+            setHistoryVessel(null)
+            onOpenBatch(batchId)
+          }}
+          vessel={historyVessel}
+        />
+      )}
     </div>
   )
 }

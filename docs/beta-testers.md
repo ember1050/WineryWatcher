@@ -91,6 +91,8 @@ plain lists, with the owners' names to ask for changes.
   estimated sugar left.
 - On a batch without a plan, choose **Target** under the chart and set a
   target temperature; the chart's target line steps to it from now on.
+- Rack, treat, or split a batch, then use the underlined tank, lot, or batch
+  in its activity timeline to open it.
 - Assign a work order to a teammate. They get a notification, and
   **Assigned to me** under **Work orders** shows their list.
 - Open a work order, enter **Minutes worked**, and choose **Mark done**; the

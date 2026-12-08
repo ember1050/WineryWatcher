@@ -24,6 +24,7 @@ import type {
   WorkOrderStatus,
   WorkOrderType,
 } from './types'
+import { batchMention, tankMention } from './activity'
 
 let ACTOR = 'Emma Pinnell'
 
@@ -617,6 +618,7 @@ export function startBatch(
         }`,
         occurredAt: input.startedAt,
         actor: ACTOR,
+        mentions: [tankMention(vessel)],
       },
     ],
   }
@@ -768,6 +770,7 @@ export function rackBatch(
         )} loss.${input.comment ? ` ${input.comment}` : ''}`,
         occurredAt: input.occurredAt,
         actor: ACTOR,
+        mentions: [tankMention(source), tankMention(destination)],
       },
       ...batch.events,
     ],
@@ -880,6 +883,7 @@ export function splitBatch(
           }.${input.comment ? ` ${input.comment}` : ''}`,
           occurredAt: input.occurredAt,
           actor: ACTOR,
+          mentions: [batchMention(sourceBatch)],
         },
       ],
     }
@@ -904,6 +908,7 @@ export function splitBatch(
         }`,
         occurredAt: input.occurredAt,
         actor: ACTOR,
+        mentions: childBatches.map(batchMention),
       },
       ...sourceBatch.events,
     ],
@@ -1037,6 +1042,7 @@ export function blendBatches(
             .join('; ')}.${input.comment ? ` ${input.comment}` : ''}`,
           occurredAt: input.occurredAt,
           actor: ACTOR,
+          mentions: contributions.map((contribution) => batchMention(contribution.batch)),
         },
         ...targetBatch.events,
       ],
@@ -1107,6 +1113,7 @@ export function blendBatches(
             .join('; ')}.${input.comment ? ` ${input.comment}` : ''}`,
           occurredAt: input.occurredAt,
           actor: ACTOR,
+          mentions: contributions.map((contribution) => batchMention(contribution.batch)),
         },
       ],
     }
@@ -1131,6 +1138,7 @@ export function blendBatches(
           }.${input.comment ? ` ${input.comment}` : ''}`,
           occurredAt: input.occurredAt,
           actor: ACTOR,
+          mentions: [batchMention(nextTarget)],
         },
         ...contribution.batch.events,
       ],
@@ -1406,6 +1414,7 @@ export function applyTreatment(
                 }.${input.comment ? ` ${input.comment}` : ''}`,
                 occurredAt: input.appliedAt,
                 actor: ACTOR,
+                mentions: [{ kind: 'lot' as const, id: lot.id, label: lot.lotNumber }],
               },
               ...item.events,
             ],

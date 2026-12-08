@@ -1310,6 +1310,7 @@ export function Workspace({
                 })
               }
               onOpenBatch={openBatch}
+              onOpenLot={setSelectedLotId}
               onOpenDialog={(type) =>
                 setBatchDialog({ type, batchId: selectedBatch.id })
               }

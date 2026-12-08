@@ -901,6 +901,13 @@ export const en = {
     chooseFirst: 'Choose a tank',
   },
 
+  activity: {
+    /** The name of a batch, tank, or lot in an activity entry, as a button that opens it. */
+    openBatch: (number: string) => `Open batch ${number}`,
+    openTank: (name: string) => `History of tank ${name}`,
+    openLot: (lotNumber: string) => `Open lot ${lotNumber}`,
+  },
+
   targets: {
     title: 'Target temperature',
     label: 'Target (°C)',

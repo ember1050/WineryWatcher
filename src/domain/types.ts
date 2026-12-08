@@ -162,6 +162,16 @@ export interface TimelineEvent {
   detail: string
   occurredAt: string
   actor: string
+  /** The batches, tanks, and lots the detail names, so it can link to them. Older entries lack it. */
+  mentions?: EventMention[]
+}
+
+/** Something an activity entry names: a batch by number, a tank by name, or a lot by number. */
+export interface EventMention {
+  kind: 'batch' | 'tank' | 'lot'
+  id: string
+  /** The text in the entry's detail that names it. */
+  label: string
 }
 
 export interface Batch {

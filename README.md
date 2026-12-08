@@ -85,6 +85,9 @@ deliberately outside the product scope.
     dimmed.
   - Adjust volume with a recorded reason, such as evaporation, spillage, or
     processing loss.
+  - Each batch's activity timeline links the batches, tanks, and product lots
+    an entry names, such as both tanks of a rack or the lot of a treatment,
+    for tracing a recall. Entries recorded before this stay plain text.
 - Dynamic manual measurements and analyses with timestamped readings,
   allowed ranges, owner corrections with a visible trail, latest-result
   cards, history, and Excel export.
