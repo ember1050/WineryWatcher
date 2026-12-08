@@ -228,7 +228,7 @@ export function BatchWorkspace({
       <section className="action-strip" aria-label="Batch commands">
         {can.edit && (
           <button onClick={() => onOpenDialog('details')} type="button">
-            <Icon name="settings" size={16} />
+            <Icon name="pencil" size={16} />
             Details
           </button>
         )}

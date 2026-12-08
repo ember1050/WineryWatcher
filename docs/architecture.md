@@ -108,6 +108,6 @@ this, and so do browser checks, which select by what people see rather than
 by class names.
 
 Where a shape says it as precisely as a word, a button shows only its icon:
-a pencil edits, and an open eye means in use, a struck one not. It keeps its
-words for those who need them: give it an `aria-label` and a `title`, which
-shows on hover.
+a pencil edits (a cog only ever opens Settings), and an open eye means in
+use, a struck one not. It keeps its words for those who need them: give it
+an `aria-label` and a `title`, which shows on hover.

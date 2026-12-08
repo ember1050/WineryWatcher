@@ -671,7 +671,7 @@ export function CellarView({
                     }}
                     type="button"
                   >
-                    <Icon name="settings" size={15} />
+                    <Icon name="pencil" size={15} />
                     Edit layout
                   </button>
                 ) : (

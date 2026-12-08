@@ -152,7 +152,7 @@ export function VesselsView({
             {can.manage && (
               <Button
                 aria-label={l.edit(vessel.name)}
-                icon="settings"
+                icon="pencil"
                 onClick={() => onEditVessel(vessel.id)}
                 size="small"
                 variant="ghost"
