@@ -32,7 +32,6 @@ export interface Vessel {
   cellarId: string
   name: string
   description: string
-  section: string
   tankType: 'standard' | 'small' | 'barrel-group'
   capacityL: number
   cleanliness: Cleanliness

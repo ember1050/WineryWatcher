@@ -44,9 +44,13 @@ deliberately outside the product scope.
   - Move tanks by pointer or keyboard, resize them, and copy and paste them
     with the next free number.
   - Shift-click several tanks to move, size, line up, or space them
-    together; **Arrange in rows** tidies a whole cellar.
+    together; **Arrange in rows** tidies a whole cellar, keeping each tank
+    in its section.
   - Draw named sections, such as rows and bays, under the tanks; move,
-    resize, and layer them. The sample cellar's floor plan is sections.
+    resize, and layer them. The sample cellar's floor plan is sections. A
+    tank's section is the one it stands in: the rail beside the map filters
+    by it, the tank list shows and searches it, and **Add tank** and **Add
+    several** place new tanks inside the section you choose.
   - Enter a cellar's width and length, in meters or feet, to draw its room
     to scale with one grid square per unit. Resizing keeps tanks where they
     stand and won't leave any outside the walls; the room can be turned a

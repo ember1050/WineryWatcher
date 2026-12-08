@@ -7,7 +7,7 @@ import {
 import { initialCellarLayout, initialCellars, initialCellarSections } from '../../storage/sampleData'
 import { getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import {
-  arrangeInRows as arrangeRows,
+  arrangeCellar,
   fitZoom,
   lineUp,
   mapBounds,
@@ -21,6 +21,7 @@ import {
   roomBounds,
   roomSize,
   rotateRoom,
+  sectionAt,
   spaceEvenly,
   tankSizes,
   type RoomSize,
@@ -174,11 +175,13 @@ export function CellarView({
     ? behindPlan.get(behindVessel.batchId)
     : undefined
 
-  const availableSections = Array.from(
-    new Set(cellarVessels.map((vessel) => vessel.section)),
-  )
+  // A tank's section is the drawn one it stands in; the rail lists those with tanks.
+  const sectionOf = (vessel: Vessel) => sectionAt(sections, vessel.cellarId, positionOf(vessel.id))
+  const tanksIn = (section: CellarSection) => cellarVessels.filter((vessel) => sectionOf(vessel)?.id === section.id)
+  const availableSections = sections.filter((section) => tanksIn(section).length > 0)
+  const shownSection = availableSections.some((section) => section.id === sectionFilter) ? sectionFilter : 'all'
   const filteredVessels = cellarVessels.filter((vessel) => {
-    if (sectionFilter !== 'all' && vessel.section !== sectionFilter) return false
+    if (shownSection !== 'all' && sectionOf(vessel)?.id !== shownSection) return false
     if (filter === 'all') return true
     return getVesselState(vessel, batches) === filter
   })
@@ -439,7 +442,7 @@ export function CellarView({
   }
 
   const arrangeInRows = () => {
-    changeTanks((positions) => arrangeRows(cellarVessels, positions), cellarVessels.map((vessel) => vessel.id))
+    changeTanks((positions) => arrangeCellar(cellarVessels, positions, sections), cellarVessels.map((vessel) => vessel.id))
     setSelectedIds([])
   }
 
@@ -514,7 +517,7 @@ export function CellarView({
       <div className="cellar-workbench">
         <aside className="cellar-switcher" aria-label="Cellar sections">
           <button
-            className={sectionFilter === 'all' ? 'active' : undefined}
+            className={shownSection === 'all' ? 'active' : undefined}
             onClick={() => setSectionFilter('all')}
             type="button"
           >
@@ -528,23 +531,17 @@ export function CellarView({
           </button>
           {availableSections.map((section) => (
             <button
-              className={sectionFilter === section ? 'active' : undefined}
-              key={section}
-              onClick={() => setSectionFilter(section)}
+              className={shownSection === section.id ? 'active' : undefined}
+              key={section.id}
+              onClick={() => setSectionFilter(section.id)}
               type="button"
             >
               <span className="cellar-thumbnail compact">
                 <i />
                 <i />
               </span>
-              <b>{section}</b>
-              <small>
-                {
-                  cellarVessels.filter(
-                    (vessel) => vessel.section === section,
-                  ).length
-                }
-              </small>
+              <b>{section.name}</b>
+              <small>{tanksIn(section).length}</small>
             </button>
           ))}
         </aside>

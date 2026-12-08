@@ -77,7 +77,8 @@ plain lists, with the owners' names to ask for changes.
   orders stay as cards.
 - As an owner, choose **Edit layout** on the cellar map to move, resize,
   copy, and line up tanks or draw sections such as rows, then **Save
-  layout**.
+  layout**. A tank belongs to the section it stands in, so **Add tank** and
+  **Add several** ask which section to put new tanks in.
 - In **Edit layout**, enter the cellar's width and length under **Room** to
   draw it to scale, then try **Rotate 90°** and **North side**. Choose feet
   or meters under **Settings → Preferences**.

@@ -71,6 +71,7 @@ import {
   VolumeDialog,
 } from '../features/batches/OperationDialogs'
 import { usePersistentState } from '../lib/usePersistentState'
+import { tankSections } from '../domain/layout'
 import { phoneLayout, useMediaQuery } from '../lib/useMediaQuery'
 import { sampleWineryState, type WineryData } from '../storage/wineryData'
 import { CellarView } from '../features/cellar/CellarView'
@@ -996,6 +997,7 @@ export function Workspace({
         })),
       )
     } else {
+      const sections = tankSections(state)
       downloadWorkbook(
         'winerywatcher-tanks.xlsx',
         e.sheets.tanks,
@@ -1004,7 +1006,7 @@ export function Workspace({
           return {
             Tank: vesselLabel(vessel),
             Cellar: cellars.find((cellar) => cellar.id === vessel.cellarId)?.name ?? '',
-            Section: vessel.section,
+            Section: sections.get(vessel.id)?.name ?? '',
             'Capacity (L)': vessel.capacityL,
             Sanitation: vessel.cleanliness,
             Batch: batch?.number ?? '',

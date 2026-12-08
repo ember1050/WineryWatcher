@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { localDateTimeValue, vesselLabel } from '../../domain/domain'
+import { sectionChoice } from '../../domain/layout'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { deleteTank, saveTank } from '../../systems/tanks'
@@ -11,6 +12,7 @@ import { FormGrid } from '../../ui/FormGrid'
 import { Input, Select } from '../../ui/Input'
 import { LinkEditor } from '../../ui/LinkEditor'
 import { useDraft } from '../../ui/useDraft'
+import { SectionField } from './SectionField'
 import styles from './TankDialog.module.css'
 
 const t = strings.tanks
@@ -28,7 +30,7 @@ export function TankDialog({
   onSaved: (cellarId: string) => void
   vessel?: Vessel
 }) {
-  const { cellars } = useWinery().data.state
+  const { cellars, cellarSections } = useWinery().data.state
   const save = useCommand(saveTank)
   const remove = useCommand(deleteTank)
   const [draft, bind] = useDraft({
@@ -36,7 +38,6 @@ export function TankDialog({
     prefix: vessel?.prefix ?? '',
     name: vessel?.name ?? '',
     description: vessel?.description ?? '',
-    section: vessel?.section ?? '',
     capacityL: String(vessel?.capacityL ?? 5000),
     tankType: vessel?.tankType ?? ('standard' as Vessel['tankType']),
     cleanliness: vessel?.cleanliness ?? ('clean' as Vessel['cleanliness']),
@@ -44,6 +45,8 @@ export function TankDialog({
     cardLabel: vessel?.cardLabel ?? ('number' as NonNullable<Vessel['cardLabel']>),
   })
   const [links, setLinks] = useState(vessel?.links ?? [])
+  // Only a new tank is placed by section; an existing one moves on the map.
+  const [sectionId, setSectionId] = useState('')
   const preview = vesselLabel({ prefix: draft.prefix.trimStart(), name: draft.name.trim().toUpperCase() })
   return (
     <Dialog
@@ -55,7 +58,9 @@ export function TankDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (save.run({ ...draft, id: vessel?.id, lastSanitizedAt: new Date(draft.lastSanitizedAt).toISOString(), links })) {
+          const placed = vessel ? undefined : sectionChoice(cellarSections, draft.cellarId, sectionId).sectionId
+          const lastSanitizedAt = new Date(draft.lastSanitizedAt).toISOString()
+          if (save.run({ ...draft, id: vessel?.id, lastSanitizedAt, links, sectionId: placed })) {
             onSaved(draft.cellarId)
           }
         }}
@@ -70,9 +75,9 @@ export function TankDialog({
               ))}
             </Select>
           </Field>
-          <Field label={t.section}>
-            <Input {...bind('section')} />
-          </Field>
+          {!vessel && (
+            <SectionField cellarId={draft.cellarId} hint={t.sectionHint} onChange={setSectionId} value={sectionId} />
+          )}
           <Field hint={preview ? t.shownAs(preview) : undefined} label={t.prefix}>
             <Input {...bind('prefix')} />
           </Field>

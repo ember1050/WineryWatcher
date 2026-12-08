@@ -3,6 +3,7 @@ import { formatVolume } from '../../domain/domain'
 import { downloadWorkbook } from '../../lib/download'
 import { strings } from '../../strings'
 import { stockGroups, stockRows, stockTotals, type StockGrouping } from '../../domain/stock'
+import { useTankSections } from '../../systems/winery'
 import { Icon } from '../../ui/ui'
 import type { Batch, Cellar, Vessel } from '../../domain/types'
 import './StockReport.css'
@@ -25,6 +26,7 @@ export function StockReport({
   onOpenVessel: (vessel: Vessel) => void
   vessels: Vessel[]
 }) {
+  const sections = useTankSections()
   const [cellarId, setCellarId] = useState('all')
   const [grouping, setGrouping] = useState<StockGrouping>('variety')
   const rows = stockRows(
@@ -46,7 +48,7 @@ export function StockReport({
       rows.map((row) => ({
         Tank: row.vessel.name,
         Cellar: row.cellarName,
-        Section: row.vessel.section,
+        Section: sections.get(row.vessel.id)?.name ?? '',
         Batch: row.batch?.number ?? '',
         Variety: row.batch?.variety ?? '',
         Vintage: row.batch?.productionYear ?? '',
@@ -179,7 +181,7 @@ export function StockReport({
                 <tr key={row.vessel.id} onClick={() => onOpenVessel(row.vessel)}>
                   <td>
                     <strong>{row.vessel.name}</strong>
-                    <small>{row.vessel.section}</small>
+                    <small>{sections.get(row.vessel.id)?.name}</small>
                   </td>
                   <td>{row.cellarName}</td>
                   <td>{row.batch?.number ?? '—'}</td>

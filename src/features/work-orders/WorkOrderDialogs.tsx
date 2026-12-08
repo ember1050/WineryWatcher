@@ -14,7 +14,7 @@ import {
   type WorkOrderEdit,
 } from '../../domain/domain'
 import { strings } from '../../strings'
-import { useWinery } from '../../systems/winery'
+import { useTankSections, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { LinkEditor } from '../../ui/LinkEditor'
 import { LinkList } from '../../ui/LinkList'
@@ -115,6 +115,7 @@ export function WorkOrderModal({
   vessels: Vessel[]
 }) {
   const { state } = useWinery().data
+  const sections = useTankSections()
   const [type, setType] = useState<WorkOrderType>(plan ? plannedOrderTypes[plan.kind] : 'General')
   const [name, setName] = useState(
     plan && batch ? strings.workOrders.planName[plan.kind](batch.number) : batch ? `Work on ${batch.number}` : '',
@@ -222,7 +223,7 @@ export function WorkOrderModal({
                       type="checkbox"
                     />
                     <strong>{vessel.name}</strong>
-                    <small>{vessel.section}</small>
+                    <small>{sections.get(vessel.id)?.name}</small>
                   </label>
                 ))
               )}

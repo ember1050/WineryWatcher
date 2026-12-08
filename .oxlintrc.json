@@ -18,6 +18,7 @@
         "src/features/cellar/CellarMap.tsx",
         "src/features/cellar/LayoutTools.tsx",
         "src/features/cellar/TankPicker.tsx",
+        "src/features/tanks/SectionField.tsx",
         "src/features/tanks/TankDialog.tsx",
         "src/features/tanks/TankHistoryDialog.tsx",
         "src/features/tanks/VesselsView.tsx",

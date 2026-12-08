@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { initialVessels } from '../storage/sampleData'
+import { initialCellarLayout, initialCellarSections, initialVessels } from '../storage/sampleData'
 import {
+  arrangeCellar,
   arrangeInRows,
   fitZoom,
   lengthIn,
@@ -13,6 +14,8 @@ import {
   resizeTanks,
   roomBounds,
   rotateRoom,
+  sectionAt,
+  sectionBounds,
   sideInRange,
   spaceEvenly,
   toMeters,
@@ -55,12 +58,30 @@ describe('layout tools', () => {
     expect([fitZoom(29), fitZoom(61), fitZoom(90)]).toEqual([2, 1.5, 1])
   })
 
-  it('arranges tanks in rows, one or more per map section', () => {
+  it('arranges tanks in rows of six across the map, and fewer in a narrow section', () => {
     const vessels = initialVessels.filter((vessel) => vessel.cellarId === 'cellar-north')
     const positions = arrangeInRows(vessels, {})
-    const rows = new Set(Object.values(positions).map((position) => position.yPercent))
-    expect(rows.size).toBe(new Set(vessels.map((vessel) => vessel.section)).size)
+    expect(new Set(Object.values(positions).map((position) => position.yPercent)).size).toBe(2)
     expect(Object.keys(positions)).toHaveLength(vessels.length)
+    const bay = initialCellarSections.find((section) => section.id === 'section-small-lots')!
+    const inBay = arrangeInRows(vessels.slice(0, 4), {}, sectionBounds(bay))
+    expect(new Set(Object.values(inBay).map((position) => position.xPercent)).size).toBe(2)
+  })
+
+  it("finds the drawn section a tank stands in, the topmost where they overlap, and only in the tank's cellar", () => {
+    const low = { id: 'low', cellarId: 'c', name: 'Low', xPercent: 0, yPercent: 0, widthPercent: 50, heightPercent: 50, layer: 1 }
+    const high = { ...low, id: 'high', xPercent: 20, yPercent: 20, layer: 2 }
+    expect(sectionAt([high, low], 'c', { xPercent: 30, yPercent: 30 })?.id).toBe('high')
+    expect(sectionAt([high, low], 'c', { xPercent: 10, yPercent: 10 })?.id).toBe('low')
+    expect(sectionAt([high, low], 'other', { xPercent: 10, yPercent: 10 })).toBeUndefined()
+    expect(sectionAt([high, low], 'c', { xPercent: 80, yPercent: 80 })).toBeUndefined()
+  })
+
+  it('tidies each section into rows without moving a tank to another section', () => {
+    const vessels = initialVessels.filter((vessel) => vessel.cellarId === 'cellar-north')
+    const arranged = arrangeCellar(vessels, initialCellarLayout, initialCellarSections)
+    const sectionOf = (layout: typeof initialCellarLayout, id: string) => sectionAt(initialCellarSections, 'cellar-north', layout[id])?.id
+    expect(vessels.map((vessel) => sectionOf(arranged, vessel.id))).toEqual(vessels.map((vessel) => sectionOf(initialCellarLayout, vessel.id)))
   })
 
   it('lets tanks reach the walls of a room of known size', () => {

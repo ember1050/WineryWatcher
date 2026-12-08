@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { tankRun, nextTankName } from '../../domain/domain'
+import { sectionChoice } from '../../domain/layout'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { addTanks, maxTanksAtOnce } from '../../systems/tanks'
@@ -9,6 +11,7 @@ import { Field, FormError } from '../../ui/Field'
 import { FormGrid } from '../../ui/FormGrid'
 import { Input, Select } from '../../ui/Input'
 import { useDraft } from '../../ui/useDraft'
+import { SectionField } from './SectionField'
 
 const t = strings.tanks
 const b = t.bulk
@@ -24,7 +27,7 @@ export function AddTanksDialog({
   onAdded: (cellarId: string) => void
   onClose: () => void
 }) {
-  const { cellars, vessels } = useWinery().data.state
+  const { cellars, cellarSections, vessels } = useWinery().data.state
   const add = useCommand(addTanks)
   const last = vessels.at(-1)
   const [draft, bind] = useDraft({
@@ -33,8 +36,8 @@ export function AddTanksDialog({
     count: '6',
     capacityL: last ? String(last.capacityL) : '',
     tankType: (last?.tankType ?? 'standard') as Vessel['tankType'],
-    section: '',
   })
+  const [sectionId, setSectionId] = useState('')
   const count = Number(draft.count)
   const names = Number.isInteger(count) && count >= 1 && count <= maxTanksAtOnce ? tankRun(draft.first, count) : null
   return (
@@ -42,7 +45,9 @@ export function AddTanksDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (add.run(draft)) onAdded(draft.cellarId)
+          if (add.run({ ...draft, sectionId: sectionChoice(cellarSections, draft.cellarId, sectionId).sectionId })) {
+            onAdded(draft.cellarId)
+          }
         }}
       >
         <FormGrid>
@@ -55,9 +60,7 @@ export function AddTanksDialog({
               ))}
             </Select>
           </Field>
-          <Field label={t.section}>
-            <Input {...bind('section')} />
-          </Field>
+          <SectionField cellarId={draft.cellarId} hint={b.sectionHint} onChange={setSectionId} value={sectionId} />
           <Field hint={names ? b.preview(count, names[0], names[count - 1]) : b.firstHint} label={b.first}>
             <Input required {...bind('first')} />
           </Field>

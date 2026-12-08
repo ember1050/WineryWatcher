@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
 import type { Batch, Vessel, VesselState } from '../../domain/types'
 import { strings } from '../../strings'
-import { useWinery, type Permissions } from '../../systems/winery'
+import { useTankSections, useWinery, type Permissions } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
 import { Icon } from '../../ui/ui'
@@ -36,6 +36,7 @@ export function VesselsView({
   vessels: Vessel[]
 }) {
   const { cellars } = useWinery().data.state
+  const sections = useTankSections()
   const [query, setQuery] = useState('')
   const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
   const rows: TankRow[] = vessels
@@ -45,7 +46,7 @@ export function VesselsView({
       state: getVesselState(vessel, batches),
     }))
     .filter(({ vessel, batch }) =>
-      `${vessel.name} ${vessel.section} ${batch?.number ?? ''} ${batch?.variety ?? ''}`
+      `${vessel.name} ${sections.get(vessel.id)?.name ?? ''} ${batch?.number ?? ''} ${batch?.variety ?? ''}`
         .toLowerCase()
         .includes(query.toLowerCase()),
     )
@@ -59,7 +60,7 @@ export function VesselsView({
           <span className={`mini-vessel ${state}`} />
           <div>
             <strong>{vesselLabel(vessel)}</strong>
-            <span>{vessel.section}</span>
+            <span>{sections.get(vessel.id)?.name}</span>
           </div>
         </div>
       ),
@@ -92,7 +93,7 @@ export function VesselsView({
       value: ({ vessel }) => cellars.find((cellar) => cellar.id === vessel.cellarId)?.name,
       hidden: true,
     },
-    { id: 'section', label: c.section, value: ({ vessel }) => vessel.section, hidden: true },
+    { id: 'section', label: c.section, value: ({ vessel }) => sections.get(vessel.id)?.name, hidden: true },
     {
       id: 'sanitation',
       label: c.sanitation,

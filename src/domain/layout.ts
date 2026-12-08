@@ -1,3 +1,4 @@
+import { mapPosition } from './domain'
 import type { Cellar, CellarLayoutPosition, CellarSection, LengthUnit, MapSide, Vessel } from './types'
 
 type Positions = Record<string, CellarLayoutPosition>
@@ -73,26 +74,101 @@ export const resizeSection = (section: SectionBox, dx: number, dy: number) => ({
   heightPercent: round(clamp(section.heightPercent + dy, 5, 100 - section.yPercent)),
 })
 
-/** Lays a cellar's tanks out in rows, six to a row, with each map section starting a new row. */
-export function arrangeInRows(vessels: Vessel[], positions: Positions): Positions {
-  const perRow = 6
-  const rows: Vessel[][] = []
-  for (const section of new Set(vessels.map((vessel) => vessel.section))) {
-    const tanks = vessels
-      .filter((vessel) => vessel.section === section)
-      .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
-    for (let index = 0; index < tanks.length; index += perRow) rows.push(tanks.slice(index, index + perRow))
+/** A section's edges, as bounds to place tanks within. */
+export const sectionBounds = (section: SectionBox): Bounds => ({
+  left: section.xPercent,
+  right: section.xPercent + section.widthPercent,
+  top: section.yPercent,
+  bottom: section.yPercent + section.heightPercent,
+})
+
+const contains = (bounds: Bounds, { xPercent, yPercent }: CellarLayoutPosition) =>
+  xPercent >= bounds.left && xPercent <= bounds.right && yPercent >= bounds.top && yPercent <= bounds.bottom
+
+/** The drawn section a tank at this position stands in: the topmost one around it in that cellar. */
+export function sectionAt<S extends CellarSection>(sections: S[], cellarId: string, position: CellarLayoutPosition) {
+  let found: S | undefined
+  for (const section of sections) {
+    if (section.cellarId !== cellarId || !contains(sectionBounds(section), position)) continue
+    if (!found || section.layer > found.layer) found = section
   }
+  return found
+}
+
+/** A cellar's drawn sections in drawing order, and the one a new tank goes in: the chosen one, or else the first. */
+export function sectionChoice(sections: CellarSection[], cellarId: string, chosen: string) {
+  const options = sections.filter((section) => section.cellarId === cellarId).sort((left, right) => left.layer - right.layer)
+  const sectionId = options.some((section) => section.id === chosen) ? chosen : options[0]?.id
+  return { options, sectionId }
+}
+
+/** Each tank's section, by tank id: the drawn section it stands in on the cellar map. */
+export function tankSections({
+  cellarLayout,
+  cellarSections,
+  vessels,
+}: {
+  cellarLayout: Positions
+  cellarSections: CellarSection[]
+  vessels: Vessel[]
+}) {
+  const found = new Map<string, CellarSection>()
+  for (const vessel of vessels) {
+    const section = sectionAt(cellarSections, vessel.cellarId, mapPosition(cellarLayout, vessel.id))
+    if (section) found.set(vessel.id, section)
+  }
+  return found
+}
+
+/**
+ * Lays tanks out in rows within bounds, by default the map's: in name order,
+ * up to six to a row, fewer where the space is narrow. Each tank stands in the
+ * middle of an equal share of the space, and a single row spreads across it.
+ */
+export function arrangeInRows(vessels: Vessel[], positions: Positions, bounds: Bounds = mapBounds): Positions {
+  const across = bounds.right - bounds.left
+  const down = bounds.bottom - bounds.top
+  const perRow = Math.max(1, Math.min(6, Math.floor(across / 10)))
+  const tanks = [...vessels].sort((first, second) => first.name.localeCompare(second.name, undefined, { numeric: true }))
+  const rows: Vessel[][] = []
+  for (let index = 0; index < tanks.length; index += perRow) rows.push(tanks.slice(index, index + perRow))
+  const columns = rows.length === 1 ? tanks.length : perRow
   return Object.fromEntries(
     rows.flatMap((row, rowIndex) =>
       row.map((vessel, column) => [
         vessel.id,
         {
           ...positions[vessel.id],
-          xPercent: row.length === 1 ? 50 : 10 + (80 * column) / (perRow - 1),
-          yPercent: rows.length === 1 ? 50 : 14 + (72 * rowIndex) / (rows.length - 1),
+          xPercent: round(bounds.left + (across * (column + 0.5)) / columns),
+          yPercent: round(bounds.top + (down * (rowIndex + 0.5)) / rows.length),
         },
       ]),
+    ),
+  )
+}
+
+/**
+ * Tidies a cellar's tanks into rows without moving any into another section:
+ * each section's tanks inside it, and the rest across the map, or, once
+ * sections are drawn, within the area those tanks already cover.
+ */
+export function arrangeCellar(vessels: Vessel[], positions: Positions, sections: CellarSection[]): Positions {
+  const at = (vessel: Vessel) => mapPosition(positions, vessel.id)
+  const groups = new Map<CellarSection | undefined, Vessel[]>()
+  for (const vessel of vessels) {
+    const section = sectionAt(sections, vessel.cellarId, at(vessel))
+    groups.set(section, [...(groups.get(section) ?? []), vessel])
+  }
+  const covered = (tanks: Vessel[]): Bounds => {
+    const xs = tanks.map((vessel) => at(vessel).xPercent)
+    const ys = tanks.map((vessel) => at(vessel).yPercent)
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
+  }
+  const sectioned = vessels.some((vessel) => sections.some((section) => section.cellarId === vessel.cellarId))
+  return Object.assign(
+    {},
+    ...[...groups].map(([section, tanks]) =>
+      arrangeInRows(tanks, positions, section ? sectionBounds(section) : sectioned ? covered(tanks) : mapBounds),
     ),
   )
 }

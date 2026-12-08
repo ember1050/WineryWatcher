@@ -652,7 +652,7 @@ export const en = {
       volumeOf: (volume: string, capacity: string) => `${volume} / ${capacity}`,
       capacity: 'Capacity (L)',
       cellar: 'Cellar',
-      section: 'Map section',
+      section: 'Section',
       sanitation: 'Sanitation',
       lastSanitized: 'Last sanitation',
     },
@@ -676,7 +676,11 @@ export const en = {
     shownAs: (label: string) => `Shown on the map as ${label}.`,
     number: 'Tank number',
     description: 'Description',
-    section: 'Map section',
+    /** Where on the cellar map a new tank goes: one of its drawn sections. */
+    section: 'Section',
+    sectionHint: 'The tank goes inside this section of the map. Drag it there to place it exactly.',
+    noSections:
+      'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Edit layout, then Add section.',
     capacity: 'Capacity (L)',
     type: 'Tank type',
     types: { standard: 'Standard', small: 'Small lot', 'barrel-group': 'Barrel group' },
@@ -705,6 +709,7 @@ export const en = {
       first: 'First tank',
       firstHint: 'The rest count up from it, such as T01, T02, T03.',
       count: 'How many',
+      sectionHint: 'The tanks go in rows inside this section of the map.',
       preview: (count: number, first: string, last: string) =>
         count === 1 ? `Adds ${first}.` : `Adds ${count} tanks: ${first} to ${last}.`,
       submit: (count: number) => (count === 1 ? 'Add 1 tank' : count > 1 ? `Add ${count} tanks` : 'Add tanks'),

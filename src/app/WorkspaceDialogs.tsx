@@ -8,6 +8,7 @@ import {
   subscribeInstall,
 } from './install'
 import { Icon, ModalFrame, type IconName } from '../ui/ui'
+import { useTankSections } from '../systems/winery'
 import { strings } from '../strings'
 import type { Batch, Cellar, InventoryLot, Vessel, WorkOrder } from '../domain/types'
 import './WorkspaceDialogs.css'
@@ -46,6 +47,7 @@ export function SearchDialog({
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => inputRef.current?.focus(), [])
+  const sections = useTankSections()
 
   const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const matches = (...fields: Array<string | number | undefined>) => {
@@ -66,7 +68,7 @@ export function SearchDialog({
             results: vessels
               .filter((vessel) => {
                 const batch = batches.find((item) => item.id === vessel.batchId)
-                return matches(vessel.name, vessel.section, vessel.description, batch?.number, batch?.variety)
+                return matches(vessel.name, sections.get(vessel.id)?.name, vessel.description, batch?.number, batch?.variety)
               })
               .map((vessel) => {
                 const batch = batches.find((item) => item.id === vessel.batchId)
@@ -76,7 +78,7 @@ export function SearchDialog({
                   title: vessel.name,
                   detail: batch
                     ? `${batch.number} · ${batch.variety} · ${formatVolume(batch.currentVolumeL)}`
-                    : `${vessel.section} · empty`,
+                    : [sections.get(vessel.id)?.name, 'empty'].filter(Boolean).join(' · '),
                   open: go(() => onOpenVessel(vessel)),
                 }
               }),
@@ -184,6 +186,7 @@ export function ChooseTankDialog({
   onClose: () => void
   vessels: Vessel[]
 }) {
+  const sections = useTankSections()
   const byName = (left: Vessel, right: Vessel) =>
     left.name.localeCompare(right.name, undefined, { numeric: true })
   const groups = cellars
@@ -218,8 +221,13 @@ export function ChooseTankDialog({
                     <span>
                       <strong>{vessel.name}</strong>
                       <small>
-                        {vessel.section} · {formatVolume(vessel.capacityL)} ·{' '}
-                        {vessel.cleanliness === 'clean' ? 'ready' : 'needs cleaning'}
+                        {[
+                          sections.get(vessel.id)?.name,
+                          formatVolume(vessel.capacityL),
+                          vessel.cleanliness === 'clean' ? 'ready' : 'needs cleaning',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
                       </small>
                     </span>
                   </button>

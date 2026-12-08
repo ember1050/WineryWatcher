@@ -1,5 +1,5 @@
 import { formatVolume, mapPosition, nextTankName, tankRun, vesselLabel } from '../domain/domain'
-import { arrangeInRows, mapBounds } from '../domain/layout'
+import { arrangeInRows, mapBounds, sectionAt, sectionBounds } from '../domain/layout'
 import type { Vessel, WebLink } from '../domain/types'
 import { strings } from '../strings'
 import { cleanLinks } from './links'
@@ -13,7 +13,8 @@ export interface TankInput {
   prefix: string
   name: string
   description: string
-  section: string
+  /** A new tank goes inside this drawn section of its cellar, if given. */
+  sectionId?: string
   capacityL: string
   tankType: Vessel['tankType']
   cleanliness: Vessel['cleanliness']
@@ -23,7 +24,7 @@ export interface TankInput {
   links: WebLink[]
 }
 
-/** Adds a tank, placed near the middle of the map, or edits one. */
+/** Adds a tank, placed near the middle of its section or of the map, or edits one. */
 export const saveTank: Command<TankInput> = (state, input) => {
   const name = input.name.trim().toUpperCase()
   if (!name) throw new CommandError(t.nameRequired)
@@ -44,7 +45,6 @@ export const saveTank: Command<TankInput> = (state, input) => {
     prefix: input.prefix.trimStart(),
     name,
     description: input.description.trim(),
-    section: input.section.trim(),
     capacityL,
     tankType: input.tankType,
     cleanliness: input.cleanliness,
@@ -58,8 +58,17 @@ export const saveTank: Command<TankInput> = (state, input) => {
       notice: t.updated(vesselLabel(vessel)),
     }
   }
+  // Each new tank lands a little apart from the last, so they don't stack.
   const count = state.vessels.length
-  const position = { xPercent: 50 + ((count * 7) % 30) - 15, yPercent: 50 + ((count * 11) % 30) - 15, scale: 1 }
+  const offset = (step: number) => ((count * step) % 30) - 15
+  const section = state.cellarSections.find((item) => item.id === input.sectionId && item.cellarId === input.cellarId)
+  const position = section
+    ? {
+        xPercent: Math.round((section.xPercent + (section.widthPercent * (50 + offset(7))) / 100) * 100) / 100,
+        yPercent: Math.round((section.yPercent + (section.heightPercent * (50 + offset(11))) / 100) * 100) / 100,
+        scale: 1,
+      }
+    : { xPercent: 50 + offset(7), yPercent: 50 + offset(11), scale: 1 }
   return {
     changes: { vessels: [...state.vessels, vessel], cellarLayout: { ...state.cellarLayout, [vessel.id]: position } },
     notice: t.added(vesselLabel(vessel)),
@@ -73,14 +82,16 @@ export interface TanksInput {
   count: string
   capacityL: string
   tankType: Vessel['tankType']
-  section: string
+  /** The tanks go in rows inside this drawn section of the cellar, if given. */
+  sectionId?: string
 }
 
 export const maxTanksAtOnce = 100
 
 /**
- * Adds a run of clean, empty tanks (T01, T02, ...) laid out in rows. In a
- * cellar that already has tanks they may overlap, so the notice says how to tidy.
+ * Adds a run of clean, empty tanks (T01, T02, ...) laid out in rows, inside a
+ * section when one is chosen. Where tanks already stand they may overlap, so
+ * the notice says how to tidy.
  */
 export const addTanks: Command<TanksInput> = (state, input, { at }) => {
   const count = Number(input.count)
@@ -99,15 +110,23 @@ export const addTanks: Command<TanksInput> = (state, input, { at }) => {
     cellarId: input.cellarId,
     name,
     description: '',
-    section: input.section.trim(),
     capacityL,
     tankType: input.tankType,
     cleanliness: 'clean',
     lastSanitizedAt: at,
     cardLabel: 'number',
   }))
-  const crowded = state.vessels.some((vessel) => vessel.cellarId === input.cellarId)
-  const positions = arrangeInRows(added, Object.fromEntries(added.map((vessel) => [vessel.id, { xPercent: 50, yPercent: 50, scale: 1 }])))
+  const section = state.cellarSections.find((item) => item.id === input.sectionId && item.cellarId === input.cellarId)
+  const crowded = state.vessels.some(
+    (vessel) =>
+      vessel.cellarId === input.cellarId &&
+      (!section || sectionAt(state.cellarSections, vessel.cellarId, mapPosition(state.cellarLayout, vessel.id)) === section),
+  )
+  const positions = arrangeInRows(
+    added,
+    Object.fromEntries(added.map((vessel) => [vessel.id, { xPercent: 50, yPercent: 50, scale: 1 }])),
+    section ? sectionBounds(section) : mapBounds,
+  )
   const notice = t.bulk.added(count, names[0], names[count - 1])
   return {
     changes: { vessels: [...state.vessels, ...added], cellarLayout: { ...state.cellarLayout, ...positions } },
@@ -117,15 +136,17 @@ export const addTanks: Command<TanksInput> = (state, input, { at }) => {
 
 /**
  * Adds a tank set up like another, with the next free number, into the cellar
- * on screen: beside the original when it's the same cellar.
+ * on screen: beside the original, in its section, when it's the same cellar.
  */
 export const copyTank: Command<{ from: string; id: string; cellarId: string }> = (state, { cellarId, from, id }) => {
   const source = state.vessels.find((vessel) => vessel.id === from)
   if (!source) throw new CommandError(t.missing)
   const vessel: Vessel = { ...source, id, cellarId, name: nextTankName(source.name, state.vessels), batchId: undefined }
   const at = mapPosition(state.cellarLayout, source.id)
-  const beside = at.xPercent + 8 <= mapBounds.right ? at.xPercent + 8 : at.xPercent - 8
-  const position = cellarId === source.cellarId ? { ...at, xPercent: beside } : { ...at, xPercent: 50, yPercent: 50 }
+  const home = sectionAt(state.cellarSections, source.cellarId, at)
+  const sides = [at.xPercent + 8, at.xPercent - 8].filter((x) => x >= mapBounds.left && x <= mapBounds.right)
+  const beside = sides.find((x) => sectionAt(state.cellarSections, cellarId, { ...at, xPercent: x }) === home) ?? sides[0]
+  const position = cellarId === source.cellarId ? { ...at, xPercent: beside ?? at.xPercent } : { ...at, xPercent: 50, yPercent: 50 }
   return {
     changes: { vessels: [...state.vessels, vessel], cellarLayout: { ...state.cellarLayout, [id]: position } },
     notice: t.copied(vesselLabel(vessel), vesselLabel(source)),

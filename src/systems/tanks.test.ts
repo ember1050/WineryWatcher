@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { cardBatchLabel } from '../domain/domain'
 import { sampleWineryState } from '../storage/wineryData'
 import { nextTankName, tankRun } from '../domain/domain'
+import { sectionAt } from '../domain/layout'
 import { addTanks, copyTank, deleteTank, saveTank, type TankInput, type TanksInput } from './tanks'
 import type { CommandContext } from './winery'
 
@@ -12,7 +13,6 @@ const tank: TankInput = {
   prefix: '  T-',
   name: ' z9 ',
   description: '',
-  section: '',
   capacityL: '1200',
   tankType: 'standard',
   cleanliness: 'clean',
@@ -22,7 +22,9 @@ const tank: TankInput = {
 }
 
 describe('tank commands', () => {
-  const run: TanksInput = { cellarId: state.cellars[0].id, first: 'T01', count: '8', capacityL: '5000', tankType: 'standard', section: '' }
+  const run: TanksInput = { cellarId: state.cellars[0].id, first: 'T01', count: '8', capacityL: '5000', tankType: 'standard' }
+  const sectionOf = (layout: typeof state.cellarLayout | undefined, vesselId: string) =>
+    sectionAt(state.cellarSections, run.cellarId, layout?.[vesselId] ?? state.cellarLayout[vesselId])?.id
 
   it('names a run of tanks from the first, keeping its zero padding', () => {
     expect(tankRun('t01', 3)).toEqual(['T01', 'T02', 'T03'])
@@ -46,6 +48,20 @@ describe('tank commands', () => {
     )
   })
 
+  it('lays a run out inside the chosen section, and only mentions tidying where tanks stand', () => {
+    const bay = addTanks(state, { ...run, first: 'Q01', count: '5', sectionId: 'section-small-lots' }, context)
+    const added = bay.changes.vessels?.filter((vessel) => vessel.name.startsWith('Q')) ?? []
+    expect(added.map((vessel) => sectionOf(bay.changes.cellarLayout, vessel.id))).toEqual(Array(5).fill('section-small-lots'))
+    expect(bay.notice).toContain('Arrange in rows')
+    const aisle = addTanks(state, { ...run, first: 'Q01', count: '2', sectionId: 'section-aisle' }, context)
+    expect(aisle.notice).toBe('2 tanks added: Q01 to Q02.')
+  })
+
+  it('places a new tank inside its chosen section', () => {
+    const { changes } = saveTank(state, { ...tank, sectionId: 'section-south' }, context)
+    expect(sectionOf(changes.cellarLayout, changes.vessels!.at(-1)!.id)).toBe('section-south')
+  })
+
   it('refuses runs that clash, lack a number, or are too long', () => {
     expect(() => addTanks(state, { ...run, first: 'A03', count: '3' }, context)).toThrow('These tanks already exist: A03, A04.')
     expect(() => addTanks(state, { ...run, first: 'Barrel' }, context)).toThrow("End the first tank's name with a number, such as T01.")
@@ -57,7 +73,8 @@ describe('tank commands', () => {
     const source = state.vessels.find((vessel) => vessel.name === 'A01')!
     const { changes, notice } = copyTank(state, { from: source.id, id: 'copy', cellarId: source.cellarId }, context)
     const copy = changes.vessels?.find((vessel) => vessel.id === 'copy')
-    expect(copy).toMatchObject({ name: 'A05', capacityL: source.capacityL, tankType: source.tankType, section: source.section })
+    expect(copy).toMatchObject({ name: 'A05', capacityL: source.capacityL, tankType: source.tankType })
+    expect(sectionOf(changes.cellarLayout, 'copy')).toBe(sectionOf(undefined, source.id))
     expect(copy?.batchId).toBeUndefined()
     expect(changes.cellarLayout?.copy.xPercent).toBe(state.cellarLayout[source.id].xPercent + 8)
     expect(notice).toBe('A05 added as a copy of A01.')

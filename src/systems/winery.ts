@@ -1,5 +1,6 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useMemo, useState } from 'react'
 import { cleaningsBetween, type CurrentUser } from '../domain/domain'
+import { tankSections } from '../domain/layout'
 import type { WorkerAddable } from '../domain/types'
 import type { WineryData, WineryKey, WineryState } from '../storage/wineryData'
 
@@ -28,6 +29,12 @@ export function useWinery(): WinerySession {
   const session = useContext(WineryContext)
   if (!session) throw new Error('useWinery must be used inside the workspace.')
   return session
+}
+
+/** Each tank's section, by tank id: the drawn section it stands in on the cellar map. */
+export function useTankSections() {
+  const { cellarLayout, cellarSections, vessels } = useWinery().data.state
+  return useMemo(() => tankSections({ cellarLayout, cellarSections, vessels }), [cellarLayout, cellarSections, vessels])
 }
 
 /** Why a command refused to run, worded for the person using the app. */
