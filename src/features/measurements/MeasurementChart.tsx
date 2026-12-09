@@ -56,6 +56,8 @@ interface ChartMarker {
 }
 
 const SNAP_TOLERANCE_MS = 30 * 60_000
+/** How far past the first or last reading or event, in pixels, the pointer still shows its values. */
+const HOVER_SLACK_PX = 16
 const MIN_WINDOW_MS = HOUR_MS
 /** Extra lab series each get their own scale and colour; more would be unreadable. */
 const MAX_EXTRAS = 4
@@ -315,6 +317,17 @@ export function MeasurementChart({
     return snapTimes.reduce((best, candidate) =>
       Math.abs(candidate - at) < Math.abs(best - at) ? candidate : best,
     )
+  }
+
+  /**
+   * The reading or event nearest the pointer, while it's over the records.
+   * Beyond them, as over the plan ahead, nothing shows, so the lines aren't covered.
+   */
+  const hoverFor = (at: number) => {
+    const nearest = nearestSnap(at)
+    if (nearest === null) return null
+    const slack = (HOVER_SLACK_PX / plotWidth) * span
+    return at < snapTimes[0] - slack || at > snapTimes[snapTimes.length - 1] + slack ? null : nearest
   }
 
   const activeHover = hoverAt !== null && inView(hoverAt) ? hoverAt : null
@@ -712,13 +725,13 @@ export function MeasurementChart({
             )} to ${formatDateTime(new Date(view.end).toISOString())}`}
             height={height}
             onPointerDown={(event) => {
-              if (!isReport) setHoverAt(nearestSnap(timeFromPointer(event)))
+              if (!isReport) setHoverAt(hoverFor(timeFromPointer(event)))
             }}
             onPointerLeave={(event) => {
               if (event.pointerType === 'mouse') setHoverAt(null)
             }}
             onPointerMove={(event) => {
-              if (!isReport) setHoverAt(nearestSnap(timeFromPointer(event)))
+              if (!isReport) setHoverAt(hoverFor(timeFromPointer(event)))
             }}
             role="img"
             viewBox={`0 0 ${width} ${height}`}
