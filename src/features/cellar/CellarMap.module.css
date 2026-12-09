@@ -1,5 +1,8 @@
-/* Floats over the bottom right of the map. */
+/* Floats over the bottom right of the map, which is light even in a dark dialog, so it keeps the light look. */
 .zoom {
+  --color-panel: var(--surface);
+  --color-panel-border: var(--border);
+
   align-items: center;
   background: var(--color-panel);
   border: 1px solid var(--color-panel-border);
@@ -12,6 +15,16 @@
   position: absolute;
   right: var(--space-8);
   z-index: 6;
+}
+
+/* On a phone the map is short, so the controls sit under it rather than over it. */
+@media (max-width: 760px) {
+  .zoom {
+    box-shadow: none;
+    margin: var(--space-3) 0 0 auto;
+    position: static;
+    width: fit-content;
+  }
 }
 
 /* Sections lie under the tanks. */

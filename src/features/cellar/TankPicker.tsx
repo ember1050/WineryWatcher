@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
-import { sectionAt } from '../../domain/layout'
+import { roomSize, sectionAt, zoomStepsFor } from '../../domain/layout'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -10,8 +10,9 @@ import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Field } from '../../ui/Field'
 import { Select } from '../../ui/Input'
 import { Note } from '../../ui/Note'
-import { MapRoom, MapSection, MapSections, MapVessel } from './CellarMap'
+import { MapRoom, MapSection, MapSections, MapVessel, MapZoom } from './CellarMap'
 import styles from './TankPicker.module.css'
+import { useMapFit } from './useMapFit'
 
 const m = strings.map
 
@@ -113,6 +114,13 @@ function TankPickerDialog({
   const [cellarId, setCellarId] = useState((first ?? allowed[0])?.cellarId ?? cellars[0]?.id ?? '')
   const shown = vessels.filter((vessel) => vessel.cellarId === cellarId)
   const cellar = cellars.find((item) => item.id === cellarId)
+  // Like the cellar map, it opens showing the whole room, and zooms in from there.
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const fit = useMapFit(scrollRef, roomSize(cellar))
+  const zoomSteps = zoomStepsFor(fit)
+  const [zoomFactor, setZoomFactor] = useState(1)
+  const factor = Math.min(zoomFactor, zoomSteps[zoomSteps.length - 1])
+  const zoom = fit * factor
   const sections = cellarSections
     .filter((section) => section.cellarId === cellarId)
     .sort((left, right) => left.layer - right.layer)
@@ -141,7 +149,13 @@ function TankPickerDialog({
         <Note>{multiple ? m.pickSeveralNote : m.pickNote}</Note>
         {cellars.length > 1 && (
           <Field label={m.cellar}>
-            <Select onChange={(event) => setCellarId(event.target.value)} value={cellarId}>
+            <Select
+              onChange={(event) => {
+                setCellarId(event.target.value)
+                setZoomFactor(1)
+              }}
+              value={cellarId}
+            >
               {cellars.map((cellar) => (
                 <option key={cellar.id} value={cellar.id}>
                   {cellar.name}
@@ -164,38 +178,42 @@ function TankPickerDialog({
             ))}
           </div>
         )}
-        <div className="cellar-map-scroll">
-          <MapRoom
-            cellar={cellar}
-            label={m.mapOf(cellar?.name ?? m.cellar)}
-            overlay={
-              shown.length === 0 && (
-                <div className="empty-map-state">
-                  <strong>{m.noTanks}</strong>
-                </div>
-              )
-            }
-            unit={winerySettings(settings).lengthUnit}
-          >
-            <MapSections>
-              {sections.map((section) => (
-                <MapSection key={section.id} section={section} />
+        <div className={styles.frame}>
+          <div className="cellar-map-scroll" ref={scrollRef}>
+            <MapRoom
+              cellar={cellar}
+              label={m.mapOf(cellar?.name ?? m.cellar)}
+              overlay={
+                shown.length === 0 && (
+                  <div className="empty-map-state">
+                    <strong>{m.noTanks}</strong>
+                  </div>
+                )
+              }
+              unit={winerySettings(settings).lengthUnit}
+              zoom={zoom}
+            >
+              <MapSections>
+                {sections.map((section) => (
+                  <MapSection key={section.id} section={section} />
+                ))}
+              </MapSections>
+              {shown.map((vessel) => (
+                <MapVessel
+                  action="choose"
+                  batch={batches.find((batch) => batch.id === vessel.batchId)}
+                  disabled={!allowedIds.has(vessel.id)}
+                  isSelected={chosenIds.includes(vessel.id)}
+                  key={vessel.id}
+                  onClick={() => toggle(vessel.id)}
+                  position={mapPosition(cellarLayout, vessel.id)}
+                  showDetails
+                  vessel={vessel}
+                />
               ))}
-            </MapSections>
-            {shown.map((vessel) => (
-              <MapVessel
-                action="choose"
-                batch={batches.find((batch) => batch.id === vessel.batchId)}
-                disabled={!allowedIds.has(vessel.id)}
-                isSelected={chosenIds.includes(vessel.id)}
-                key={vessel.id}
-                onClick={() => toggle(vessel.id)}
-                position={mapPosition(cellarLayout, vessel.id)}
-                showDetails
-                vessel={vessel}
-              />
-            ))}
-          </MapRoom>
+            </MapRoom>
+          </div>
+          <MapZoom factor={factor} onZoom={setZoomFactor} steps={zoomSteps} />
         </div>
       </div>
       <DialogFooter>

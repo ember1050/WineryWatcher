@@ -7,7 +7,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react'
 import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
-import { lengthIn, metersPerFoot, pixelsPerMeter, roomSize, zoomSteps } from '../../domain/layout'
+import { lengthIn, metersPerFoot, nextStep, pixelsPerMeter, roomSize } from '../../domain/layout'
 import type { Batch, Cellar, CellarLayoutPosition, CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
@@ -17,28 +17,41 @@ import styles from './CellarMap.module.css'
 
 const m = strings.map
 
-/** Zooms a cellar map out, back to 100%, or in. */
-export function MapZoom({ onZoom, zoom }: { onZoom: (zoom: number) => void; zoom: number }) {
-  const step = zoomSteps.indexOf(zoom)
+/** Undoes the map's zoom, so a control on the map keeps its size on screen however far the map is zoomed. */
+const keepSize = (mapZoom = 1) => ({ zoom: 1 / mapZoom })
+
+/** Zooms a cellar map in from the whole room, which is 100%, and back out to it. */
+export function MapZoom({
+  factor,
+  onZoom,
+  steps,
+}: {
+  /** The zoom, as a multiple of the zoom that shows the whole room. */
+  factor: number
+  onZoom: (factor: number) => void
+  steps: number[]
+}) {
+  const out = nextStep(steps, factor, -1)
+  const into = nextStep(steps, factor, 1)
   return (
     <div aria-label={m.zoom} className={styles.zoom} role="group">
       <Button
         aria-label={m.zoomOut}
-        disabled={step <= 0}
+        disabled={out === undefined}
         icon="zoom-out"
-        onClick={() => onZoom(zoomSteps[step - 1])}
+        onClick={() => out !== undefined && onZoom(out)}
         size="small"
         title={m.zoomOut}
         variant="ghost"
       />
       <Button onClick={() => onZoom(1)} size="small" title={m.zoomReset} variant="ghost">
-        {m.zoomLevel(Math.round(zoom * 100))}
+        {m.zoomLevel(Math.round(factor * 100))}
       </Button>
       <Button
         aria-label={m.zoomIn}
-        disabled={step >= zoomSteps.length - 1}
+        disabled={into === undefined}
         icon="zoom-in"
-        onClick={() => onZoom(zoomSteps[step + 1])}
+        onClick={() => into !== undefined && onZoom(into)}
         size="small"
         title={m.zoomIn}
         variant="ghost"
@@ -135,6 +148,7 @@ export function MapSections({ children }: { children: ReactNode }) {
 /** A section drawn on a cellar map. While editing it can be chosen and moved. */
 export function MapSection({
   editing = false,
+  mapZoom,
   onKeyDown,
   onPointerDown,
   onZoomTo,
@@ -142,6 +156,8 @@ export function MapSection({
   selected = false,
 }: {
   editing?: boolean
+  /** The map's zoom, which its zoom button undoes to keep its size. */
+  mapZoom?: number
   onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
   /** Starts moving the section. */
   onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void
@@ -179,6 +195,7 @@ export function MapSection({
             icon="zoom-in"
             onClick={onZoomTo}
             size="small"
+            style={keepSize(mapZoom)}
             title={s.zoomTo(section.name)}
             variant="ghost"
           />
@@ -190,10 +207,12 @@ export function MapSection({
 
 /** The chosen section's corner handle, drawn over the tanks so it can always be reached. */
 export function SectionHandle({
+  mapZoom,
   onKeyDown,
   onPointerDown,
   section,
 }: {
+  mapZoom?: number
   onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
   onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
   section: CellarSection
@@ -205,6 +224,7 @@ export function SectionHandle({
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       style={{
+        ...keepSize(mapZoom),
         left: `${section.xPercent + section.widthPercent}%`,
         top: `${section.yPercent + section.heightPercent}%`,
       }}
@@ -216,10 +236,12 @@ export function SectionHandle({
 /** The room's far corner while the layout is edited; dragging it, or the arrow keys, move the far walls. */
 export function RoomHandle({
   label,
+  mapZoom,
   onKeyDown,
   onPointerDown,
 }: {
   label: string
+  mapZoom?: number
   onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
   onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
 }) {
@@ -230,7 +252,7 @@ export function RoomHandle({
       data-room-handle
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
-      style={{ left: '100%', top: '100%' }}
+      style={{ ...keepSize(mapZoom), left: '100%', top: '100%' }}
       type="button"
     />
   )

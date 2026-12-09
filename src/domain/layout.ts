@@ -9,11 +9,30 @@ export const mapBounds: Bounds = { left: 5, right: 95, top: 9, bottom: 91 }
 /** In a room of known size, tanks may stand anywhere inside its walls. */
 export const roomBounds: Bounds = { left: 0, right: 100, top: 0, bottom: 100 }
 export const tankSizes = { smallest: 0.6, largest: 1.8, step: 0.1 }
-export const zoomSteps = [0.5, 0.75, 1, 1.25, 1.5, 2]
+/** Zoom steps, as multiples of the zoom at which the whole room shows (100%). */
+export const zoomSteps = [1, 1.5, 2, 3, 4, 6, 8]
+/** A map zooms in until tanks are twice their drawn size, and always to 200%. */
+export const maxZoom = 2
 
-/** The largest zoom step that still fits a section's width on screen, and at least 100%. */
-export const fitZoom = (widthPercent: number) =>
-  Math.max(1, ...zoomSteps.filter((step) => step * widthPercent <= 100))
+export interface MapBox {
+  width: number
+  height: number
+}
+
+/** The zoom at which a map of `natural` size shows whole in `space`, at most `maxZoom`. */
+export const fitZoom = (space: MapBox, natural: MapBox) =>
+  Math.min(maxZoom, space.width / natural.width, space.height / natural.height)
+
+/** The zoom steps for a map whose whole room shows at `fit`. */
+export const zoomStepsFor = (fit: number) => zoomSteps.filter((step) => step <= 2 || step * fit <= maxZoom)
+
+/** The largest step no more than `factor`, and at least 100%: how far to zoom so something still fits. */
+export const stepWithin = (steps: number[], factor: number) =>
+  Math.max(1, ...steps.filter((step) => step <= factor + 0.001))
+
+/** The next step in (1) or out (-1) from `factor`, which needn't be a step itself. */
+export const nextStep = (steps: number[], factor: number, direction: 1 | -1) =>
+  direction === 1 ? steps.find((step) => step > factor + 0.001) : steps.findLast((step) => step < factor - 0.001)
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const round = (value: number) => Math.round(value * 100) / 100

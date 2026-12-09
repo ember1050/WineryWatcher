@@ -8,7 +8,6 @@ import { initialCellarLayout, initialCellars, initialCellarSections } from '../.
 import { getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import {
   arrangeCellar,
-  fitZoom,
   lineUp,
   mapBounds,
   matchSize,
@@ -16,7 +15,6 @@ import {
   moveTanks,
   fromMeters,
   lengthIn,
-  pixelsPerMeter,
   resizeRoom,
   resizeSection,
   resizeTanks,
@@ -26,8 +24,10 @@ import {
   rotateRoom,
   sectionAt,
   spaceEvenly,
+  stepWithin,
   tankSizes,
   toMeters,
+  zoomStepsFor,
   type RoomSize,
 } from '../../domain/layout'
 import { planProgress } from '../../domain/fermentation'
@@ -51,6 +51,7 @@ import { Button } from '../../ui/Button'
 import { MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
+import { mapSpace, useMapFit } from './useMapFit'
 
 /** A cellar's room as the layout editor changes it: its size, once set, and its north side. */
 type Room = Pick<Cellar, 'widthM' | 'lengthM'> & { north: MapSide }
@@ -98,7 +99,9 @@ export function CellarView({
   const [filter, setFilter] = useState<'all' | VesselState>('all')
   const [sectionFilter, setSectionFilter] = useState('all')
   const [showDetails, setShowDetails] = useState(true)
-  const [zoom, setZoom] = useState(1)
+  // The zoom as a multiple of the zoom that shows the whole room, which the controls call 100%.
+  const [zoomFactor, setZoomFactor] = useState(1)
+  const [draggingRoom, setDraggingRoom] = useState(false)
   const [isEditingLayout, setIsEditingLayout] = useState(false)
   // Moves stay in a draft until Save; Cancel throws them away.
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
@@ -116,6 +119,10 @@ export function CellarView({
     north: selectedCellar?.north ?? 'top',
   }
   const size = roomSize(room)
+  const fit = useMapFit(scrollRef, size, draggingRoom)
+  const zoomSteps = zoomStepsFor(fit)
+  const factor = Math.min(zoomFactor, zoomSteps[zoomSteps.length - 1])
+  const zoom = fit * factor
   // In a room of known size tanks may stand right by the walls.
   const bounds = size ? roomBounds : mapBounds
   const roomSave = useCommand(saveRoom)
@@ -405,6 +412,7 @@ export function CellarView({
     event.currentTarget.focus({ preventScroll: true })
     const start = { size, positions: cellarPositions(), sections, x: event.clientX, y: event.clientY }
     const unitsPerPixel = fromMeters(size.widthM, unit) / roomRef.current.getBoundingClientRect().width
+    setDraggingRoom(true)
     const follow = (move: PointerEvent) => {
       const next = {
         widthM: sideBy(start.size.widthM, Math.round((move.clientX - start.x) * unitsPerPixel)),
@@ -423,6 +431,7 @@ export function CellarView({
     const stop = () => {
       window.removeEventListener('pointermove', follow)
       window.removeEventListener('pointerup', stop)
+      setDraggingRoom(false)
     }
     window.addEventListener('pointermove', follow)
     window.addEventListener('pointerup', stop)
@@ -445,16 +454,15 @@ export function CellarView({
     changeRoom(turned.room)
   }
 
-  /** Zooms in on a section as far as it still fits across the screen, and scrolls to it. */
+  /** Zooms in on a section as far as it still shows whole, and brings it into view. */
   const zoomTo = (section: CellarSection) => {
-    // A room drawn to scale may be wider or narrower than the space for the map.
-    const space = scrollRef.current?.clientWidth
-    setZoom(fitZoom(size && space ? (section.widthPercent * size.widthM * pixelsPerMeter) / space : section.widthPercent))
-    requestAnimationFrame(() =>
-      roomRef.current
-        ?.querySelector(`[data-section="${section.id}"]`)
-        ?.scrollIntoView({ block: 'start', inline: 'start' }),
-    )
+    const scroll = scrollRef.current
+    const shown = roomRef.current?.querySelector(`[data-section="${section.id}"]`)
+    if (!scroll || !shown) return
+    const space = mapSpace(scroll)
+    const box = shown.getBoundingClientRect()
+    setZoomFactor(stepWithin(zoomSteps, factor * Math.min(space.width / box.width, space.height / box.height)))
+    requestAnimationFrame(() => shown.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
   }
 
   const finishEditing = () => {
@@ -622,6 +630,7 @@ export function CellarView({
                     onSelectCellar(event.target.value)
                     setSectionFilter('all')
                     setSelectedIds([])
+                    setZoomFactor(1)
                   }}
                   value={selectedCellarId}
                 >
@@ -774,6 +783,7 @@ export function CellarView({
                     <MapSection
                       editing={isEditingLayout}
                       key={section.id}
+                      mapZoom={zoom}
                       onKeyDown={(event) => editSectionFromKeyboard(event, 'move', section)}
                       onPointerDown={(event) => startSectionDrag(event, 'move', section)}
                       onZoomTo={() => zoomTo(section)}
@@ -814,12 +824,14 @@ export function CellarView({
                     label={strings.map.room.resize(
                       strings.map.room.size(lengthIn(size.widthM, unit), lengthIn(size.lengthM, unit), strings.units[unit].short),
                     )}
+                    mapZoom={zoom}
                     onKeyDown={resizeRoomFromKeyboard}
                     onPointerDown={startRoomDrag}
                   />
                 )}
                 {isEditingLayout && selectedSection && (
                   <SectionHandle
+                    mapZoom={zoom}
                     onKeyDown={(event) => editSectionFromKeyboard(event, 'resize', selectedSection)}
                     onPointerDown={(event) => startSectionDrag(event, 'resize', selectedSection)}
                     section={selectedSection}
@@ -827,7 +839,11 @@ export function CellarView({
                 )}
               </MapRoom>
             </div>
-            <MapZoom onZoom={setZoom} zoom={zoom} />
+            <MapZoom
+              factor={factor}
+              onZoom={setZoomFactor}
+              steps={zoomSteps}
+            />
           </div>
 
           {isEditingLayout && (

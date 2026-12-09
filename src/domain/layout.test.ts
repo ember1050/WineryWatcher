@@ -7,8 +7,10 @@ import {
   lengthIn,
   lineUp,
   matchSize,
+  maxZoom,
   moveSection,
   moveTanks,
+  nextStep,
   resizeRoom,
   resizeSection,
   resizeTanks,
@@ -18,7 +20,9 @@ import {
   sectionBounds,
   sideInRange,
   spaceEvenly,
+  stepWithin,
   toMeters,
+  zoomStepsFor,
 } from './layout'
 import type { CellarLayoutPosition, MapSide } from './types'
 
@@ -54,8 +58,23 @@ describe('layout tools', () => {
     expect(resizeSection(section, 30, -40)).toEqual({ widthPercent: 40, heightPercent: 5 })
   })
 
-  it('zooms in as far as a section still fits across the screen', () => {
-    expect([fitZoom(29), fitZoom(61), fitZoom(90)]).toEqual([2, 1.5, 1])
+  it('fits a map whole by its tighter side, without blowing a small room up past twice its size', () => {
+    // A 50 × 50 m room (2,000 pixels and its margins) in a wide, short space is held by its height.
+    expect(fitZoom({ width: 1160, height: 740 }, { width: 2114, height: 2114 })).toBeCloseTo(0.35, 2)
+    expect(fitZoom({ width: 1160, height: 740 }, { width: 1154, height: 594 })).toBeCloseTo(1.005, 3)
+    expect(fitZoom({ width: 1160, height: 740 }, { width: 314, height: 314 })).toBe(maxZoom)
+  })
+
+  it('zooms in from the whole room until tanks are twice their size, and always to 200%', () => {
+    expect(zoomStepsFor(0.35)).toEqual([1, 1.5, 2, 3, 4])
+    expect(zoomStepsFor(1)).toEqual([1, 1.5, 2])
+    expect(zoomStepsFor(2)).toEqual([1, 1.5, 2])
+  })
+
+  it('zooms to the largest step that still fits, from wherever the zoom is', () => {
+    const steps = zoomStepsFor(0.35)
+    expect([stepWithin(steps, 3.6), stepWithin(steps, 1.2), stepWithin(steps, 0.8)]).toEqual([3, 1, 1])
+    expect([nextStep(steps, 1.2, 1), nextStep(steps, 1.2, -1), nextStep(steps, 1, -1), nextStep(steps, 4, 1)]).toEqual([1.5, 1, undefined, undefined])
   })
 
   it('arranges tanks in rows of six across the map, and fewer in a narrow section', () => {

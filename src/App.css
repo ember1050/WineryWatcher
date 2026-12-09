@@ -3928,8 +3928,10 @@ button {
   color: var(--olive-900);
 }
 
+/* The map keeps within the screen: zoomed in, it scrolls inside its own box rather than the page. */
 .cellar-map-scroll {
   background: var(--ink-400);
+  max-height: max(320px, calc(100svh - 140px));
   max-width: 100%;
   overflow: auto;
   padding: 10px;
@@ -4355,6 +4357,7 @@ button {
   }
 
   .cellar-map-scroll {
+    max-height: max(280px, calc(100svh - 130px));
     padding: 7px;
   }
 

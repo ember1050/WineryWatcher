@@ -855,7 +855,7 @@ export const en = {
     zoom: 'Map zoom',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
-    zoomReset: 'Back to 100%',
+    zoomReset: 'Show the whole room',
     zoomLevel: (percent: number) => `${percent}%`,
     sections: {
       add: 'Add section',

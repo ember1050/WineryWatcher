@@ -15,3 +15,14 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
+
+/* Holds the map and its zoom controls. It may be narrower than the room, so the map fits the dialog rather than widening it. */
+.frame {
+  min-width: 0;
+  position: relative;
+}
+
+/* The map leaves the dialog room for the rest. */
+.frame :global(.cellar-map-scroll) {
+  max-height: max(240px, calc(100svh - 360px));
+}
