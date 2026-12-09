@@ -1,4 +1,5 @@
 import {
+  useEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -102,6 +103,7 @@ export function CellarView({
   const [showDetails, setShowDetails] = useState(true)
   // The zoom as a multiple of the zoom that shows the whole room, which the controls call 100%.
   const [zoomFactor, setZoomFactor] = useState(1)
+  const [fullScreen, setFullScreen] = useState(false)
   const [draggingRoom, setDraggingRoom] = useState(false)
   const [isEditingLayout, setIsEditingLayout] = useState(false)
   // Moves stay in a draft until Save; Cancel throws them away.
@@ -466,6 +468,41 @@ export function CellarView({
     requestAnimationFrame(() => shown.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
   }
 
+  /** Full screen: the sections and the map fill the window, and the browser's own full screen too, where it has one. */
+  const leaveFullScreen = () => {
+    setFullScreen(false)
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+  }
+  const toggleFullScreen = () => {
+    if (fullScreen) return leaveFullScreen()
+    setFullScreen(true)
+    void document.documentElement.requestFullscreen?.().catch(() => undefined)
+  }
+  useEffect(() => {
+    if (!fullScreen) return
+    // Leaving the browser's full screen, with Esc or its own controls, leaves the map's too.
+    const left = () => {
+      if (!document.fullscreenElement) setFullScreen(false)
+    }
+    // Esc leaves, unless it's closing something else first.
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('dialog[open]')) leaveFullScreen()
+    }
+    document.addEventListener('fullscreenchange', left)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('fullscreenchange', left)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [fullScreen])
+  // Opening a tank leaves the map, and the browser's full screen with it.
+  useEffect(
+    () => () => {
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+    },
+    [],
+  )
+
   const finishEditing = () => {
     setDraggingVesselId(null)
     setWallError(null)
@@ -585,7 +622,7 @@ export function CellarView({
         </section>
       )}
 
-      <div className="cellar-workbench">
+      <div className={`cellar-workbench ${fullScreen ? 'is-fullscreen' : ''}`}>
         <aside className="cellar-switcher" aria-label="Cellar sections">
           <button
             className={shownSection === 'all' ? 'active' : undefined}
@@ -843,39 +880,43 @@ export function CellarView({
             </div>
             <MapZoom
               factor={factor}
+              fullScreen={fullScreen}
+              onFullScreen={toggleFullScreen}
               onZoom={setZoomFactor}
               steps={zoomSteps}
             />
           </div>
 
           {isEditingLayout && (
-            <LayoutTools
-              copied={vessels.find((vessel) => vessel.id === copiedId)}
-              error={wallError ?? roomSave.error ?? sectionsSave.error ?? copy.error}
-              onAddSection={addSection}
-              onDeleteSection={() => {
-                changeSections((current) => current.filter((section) => section.id !== selectedSectionId))
-                chooseSection(null)
-              }}
-              onLayerSection={layerSection}
-              onNorth={(north) => changeRoom({ ...room, north })}
-              onResizeRoom={resizeRoomTo}
-              onRotateRoom={turnRoom}
-              room={room}
-              roomKey={`${selectedCellarId}|${room.widthM}|${room.lengthM}`}
-              unit={unit}
-              onRenameSection={(name) => selectedSection && changeSection(selectedSection.id, { name })}
-              section={selectedSection}
-              onCopy={setCopiedId}
-              onEditTank={onEditVessel}
-              onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
-              onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
-              onPaste={pasteTank}
-              onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
-              onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
-              selected={selectedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))}
-              unsaved={hasUnsavedLayout}
-            />
+            <div className={styles.tools}>
+              <LayoutTools
+                copied={vessels.find((vessel) => vessel.id === copiedId)}
+                error={wallError ?? roomSave.error ?? sectionsSave.error ?? copy.error}
+                onAddSection={addSection}
+                onDeleteSection={() => {
+                  changeSections((current) => current.filter((section) => section.id !== selectedSectionId))
+                  chooseSection(null)
+                }}
+                onLayerSection={layerSection}
+                onNorth={(north) => changeRoom({ ...room, north })}
+                onResizeRoom={resizeRoomTo}
+                onRotateRoom={turnRoom}
+                room={room}
+                roomKey={`${selectedCellarId}|${room.widthM}|${room.lengthM}`}
+                unit={unit}
+                onRenameSection={(name) => selectedSection && changeSection(selectedSection.id, { name })}
+                section={selectedSection}
+                onCopy={setCopiedId}
+                onEditTank={onEditVessel}
+                onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
+                onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
+                onPaste={pasteTank}
+                onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
+                onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
+                selected={selectedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))}
+                unsaved={hasUnsavedLayout}
+              />
+            </div>
           )}
         </section>
       </div>

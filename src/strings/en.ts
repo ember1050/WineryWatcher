@@ -857,6 +857,8 @@ export const en = {
     zoomOut: 'Zoom out',
     zoomReset: 'Show the whole room',
     zoomLevel: (percent: number) => `${percent}%`,
+    fullScreen: 'Full screen',
+    leaveFullScreen: 'Leave full screen',
     sections: {
       add: 'Add section',
       newName: (number: number) => `Section ${number}`,

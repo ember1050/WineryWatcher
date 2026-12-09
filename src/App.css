@@ -3937,6 +3937,33 @@ button {
   padding: 10px;
 }
 
+/* Full screen: the section rail and the map fill the window, over the app's own bars. */
+.cellar-workbench.is-fullscreen {
+  background: var(--ink-750);
+  grid-template-rows: minmax(0, 1fr);
+  inset: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(8px, env(safe-area-inset-left));
+  position: fixed;
+  z-index: 60;
+}
+
+.is-fullscreen .cellar-switcher {
+  position: static;
+}
+
+.is-fullscreen .cellar-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.is-fullscreen .cellar-map-scroll {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+}
+
 .cellar-map-canvas {
   background-color: var(--ink-300);
   background-image:
@@ -4396,6 +4423,10 @@ button {
   .cellar-map-scroll {
     max-height: max(280px, calc(100svh - 130px));
     padding: 7px;
+  }
+
+  .cellar-workbench.is-fullscreen {
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
   .cellar-map-canvas {

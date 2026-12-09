@@ -20,19 +20,27 @@ const m = strings.map
 /** Undoes the map's zoom, so a control on the map keeps its size on screen however far the map is zoomed. */
 const keepSize = (mapZoom = 1) => ({ zoom: 1 / mapZoom })
 
-/** Zooms a cellar map in from the whole room, which is 100%, and back out to it. */
+/**
+ * Zooms a cellar map in from the whole room, which is 100%, and back out to
+ * it; given `onFullScreen`, it can also fill the screen with the map.
+ */
 export function MapZoom({
   factor,
+  fullScreen = false,
+  onFullScreen,
   onZoom,
   steps,
 }: {
   /** The zoom, as a multiple of the zoom that shows the whole room. */
   factor: number
+  fullScreen?: boolean
+  onFullScreen?: () => void
   onZoom: (factor: number) => void
   steps: number[]
 }) {
   const out = nextStep(steps, factor, -1)
   const into = nextStep(steps, factor, 1)
+  const screen = fullScreen ? m.leaveFullScreen : m.fullScreen
   return (
     <div aria-label={m.zoom} className={styles.zoom} role="group">
       <Button
@@ -56,6 +64,16 @@ export function MapZoom({
         title={m.zoomIn}
         variant="ghost"
       />
+      {onFullScreen && (
+        <Button
+          aria-label={screen}
+          icon={fullScreen ? 'collapse' : 'expand'}
+          onClick={onFullScreen}
+          size="small"
+          title={screen}
+          variant="ghost"
+        />
+      )}
     </div>
   )
 }

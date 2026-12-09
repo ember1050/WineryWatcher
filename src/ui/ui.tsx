@@ -16,7 +16,9 @@ export type IconName =
   | 'chevron-right'
   | 'clipboard'
   | 'close'
+  | 'collapse'
   | 'download'
+  | 'expand'
   | 'eye'
   | 'eye-off'
   | 'file'
@@ -142,6 +144,8 @@ export function Icon({
       {name === 'bars' && <path {...common} d="M4 20h16M7 16v-5M12 16V6M17 16V9" />}
       {name === 'plus' && <path {...common} d="M12 5v14M5 12h14" />}
       {name === 'close' && <path {...common} d="m6 6 12 12M18 6 6 18" />}
+      {name === 'expand' && <path {...common} d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />}
+      {name === 'collapse' && <path {...common} d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />}
       {name === 'check' && <path {...common} d="m5 12 4 4L19 6" />}
       {name === 'chevron-right' && <path {...common} d="m9 5 7 7-7 7" />}
       {name === 'chevron-left' && <path {...common} d="m15 5-7 7 7 7" />}
