@@ -4141,6 +4141,43 @@ button {
   white-space: nowrap;
 }
 
+/* A tile: a tank too small to read in full shows its name large, its fill, and its state as a dot. */
+.map-vessel.tile .map-vessel-status {
+  background: none;
+  gap: 6px;
+  padding: 0;
+}
+
+.map-vessel.tile .map-vessel-status > span:not(.state-dot),
+.map-vessel.tile .map-vessel-caption,
+.map-vessel.tile .map-tank-copy small,
+.map-vessel.tile .map-tank-copy b,
+.map-vessel.tile .map-barrel-copy small {
+  display: none;
+}
+
+.map-vessel.tile .state-dot {
+  box-shadow: 0 0 0 2px var(--surface);
+  height: 18px;
+  width: 18px;
+}
+
+/* Behind plan, a red dot beside the state's. */
+.map-vessel.tile .map-plan-flag {
+  border-radius: var(--radius-full);
+  font-size: 0;
+  height: 18px;
+  margin-left: 0;
+  padding: 0;
+  width: 18px;
+}
+
+.map-vessel.tile .map-tank-copy strong,
+.map-vessel.tile .map-barrel-copy strong {
+  font-size: var(--text-4xl);
+  white-space: nowrap;
+}
+
 .map-vessel.editing {
   cursor: grab;
   touch-action: none;

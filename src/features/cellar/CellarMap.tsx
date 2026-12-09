@@ -275,6 +275,7 @@ export function MapVessel({
   onPointerUp,
   position,
   showDetails,
+  tile = false,
   vessel,
 }: {
   action?: 'open' | 'move' | 'choose'
@@ -290,6 +291,8 @@ export function MapVessel({
   onPointerUp?: (event: ReactPointerEvent<HTMLButtonElement>) => void
   position: CellarLayoutPosition
   showDetails: boolean
+  /** Too small to read in full, it shows its name, fill and state colour, and says the rest on hover. */
+  tile?: boolean
   vessel: Vessel
 }) {
   const state = getVesselState(vessel, batch ? [batch] : [])
@@ -324,7 +327,7 @@ export function MapVessel({
       aria-pressed={isSelected}
       className={`map-vessel state-${state} size-${size} type-${vessel.tankType} ${
         moving ? 'editing' : ''
-      } ${isSelected ? 'selected' : ''} ${behindPlan ? 'behind-plan' : ''}`}
+      } ${isSelected ? 'selected' : ''} ${behindPlan ? 'behind-plan' : ''} ${tile ? 'tile' : ''}`}
       disabled={disabled}
       onClick={onClick}
       onKeyDown={onKeyDown}
@@ -339,7 +342,9 @@ export function MapVessel({
           top: `${position.yPercent}%`,
         } as CSSProperties
       }
-      title={moving ? m.move(label) : action === 'choose' ? m.choose(label) : m.open(label)}
+      title={
+        moving ? m.move(label) : tile ? m.vessel(label, stateLabel, behindPlan) : action === 'choose' ? m.choose(label) : m.open(label)
+      }
       type="button"
     >
       <span className="map-vessel-status">

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
-import { roomSize, sectionAt, zoomStepsFor } from '../../domain/layout'
+import { roomSize, sectionAt, tileZoom, zoomStepsFor } from '../../domain/layout'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -208,6 +208,7 @@ function TankPickerDialog({
                   onClick={() => toggle(vessel.id)}
                   position={mapPosition(cellarLayout, vessel.id)}
                   showDetails
+                  tile={zoom < tileZoom}
                   vessel={vessel}
                 />
               ))}

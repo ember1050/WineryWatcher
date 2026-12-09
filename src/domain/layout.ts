@@ -13,6 +13,8 @@ export const tankSizes = { smallest: 0.6, largest: 1.8, step: 0.1 }
 export const zoomSteps = [1, 1.5, 2, 3, 4, 6, 8]
 /** A map zooms in until tanks are twice their drawn size, and always to 200%. */
 export const maxZoom = 2
+/** Below this zoom a tank card's words are too small to read, so tanks show as tiles. */
+export const tileZoom = 0.75
 
 export interface MapBox {
   width: number

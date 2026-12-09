@@ -26,6 +26,7 @@ import {
   spaceEvenly,
   stepWithin,
   tankSizes,
+  tileZoom,
   toMeters,
   zoomStepsFor,
   type RoomSize,
@@ -816,6 +817,7 @@ export function CellarView({
                     onPointerUp={(event) => endDrag(event, vessel.id)}
                     position={positionOf(vessel.id)}
                     showDetails={showDetails}
+                    tile={zoom < tileZoom}
                     vessel={vessel}
                   />
                 ))}
