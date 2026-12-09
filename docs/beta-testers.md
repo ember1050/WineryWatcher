@@ -92,6 +92,9 @@ plain lists, with the owners' names to ask for changes.
   draw it to scale, then drag the room's far corner to resize it, and try
   **Rotate 90°** and **North side**. Choose feet or meters under
   **Settings → Preferences**.
+- Give a room a big size, say 50 × 50 m: the map still opens showing all of
+  it at 100%, with tanks as tiles until you zoom in. The corners button by
+  the zoom fills the screen with the map; Esc or the button leaves.
 - Outside the US? Owners can set dates to read day first with a 24-hour
   clock under **Settings → Preferences → Dates and times**.
 - Record a density reading on a fermenting tank and watch the chart and the

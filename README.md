@@ -41,8 +41,10 @@ deliberately outside the product scope.
   an **Assigned to me** filter and a notification for new assignments.
 - Search across tanks, batches, work orders, and supplier lots (Ctrl or
   Cmd+K).
-- Coordinate-based cellar map with operational status, zoom, and zoom to a
-  section. Each barrel is a tank of its own, drawn as a numbered round top,
+- Coordinate-based cellar map with operational status. It opens showing the
+  whole room, which is 100%, and zooms in from there or to a section; tanks
+  too small to read show as tiles (name, fill, and state colour), and the map
+  can fill the screen. Each barrel is a tank of its own, drawn as a numbered round top,
   and a barrel group is the section the barrels stand in: draw a section
   such as B1, then **Add several** barrels (B1 1, B1 2, and so on) into it.
   Barrel racks from before, one record for a whole rack, still show as racks
