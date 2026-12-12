@@ -685,9 +685,7 @@ export function CellarView({
                   {cellars.find((cellar) => cellar.id === selectedCellarId)
                     ?.name ?? 'Cellar'}
                 </h2>
-                <span>
-                  {cellarVessels.length} tanks · manual operations board
-                </span>
+                <span>{strings.tanks.list.count(cellarVessels.length)}</span>
               </div>
             </div>
             <div className="cellar-toolbar">
@@ -753,6 +751,7 @@ export function CellarView({
               </div>
               )}
               <button
+                aria-pressed={showDetails}
                 className={`details-toggle ${showDetails ? 'active' : ''}`}
                 onClick={() => setShowDetails((current) => !current)}
                 type="button"
