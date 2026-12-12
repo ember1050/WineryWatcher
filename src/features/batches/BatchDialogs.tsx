@@ -98,168 +98,146 @@ export function StartBatchModal({
   }
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <section
-        aria-labelledby="start-batch-title"
-        aria-modal="true"
-        className="modal"
-        role="dialog"
-      >
-        <div className="modal-header">
-          <div>
-            <p>START IN {vessel.name}</p>
-            <h2 id="start-batch-title">New wine batch</h2>
+    <ModalFrame eyebrow={`START IN ${vessel.name}`} onClose={onClose} title="New wine batch" wide>
+      <form onSubmit={handleSubmit}>
+        {vessel.cleanliness !== 'clean' && (
+          <div className="cleaning-warning">
+            <Icon name="alert" size={19} />
+            <div>
+              <strong>{vessel.name} needs cleaning.</strong>
+              <p>Record the cleaning first, or start without it and say why.</p>
+              <button
+                className="secondary-button"
+                onClick={() => setError(onMarkClean(vessel.id))}
+                type="button"
+              >
+                <Icon name="spark" size={15} />
+                Mark as cleaned now
+              </button>
+              <label>
+                <input
+                  checked={startUnclean}
+                  onChange={(event) => setStartUnclean(event.target.checked)}
+                  type="checkbox"
+                />
+                Start without cleaning
+              </label>
+              {startUnclean && (
+                <input
+                  aria-label="Reason for starting without cleaning"
+                  className="unclean-reason"
+                  onChange={(event) => setUncleanReason(event.target.value)}
+                  placeholder="Reason, kept in the batch record"
+                  required
+                  value={uncleanReason}
+                />
+              )}
+            </div>
           </div>
-          <button
-            aria-label={strings.common.close}
-            className="icon-button"
-            onClick={onClose}
-            title={strings.common.close}
-            type="button"
-          >
-            <Icon name="close" />
+        )}
+
+        <div className="form-grid">
+          <label>
+            <span>Category</span>
+            <select
+              onChange={(event) => {
+                setCategory(event.target.value)
+                const options = varietiesFor(event.target.value)
+                if (!options.some((option) => option.name === variety)) {
+                  setVariety(options[0]?.name ?? '')
+                }
+              }}
+              value={category}
+            >
+              {activeCategories.map((option) => (
+                <option key={option.id}>{option.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Variety</span>
+            <select
+              onChange={(event) => setVariety(event.target.value)}
+              value={variety}
+            >
+              {varietyOptions.map((option) => (
+                <option key={option.id}>{option.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Started</span>
+            <input
+              onChange={(event) => setStartedAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={startedAt}
+            />
+          </label>
+          <label>
+            <span>Batch number</span>
+            <input
+              onChange={(event) => setBatchNumber(event.target.value)}
+              required
+              value={batchNumber}
+            />
+            <small>
+              {settings.autoBatchNumbers
+                ? 'Generated automatically; you can override it.'
+                : 'Enter this batch’s number.'}
+            </small>
+          </label>
+          <label>
+            <span>Starting volume</span>
+            <div className="input-suffix">
+              <input
+                max={vessel.capacityL}
+                min="1"
+                onChange={(event) => setStartingVolume(event.target.value)}
+                required
+                type="number"
+                value={startingVolume}
+              />
+              <b>L</b>
+            </div>
+            <small>{formatVolume(vessel.capacityL)} vessel capacity</small>
+          </label>
+          <label>
+            <span>Quality grade</span>
+            <select
+              onChange={(event) => setQualityGrade(event.target.value)}
+              value={qualityGrade}
+            >
+              <GradeOptions current={qualityGrade} grades={qualityGrades} />
+            </select>
+          </label>
+          <label>
+            <span>Starting sugar</span>
+            <div className="input-suffix">
+              <input
+                min="0"
+                onChange={(event) => setStartingSugar(event.target.value)}
+                required
+                step="0.1"
+                type="number"
+                value={startingSugar}
+              />
+              <b>°Bx</b>
+            </div>
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" type="submit">
+            <Icon name="check" size={17} />
+            Start batch
           </button>
         </div>
-        <form onSubmit={handleSubmit}>
-          {vessel.cleanliness !== 'clean' && (
-            <div className="cleaning-warning">
-              <Icon name="alert" size={19} />
-              <div>
-                <strong>{vessel.name} needs cleaning.</strong>
-                <p>Record the cleaning first, or start without it and say why.</p>
-                <button
-                  className="secondary-button"
-                  onClick={() => setError(onMarkClean(vessel.id))}
-                  type="button"
-                >
-                  <Icon name="spark" size={15} />
-                  Mark as cleaned now
-                </button>
-                <label>
-                  <input
-                    checked={startUnclean}
-                    onChange={(event) => setStartUnclean(event.target.checked)}
-                    type="checkbox"
-                  />
-                  Start without cleaning
-                </label>
-                {startUnclean && (
-                  <input
-                    aria-label="Reason for starting without cleaning"
-                    className="unclean-reason"
-                    onChange={(event) => setUncleanReason(event.target.value)}
-                    placeholder="Reason, kept in the batch record"
-                    required
-                    value={uncleanReason}
-                  />
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="form-grid">
-            <label>
-              <span>Category</span>
-              <select
-                onChange={(event) => {
-                  setCategory(event.target.value)
-                  const options = varietiesFor(event.target.value)
-                  if (!options.some((option) => option.name === variety)) {
-                    setVariety(options[0]?.name ?? '')
-                  }
-                }}
-                value={category}
-              >
-                {activeCategories.map((option) => (
-                  <option key={option.id}>{option.name}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Variety</span>
-              <select
-                onChange={(event) => setVariety(event.target.value)}
-                value={variety}
-              >
-                {varietyOptions.map((option) => (
-                  <option key={option.id}>{option.name}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Started</span>
-              <input
-                onChange={(event) => setStartedAt(event.target.value)}
-                required
-                type="datetime-local"
-                value={startedAt}
-              />
-            </label>
-            <label>
-              <span>Batch number</span>
-              <input
-                onChange={(event) => setBatchNumber(event.target.value)}
-                required
-                value={batchNumber}
-              />
-              <small>
-                {settings.autoBatchNumbers
-                  ? 'Generated automatically; you can override it.'
-                  : 'Enter this batch’s number.'}
-              </small>
-            </label>
-            <label>
-              <span>Starting volume</span>
-              <div className="input-suffix">
-                <input
-                  max={vessel.capacityL}
-                  min="1"
-                  onChange={(event) => setStartingVolume(event.target.value)}
-                  required
-                  type="number"
-                  value={startingVolume}
-                />
-                <b>L</b>
-              </div>
-              <small>{formatVolume(vessel.capacityL)} vessel capacity</small>
-            </label>
-            <label>
-              <span>Quality grade</span>
-              <select
-                onChange={(event) => setQualityGrade(event.target.value)}
-                value={qualityGrade}
-              >
-                <GradeOptions current={qualityGrade} grades={qualityGrades} />
-              </select>
-            </label>
-            <label>
-              <span>Starting sugar</span>
-              <div className="input-suffix">
-                <input
-                  min="0"
-                  onChange={(event) => setStartingSugar(event.target.value)}
-                  required
-                  step="0.1"
-                  type="number"
-                  value={startingSugar}
-                />
-                <b>°Bx</b>
-              </div>
-            </label>
-          </div>
-          {error && <p className="form-error">{error}</p>}
-          <div className="modal-footer">
-            <button className="secondary-button" onClick={onClose} type="button">
-              Cancel
-            </button>
-            <button className="primary-button" type="submit">
-              <Icon name="check" size={17} />
-              Start batch
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+      </form>
+    </ModalFrame>
   )
 }
 
@@ -310,90 +288,67 @@ export function ObservationModal({
   }
 
   return (
-    <div className="modal-backdrop" role="presentation">
-      <section
-        aria-labelledby="observation-title"
-        aria-modal="true"
-        className="modal modal-compact"
-        data-surface="dark"
-        role="dialog"
-      >
-        <div className="modal-header">
-          <div>
-            <p>{batch.number}</p>
-            <h2 id="observation-title">Record a reading</h2>
-          </div>
-          <button
-            aria-label={strings.common.close}
-            className="icon-button"
-            onClick={onClose}
-            title={strings.common.close}
-            type="button"
-          >
-            <Icon name="close" />
+    <ModalFrame eyebrow={batch.number} onClose={onClose} title="Record a reading">
+      <form onSubmit={handleSubmit}>
+        <div className="form-stack">
+          <label>
+            <span>Measurement</span>
+            <select
+              onChange={(event) =>
+                selectMetric(event.target.value as MetricId)
+              }
+              value={metricId}
+            >
+              {visibleDefinitions.map((metric) => (
+                <option key={metric.id} value={metric.id}>
+                  {metric.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>Value</span>
+            <div className="input-suffix">
+              <input
+                onChange={(event) => setValue(event.target.value)}
+                required
+                step="any"
+                type="number"
+                value={value}
+              />
+              <b>{selectedMetric?.unit ?? ''}</b>
+            </div>
+          </label>
+          {selectedMetric && value !== '' && isOutsideRange(Number(value), selectedMetric) && (
+            <Note>
+              {strings.readings.outsideRange(
+                selectedMetric.name,
+                strings.readings.range(selectedMetric.min, selectedMetric.max, selectedMetric.unit),
+              )}
+            </Note>
+          )}
+          <label>
+            <span>Observed at</span>
+            <input
+              onChange={(event) => setObservedAt(event.target.value)}
+              required
+              type="datetime-local"
+              value={observedAt}
+            />
+          </label>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            Cancel
+          </button>
+          <button className="primary-button" type="submit">
+            <Icon name="check" size={17} />
+            {submitLabel ?? 'Save reading'}
           </button>
         </div>
-        <form onSubmit={handleSubmit}>
-          <div className="form-stack">
-            <label>
-              <span>Measurement</span>
-              <select
-                onChange={(event) =>
-                  selectMetric(event.target.value as MetricId)
-                }
-                value={metricId}
-              >
-                {visibleDefinitions.map((metric) => (
-                  <option key={metric.id} value={metric.id}>
-                    {metric.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Value</span>
-              <div className="input-suffix">
-                <input
-                  onChange={(event) => setValue(event.target.value)}
-                  required
-                  step="any"
-                  type="number"
-                  value={value}
-                />
-                <b>{selectedMetric?.unit ?? ''}</b>
-              </div>
-            </label>
-            {selectedMetric && value !== '' && isOutsideRange(Number(value), selectedMetric) && (
-              <Note>
-                {strings.readings.outsideRange(
-                  selectedMetric.name,
-                  strings.readings.range(selectedMetric.min, selectedMetric.max, selectedMetric.unit),
-                )}
-              </Note>
-            )}
-            <label>
-              <span>Observed at</span>
-              <input
-                onChange={(event) => setObservedAt(event.target.value)}
-                required
-                type="datetime-local"
-                value={observedAt}
-              />
-            </label>
-          </div>
-          {error && <p className="form-error">{error}</p>}
-          <div className="modal-footer">
-            <button className="secondary-button" onClick={onClose} type="button">
-              Cancel
-            </button>
-            <button className="primary-button" type="submit">
-              <Icon name="check" size={17} />
-              {submitLabel ?? 'Save reading'}
-            </button>
-          </div>
-        </form>
-      </section>
-    </div>
+      </form>
+    </ModalFrame>
   )
 }
 
