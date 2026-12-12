@@ -57,3 +57,6 @@ the commit that ships it, and add anything new that's found missing.
 33. [x] Work-order templates, for jobs that repeat.
 34. [x] Estimated sugar (g/L) in the chart's tooltip, worked out from
         density.
+35. [x] Dose units chosen for each addition (g/hL, g/L, mg/L, mL/hL, mL/L),
+        and products dosed by an ingredient at a strength, such as SO2 in a
+        15% solution.
