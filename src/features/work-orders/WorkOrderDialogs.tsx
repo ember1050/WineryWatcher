@@ -21,7 +21,15 @@ import { LinkEditor } from '../../ui/LinkEditor'
 import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
-import type { Batch, PlannedOperation, Vessel, WorkOrder, WorkOrderHistoryEntry, WorkOrderType } from '../../domain/types'
+import type {
+  Batch,
+  PlannedOperation,
+  Vessel,
+  WorkOrder,
+  WorkOrderHistoryEntry,
+  WorkOrderTemplate,
+  WorkOrderType,
+} from '../../domain/types'
 import { describeOperation } from './describeOperation'
 import './WorkOrderDialogs.css'
 
@@ -112,16 +120,18 @@ export function WorkOrderModal({
 }) {
   const { state } = useWinery().data
   const sections = useTankSections()
-  const [type, setType] = useState<WorkOrderType>(plan ? plannedOrderTypes[plan.kind] : batches ? 'Analysis' : 'General')
-  const [name, setName] = useState(
+  // What the order starts with, and goes back to once a template is taken off.
+  const initialType: WorkOrderType = plan ? plannedOrderTypes[plan.kind] : batches ? 'Analysis' : 'General'
+  const initialName =
     plan && batch
       ? strings.workOrders.planName[plan.kind](batch.number)
       : batch
         ? `Work on ${batch.number}`
         : batches
           ? strings.workOrders.perBatch.name
-          : '',
-  )
+          : ''
+  const [type, setType] = useState<WorkOrderType>(initialType)
+  const [name, setName] = useState(initialName)
   const [target, setTarget] = useState(batch?.number ?? '')
   const [assignee, setAssignee] = useState(currentActor())
   const [assigneeUserId, setAssigneeUserId] = useState(
@@ -136,15 +146,27 @@ export function WorkOrderModal({
   const [error, setError] = useState<string | null>(null)
   const templates = state.workOrderTemplates.filter((template) => template.active)
   const [templateId, setTemplateId] = useState('')
-  /** Fills in the order from a template; choosing a blank order keeps what's there. */
+  const minutesOf = (template: WorkOrderTemplate) =>
+    template.estimatedMinutes === undefined ? '' : String(template.estimatedMinutes)
+  /**
+   * Fills in the order from a template. Going back to a blank order takes out
+   * what the template filled in, keeping anything changed since.
+   */
   const startFrom = (id: string) => {
-    setTemplateId(id)
+    const previous = templates.find((item) => item.id === templateId)
     const template = templates.find((item) => item.id === id)
-    if (!template) return
-    setType(template.type)
-    setName(template.name)
-    setEstimate(template.estimatedMinutes === undefined ? '' : String(template.estimatedMinutes))
-    setComment(template.description)
+    setTemplateId(id)
+    if (template) {
+      setType(template.type)
+      setName(template.name)
+      setEstimate(minutesOf(template))
+      setComment(template.description)
+    } else if (previous) {
+      if (type === previous.type) setType(initialType)
+      if (name === previous.name) setName(initialName)
+      if (estimate === minutesOf(previous)) setEstimate('')
+      if (comment === previous.description) setComment('')
+    }
   }
 
   const dirtyTanks = vessels
