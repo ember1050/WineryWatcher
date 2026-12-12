@@ -207,7 +207,7 @@ export function StartBatchModal({
               />
               <b>L</b>
             </div>
-            {vessel && <small>{formatVolume(vessel.capacityL)} vessel capacity</small>}
+            {vessel && <small>{strings.batches.tankCapacity(formatVolume(vessel.capacityL))}</small>}
           </label>
           <label>
             <span>Quality grade</span>

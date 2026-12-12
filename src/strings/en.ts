@@ -678,6 +678,8 @@ export const en = {
     /** The + buttons on a batch's analyses and on its work orders. */
     recordAnalysis: 'Record a reading',
     newOrder: 'New work order for this batch',
+    /** Under the starting volume when a batch starts in a tank. */
+    tankCapacity: (capacity: string) => `${capacity} tank capacity`,
     list: {
       active: 'Active',
       finished: 'Finished',
