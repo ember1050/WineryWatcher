@@ -10,8 +10,9 @@ const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
 
 if (typeof window !== 'undefined') {
+  // Kept for the account menu's Install the app, without preventDefault(): that would stop
+  // Android's own install bar, but it also logs "Banner not shown" on every load.
   window.addEventListener('beforeinstallprompt', (event) => {
-    event.preventDefault()
     deferred = event as InstallPromptEvent
     notify()
   })
