@@ -5473,6 +5473,20 @@ button {
   margin-left: auto;
 }
 
+/* On phones the filters are one row that scrolls sideways, rather than three rows above the list. */
+@media (max-width: 760px) {
+  .work-order-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .work-order-filters button {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
 .toast.toast-warning {
   border-color: color-mix(in srgb, var(--wine-400) 45%, transparent);
   max-width: min(560px, calc(100vw - 32px));
