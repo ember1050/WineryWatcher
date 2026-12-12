@@ -143,7 +143,7 @@ export function VesselsView({
             )}
             <Button
               aria-label={strings.tanks.historyItem(vessel.name)}
-              icon="calendar"
+              icon="clock"
               onClick={() => setHistoryVessel(vessel)}
               size="small"
               title={strings.tanks.history}

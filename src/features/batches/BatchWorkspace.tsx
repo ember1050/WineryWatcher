@@ -241,7 +241,7 @@ export function BatchWorkspace({
         {can.edit && batch.status === 'active' && (
           <>
             <button onClick={() => onOpenDialog('blend')} type="button">
-              <Icon name="batches" size={16} />
+              <Icon name="merge" size={16} />
               Blend
             </button>
             {waiting ? (
@@ -256,11 +256,11 @@ export function BatchWorkspace({
               </button>
             )}
             <button onClick={() => onOpenDialog('split')} type="button">
-              <Icon name="batches" size={16} />
+              <Icon name="split" size={16} />
               Split
             </button>
             <button onClick={() => onOpenDialog('volume')} type="button">
-              <Icon name="plus" size={16} />
+              <Icon name="level" size={16} />
               Volume
             </button>
             <button onClick={() => onOpenDialog('treatment')} type="button">

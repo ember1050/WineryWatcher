@@ -17,6 +17,7 @@ export type IconName =
   | 'chevron-left'
   | 'chevron-right'
   | 'clipboard'
+  | 'clock'
   | 'close'
   | 'collapse'
   | 'download'
@@ -27,6 +28,8 @@ export type IconName =
   | 'first'
   | 'flask'
   | 'last'
+  | 'level'
+  | 'merge'
   | 'pencil'
   | 'plus'
   | 'print'
@@ -34,6 +37,7 @@ export type IconName =
   | 'settings'
   | 'share'
   | 'spark'
+  | 'split'
   | 'team'
   | 'treatment'
   | 'undo'
@@ -160,6 +164,31 @@ export function Icon({
       {name === 'last' && <path {...common} d="M18 5v14M6 5l7 7-7 7" />}
       {name === 'arrow-left' && <path {...common} d="m15 18-6-6 6-6M9 12h11" />}
       {name === 'arrow-right' && <path {...common} d="m9 6 6 6-6 6M15 12H4" />}
+      {name === 'merge' && (
+        <>
+          <path {...common} d="M7 3v4a5 5 0 0 0 5 5 5 5 0 0 0 5-5V3" />
+          <path {...common} d="M12 12v9m-3-3 3 3 3-3" />
+        </>
+      )}
+      {name === 'split' && (
+        <>
+          <path {...common} d="M12 3v9" />
+          <path {...common} d="M7 21v-4a5 5 0 0 1 5-5 5 5 0 0 1 5 5v4" />
+          <path {...common} d="m4 18 3 3 3-3M14 18l3 3 3-3" />
+        </>
+      )}
+      {name === 'level' && (
+        <>
+          <path {...common} d="M7 3v16a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V3" />
+          <path {...common} d="M7 11h10M17 7h-3M17 15h-3" />
+        </>
+      )}
+      {name === 'clock' && (
+        <>
+          <circle {...common} cx="12" cy="12" r="9" />
+          <path {...common} d="M12 7v5l3 2" />
+        </>
+      )}
       {name === 'undo' && (
         <>
           <path {...common} d="M4 4v5h5" />
