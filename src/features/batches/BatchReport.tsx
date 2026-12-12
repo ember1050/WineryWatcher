@@ -9,6 +9,7 @@ import {
   workOrderStatus,
 } from '../../domain/domain'
 import { planProgress, planStateLabels, stageEndDensity } from '../../domain/fermentation'
+import { additionUnit, doseText, measuresIngredient } from '../../domain/dosage'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type {
   AnalysisDefinition,
@@ -215,9 +216,12 @@ export function BatchReport({
                           const product = products.find(
                             (item) => item.id === addition.productId,
                           )
-                          return `${product?.name ?? 'Unknown'} ${addition.dosage} ${
-                            product?.dosageUnit ?? ''
-                          }`
+                          if (!product) return `Unknown ${addition.dosage}`
+                          return `${product.name} ${doseText(
+                            addition.dosage,
+                            additionUnit(addition, product),
+                            measuresIngredient(product) ? product.ingredient : null,
+                          )}`
                         })
                         .join(', ') || '—'}
                     </td>
@@ -263,6 +267,7 @@ export function BatchReport({
                         <td>{lot?.lotNumber ?? '—'}</td>
                         <td>
                           {amount(application.dosage)} {application.dosageUnit}
+                          {application.ingredient ? ` ${application.ingredient}` : ''}
                         </td>
                         <td>
                           {amount(application.quantity)} {application.unit}

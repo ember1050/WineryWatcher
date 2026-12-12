@@ -11,6 +11,7 @@ import type {
   WorkOrderType,
 } from '../../domain/types'
 import { workOrderTypes } from '../../domain/domain'
+import { standardDoseText } from '../../domain/dosage'
 import { strings } from '../../strings'
 import {
   canDeleteAnalysis,
@@ -472,7 +473,7 @@ function ProductsSection() {
                 product.documents?.length ?? 0,
               ) || undefined
             }
-            meta={s.products.summary(product.type, product.producer, product.standardDosage, product.dosageUnit)}
+            meta={s.products.summary(product.type, product.producer, standardDoseText(product))}
             title={product.name}
           />
         ))}

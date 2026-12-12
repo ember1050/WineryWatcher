@@ -136,11 +136,37 @@ describe('applyFermentationPlan', () => {
         productId: 'product-go-ferm',
         lotId: lot.id,
         dosage: 30,
+        dosageUnit: 'g/hL',
         quantity: expect.closeTo(2.535, 6), // 8,450 L at 30 g/hL, in kg
         appliedAt: T0,
         comment: 'Start',
       },
     })
+  })
+
+  it('works through the strength for a dose of an ingredient', () => {
+    const products = initialTreatmentProducts.map((product) =>
+      product.id === 'product-kmeta' ? { ...product, ingredient: 'SO2', strength: 57.6 } : product,
+    )
+    const stages = [{ ...template.stages[0], additions: [{ productId: 'product-kmeta', dosage: 30, dosageUnit: 'mg/L' as const }] }]
+    const { createdOrders } = applyFermentationPlan({
+      template: { ...template, stages: [...stages, ...template.stages.slice(1)] },
+      batch,
+      vessel,
+      plans: [],
+      products,
+      lots: initialInventoryLots,
+      workOrders: [],
+      startedAt: T0,
+      startDensity: 1.1,
+      assignee: 'Luca Moretti',
+      actor: 'Emma Pinnell',
+    })
+    const addition = createdOrders.find((order) => order.type === 'Treatment')
+    // 8,450 L at 30 mg/L is 253.5 g of SO2; metabisulfite is 57.6% SO2, so 440.1 g of it.
+    expect(addition?.name).toBe('Add Potassium metabisulfite · 30 mg/L SO2')
+    expect(addition?.comment).toBe('Start. 8,450 L × 30 mg/L SO2 = 253.5 g of SO2, from 440.1 g at 57.6%.')
+    expect(addition?.operation).toMatchObject({ input: { dosageUnit: 'mg/L', quantity: expect.closeTo(0.4401, 4) } })
   })
 
   it('marks earlier stages as passed when the batch is already past them', () => {
@@ -299,6 +325,21 @@ describe('validatePlanTemplate', () => {
         ],
       }),
     ).toBe('Stage densities must decrease from one stage to the next.')
+  })
+
+  it("checks each addition's unit suits its product, given the products", () => {
+    const inMillilitres = {
+      ...template,
+      stages: [
+        { ...template.stages[0], additions: [{ productId: 'product-go-ferm', dosage: 30, dosageUnit: 'mL/hL' as const }] },
+        ...template.stages.slice(1),
+      ],
+    }
+    expect(validatePlanTemplate(inMillilitres)).toBeNull()
+    expect(validatePlanTemplate(inMillilitres, initialTreatmentProducts)).toBe(
+      'Choose a dosage unit that suits Go-Ferm Protect for Start.',
+    )
+    expect(validatePlanTemplate(template, initialTreatmentProducts)).toBeNull()
   })
 })
 

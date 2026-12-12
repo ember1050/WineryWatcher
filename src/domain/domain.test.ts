@@ -464,11 +464,9 @@ describe('batch operations', () => {
 
 describe('treatments', () => {
   it('converts dosage and quantity in both directions', () => {
-    const quantity = quantityFromDosage(8_450, 25, 'g/hL', 'kg')
+    const quantity = quantityFromDosage(8_450, 25, 'g/hL', { inventoryUnit: 'kg' })
     expect(quantity).toBeCloseTo(2.1125)
-    expect(dosageFromQuantity(8_450, quantity, 'g/hL', 'kg')).toBeCloseTo(
-      25,
-    )
+    expect(dosageFromQuantity(8_450, quantity, 'g/hL', { inventoryUnit: 'kg' })).toBeCloseTo(25)
   })
 
   it('applies a supplier lot, reduces stock, and records traceability', () => {

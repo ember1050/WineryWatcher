@@ -197,11 +197,26 @@ export const en = {
       producer: 'Producer',
       producerMissing: 'Unspecified producer',
       dosage: 'Standard dosage',
+      dosageOf: (ingredient: string) => `Standard dosage of ${ingredient}`,
       dosageRequired: 'Enter a standard dosage above zero.',
       unitLocked: 'The stock unit is fixed once lots of this product are received.',
       dialogEyebrow: 'Treatment product',
       newTitle: 'New treatment product',
       dosageUnit: 'Dosage unit',
+      unitUnsuited: (unit: string) => `Dose a liquid by volume and anything else by weight; ${unit} doesn't suit this product.`,
+      byIngredient: 'Dosed by an ingredient in it, such as SO2',
+      ingredient: 'Ingredient',
+      ingredientRequired: 'Name the ingredient the dose measures, such as SO2.',
+      strength: 'Strength',
+      strengthField: 'Strength (%)',
+      strengthInvalid: 'Enter how strong the ingredient is, above 0 and up to 100%.',
+      /** `{strength}` and `{grams}` come formatted; `{grams}` is ten times the percentage. */
+      strengthHint: (liquid: boolean, ingredient: string, strength?: string, grams?: string) =>
+        strength && grams
+          ? `${strength}% is ${grams} g of ${ingredient || 'it'} per ${liquid ? 'litre' : 'kg'} of the product.`
+          : liquid
+            ? 'Grams of it in 100 mL of the product.'
+            : "Percent of the product's weight.",
       inventoryUnit: 'Stock unit',
       packSize: 'Pack size',
       packUnit: 'Pack unit',
@@ -213,8 +228,7 @@ export const en = {
       documentsHint: 'Links to safety data sheets, technical sheets, and other files.',
       documentName: 'Document name',
       addDocument: 'Add document',
-      summary: (type: string, producer: string, dosage: number, unit: string) =>
-        [type, producer, `${dosage} ${unit}`].filter(Boolean).join(' · '),
+      summary: (type: string, producer: string, dose: string) => [type, producer, dose].filter(Boolean).join(' · '),
       details: (pack: string, procedureName: string, documents: number) =>
         [
           pack && `Pack of ${pack}`,
@@ -1120,6 +1134,12 @@ export const en = {
     pack: 'Pack',
     procedure: 'Procedure',
     documents: 'Product documents',
+    dosage: 'Dosage',
+    dosageOf: (ingredient: string) => `Dosage of ${ingredient}`,
+    unit: 'Dosage unit',
+    /** The working for a dose of an ingredient: "1 L of Sulfur solution adds 150 g of SO2." */
+    adds: (amount: string, product: string, grams: string, ingredient: string) =>
+      `${amount} of ${product} adds ${grams} of ${ingredient}.`,
   },
 
   plans: {

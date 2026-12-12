@@ -7,7 +7,6 @@ import type {
   CellarLayoutPosition,
   InventoryLot,
   InventoryMovement,
-  InventoryUnit,
   RackBatchInput,
   SanitationRecord,
   SplitBatchInput,
@@ -25,9 +24,11 @@ import type {
   WorkOrderType,
 } from './types'
 import { batchMention, tankMention } from './activity'
+import { dosageUnitsFor, doseText, measuresIngredient } from './dosage'
 import { formatNumber, formatVolume } from './format'
 
 export { formatDate, formatDateTime, formatMoney, formatNumber, formatVolume } from './format'
+export { convertDosage, dosageFromQuantity, dosageUnitsFor, doseText, measuresIngredient, quantityFromDosage } from './dosage'
 
 let ACTOR = 'Emma Pinnell'
 
@@ -1275,43 +1276,6 @@ export function finishBatch(
   }
 }
 
-export function quantityFromDosage(
-  volumeL: number,
-  dosage: number,
-  dosageUnit: TreatmentProduct['dosageUnit'],
-  inventoryUnit: InventoryUnit,
-) {
-  const baseAmount = dosage * (volumeL / 100)
-  if (dosageUnit === 'g/hL') {
-    if (inventoryUnit === 'kg') return baseAmount / 1000
-    if (inventoryUnit === 'g') return baseAmount
-  }
-  if (dosageUnit === 'mL/hL' && inventoryUnit === 'L') {
-    return baseAmount / 1000
-  }
-  throw new Error('The product dosage and inventory units are incompatible.')
-}
-
-export function dosageFromQuantity(
-  volumeL: number,
-  quantity: number,
-  dosageUnit: TreatmentProduct['dosageUnit'],
-  inventoryUnit: InventoryUnit,
-) {
-  if (volumeL <= 0) return 0
-  let baseAmount: number
-  if (dosageUnit === 'g/hL') {
-    if (inventoryUnit === 'kg') baseAmount = quantity * 1000
-    else if (inventoryUnit === 'g') baseAmount = quantity
-    else throw new Error('The product dosage and inventory units are incompatible.')
-  } else if (inventoryUnit === 'L') {
-    baseAmount = quantity * 1000
-  } else {
-    throw new Error('The product dosage and inventory units are incompatible.')
-  }
-  return baseAmount / (volumeL / 100)
-}
-
 export function applyTreatment(
   batches: Batch[],
   lots: InventoryLot[],
@@ -1343,13 +1307,19 @@ export function applyTreatment(
       `Only ${formatNumber(lot.currentQuantity)} ${lot.unit} remains in this lot.`,
     )
   }
+  const dosageUnit = input.dosageUnit ?? product.dosageUnit
+  if (!dosageUnitsFor({ ...product, inventoryUnit: lot.unit }).includes(dosageUnit)) {
+    throw new Error(`${product.name} can't be dosed in ${dosageUnit}.`)
+  }
+  const ingredient = measuresIngredient(product) ? product.ingredient?.trim() : undefined
 
   const application: TreatmentApplication = {
     id: crypto.randomUUID(),
     batchId: batch.id,
     lotId: lot.id,
     dosage: input.dosage,
-    dosageUnit: product.dosageUnit,
+    dosageUnit,
+    ...(ingredient ? { ingredient } : {}),
     quantity: input.quantity,
     unit: lot.unit,
     appliedAt: input.appliedAt,
@@ -1392,11 +1362,11 @@ export function applyTreatment(
                 id: crypto.randomUUID(),
                 kind: 'treatment' as const,
                 title: `${lot.product} added`,
-                detail: `${formatNumber(input.quantity)} ${lot.unit} from lot ${
-                  lot.lotNumber
-                } at ${formatNumber(input.dosage)} ${
-                  product.dosageUnit
-                }.${input.comment ? ` ${input.comment}` : ''}`,
+                detail: `${formatNumber(input.quantity)} ${lot.unit} from lot ${lot.lotNumber} at ${doseText(
+                  input.dosage,
+                  dosageUnit,
+                  ingredient,
+                )}.${input.comment ? ` ${input.comment}` : ''}`,
                 occurredAt: input.appliedAt,
                 actor: ACTOR,
                 mentions: [{ kind: 'lot' as const, id: lot.id, label: lot.lotNumber }],

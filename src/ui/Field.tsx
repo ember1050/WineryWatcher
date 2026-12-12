@@ -32,10 +32,15 @@ export function Field({
 /** A checkbox with its label beside it. */
 export function CheckboxField({
   label,
+  wide = false,
   ...input
-}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { label: ReactNode }) {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label: ReactNode
+  /** Takes the whole row of a FormGrid or InlineForm. */
+  wide?: boolean
+}) {
   return (
-    <label className={styles.check}>
+    <label className={styles.check} data-wide={wide || undefined}>
       <input type="checkbox" {...input} />
       {label}
     </label>

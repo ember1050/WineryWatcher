@@ -1,6 +1,14 @@
-import { formatNumber } from '../../domain/format'
 import { useState, type FormEvent } from 'react'
 import { formatDateTime, localDateTimeValue, quantityFromDosage, workOrderStatus } from '../../domain/domain'
+import {
+  additionUnit,
+  amountText,
+  convertDosage,
+  dosageUnitsFor,
+  doseText,
+  isWeightDose,
+  measuresIngredient,
+} from '../../domain/dosage'
 import {
   densityReadings,
   expectedCurve,
@@ -18,9 +26,11 @@ import { List, ListItem } from '../../ui/List'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type {
   Batch,
+  DosageUnit,
   FermentationPlan,
   FermentationPlanTemplate,
   FermentationStageTemplate,
+  PlannedAddition,
   TreatmentProduct,
   Vessel,
   WorkOrder,
@@ -29,28 +39,19 @@ import './FermentationPlans.css'
 
 const sg = (value: number) => value.toFixed(3)
 
-function additionLabel(
-  addition: { productId: string; dosage: number },
-  products: TreatmentProduct[],
-  volumeL?: number,
-) {
+function additionLabel(addition: PlannedAddition, products: TreatmentProduct[], volumeL?: number) {
   const product = products.find((item) => item.id === addition.productId)
   if (!product) return `Unknown product · ${addition.dosage}`
+  const unit = additionUnit(addition, product)
   let quantity = ''
   if (volumeL !== undefined) {
     try {
-      const amount = quantityFromDosage(
-        volumeL,
-        addition.dosage,
-        product.dosageUnit,
-        product.inventoryUnit,
-      )
-      quantity = ` (${formatNumber(amount, 2)} ${product.inventoryUnit})`
+      quantity = ` (${amountText(quantityFromDosage(volumeL, addition.dosage, unit, product), product.inventoryUnit)})`
     } catch {
       quantity = ''
     }
   }
-  return `${product.name} · ${addition.dosage} ${product.dosageUnit}${quantity}`
+  return `${product.name} · ${doseText(addition.dosage, unit, measuresIngredient(product) ? product.ingredient : null)}${quantity}`
 }
 
 function stageRange(
@@ -442,10 +443,10 @@ interface StageDraft {
   expectedDays: string
   targetTemperatureC: string
   instructions: string
-  additions: Array<{ productId: string; dosage: string }>
+  additions: Array<{ productId: string; dosage: string; dosageUnit: DosageUnit }>
 }
 
-function toDraft(stage: FermentationStageTemplate): StageDraft {
+function toDraft(stage: FermentationStageTemplate, products: TreatmentProduct[]): StageDraft {
   return {
     id: stage.id,
     name: stage.name,
@@ -458,6 +459,7 @@ function toDraft(stage: FermentationStageTemplate): StageDraft {
     additions: stage.additions.map((addition) => ({
       productId: addition.productId,
       dosage: String(addition.dosage),
+      dosageUnit: additionUnit(addition, products.find((product) => product.id === addition.productId)),
     })),
   }
 }
@@ -481,6 +483,7 @@ function fromDraft(stage: StageDraft, index: number): FermentationStageTemplate 
     additions: stage.additions.map((addition) => ({
       productId: addition.productId,
       dosage: Number(addition.dosage),
+      dosageUnit: addition.dosageUnit,
     })),
   }
 }
@@ -507,7 +510,7 @@ export function PlanTemplateModal({
   )
   const [stages, setStages] = useState<StageDraft[]>(
     template
-      ? template.stages.map(toDraft)
+      ? template.stages.map((stage) => toDraft(stage, products))
       : [
           {
             id: crypto.randomUUID(),
@@ -540,7 +543,7 @@ export function PlanTemplateModal({
       active: template?.active ?? true,
       stages: stages.map(fromDraft),
     }
-    const validation = validatePlanTemplate(next)
+    const validation = validatePlanTemplate(next, products)
     if (validation) {
       setError(validation)
       return
@@ -659,19 +662,28 @@ export function PlanTemplateModal({
                 <div className="template-additions">
                   {stage.additions.map((addition, additionIndex) => {
                     const product = products.find((item) => item.id === addition.productId)
+                    const setAddition = (patch: Partial<StageDraft['additions'][number]>) =>
+                      updateStage(index, {
+                        additions: stage.additions.map((item, itemIndex) =>
+                          itemIndex === additionIndex ? { ...item, ...patch } : item,
+                        ),
+                      })
+                    const suited = product ? dosageUnitsFor(product) : []
+                    const units = suited.includes(addition.dosageUnit) ? suited : [...suited, addition.dosageUnit]
                     return (
                       <div className="template-addition" key={`${stage.id}-${additionIndex}`}>
                         <select
                           aria-label={`Stage ${index + 1} addition product`}
-                          onChange={(event) =>
-                            updateStage(index, {
-                              additions: stage.additions.map((item, itemIndex) =>
-                                itemIndex === additionIndex
-                                  ? { ...item, productId: event.target.value }
-                                  : item,
-                              ),
-                            })
-                          }
+                          onChange={(event) => {
+                            const next = products.find((item) => item.id === event.target.value)
+                            if (next) {
+                              setAddition({
+                                productId: next.id,
+                                dosage: String(next.standardDosage),
+                                dosageUnit: next.dosageUnit,
+                              })
+                            }
+                          }}
                           value={addition.productId}
                         >
                           {activeProducts.map((item) => (
@@ -687,21 +699,34 @@ export function PlanTemplateModal({
                           <input
                             aria-label={`Stage ${index + 1} addition dosage`}
                             min="0.01"
-                            onChange={(event) =>
-                              updateStage(index, {
-                                additions: stage.additions.map((item, itemIndex) =>
-                                  itemIndex === additionIndex
-                                    ? { ...item, dosage: event.target.value }
-                                    : item,
-                                ),
-                              })
-                            }
+                            onChange={(event) => setAddition({ dosage: event.target.value })}
                             required
                             step="any"
                             type="number"
                             value={addition.dosage}
                           />
-                          <b>{product?.dosageUnit ?? 'g/hL'}</b>
+                          <select
+                            aria-label={`Stage ${index + 1} addition ${strings.treatments.unit.toLowerCase()}`}
+                            className="unit"
+                            onChange={(event) => {
+                              const next = event.target.value as DosageUnit
+                              // The same dose in the new unit; a weight can't turn into a volume, so then only the unit changes.
+                              const convertible =
+                                addition.dosage !== '' && isWeightDose(next) === isWeightDose(addition.dosageUnit)
+                              setAddition({
+                                dosage: convertible
+                                  ? String(Number(convertDosage(Number(addition.dosage), addition.dosageUnit, next).toFixed(6)))
+                                  : addition.dosage,
+                                dosageUnit: next,
+                              })
+                            }}
+                            title={strings.treatments.unit}
+                            value={addition.dosageUnit}
+                          >
+                            {units.map((unit) => (
+                              <option key={unit}>{unit}</option>
+                            ))}
+                          </select>
                         </div>
                         <button
                           aria-label={strings.plans.removeAddition}
@@ -731,7 +756,7 @@ export function PlanTemplateModal({
                         updateStage(index, {
                           additions: [
                             ...stage.additions,
-                            { productId: first.id, dosage: String(first.standardDosage) },
+                            { productId: first.id, dosage: String(first.standardDosage), dosageUnit: first.dosageUnit },
                           ],
                         })
                       }}

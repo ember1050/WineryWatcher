@@ -1,10 +1,6 @@
 import { formatNumber } from './format'
-import {
-  formatVolume,
-  initialsFor,
-  nextWorkOrderCode,
-  quantityFromDosage,
-} from './domain'
+import { formatVolume, initialsFor, nextWorkOrderCode } from './domain'
+import { additionUnit, amountText, doseText, doseTotal, dosageUnitsFor, gramsText, measuresIngredient, quantityFromDosage } from './dosage'
 import { isLotUsable } from './inventory'
 import type {
   Batch,
@@ -228,6 +224,8 @@ export function validatePlanTemplate(
     FermentationPlanTemplate,
     'name' | 'endDensity' | 'toleranceSg' | 'stages'
   >,
+  /** When given, each addition's unit must suit its product. */
+  products?: TreatmentProduct[],
 ): string | null {
   if (!template.name.trim()) return 'Enter a plan name.'
   if (template.stages.length === 0) return 'Add at least one stage.'
@@ -281,6 +279,10 @@ export function validatePlanTemplate(
       if (!addition.productId) return `Choose a product for ${label}.`
       if (!Number.isFinite(addition.dosage) || addition.dosage <= 0) {
         return `Enter a dosage above zero for ${label}.`
+      }
+      const product = products?.find((item) => item.id === addition.productId)
+      if (product && !dosageUnitsFor(product).includes(additionUnit(addition, product))) {
+        return `Choose a dosage unit that suits ${product.name} for ${label}.`
       }
     }
   }
@@ -348,28 +350,30 @@ export function stageWorkOrders(input: StageOrdersInput): WorkOrder[] {
     )
     if (!product) return
     const lot = input.lots.find((item) => item.productId === product.id && isLotUsable(item))
+    const dosageUnit = additionUnit(addition, product)
+    const dose = doseText(addition.dosage, dosageUnit, measuresIngredient(product) ? product.ingredient : null)
     let quantity: number | undefined
     try {
-      quantity = quantityFromDosage(
-        input.batch.currentVolumeL,
-        addition.dosage,
-        product.dosageUnit,
-        lot?.unit ?? product.inventoryUnit,
-      )
+      quantity = quantityFromDosage(input.batch.currentVolumeL, addition.dosage, dosageUnit, {
+        ...product,
+        inventoryUnit: lot?.unit ?? product.inventoryUnit,
+      })
     } catch {
       quantity = undefined
     }
+    const stockUnit = lot?.unit ?? product.inventoryUnit
+    const ingredient = measuresIngredient(product) ? product.ingredient?.trim() : undefined
     const maths =
       quantity === undefined
         ? ''
-        : ` ${formatVolume(input.batch.currentVolumeL)} × ${formatAmount(addition.dosage)} ${
-            product.dosageUnit
-          } = ${formatAmount(quantity)} ${lot?.unit ?? product.inventoryUnit}.`
+        : ingredient
+          ? ` ${formatVolume(input.batch.currentVolumeL)} × ${dose} = ${gramsText(
+              doseTotal(input.batch.currentVolumeL, addition.dosage, dosageUnit),
+            )} of ${ingredient}, from ${amountText(quantity, stockUnit)} at ${formatNumber(product.strength ?? 0, 2)}%.`
+          : ` ${formatVolume(input.batch.currentVolumeL)} × ${dose} = ${formatAmount(quantity)} ${stockUnit}.`
     add({
       type: 'Treatment',
-      name: `Add ${product.name} · ${formatAmount(addition.dosage)} ${
-        product.dosageUnit
-      }`,
+      name: `Add ${product.name} · ${dose}`,
       target,
       batchId: input.batch.id,
       assignee: input.assignee,
@@ -385,6 +389,7 @@ export function stageWorkOrders(input: StageOrdersInput): WorkOrder[] {
           productId: product.id,
           lotId: lot?.id ?? '',
           dosage: addition.dosage,
+          dosageUnit,
           quantity: quantity ?? 0,
           appliedAt: input.scheduledAt,
           comment: input.stage.name,

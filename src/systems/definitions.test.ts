@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { roomSize, toMeters } from '../domain/layout'
-import type { TreatmentProduct } from '../domain/types'
+import type { PlannedAddition, TreatmentProduct } from '../domain/types'
 import { sampleWineryState } from '../storage/wineryData'
 import {
   deleteAnalysisDefinition,
@@ -28,6 +28,8 @@ const newProduct: ProductInput = {
   standardDosage: '5',
   dosageUnit: 'g/hL',
   inventoryUnit: 'kg',
+  ingredient: '',
+  strength: '',
   packSize: '',
   packUnit: 'kg',
   procedureName: '',
@@ -39,6 +41,8 @@ const editOf = (product: TreatmentProduct) => ({
   ...newProduct,
   ...product,
   standardDosage: String(product.standardDosage),
+  ingredient: product.ingredient ?? '',
+  strength: product.strength ? String(product.strength) : '',
   packSize: product.packSize ? String(product.packSize) : '',
   packUnit: product.packUnit ?? product.inventoryUnit,
   procedureName: product.procedureName ?? '',
@@ -175,6 +179,68 @@ describe('definition commands', () => {
     expect(changes.treatmentProducts?.find((item) => item.id === product.id)).toMatchObject({ type: product.type, active: product.active })
     const otherUnit = product.inventoryUnit === 'kg' ? 'L' : 'kg'
     expect(() => saveProduct(state, { ...input, inventoryUnit: otherUnit }, context)).toThrow('stock unit')
+  })
+
+  it('doses a product by an ingredient at a strength, in a unit that suits it', () => {
+    const solution = { ...newProduct, name: 'Sulfur solution', inventoryUnit: 'L', dosageUnit: 'mg/L', standardDosage: '30', ingredient: ' SO2 ', strength: '15' } as const
+    expect(saveProduct(state, solution, context).changes.treatmentProducts?.at(-1)).toMatchObject({ ingredient: 'SO2', strength: 15, dosageUnit: 'mg/L' })
+    expect(() => saveProduct(state, { ...solution, strength: '' }, context)).toThrow('how strong')
+    expect(() => saveProduct(state, { ...solution, strength: '120' }, context)).toThrow('how strong')
+    expect(() => saveProduct(state, { ...solution, ingredient: '' }, context)).toThrow('Name the ingredient')
+    expect(() => saveProduct(state, { ...solution, ingredient: '', strength: '' }, context)).toThrow("mg/L doesn't suit")
+    expect(
+      saveProduct(state, { ...solution, ingredient: '', strength: '', dosageUnit: 'mL/hL' }, context).changes.treatmentProducts?.at(-1),
+    ).toMatchObject({ ingredient: null, strength: null, dosageUnit: 'mL/hL' })
+  })
+
+  it('keeps what plans and planned orders dose when a product changes its unit', () => {
+    const product = state.treatmentProducts.find((item) => item.id === 'product-fermaid-o')!
+    const input = { batchId: 'batch-riesling', productId: product.id, lotId: '', dosage: 25, quantity: 2, appliedAt: context.at, comment: '' }
+    const order = { ...state.workOrders[0], id: 'wo-planned', operation: { kind: 'treatment' as const, input } }
+    const planned = { ...state, workOrders: [...state.workOrders, order] }
+    const { changes } = saveProduct(planned, { ...editOf(product), dosageUnit: 'mg/L', standardDosage: '250' }, context)
+    const additions = (plans: Array<{ stages: Array<{ additions: PlannedAddition[] }> }> = []) =>
+      plans.flatMap((plan) => plan.stages.flatMap((stage) => stage.additions))
+    // Doses made in the old unit say so; other products' are left as they were.
+    expect(additions(changes.planTemplates).filter((addition) => addition.productId === product.id)).toEqual([
+      { productId: product.id, dosage: 25, dosageUnit: 'g/hL' },
+      { productId: product.id, dosage: 25, dosageUnit: 'g/hL' },
+    ])
+    expect(additions(changes.planTemplates).some((addition) => addition.productId !== product.id && addition.dosageUnit)).toBe(false)
+    expect(additions(changes.fermentationPlans).find((addition) => addition.productId === product.id)).toEqual({
+      productId: product.id,
+      dosage: 25,
+      dosageUnit: 'g/hL',
+    })
+    expect(changes.workOrders?.find((item) => item.id === 'wo-planned')?.operation).toEqual({
+      kind: 'treatment',
+      input: { ...input, dosageUnit: 'g/hL' },
+    })
+    // A product saved with its unit unchanged leaves plans alone.
+    expect(saveProduct(planned, { ...editOf(product), name: 'Fermaid O2' }, context).changes.planTemplates).toBeUndefined()
+  })
+
+  it("restates a planned dose in the product's new unit when it moves to dosing by an ingredient", () => {
+    const product: TreatmentProduct = {
+      id: 'liquid-so2',
+      name: 'Liquid SO2',
+      type: '',
+      producer: 'Maker',
+      standardDosage: 20,
+      dosageUnit: 'mL/hL',
+      inventoryUnit: 'L',
+      active: true,
+    }
+    const stage = { ...state.planTemplates[0].stages[0], additions: [{ productId: product.id, dosage: 20 }] }
+    const withProduct = {
+      ...state,
+      treatmentProducts: [...state.treatmentProducts, product],
+      planTemplates: [{ ...state.planTemplates[0], stages: [stage] }],
+    }
+    const bySulfur = { ...editOf(product), ingredient: 'SO2', strength: '15', dosageUnit: 'mg/L', standardDosage: '30' } as const
+    const { changes } = saveProduct(withProduct, bySulfur, context)
+    // 20 mL/hL of a 15% solution holds 30 mg/L of SO2.
+    expect(changes.planTemplates?.[0].stages[0].additions).toEqual([{ productId: product.id, dosage: 30, dosageUnit: 'mg/L' }])
   })
 
   it('accepts a known currency in any case and refuses others', () => {

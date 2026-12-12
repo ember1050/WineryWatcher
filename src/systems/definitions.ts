@@ -1,15 +1,19 @@
 import { isBatchNumberFormat, isCurrencyCode, winerySettings } from '../domain/domain'
+import { dosageUnitsOf, measuresIngredient, restateDose } from '../domain/dosage'
 import { fromMeters, roomLimits, sideInRange } from '../domain/layout'
 import type {
   AnalysisDefinition,
   CategoryDefinition,
   Cellar,
   DateStyle,
+  DosageUnit,
+  FermentationStageTemplate,
   LengthUnit,
   MapSide,
   WebLink,
   WorkerAddable,
   QualityGradeDefinition,
+  TreatmentApplicationInput,
   TreatmentProduct,
   VarietyDefinition,
   WinerySettings,
@@ -286,12 +290,59 @@ export interface ProductInput {
   standardDosage: string
   dosageUnit: TreatmentProduct['dosageUnit']
   inventoryUnit: TreatmentProduct['inventoryUnit']
+  /** What the dose measures when it isn't the product itself, such as SO2; empty for the product. */
+  ingredient: string
+  /** How much of the ingredient the product holds, as a percentage; empty for the product. */
+  strength: string
   type: string
   packSize: string
   packUnit: TreatmentProduct['inventoryUnit']
   procedureName: string
   procedure: string
   documents: WebLink[]
+}
+
+const mapKept = <T>(list: T[], keep: (item: T) => T) => {
+  const next = list.map(keep)
+  return next.some((item, index) => item !== list[index]) ? next : list
+}
+
+/**
+ * Plans and planned orders go on meaning the same doses when a product's
+ * settings change. Older ones take the unit they were made in, and a unit the
+ * product no longer takes is restated in its new one.
+ */
+function keepDoses(state: WineryState, before: TreatmentProduct, after: TreatmentProduct) {
+  const unchanged =
+    before.dosageUnit === after.dosageUnit &&
+    before.inventoryUnit === after.inventoryUnit &&
+    measuresIngredient(before) === measuresIngredient(after)
+  if (unchanged) return {}
+  const keep = <T extends { dosage: number; dosageUnit?: DosageUnit }>(item: T): T => {
+    const dose = restateDose({ dosage: item.dosage, dosageUnit: item.dosageUnit ?? before.dosageUnit }, before, after)
+    return dose.dosage === item.dosage && dose.dosageUnit === item.dosageUnit ? item : { ...item, ...dose }
+  }
+  const inStages = <S extends FermentationStageTemplate, P extends { stages: S[] }>(plan: P): P => {
+    const stages = mapKept(plan.stages, (stage) => {
+      const additions = mapKept(stage.additions, (addition) => (addition.productId === after.id ? keep(addition) : addition))
+      return additions === stage.additions ? stage : { ...stage, additions }
+    })
+    return stages === plan.stages ? plan : { ...plan, stages }
+  }
+  const productOf = (input: TreatmentApplicationInput) =>
+    input.productId ?? state.inventoryLots.find((lot) => lot.id === input.lotId)?.productId
+  const changes: Partial<WineryState> = {}
+  const planTemplates = mapKept(state.planTemplates, inStages)
+  if (planTemplates !== state.planTemplates) changes.planTemplates = planTemplates
+  const fermentationPlans = mapKept(state.fermentationPlans, inStages)
+  if (fermentationPlans !== state.fermentationPlans) changes.fermentationPlans = fermentationPlans
+  const workOrders = mapKept(state.workOrders, (order) => {
+    if (order.operation?.kind !== 'treatment' || productOf(order.operation.input) !== after.id) return order
+    const input = keep(order.operation.input)
+    return input === order.operation.input ? order : { ...order, operation: { kind: 'treatment' as const, input } }
+  })
+  if (workOrders !== state.workOrders) changes.workOrders = workOrders
+  return changes
 }
 
 /**
@@ -305,6 +356,13 @@ export const saveProduct: Command<ProductInput> = (state, input) => {
   const existing = state.treatmentProducts.find((item) => item.id === input.id)
   const hasLots = existing !== undefined && state.inventoryLots.some((lot) => lot.productId === existing.id)
   if (hasLots && input.inventoryUnit !== existing.inventoryUnit) throw new CommandError(s.products.unitLocked)
+  const ingredient = input.ingredient.trim()
+  const strength = input.strength.trim() === '' ? null : Number(input.strength)
+  if (strength !== null && !ingredient) throw new CommandError(s.products.ingredientRequired)
+  if (ingredient && !(strength !== null && strength > 0 && strength <= 100)) throw new CommandError(s.products.strengthInvalid)
+  if (!dosageUnitsOf(input.inventoryUnit, Boolean(ingredient)).includes(input.dosageUnit)) {
+    throw new CommandError(s.products.unitUnsuited(input.dosageUnit))
+  }
   const packSize = input.packSize.trim() === '' ? null : Number(input.packSize)
   if (packSize !== null && !(packSize > 0)) throw new CommandError(s.products.packSizeInvalid)
   const producer = input.producer.trim() || s.products.producerMissing
@@ -318,13 +376,18 @@ export const saveProduct: Command<ProductInput> = (state, input) => {
     standardDosage,
     dosageUnit: input.dosageUnit,
     inventoryUnit: input.inventoryUnit,
+    ingredient: ingredient || null,
+    strength: ingredient ? strength : null,
     packSize,
     packUnit: input.packUnit,
     procedureName: input.procedureName.trim(),
     procedure: input.procedure.trim(),
     documents: cleanLinks(input.documents),
   }
-  const changes: Partial<WineryState> = { treatmentProducts: upsert(state.treatmentProducts, product) }
+  const changes: Partial<WineryState> = {
+    treatmentProducts: upsert(state.treatmentProducts, product),
+    ...(existing ? keepDoses(state, existing, product) : {}),
+  }
   if (hasLots) {
     changes.inventoryLots = state.inventoryLots.map((lot) =>
       lot.productId === product.id ? { ...lot, product: name, producer } : lot,

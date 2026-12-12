@@ -144,7 +144,7 @@ export function MeasurementChart({
         at: Date.parse(application.appliedAt),
         label: `${lot?.product ?? 'Treatment'} · ${formatAmount(
           application.dosage,
-        )} ${application.dosageUnit}`,
+        )} ${application.dosageUnit}${application.ingredient ? ` ${application.ingredient}` : ''}`,
         detail: `${formatAmount(application.quantity)} ${application.unit}${
           lot ? ` from lot ${lot.lotNumber}` : ''
         } · ${application.actor}`,

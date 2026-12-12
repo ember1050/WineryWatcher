@@ -4,7 +4,8 @@ export type BatchStatus = 'active' | 'finished'
 export type MetricId = string
 export const inventoryUnits = ['kg', 'g', 'L'] as const
 export type InventoryUnit = (typeof inventoryUnits)[number]
-export const dosageUnits = ['g/hL', 'mL/hL'] as const
+/** By weight per volume of wine (g/hL, g/L, mg/L), or by volume for liquids (mL/hL, mL/L). */
+export const dosageUnits = ['g/hL', 'g/L', 'mg/L', 'mL/hL', 'mL/L'] as const
 export type DosageUnit = (typeof dosageUnits)[number]
 
 /** A side of the cellar map, as seen on screen. */
@@ -316,8 +317,9 @@ export type PlannedOperation =
 
 export interface PlannedAddition {
   productId: string
-  /** In the product's dosage unit (g/hL or mL/hL). */
   dosage: number
+  /** The dose's unit; older additions without one use the product's. */
+  dosageUnit?: DosageUnit
 }
 
 export interface FermentationStageTemplate {
@@ -374,6 +376,10 @@ export interface TreatmentProduct {
   standardDosage: number
   dosageUnit: DosageUnit
   inventoryUnit: InventoryUnit
+  /** What the dose measures when it isn't the product itself, such as SO2 in a sulfite. */
+  ingredient?: string | null
+  /** How much of the ingredient the product holds: grams per 100 mL when it's stocked in litres, otherwise percent by weight. */
+  strength?: number | null
   active: boolean
   /** One pack as bought, such as a 25 kg sack. */
   packSize?: number | null
@@ -428,6 +434,8 @@ export interface TreatmentApplication {
   lotId: string
   dosage: number
   dosageUnit: DosageUnit
+  /** What the dose measured, when it wasn't the product itself, such as SO2. */
+  ingredient?: string
   quantity: number
   unit: InventoryUnit
   appliedAt: string
@@ -522,6 +530,8 @@ export interface TreatmentApplicationInput {
   lotId: string
   productId?: string
   dosage: number
+  /** The dose's unit; without one, the product's. */
+  dosageUnit?: DosageUnit
   quantity: number
   appliedAt: string
   comment: string

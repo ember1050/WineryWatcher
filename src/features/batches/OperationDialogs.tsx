@@ -11,9 +11,19 @@ import {
   proposeSplitVolumes,
   quantityFromDosage,
 } from '../../domain/domain'
+import {
+  amountText,
+  convertDosage,
+  dosageUnitsFor,
+  doseTotal,
+  gramsText,
+  isWeightDose,
+  measuresIngredient,
+} from '../../domain/dosage'
 import type {
   Batch,
   BlendBatchesInput,
+  DosageUnit,
   InventoryLot,
   QualityGradeDefinition,
   RackBatchInput,
@@ -1266,17 +1276,26 @@ export function TreatmentDialog({
   const [dosage, setDosage] = useState(
     initial ? String(initial.dosage) : (initialProduct?.standardDosage.toString() ?? ''),
   )
-  const initialQuantity =
-    initialProduct && initialLot
-      ? quantityFromDosage(
-          batch.currentVolumeL,
-          initialProduct.standardDosage,
-          initialProduct.dosageUnit,
-          initialLot.unit,
-        )
-      : 0
-  const [treatmentQuantity, setTreatmentQuantity] = useState(
-    initial ? String(initial.quantity) : initialQuantity ? initialQuantity.toFixed(3) : '',
+  // The dose's unit can be switched for this addition; the number converts with it.
+  const [dosageUnit, setDosageUnit] = useState<DosageUnit>(
+    initial?.dosageUnit ??
+      products.find((product) => product.id === initial?.productId)?.dosageUnit ??
+      initialProduct?.dosageUnit ??
+      'g/hL',
+  )
+  /** The product as dosed from a lot, whose unit is its stock unit. */
+  const dosed = (product: TreatmentProduct, lot: InventoryLot) => ({ ...product, inventoryUnit: lot.unit })
+  /** The amount of product a dose takes, as the form shows it; empty when the units don't suit the product. */
+  const quantityFor = (dosageValue: string, product?: TreatmentProduct, lot?: InventoryLot, unit = dosageUnit) => {
+    if (!product || !lot || !dosageValue) return ''
+    try {
+      return quantityFromDosage(batch.currentVolumeL, Number(dosageValue), unit, dosed(product, lot)).toFixed(3)
+    } catch {
+      return ''
+    }
+  }
+  const [treatmentQuantity, setTreatmentQuantity] = useState(() =>
+    initial ? String(initial.quantity) : quantityFor(initialProduct?.standardDosage.toString() ?? '', initialProduct, initialLot, initialProduct?.dosageUnit),
   )
 
   const selectedProduct = products.find(
@@ -1289,19 +1308,23 @@ export function TreatmentDialog({
     (lot) => lot.id === treatmentLotId,
   )
 
-  const calculateQuantity = (
-    dosageValue: string,
-    product = selectedProduct,
-    lot = selectedLot,
-  ) => {
-    if (!product || !lot || !dosageValue) return ''
-    return quantityFromDosage(
-      batch.currentVolumeL,
-      Number(dosageValue),
-      product.dosageUnit,
-      lot.unit,
-    ).toFixed(3)
-  }
+  const calculateQuantity = (dosageValue: string, product = selectedProduct, lot = selectedLot) =>
+    quantityFor(dosageValue, product, lot)
+  const suited = selectedProduct && selectedLot ? dosageUnitsFor(dosed(selectedProduct, selectedLot)) : []
+  // An order planned in a unit the product no longer takes still shows it, so the form matches what's saved.
+  const units = suited.includes(dosageUnit) ? suited : [...suited, dosageUnit]
+  const ingredient = selectedProduct && measuresIngredient(selectedProduct) ? selectedProduct.ingredient?.trim() : undefined
+  const t = strings.treatments
+  // For a dose of an ingredient, spells out the working: the product it takes, and the ingredient that adds.
+  const adds =
+    selectedProduct && selectedLot && ingredient && isWeightDose(dosageUnit) && Number(treatmentQuantity) > 0 && Number(dosage) > 0
+      ? t.adds(
+          amountText(Number(treatmentQuantity), selectedLot.unit),
+          selectedProduct.name,
+          gramsText(doseTotal(batch.currentVolumeL, Number(dosage), dosageUnit)),
+          ingredient,
+        )
+      : null
 
   return (
     <ModalFrame
@@ -1317,6 +1340,7 @@ export function TreatmentDialog({
             productId: treatmentProductId,
             lotId: treatmentLotId,
             dosage: Number(dosage),
+            dosageUnit,
             quantity: Number(treatmentQuantity),
             appliedAt: new Date(occurredAt).toISOString(),
             comment: comment.trim(),
@@ -1344,16 +1368,8 @@ export function TreatmentDialog({
                   const nextDosage =
                     product?.standardDosage.toString() ?? ''
                   setDosage(nextDosage)
-                  if (product && lot) {
-                    setTreatmentQuantity(
-                      quantityFromDosage(
-                        batch.currentVolumeL,
-                        product.standardDosage,
-                        product.dosageUnit,
-                        lot.unit,
-                      ).toFixed(3),
-                    )
-                  }
+                  if (product) setDosageUnit(product.dosageUnit)
+                  setTreatmentQuantity(quantityFor(nextDosage, product, lot, product?.dosageUnit))
                 }}
                 value={treatmentProductId}
               >
@@ -1394,7 +1410,7 @@ export function TreatmentDialog({
             <LinkList label={strings.treatments.documents} links={selectedProduct?.documents ?? []} />
             <div className="form-grid">
               <label>
-                <span>Dosage</span>
+                <span>{ingredient ? t.dosageOf(ingredient) : t.dosage}</span>
                 <div className="input-suffix">
                   <input
                     min="0.001"
@@ -1409,7 +1425,28 @@ export function TreatmentDialog({
                     type="number"
                     value={dosage}
                   />
-                  <b>{selectedProduct?.dosageUnit ?? ''}</b>
+                  <select
+                    aria-label={t.unit}
+                    className="unit"
+                    onChange={(event) => {
+                      const next = event.target.value as DosageUnit
+                      // The same dose in the new unit, so the amount of product stays. A dose can't
+                      // turn from weight into volume, so then only the unit changes.
+                      const nextDosage =
+                        dosage !== '' && isWeightDose(next) === isWeightDose(dosageUnit)
+                          ? String(Number(convertDosage(Number(dosage), dosageUnit, next).toFixed(6)))
+                          : dosage
+                      setDosage(nextDosage)
+                      setDosageUnit(next)
+                      setTreatmentQuantity(quantityFor(nextDosage, selectedProduct, selectedLot, next))
+                    }}
+                    title={t.unit}
+                    value={dosageUnit}
+                  >
+                    {units.map((unit) => (
+                      <option key={unit}>{unit}</option>
+                    ))}
+                  </select>
                 </div>
               </label>
               <label>
@@ -1420,14 +1457,18 @@ export function TreatmentDialog({
                     onChange={(event) => {
                       setTreatmentQuantity(event.target.value)
                       if (selectedProduct && selectedLot) {
-                        setDosage(
-                          dosageFromQuantity(
-                            batch.currentVolumeL,
-                            Number(event.target.value),
-                            selectedProduct.dosageUnit,
-                            selectedLot.unit,
-                          ).toFixed(3),
-                        )
+                        try {
+                          setDosage(
+                            dosageFromQuantity(
+                              batch.currentVolumeL,
+                              Number(event.target.value),
+                              dosageUnit,
+                              dosed(selectedProduct, selectedLot),
+                            ).toFixed(3),
+                          )
+                        } catch {
+                          // Units that don't suit the product leave the dose as it was.
+                        }
                       }
                     }}
                     required
@@ -1437,6 +1478,7 @@ export function TreatmentDialog({
                   />
                   <b>{selectedLot?.unit ?? ''}</b>
                 </div>
+                {adds && <small>{adds}</small>}
               </label>
             </div>
             <label>

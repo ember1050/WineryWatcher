@@ -1,4 +1,5 @@
 import { formatVolume, vesselLabel } from '../../domain/domain'
+import { doseText, measuresIngredient } from '../../domain/dosage'
 import type { PlannedOperation } from '../../domain/types'
 import type { WineryState } from '../../storage/wineryData'
 import { strings } from '../../strings'
@@ -31,9 +32,12 @@ export function describeOperation(operation: PlannedOperation, state: WineryStat
     case 'treatment': {
       const product = state.treatmentProducts.find((item) => item.id === operation.input.productId)
       const lot = state.inventoryLots.find((item) => item.id === operation.input.lotId)
+      const unit = operation.input.dosageUnit ?? product?.dosageUnit
       return w.describe.treatment(
         product?.name ?? w.unknown,
-        `${operation.input.dosage} ${product?.dosageUnit ?? ''}`.trim(),
+        unit
+          ? doseText(operation.input.dosage, unit, product && measuresIngredient(product) ? product.ingredient : null)
+          : String(operation.input.dosage),
         lot?.lotNumber,
       )
     }

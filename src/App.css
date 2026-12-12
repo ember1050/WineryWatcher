@@ -3835,6 +3835,28 @@ button {
   color: var(--ink-350);
 }
 
+/* A dose's unit is a menu at the right of its number. */
+.input-suffix select.unit {
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--ink-650);
+  border-radius: 0;
+  color: var(--ink-350);
+  cursor: pointer;
+  font-size: var(--text-xs);
+  height: calc(100% - 2px);
+  min-height: 0;
+  padding: 0 4px 0 8px;
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  width: auto;
+}
+
+.input-suffix:has(select.unit) > input {
+  padding-right: 76px;
+}
+
 .cleaning-warning {
   background: var(--olive-800);
   border-color: var(--olive-600);

@@ -1,11 +1,13 @@
 import { useId, useState } from 'react'
-import { dosageUnits, inventoryUnits, type TreatmentProduct, type WebLink } from '../../domain/types'
+import { dosageUnitsOf, measuresIngredient, standardDoseText } from '../../domain/dosage'
+import { formatNumber } from '../../domain/format'
+import { inventoryUnits, type TreatmentProduct, type WebLink } from '../../domain/types'
 import { strings } from '../../strings'
 import { saveProduct } from '../../systems/definitions'
 import { useCommand, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Dialog, DialogFooter } from '../../ui/Dialog'
-import { Field, FormError } from '../../ui/Field'
+import { CheckboxField, Field, FormError } from '../../ui/Field'
 import { FormGrid } from '../../ui/FormGrid'
 import { Input, Select, TextArea } from '../../ui/Input'
 import { LinkEditor } from '../../ui/LinkEditor'
@@ -23,7 +25,8 @@ export function ProductDetails({ onClose, product }: { onClose: () => void; prod
   const facts: Array<[string, string]> = [
     [p.type, product.type],
     [p.producer, product.producer],
-    [p.dosage, `${product.standardDosage} ${product.dosageUnit}`],
+    [p.dosage, standardDoseText(product)],
+    [p.strength, measuresIngredient(product) ? `${formatNumber(product.strength ?? 0)}%` : ''],
     [p.inventoryUnit, product.inventoryUnit],
     [p.packSize, product.packSize ? `${product.packSize} ${product.packUnit ?? product.inventoryUnit}` : ''],
   ]
@@ -58,21 +61,31 @@ export function ProductDialog({ onClose, product }: { onClose: () => void; produ
     name: product?.name ?? '',
     producer: product?.producer ?? '',
     standardDosage: String(product?.standardDosage ?? 10),
-    dosageUnit: product?.dosageUnit ?? dosageUnits[0],
+    dosageUnit: product?.dosageUnit ?? 'g/hL',
     inventoryUnit: product?.inventoryUnit ?? inventoryUnits[0],
+    ingredient: product?.ingredient ?? '',
+    strength: product?.strength ? String(product.strength) : '',
     type: product?.type ?? '',
     packSize: product?.packSize ? String(product.packSize) : '',
     packUnit: product?.packUnit ?? product?.inventoryUnit ?? inventoryUnits[0],
     procedureName: product?.procedureName ?? '',
     procedure: product?.procedure ?? '',
   })
+  const [byIngredient, setByIngredient] = useState(product !== undefined && measuresIngredient(product))
   const [documents, setDocuments] = useState<WebLink[]>(product?.documents ?? [])
+  const units = dosageUnitsOf(draft.inventoryUnit, byIngredient)
+  // The stock unit or the ingredient can rule out the chosen unit; the first that suits stands in.
+  const dosageUnit = units.includes(draft.dosageUnit) ? draft.dosageUnit : units[0]
+  const ingredient = draft.ingredient.trim()
+  const strength = Number(draft.strength)
+  const strengthShown = draft.strength.trim() !== '' && strength > 0 && strength <= 100
   return (
     <Dialog eyebrow={s.products.dialogEyebrow} onClose={onClose} size="wide" title={product?.name ?? s.products.newTitle}>
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (save.run({ ...draft, documents, id: product?.id })) onClose()
+          const dose = byIngredient ? {} : { ingredient: '', strength: '' }
+          if (save.run({ ...draft, ...dose, dosageUnit, documents, id: product?.id })) onClose()
         }}
       >
         <FormGrid>
@@ -90,19 +103,43 @@ export function ProductDialog({ onClose, product }: { onClose: () => void; produ
           <Field label={s.products.producer}>
             <Input {...bind('producer')} />
           </Field>
-          <Field label={s.products.dosage}>
-            <Input min="0.01" step="any" type="number" {...bind('standardDosage')} />
-          </Field>
-          <Field label={s.products.dosageUnit}>
-            <Select {...bind('dosageUnit')}>
-              {dosageUnits.map((unit) => (
+          <Field hint={hasLots ? s.products.unitLocked : undefined} label={s.products.inventoryUnit}>
+            <Select disabled={hasLots} {...bind('inventoryUnit')}>
+              {inventoryUnits.map((unit) => (
                 <option key={unit}>{unit}</option>
               ))}
             </Select>
           </Field>
-          <Field hint={hasLots ? s.products.unitLocked : undefined} label={s.products.inventoryUnit}>
-            <Select disabled={hasLots} {...bind('inventoryUnit')}>
-              {inventoryUnits.map((unit) => (
+          <CheckboxField
+            checked={byIngredient}
+            label={s.products.byIngredient}
+            onChange={(event) => setByIngredient(event.target.checked)}
+            wide
+          />
+          {byIngredient && (
+            <>
+              <Field label={s.products.ingredient}>
+                <Input {...bind('ingredient')} />
+              </Field>
+              <Field
+                hint={s.products.strengthHint(
+                  draft.inventoryUnit === 'L',
+                  ingredient,
+                  strengthShown ? formatNumber(strength) : undefined,
+                  strengthShown ? formatNumber(strength * 10) : undefined,
+                )}
+                label={s.products.strengthField}
+              >
+                <Input max="100" min="0.001" step="any" type="number" {...bind('strength')} />
+              </Field>
+            </>
+          )}
+          <Field label={byIngredient && ingredient ? s.products.dosageOf(ingredient) : s.products.dosage}>
+            <Input min="0.01" step="any" type="number" {...bind('standardDosage')} />
+          </Field>
+          <Field label={s.products.dosageUnit}>
+            <Select {...bind('dosageUnit')} value={dosageUnit}>
+              {units.map((unit) => (
                 <option key={unit}>{unit}</option>
               ))}
             </Select>
