@@ -4366,6 +4366,11 @@ button {
     white-space: nowrap;
   }
 
+  /* With Back, the arrow takes the logo's place, so a batch number has room. */
+  .topbar.with-back .mobile-brand {
+    display: none;
+  }
+
   /* The arrow alone leaves room for the batch number; it still answers a 44-pixel tap. */
   .back-button span {
     display: none;

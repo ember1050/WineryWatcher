@@ -1195,7 +1195,7 @@ export function Workspace({
       </aside>
 
       <main className="main-content">
-        <header className="topbar">
+        <header className={selectedBatch || openSection ? 'topbar with-back' : 'topbar'}>
           <div className="mobile-brand">
             <BrandMark />
             <strong>WineryWatcher</strong>
