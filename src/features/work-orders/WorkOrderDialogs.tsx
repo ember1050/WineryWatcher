@@ -149,8 +149,8 @@ export function WorkOrderModal({
   const minutesOf = (template: WorkOrderTemplate) =>
     template.estimatedMinutes === undefined ? '' : String(template.estimatedMinutes)
   /**
-   * Fills in the order from a template. Going back to a blank order takes out
-   * what the template filled in, keeping anything changed since.
+   * Fills in the order from a template. Going back to None takes out what
+   * the template filled in, keeping anything changed since.
    */
   const startFrom = (id: string) => {
     const previous = templates.find((item) => item.id === templateId)
@@ -241,6 +241,7 @@ export function WorkOrderModal({
                   </option>
                 ))}
               </select>
+              <small>{strings.workOrders.fromTemplate.hint}</small>
             </label>
           )}
           <label>

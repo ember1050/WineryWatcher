@@ -569,7 +569,7 @@ export const en = {
       invalid: 'Time worked must be a whole number of minutes.',
     },
     /** New work order: fill it in from a template kept in Cellar setup. */
-    fromTemplate: { label: 'Start from', none: 'A blank order' },
+    fromTemplate: { label: 'Template', none: 'None', hint: 'Fills in the type, name, time, and description.' },
     perBatch: {
       title: 'One order for each batch',
       /** An analysis is the usual job for several batches at once, such as a lab panel. */

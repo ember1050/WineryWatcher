@@ -2068,7 +2068,8 @@ button {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--green-500) 10%, transparent);
 }
 
-.form-grid label > small {
+.form-grid label > small,
+.form-stack label > small:not([class]) {
   color: var(--ink-350);
   font-size: var(--text-2xs);
   margin-top: 4px;
@@ -3825,7 +3826,8 @@ button {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold-400) 14%, transparent);
 }
 
-.form-grid label > small {
+.form-grid label > small,
+.form-stack label > small:not([class]) {
   color: var(--forest-400);
 }
 

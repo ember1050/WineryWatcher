@@ -150,8 +150,8 @@ deliberately outside the product scope.
     order; from batches the orders start as analyses, finished by recording
     the batch's reading.
   - Templates for jobs that repeat, kept under **Settings → Cellar setup →
-    Work orders**: a new order can **Start from** one, which fills in its
-    type, name, estimate, and description.
+    Work orders**: choose one as a new order's **Template**, and it fills in
+    the order's type, name, estimate, and description.
 - Links to documents on the web, such as a calibration chart, lab report, or
   procedure, on tanks, batches, and work orders, as products have.
 - Reports:
