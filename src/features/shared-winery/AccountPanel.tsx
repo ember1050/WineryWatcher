@@ -9,7 +9,9 @@ import { InlineForm } from '../../ui/InlineForm'
 import { Input } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Panel } from '../../ui/Panel'
+import { PasswordInput, type PasswordRule } from '../../ui/PasswordInput'
 import styles from './AccountPanel.module.css'
+import { newPasswordRules, passwordMinLength } from './passwordRules'
 
 const a = strings.account
 const m = strings.members
@@ -102,7 +104,7 @@ function PasswordPanel({ client, email }: { client: SupabaseClient; email: strin
   const [error, setError] = useState<string | null>(null)
   const change = async () => {
     setError(null)
-    if (next.length < 8) return setError(p.tooShort)
+    if (next.length < passwordMinLength) return setError(p.tooShort)
     if (next !== confirm) return setError(p.mismatch)
     setBusy(true)
     try {
@@ -123,14 +125,21 @@ function PasswordPanel({ client, email }: { client: SupabaseClient; email: strin
       setBusy(false)
     }
   }
-  const field = (label: string, value: string, onChange: (value: string) => void, autoComplete: string) => (
+  const field = (
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    autoComplete: string,
+    rules?: PasswordRule[],
+  ) => (
     <Field label={label}>
-      <Input
+      <PasswordInput
         autoComplete={autoComplete}
-        minLength={autoComplete === 'new-password' ? 8 : undefined}
+        label={label}
+        minLength={autoComplete === 'new-password' ? passwordMinLength : undefined}
         onChange={(event) => onChange(event.target.value)}
         required
-        type="password"
+        rules={rules}
         value={value}
       />
     </Field>
@@ -140,8 +149,10 @@ function PasswordPanel({ client, email }: { client: SupabaseClient; email: strin
       <div className={styles.form}>
         <InlineForm error={error} onSubmit={() => void change()} submitDisabled={busy} submitLabel={p.submit}>
           {field(p.current, current, setCurrent, 'current-password')}
-          {field(p.next, next, setNext, 'new-password')}
-          {field(p.confirm, confirm, setConfirm, 'new-password')}
+          {field(p.next, next, setNext, 'new-password', newPasswordRules(next))}
+          {field(p.confirm, confirm, setConfirm, 'new-password', [
+            { text: strings.common.password.matches, met: confirm !== '' && confirm === next },
+          ])}
         </InlineForm>
       </div>
     </Panel>

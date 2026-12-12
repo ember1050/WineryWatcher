@@ -5,6 +5,7 @@ import { Workspace } from '../../app/Workspace'
 import { setActorName } from '../../domain/domain'
 import { setErrorReporter } from '../../app/errorReporting'
 import { ChoiceList } from '../../ui/ChoiceList'
+import { PasswordInput } from '../../ui/PasswordInput'
 import { ScreenCard } from '../../ui/ScreenCard'
 import { FullScreenMessage, Icon } from '../../ui/ui'
 import { go, resuming } from '../../lib/hashRoute'
@@ -32,6 +33,7 @@ import { getClient } from '../../storage/cloud/client'
 import { AccountPanel } from './AccountPanel'
 import { ActivityPanel } from './ActivityPanel'
 import { MembersPanel } from './MembersPanel'
+import { newPasswordRules, passwordMinLength } from './passwordRules'
 import { WineryNamePanel } from './WineryNamePanel'
 import { diffState, type RecordChange } from '../../storage/cloud/records'
 import { useCloudWinery } from '../../storage/cloud/useCloudWinery'
@@ -144,7 +146,7 @@ function AuthScreen({
       setError(s.auth.nameRequired)
       return
     }
-    if (mode === 'sign-up' && password.length < 8) {
+    if (mode === 'sign-up' && password.length < passwordMinLength) {
       setError(s.auth.passwordShort)
       return
     }
@@ -235,12 +237,13 @@ function AuthScreen({
         </label>
         <label>
           <span>{s.auth.password}</span>
-          <input
+          <PasswordInput
             autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
-            minLength={mode === 'sign-up' ? 8 : undefined}
+            label={s.auth.password}
+            minLength={mode === 'sign-up' ? passwordMinLength : undefined}
             onChange={(event) => setPassword(event.target.value)}
             required
-            type="password"
+            rules={mode === 'sign-up' ? newPasswordRules(password) : undefined}
             value={password}
           />
         </label>

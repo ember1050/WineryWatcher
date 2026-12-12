@@ -21,6 +21,15 @@ export const en = {
     disableItem: (name: string) => `Disable ${name}`,
     enableItem: (name: string) => `Enable ${name}`,
     hideItem: (name: string) => `Hide ${name}`,
+    password: {
+      show: 'Show password',
+      hide: 'Hide password',
+      /** Read out for a rule's tick, and for its circle until it's met. */
+      met: 'Met',
+      unmet: 'Not met yet',
+      minLength: (count: number) => `At least ${count} characters`,
+      matches: 'Matches the new password',
+    },
     delete: 'Delete',
     deleteItem: (name: string) => `Delete ${name}`,
     showItem: (name: string) => `Show ${name}`,
