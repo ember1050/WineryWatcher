@@ -4332,7 +4332,9 @@ button {
     padding-bottom: 63px;
   }
 
+  /* One line of title, so the logo, title, and buttons share a centre. */
   .topbar {
+    align-items: center;
     min-height: 51px;
     padding: 6px 9px;
   }
@@ -4357,6 +4359,7 @@ button {
 
   .header-title h1 {
     font-size: var(--text-lg);
+    line-height: 1.3;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
