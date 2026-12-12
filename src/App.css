@@ -5260,7 +5260,7 @@ button {
 }
 
 @media (max-width: 760px) {
-  /* Phones open a batch on its chart, then the commands and plan. */
+  /* Phones open a batch on its commands, then the chart and plan. */
   .batch-workspace {
     display: flex;
     flex-direction: column;
@@ -5272,11 +5272,11 @@ button {
     display: contents;
   }
 
-  .batch-workspace .chart-panel {
+  .batch-workspace .action-strip {
     order: -5;
   }
 
-  .batch-workspace .action-strip {
+  .batch-workspace .chart-panel {
     order: -4;
   }
 
