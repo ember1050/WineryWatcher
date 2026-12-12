@@ -78,10 +78,10 @@ export function TankDialog({
           {!vessel && (
             <SectionField cellarId={draft.cellarId} hint={t.sectionHint} onChange={setSectionId} value={sectionId} />
           )}
-          <Field hint={preview ? t.shownAs(preview) : undefined} label={t.prefix}>
+          <Field hint={draft.prefix.trim() ? t.shownAs(preview) : t.prefixHint} label={t.prefix}>
             <Input {...bind('prefix')} />
           </Field>
-          <Field label={t.number}>
+          <Field label={t.name}>
             <Input required {...bind('name')} />
           </Field>
           <Field label={t.description} wide>

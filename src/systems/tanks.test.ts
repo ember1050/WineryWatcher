@@ -98,7 +98,7 @@ describe('tank commands', () => {
   it('refuses a used number and a capacity below the wine in the tank', () => {
     const occupied = state.vessels.find((vessel) => vessel.batchId)!
     const wine = state.batches.find((batch) => batch.id === occupied.batchId)!
-    expect(() => saveTank(state, { ...tank, name: occupied.name.toLowerCase() }, context)).toThrow('unique')
+    expect(() => saveTank(state, { ...tank, name: occupied.name.toLowerCase() }, context)).toThrow('already has that name')
     const edit = { ...tank, id: occupied.id, name: occupied.name, capacityL: String(wine.currentVolumeL - 1) }
     expect(() => saveTank(state, edit, context)).toThrow('Capacity cannot be lower')
     const saved = saveTank(state, { ...edit, capacityL: String(occupied.capacityL) }, context).changes.vessels
