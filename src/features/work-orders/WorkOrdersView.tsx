@@ -68,7 +68,7 @@ export function WorkOrdersView({
         onClick={() => onToggle(order.id)}
         type="button"
       >
-        <Icon name={done ? 'activity' : 'check'} size={16} />
+        <Icon name={done ? 'undo' : 'check'} size={16} />
         {done ? w.reopen : finalizes ? strings.workOrders.finalizeAction : w.done}
       </button>
     )
@@ -145,7 +145,7 @@ export function WorkOrdersView({
           </div>
           <div className="list-tools">
             {phone && (
-              <Button disabled={filtered.length === 0} icon="download" onClick={() => onPrint(filtered.map((order) => order.id))}>
+              <Button disabled={filtered.length === 0} icon="print" onClick={() => onPrint(filtered.map((order) => order.id))}>
                 {strings.print.list}
               </Button>
             )}
@@ -206,7 +206,7 @@ export function WorkOrdersView({
             rowLabel={(order) => `${order.code} ${order.name}`}
             rows={filtered}
             tools={(rows, selected) => (
-              <Button disabled={rows.length === 0} icon="download" onClick={() => onPrint(rows.map((order) => order.id))} size="small">
+              <Button disabled={rows.length === 0} icon="print" onClick={() => onPrint(rows.map((order) => order.id))} size="small">
                 {selected ? w.printSelected(rows.length) : strings.print.list}
               </Button>
             )}

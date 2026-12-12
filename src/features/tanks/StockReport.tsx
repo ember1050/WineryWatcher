@@ -124,7 +124,7 @@ export function StockReport({
               {strings.exports.excel}
             </button>
             <button className="secondary-button" onClick={() => window.print()} type="button">
-              <Icon name="file" size={15} />
+              <Icon name="print" size={15} />
               Print
             </button>
           </div>

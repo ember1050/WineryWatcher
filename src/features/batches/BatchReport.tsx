@@ -109,8 +109,8 @@ export function BatchReport({
       <div className="report-toolbar">
         <span>Use your browser's print dialog to print or save as PDF.</span>
         <button className="primary-button" onClick={() => window.print()} type="button">
-          <Icon name="download" size={15} />
-          Print or save PDF
+          <Icon name="print" size={15} />
+          {strings.print.button}
         </button>
       </div>
       <article className="batch-report">

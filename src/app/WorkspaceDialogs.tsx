@@ -371,7 +371,7 @@ export function AccountMenu({
       <div className="account-menu-actions">
         {mode === 'demo' && onSignIn && (
           <button className="account-primary" onClick={act(onSignIn)} type="button">
-            <Icon name="cellar" size={15} />
+            <Icon name="team" size={15} />
             {strings.welcome.team.title}
           </button>
         )}

@@ -5,6 +5,7 @@ export type IconName =
   | 'activity'
   | 'alert'
   | 'arrow-left'
+  | 'arrow-right'
   | 'bars'
   | 'batches'
   | 'bell'
@@ -27,11 +28,14 @@ export type IconName =
   | 'last'
   | 'pencil'
   | 'plus'
+  | 'print'
   | 'search'
   | 'settings'
   | 'share'
   | 'spark'
+  | 'team'
   | 'treatment'
+  | 'undo'
   | 'vessels'
   | 'zoom-in'
   | 'zoom-out'
@@ -154,6 +158,27 @@ export function Icon({
       {name === 'first' && <path {...common} d="M6 5v14M18 5l-7 7 7 7" />}
       {name === 'last' && <path {...common} d="M18 5v14M6 5l7 7-7 7" />}
       {name === 'arrow-left' && <path {...common} d="m15 18-6-6 6-6M9 12h11" />}
+      {name === 'arrow-right' && <path {...common} d="m9 6 6 6-6 6M15 12H4" />}
+      {name === 'undo' && (
+        <>
+          <path {...common} d="M4 4v5h5" />
+          <path {...common} d="M4.5 9A8 8 0 1 1 4 13" />
+        </>
+      )}
+      {name === 'print' && (
+        <>
+          <path {...common} d="M7 8V3h10v5" />
+          <path {...common} d="M7 17H4V8h16v9h-3" />
+          <path {...common} d="M7 13h10v8H7v-8Z" />
+        </>
+      )}
+      {name === 'team' && (
+        <>
+          <circle {...common} cx="9" cy="8" r="3.5" />
+          <path {...common} d="M2.5 20a6.5 6.5 0 0 1 13 0" />
+          <path {...common} d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M17.5 14.2A6.5 6.5 0 0 1 21.5 20" />
+        </>
+      )}
       {name === 'download' && (
         <>
           <path {...common} d="M12 3v12m0 0 4-4m-4 4-4-4M5 20h14" />

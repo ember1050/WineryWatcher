@@ -251,7 +251,7 @@ export function BatchWorkspace({
               </button>
             ) : (
               <button onClick={() => onOpenDialog('rack')} type="button">
-                <Icon name="arrow-left" size={16} />
+                <Icon name="arrow-right" size={16} />
                 Rack
               </button>
             )}

@@ -171,7 +171,7 @@ function DemoAccount({ onSignIn }: { onSignIn?: () => void }) {
     <Panel description={a.demoDescription} eyebrow={p.sections.account} title={a.demoTitle}>
       {onSignIn && (
         <div className={styles.actions}>
-          <Button icon="cellar" onClick={onSignIn} variant="primary">
+          <Button icon="team" onClick={onSignIn} variant="primary">
             {strings.welcome.team.title}
           </Button>
         </div>

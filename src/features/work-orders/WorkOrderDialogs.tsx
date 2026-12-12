@@ -465,7 +465,7 @@ export function WorkOrderDialog({
         <div className="order-summary">
           <div className="order-summary-top">
             <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
-            <Button icon="download" onClick={onPrint} size="small">
+            <Button icon="print" onClick={onPrint} size="small">
               {strings.print.order}
             </Button>
           </div>

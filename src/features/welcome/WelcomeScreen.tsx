@@ -14,7 +14,7 @@ export function WelcomeScreen({ onChoose }: { onChoose: (mode: StartMode) => voi
       <ChoiceList
         choices={[
           { id: 'demo', title: w.demo.title, description: w.demo.description, mark: <Icon name="spark" size={18} /> },
-          { id: 'cloud', title: w.team.title, description: w.team.description, mark: <Icon name="cellar" size={18} /> },
+          { id: 'cloud', title: w.team.title, description: w.team.description, mark: <Icon name="team" size={18} /> },
         ]}
         label={w.choicesLabel}
         onChoose={(id) => onChoose(id as StartMode)}

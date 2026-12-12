@@ -1325,7 +1325,7 @@ export function Workspace({
             <strong>{strings.demoBanner.label}</strong>
             <span>{strings.demoBanner.text}</span>
             {onSignIn && (
-              <Button icon="cellar" onClick={onSignIn} size="small" variant="primary">
+              <Button icon="team" onClick={onSignIn} size="small" variant="primary">
                 {strings.welcome.team.title}
               </Button>
             )}
