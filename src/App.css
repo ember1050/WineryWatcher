@@ -5575,3 +5575,15 @@ button {
   cursor: not-allowed;
   opacity: 0.45;
 }
+
+/*
+ * Phone fields are 16 px, whatever style they come from: Safari on iPhone
+ * zooms the page into any smaller field when it's tapped.
+ */
+@media (max-width: 760px) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+  select,
+  textarea {
+    font-size: var(--text-field-phone) !important;
+  }
+}
