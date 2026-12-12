@@ -107,7 +107,8 @@ plain lists, with the owners' names to ask for changes.
   clock under **Settings → Preferences → Dates and times**.
 - Record a density reading on a fermenting tank and watch the chart and the
   fermentation plan update. Hover over a density on the chart to see the
-  estimated sugar left.
+  estimated sugar left; it needs the batch's starting sugar, which is
+  optional when you start a batch.
 - On a batch without a plan, choose **Target** under the chart and set a
   target temperature; the chart's target line steps to it from now on.
 - Rack, treat, or split a batch, then use the underlined tank, lot, or batch

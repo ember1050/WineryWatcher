@@ -69,7 +69,7 @@ deliberately outside the product scope.
   have their details edited.
 - Batch numbering set by the winery, such as `{YYYY}-WW-{NNN}`, filled in
   automatically or left for people to enter.
-- Cellar creation and editing, plus tank administration: prefix and number,
+- Cellar creation and editing, plus tank administration: prefix and name,
   capacity, tank type, whether the card shows the batch number or
   designation, create/edit/delete, a numbered run of up to 100 tanks at
   once, occupancy-aware validation, and each tank's history of the batches
@@ -79,8 +79,8 @@ deliberately outside the product scope.
   dirty tank asks you to clean it first or record why not. Each tank's
   history lists who cleaned it and when.
 - Batch lifecycle operations:
-  - Start (with its start date) and finish batches, and see how long each
-    batch has been in its tank.
+  - Start (with its start date and, if measured, its starting sugar) and
+    finish batches, and see how long each batch has been in its tank.
   - Start a batch without a tank, such as fruit waiting to be crushed, and
     put it in one later. Batches and the cellar map list the batches not in
     a tank. Choosing an empty tank while some wait offers them, and
@@ -113,8 +113,8 @@ deliberately outside the product scope.
   - Event lanes for additions and operations, a hover or keyboard readout,
     and a fermentation-day summary.
   - Under each density, the readout estimates the sugar left in g/L, from
-    the batch's starting sugar and how far the density has fallen towards
-    dry (0.993 SG).
+    the batch's starting sugar, when it has one, and how far the density
+    has fallen towards dry (0.993 SG).
   - Choose the **Target** under the chart to set or clear a batch's target
     temperature, with or without a plan. The target line steps through each
     one from when it was set, with a gap while there was none, and the
@@ -177,8 +177,10 @@ deliberately outside the product scope.
   on the device), select rows, and export what's selected or shown to Excel.
 - Excel exports for operational registers and traceability, and a complete
   JSON backup.
-- Responsive desktop/mobile UI with six bottom tabs on phones, a chart-first
-  batch screen, and an install option in the account menu.
+- Responsive desktop/mobile UI with six bottom tabs on phones, a batch screen
+  that opens on its commands, and an install option in the account menu. On
+  a computer, everything you can click is at least 24 px and dialogs open in
+  their first field; phone fields are 16 px, so Safari doesn't zoom into them.
 - Beta feedback from the account menu, error reports from signed-in members,
   and a recovery screen instead of a blank page after an unexpected error.
 
