@@ -430,11 +430,12 @@
   text-align: center;
 }
 
+/* The last column, the plan's stage, gets the room its longer name needs. */
 .mc-summary {
   border-top: 1px solid var(--border-soft);
   display: grid;
   gap: 1px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.75fr);
   margin: 0;
   padding: 0;
 }
@@ -453,10 +454,7 @@
   font-size: var(--text-3xs);
   font-weight: 700;
   letter-spacing: 0.04em;
-  overflow: hidden;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .mc-summary dd {
@@ -556,8 +554,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .mc-summary .plan-chip,
-  .mc-summary dt {
+  .mc-summary .plan-chip {
     white-space: normal;
   }
 }

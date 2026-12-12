@@ -122,20 +122,20 @@
     sans-serif;
   --serif: var(--sans);
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --text-3xs: 7px;
-  --text-2xs: 8px;
-  --text-xs: 9px;
-  --text-sm: 10px;
-  --text-md: 11px;
-  --text-base: 12px;
-  --text-lg: 13px;
-  --text-xl: 15px;
-  --text-2xl: 18px;
-  --text-3xl: 21px;
-  --text-4xl: 24px;
-  --text-5xl: 29px;
-  --text-6xl: 34px;
-  --text-display: clamp(29px, 3vw, 39px);
+  --text-3xs: 9px;
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 15px;
+  --text-xl: 17px;
+  --text-2xl: 20px;
+  --text-3xl: 23px;
+  --text-4xl: 26px;
+  --text-5xl: 31px;
+  --text-6xl: 36px;
+  --text-display: clamp(31px, calc(3vw + 2px), 41px);
   /* Safari on iPhone zooms the page into any field smaller than this when it's tapped. */
   --text-field-phone: 16px;
 
