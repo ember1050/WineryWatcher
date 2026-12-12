@@ -1309,7 +1309,7 @@ export function BlendDialog({
         {error && <p className="form-error">{error}</p>}
         <OperationFooter
           disabled={!targetVessel}
-          label="Complete blend"
+          label="Blend batches"
           onClose={onClose}
           planning={Boolean(onPlan)}
           submitLabel={submitLabel}
@@ -1427,7 +1427,7 @@ export function VolumeDialog({
         </div>
         {error && <p className="form-error">{error}</p>}
         <OperationFooter
-          label="Update volume"
+          label="Change volume"
           onClose={onClose}
           planning={Boolean(onPlan)}
           submitLabel={submitLabel}

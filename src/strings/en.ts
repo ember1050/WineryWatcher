@@ -573,7 +573,7 @@ export const en = {
       printSelected: (count: number) => `Print ${count} selected`,
       done: 'Done',
       reopen: 'Reopen',
-      complete: (name: string) => `Complete ${name}`,
+      complete: (name: string) => `Mark ${name} done`,
       reopenLabel: (name: string) => `Reopen ${name}`,
       assignedTo: 'Assigned to',
       scheduled: 'Scheduled',
@@ -881,7 +881,6 @@ export const en = {
     button: 'Export to Excel',
     recall: 'Export recall to Excel',
     readings: 'Export readings to Excel',
-    excel: 'Excel',
     batchActivity: 'Batch activity exported to Excel.',
     register: 'Current register exported to Excel.',
     sheets: {

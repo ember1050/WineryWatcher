@@ -121,11 +121,11 @@ export function StockReport({
             </div>
             <button className="secondary-button" onClick={exportStock} type="button">
               <Icon name="download" size={15} />
-              {strings.exports.excel}
+              {strings.exports.button}
             </button>
             <button className="secondary-button" onClick={() => window.print()} type="button">
               <Icon name="print" size={15} />
-              Print
+              {strings.print.order}
             </button>
           </div>
         </div>
