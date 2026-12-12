@@ -64,16 +64,26 @@
 }
 
 /* Over the tanks, centred on the section's bottom right corner. */
+/* A 24 px target, with the 14 px square drawn in its middle. */
 .handle {
-  background: var(--color-panel);
-  border: 2px solid var(--color-focus);
+  background: none;
+  border: 0;
   cursor: nwse-resize;
-  height: 14px;
+  height: 24px;
   padding: 0;
   position: absolute;
   transform: translate(-50%, -50%);
-  width: 14px;
+  width: 24px;
   z-index: 5;
+}
+
+.handle::before {
+  background: var(--color-panel);
+  border: 2px solid var(--color-focus);
+  box-sizing: border-box;
+  content: '';
+  inset: 5px;
+  position: absolute;
 }
 
 .selected {

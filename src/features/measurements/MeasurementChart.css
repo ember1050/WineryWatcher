@@ -33,7 +33,7 @@
   font-size: var(--text-xs);
   font-weight: 650;
   gap: 5px;
-  height: 22px;
+  height: 24px;
   padding: 0 9px 0 7px;
 }
 
@@ -99,7 +99,7 @@
   border-radius: 2px;
   color: var(--ink-650);
   font-size: var(--text-xs);
-  height: 22px;
+  height: 24px;
 }
 
 .mc-time {
@@ -464,6 +464,7 @@
   margin: 0;
 }
 
+/* At least 24 px to click; the margin gives the padding back so the row doesn't grow. */
 .mc-summary-edit {
   background: transparent;
   border: 0;
@@ -471,7 +472,9 @@
   color: inherit;
   cursor: pointer;
   font: inherit;
-  padding: 0;
+  margin: -3px 0;
+  min-width: 24px;
+  padding: 3px 0;
 }
 
 .mc-summary-edit:hover,

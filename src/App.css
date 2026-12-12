@@ -241,6 +241,7 @@ button {
   font-weight: 750;
   gap: 5px;
   margin: 0 0 7px;
+  min-height: 24px;
   padding: 0;
 }
 
@@ -428,6 +429,7 @@ button {
   font-weight: 800;
   gap: 3px;
   margin-left: auto;
+  min-height: 24px;
 }
 
 .panel {
@@ -1419,6 +1421,7 @@ button {
   color: var(--forest-700);
   font-size: var(--text-sm);
   font-weight: 800;
+  min-height: 24px;
 }
 
 .timeline {
@@ -5500,7 +5503,10 @@ button {
   flex: 0 0 auto;
 }
 
-/* Links inside tables and the lot comment */
+/*
+ * Links inside tables and the lot comment. The padding makes them at least
+ * 24 px tall to click, and the margin gives it back so rows don't grow.
+ */
 .table-link {
   background: none;
   border: 0;
@@ -5508,7 +5514,8 @@ button {
   cursor: pointer;
   font: inherit;
   font-weight: 700;
-  padding: 0;
+  margin: -5px 0;
+  padding: 5px 0;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
