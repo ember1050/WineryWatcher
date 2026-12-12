@@ -35,6 +35,8 @@ export const en = {
     reasonRequired: 'Give a reason, so the record explains the change.',
     occurredAt: 'Occurred at',
     comment: 'Comment',
+    /** Shown in a field that can be left empty. */
+    optional: 'Optional',
     /** Heads an operation's preview of what it will do. */
     result: 'Result',
   },

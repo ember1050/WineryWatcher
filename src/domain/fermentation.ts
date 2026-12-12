@@ -137,8 +137,8 @@ const dryGravity = 0.993
  * started towards dry. Brix counts every dissolved solid; about 95% is sugar.
  * Null without a starting sugar or a starting density above dry.
  */
-export function estimatedSugar(density: number, startDensity: number, startBrix: number): number | null {
-  if (!(startBrix > 0) || !(startDensity > dryGravity)) return null
+export function estimatedSugar(density: number, startDensity: number, startBrix: number | null): number | null {
+  if (startBrix === null || !(startBrix > 0) || !(startDensity > dryGravity)) return null
   const startSugar = startBrix * 10 * gravityFromBrix(startBrix) * 0.95
   const share = Math.min(1, Math.max(0, (density - dryGravity) / (startDensity - dryGravity)))
   return Math.round(startSugar * share)

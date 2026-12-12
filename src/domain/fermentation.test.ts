@@ -357,6 +357,7 @@ describe('estimatedSugar', () => {
 
   it('makes no estimate without a starting sugar or a starting density above dry', () => {
     expect(estimatedSugar(1.05, 1.095, 0)).toBeNull()
+    expect(estimatedSugar(1.05, 1.095, null)).toBeNull()
     expect(estimatedSugar(0.99, 0.99, 22)).toBeNull()
   })
 })

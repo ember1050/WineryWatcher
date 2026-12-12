@@ -188,7 +188,8 @@ export interface Batch {
   designation: string
   productionYear: number
   qualityGrade: string
-  startingSugarBrix: number
+  /** Null when it wasn't measured. */
+  startingSugarBrix: number | null
   initialVolumeL: number
   currentVolumeL: number
   lossVolumeL: number
@@ -451,7 +452,8 @@ export interface StartBatchInput {
   batchNumber: string
   startingVolumeL: number
   qualityGrade: string
-  startingSugarBrix: number
+  /** Null when it wasn't measured. */
+  startingSugarBrix: number | null
   startedAt: string
   confirmClean: boolean
   /** Starts in a tank that wasn't cleaned; the reason is recorded. */

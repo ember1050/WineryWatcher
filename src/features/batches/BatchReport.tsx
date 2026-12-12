@@ -141,7 +141,7 @@ export function BatchReport({
             ['Category', batch.category],
             ['Vintage', String(batch.productionYear)],
             ['Quality grade', batch.qualityGrade],
-            ['Starting sugar', `${batch.startingSugarBrix} °Bx`],
+            ['Starting sugar', batch.startingSugarBrix === null ? '—' : `${batch.startingSugarBrix} °Bx`],
             ['Started', formatDate(batch.startedAt)],
             ['Finished', finishedEvent ? formatDate(finishedEvent.occurredAt) : '—'],
             ['Starting volume', formatVolume(batch.initialVolumeL)],

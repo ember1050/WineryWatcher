@@ -569,8 +569,8 @@ export function startBatch(
     throw new Error('Mark the tank as cleaned, or give a reason to start without cleaning.')
   }
   if (
-    !Number.isFinite(input.startingSugarBrix) ||
-    input.startingSugarBrix < 0
+    input.startingSugarBrix !== null &&
+    (!Number.isFinite(input.startingSugarBrix) || input.startingSugarBrix < 0)
   ) {
     throw new Error('Enter a valid starting sugar value.')
   }
@@ -1067,13 +1067,13 @@ export function blendBatches(
     const varieties = new Set(
       contributions.map((contribution) => contribution.batch.variety),
     )
-    const weightedSugar =
-      contributions.reduce(
-        (sum, contribution) =>
-          sum +
-          contribution.batch.startingSugarBrix * contribution.volumeL,
-        0,
-      ) / totalVolume
+    // Known only when every part's is.
+    const weightedSugar = contributions.every((contribution) => contribution.batch.startingSugarBrix !== null)
+      ? contributions.reduce(
+          (sum, contribution) => sum + (contribution.batch.startingSugarBrix ?? 0) * contribution.volumeL,
+          0,
+        ) / totalVolume
+      : null
     nextTarget = {
       ...primary,
       id: targetId,
@@ -1093,7 +1093,7 @@ export function blendBatches(
         input.newBatch?.productionYear ?? primary.productionYear,
       qualityGrade:
         input.newBatch?.qualityGrade ?? primary.qualityGrade,
-      startingSugarBrix: Number(weightedSugar.toFixed(2)),
+      startingSugarBrix: weightedSugar === null ? null : Number(weightedSugar.toFixed(2)),
       initialVolumeL: totalVolume,
       currentVolumeL: totalVolume,
       lossVolumeL: 0,

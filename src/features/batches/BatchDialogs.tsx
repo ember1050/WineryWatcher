@@ -69,7 +69,8 @@ export function StartBatchModal({
   const [qualityGrade, setQualityGrade] = useState(
     () => qualityGrades.find((grade) => grade.active)?.name ?? '',
   )
-  const [startingSugar, setStartingSugar] = useState('22.4')
+  // Left blank rather than guessed; a batch can start without it.
+  const [startingSugar, setStartingSugar] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = (event: FormEvent) => {
@@ -90,7 +91,7 @@ export function StartBatchModal({
       batchNumber: batchNumber.trim(),
       startingVolumeL: Number(startingVolume),
       qualityGrade,
-      startingSugarBrix: Number(startingSugar),
+      startingSugarBrix: startingSugar.trim() === '' ? null : Number(startingSugar),
       startedAt: new Date(startedMs).toISOString(),
       confirmClean: false,
       uncleanReason: vessel && vessel.cleanliness !== 'clean' && startUnclean ? uncleanReason : undefined,
@@ -223,7 +224,7 @@ export function StartBatchModal({
               <input
                 min="0"
                 onChange={(event) => setStartingSugar(event.target.value)}
-                required
+                placeholder={strings.common.optional}
                 step="0.1"
                 type="number"
                 value={startingSugar}

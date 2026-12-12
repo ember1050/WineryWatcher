@@ -447,7 +447,7 @@ export function BatchWorkspace({
               </div>
               <div>
                 <dt>Starting sugar</dt>
-                <dd>{batch.startingSugarBrix} °Bx</dd>
+                <dd>{batch.startingSugarBrix === null ? '—' : `${batch.startingSugarBrix} °Bx`}</dd>
               </div>
               <div>
                 <dt>Starting volume</dt>

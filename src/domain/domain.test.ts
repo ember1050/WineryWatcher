@@ -156,6 +156,25 @@ describe('startBatch', () => {
     expect(vesselSince(batch)).toBe('2026-10-28T14:00:00.000Z')
   })
 
+  it('starts a batch without a starting sugar, and a blend with it has none either', () => {
+    const start = startBatch(initialVessels, initialBatches, validInput({ startingSugarBrix: null }), initialAnalysisDefinitions)
+    expect(start.batches.find((item) => item.id === start.batchId)?.startingSugarBrix).toBeNull()
+    expect(() =>
+      startBatch(initialVessels, initialBatches, validInput({ startingSugarBrix: -1 }), initialAnalysisDefinitions),
+    ).toThrow('Enter a valid starting sugar value.')
+    const blend = blendBatches(start.vessels, start.batches, initialLineage, {
+      targetVesselId: 'v-b04',
+      contributions: [
+        { batchId: start.batchId, volumeL: 1_000 },
+        { batchId: 'batch-gamay', volumeL: 1_000 },
+      ],
+      newBatchNumber: '2026-BL-002',
+      comment: '',
+      occurredAt: '2026-10-29T12:00:00.000Z',
+    })
+    expect(blend.batches.find((item) => item.id === blend.targetBatchId)?.startingSugarBrix).toBeNull()
+  })
+
   it('creates a clean occupied vessel without fabricating temperature', () => {
     const original = structuredClone(initialBatches)
     const result = startBatch(
