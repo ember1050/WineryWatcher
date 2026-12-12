@@ -692,7 +692,7 @@ export function PlanTemplateModal({
                             </option>
                           ))}
                           {product && !product.active && (
-                            <option value={product.id}>{product.name} (disabled)</option>
+                            <option value={product.id}>{strings.plans.hiddenName(product.name)}</option>
                           )}
                         </select>
                         <div className="input-suffix">
@@ -862,7 +862,7 @@ export function PlanTemplateList({ editable = true, onEdit }: { editable?: boole
           )}
           key={template.id}
           meta={p.summary(template.stages.length, sg(template.endDensity), sg(template.toleranceSg))}
-          title={template.active ? template.name : p.disabledName(template.name)}
+          title={template.active ? template.name : p.hiddenName(template.name)}
         />
       ))}
     </List>

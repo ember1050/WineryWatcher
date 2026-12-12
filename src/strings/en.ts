@@ -18,8 +18,6 @@ export const en = {
     show: 'Show',
     saved: (name: string) => `${name} saved.`,
     editItem: (name: string) => `Edit ${name}`,
-    disableItem: (name: string) => `Disable ${name}`,
-    enableItem: (name: string) => `Enable ${name}`,
     hideItem: (name: string) => `Hide ${name}`,
     password: {
       show: 'Show password',
@@ -121,7 +119,7 @@ export const en = {
     },
 
     units: {
-      title: 'Measurements',
+      title: 'Units',
       description: 'The unit for room sizes on the cellar map. Sizes already entered are converted.',
       lengths: 'Lengths',
       save: 'Save unit',
@@ -571,7 +569,7 @@ export const en = {
       label: 'Work orders',
       create: 'New work order',
       printSelected: (count: number) => `Print ${count} selected`,
-      done: 'Done',
+      done: 'Mark done',
       reopen: 'Reopen',
       complete: (name: string) => `Mark ${name} done`,
       reopenLabel: (name: string) => `Reopen ${name}`,
@@ -676,7 +674,7 @@ export const en = {
 
   batches: {
     /** The + buttons on a batch's analyses and on its work orders. */
-    recordAnalysis: 'Record analysis',
+    recordAnalysis: 'Record a reading',
     newOrder: 'New work order for this batch',
     list: {
       active: 'Active',
@@ -749,10 +747,10 @@ export const en = {
 
   tanks: {
     list: {
-      eyebrow: 'ALL VESSELS',
-      count: (count: number) => (count === 1 ? '1 vessel' : `${count} vessels`),
+      eyebrow: 'ALL TANKS',
+      count: (count: number) => (count === 1 ? '1 tank' : `${count} tanks`),
       label: 'Tanks',
-      search: 'Search vessels',
+      search: 'Search tanks',
       searchPlaceholder: 'Search tank, batch, variety...',
       none: 'No tanks match this search.',
       noTanks: 'No tanks yet. Owners add them on the Cellars map.',
@@ -1192,7 +1190,7 @@ export const en = {
     empty: 'No plan templates yet.',
     /** `{place}` is where in Settings plan templates are made. */
     noTemplate: (place: string) => `Create a plan template in ${place} first.`,
-    disabledName: (name: string) => `${name} · disabled`,
+    hiddenName: (name: string) => `${name} · hidden`,
     summary: (stages: number, endsAt: string, tolerance: string) =>
       `${stages === 1 ? '1 stage' : `${stages} stages`} · ends at ${endsAt} SG · behind after ${tolerance} SG`,
     stage: (name: string, startsAt: string | null, temperatureC: number | null, additions: string) =>

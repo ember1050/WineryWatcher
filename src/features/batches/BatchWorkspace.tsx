@@ -185,7 +185,7 @@ export function BatchWorkspace({
                 <strong>{formatVolume(batch.currentVolumeL)}</strong>
               </span>
               <span>
-                <small>Vessel capacity</small>
+                <small>Tank capacity</small>
                 <strong>
                   {vessel ? formatVolume(vessel.capacityL) : waiting ? w.notInTank : 'Released'}
                 </strong>
@@ -204,7 +204,7 @@ export function BatchWorkspace({
         <div className="manual-observation-card">
           <div className="manual-observation-heading">
             <Icon name="flask" size={15} />
-            <span>Latest manual entry</span>
+            <span>Latest reading</span>
           </div>
           <strong>
             {latestDensity?.value?.toFixed(3) ?? '—'}
@@ -306,8 +306,8 @@ export function BatchWorkspace({
           <section className="panel chart-panel">
             <div className="panel-heading">
               <div>
-                <p>MANUAL OBSERVATIONS</p>
-                <h2>Measurements</h2>
+                <p>CHART</p>
+                <h2>Readings</h2>
               </div>
             </div>
             <MeasurementChart
@@ -390,8 +390,8 @@ export function BatchWorkspace({
           <section className="panel analysis-panel">
             <div className="panel-heading">
               <div>
-                <p>LATEST RESULTS</p>
-                <h2>Analysis</h2>
+                <p>LATEST READINGS</p>
+                <h2>Analyses</h2>
               </div>
               {can.edit && batch.status === 'active' && (
                 <button

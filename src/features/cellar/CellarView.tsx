@@ -564,12 +564,12 @@ export function CellarView({
             cellarVessels.length
               ? Math.round((activeCount / cellarVessels.length) * 100)
               : 0
-          }% vessel occupancy`}
+          }% tank occupancy`}
           value={activeCount}
         />
         <SummaryCard
           accent="sage"
-          label="Ready vessels"
+          label="Ready tanks"
           meta="Clean and available"
           value={readyCount}
         />

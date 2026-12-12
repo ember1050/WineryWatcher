@@ -830,7 +830,7 @@ export function Workspace({
       setVessels(result.vessels)
       setBatches(settlePlans(result.batches, occurredAt))
       setBatchDialog(null)
-      showNotice('Batch finished; its vessel now requires sanitation.')
+      showNotice('Batch finished; its tank now requires sanitation.')
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to finish batch.'

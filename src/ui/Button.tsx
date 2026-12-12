@@ -118,7 +118,7 @@ export function EditButton({ name, onClick }: { name: string; onClick: () => voi
  * click does.
  */
 export function ActiveToggle({ active, name, onToggle }: { active: boolean; name: string; onToggle: () => void }) {
-  const label = active ? strings.common.disableItem(name) : strings.common.enableItem(name)
+  const label = active ? strings.common.hideItem(name) : strings.common.showItem(name)
   return (
     <Button
       aria-label={label}

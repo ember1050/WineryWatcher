@@ -513,7 +513,7 @@ function availableDestination(
 ) {
   const vessel = vessels.find((item) => item.id === vesselId)
   if (!vessel) {
-    throw new Error('The selected destination vessel no longer exists.')
+    throw new Error('The selected destination tank no longer exists.')
   }
   if (vessel.batchId) {
     throw new Error(`${vessel.name} is already occupied.`)
@@ -548,10 +548,10 @@ export function startBatch(
 ): { vessels: Vessel[]; batches: Batch[]; batchId: string } {
   const vessel = input.vesselId === null ? null : vessels.find((item) => item.id === input.vesselId)
   if (vessel === undefined) {
-    throw new Error('The selected vessel no longer exists.')
+    throw new Error('The selected tank no longer exists.')
   }
   if (vessel?.batchId) {
-    throw new Error('This vessel is already occupied.')
+    throw new Error('This tank is already occupied.')
   }
   const batchNumber = input.batchNumber.trim()
   ensureBatchNumberAvailable(batches, batchNumber)
@@ -603,7 +603,7 @@ export function startBatch(
         kind: 'operation',
         title: 'Batch started',
         detail: vessel
-          ? `${formatVolume(input.startingVolumeL)} started in vessel ${vessel.name}.${
+          ? `${formatVolume(input.startingVolumeL)} started in tank ${vessel.name}.${
               startsUnclean ? ` Started without cleaning the tank: ${uncleanReason}` : ''
             }`
           : `${formatVolume(input.startingVolumeL)} started, not in a tank yet.`,
@@ -726,7 +726,7 @@ export function rackBatch(
   const batch = activeBatch(batches, input.batchId)
   const source = batch.vesselId ? vessels.find((vessel) => vessel.id === batch.vesselId) : null
   if (source === undefined) {
-    throw new Error('The source vessel no longer exists.')
+    throw new Error('The source tank no longer exists.')
   }
   const destination = availableDestination(
     vessels,
@@ -734,7 +734,7 @@ export function rackBatch(
     input.confirmClean,
   )
   if (destination.id === source?.id) {
-    throw new Error('Choose a different destination vessel.')
+    throw new Error('Choose a different destination tank.')
   }
   if (!Number.isFinite(input.lossVolumeL) || input.lossVolumeL < 0) {
     throw new Error('Loss must be zero or greater.')
@@ -807,7 +807,7 @@ export function splitBatch(
 ) {
   const sourceBatch = activeBatch(batches, input.batchId)
   if (input.destinations.length === 0) {
-    throw new Error('Choose at least one destination vessel.')
+    throw new Error('Choose at least one destination tank.')
   }
   const destinationIds = new Set<string>()
   const batchNumbers = new Set<string>()
@@ -815,7 +815,7 @@ export function splitBatch(
 
   const destinations = input.destinations.map((item) => {
     if (destinationIds.has(item.vesselId)) {
-      throw new Error('Each destination vessel can be selected only once.')
+      throw new Error('Each destination tank can be selected only once.')
     }
     destinationIds.add(item.vesselId)
     const vessel = availableDestination(
@@ -971,7 +971,7 @@ export function blendBatches(
     (vessel) => vessel.id === destinationVesselId,
   )
   if (!destination) {
-    throw new Error('The selected destination vessel no longer exists.')
+    throw new Error('The selected destination tank no longer exists.')
   }
   const occupant = destination.batchId
     ? activeBatch(batches, destination.batchId)
@@ -979,7 +979,7 @@ export function blendBatches(
   // Combining as new, the tank's batch joins the blend in full and a new batch takes the tank.
   const targetBatch = input.combineAsNew ? null : occupant
   if (input.targetBatchId && targetBatch?.id !== input.targetBatchId) {
-    throw new Error('The selected target batch no longer matches its vessel.')
+    throw new Error('The selected target batch no longer matches its tank.')
   }
   const confirmClean =
     input.confirmClean ?? input.confirmTargetClean ?? false

@@ -104,7 +104,7 @@ describe('startBatch', () => {
         validInput({ vesselId: occupiedVessel.id }),
         initialAnalysisDefinitions,
       ),
-    ).toThrow('This vessel is already occupied.')
+    ).toThrow('This tank is already occupied.')
 
     expect(() =>
       startBatch(
