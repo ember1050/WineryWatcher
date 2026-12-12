@@ -131,6 +131,15 @@ deliberately outside the product scope.
   Recall traceability lists every batch a lot went into, with links to each
   batch.
   - Products have a type, pack size, procedure, and links to documents.
+  - Doses are by weight (g/hL, g/L, mg/L), or by volume (mL/hL, mL/L) for a
+    liquid dosed as itself. A product has a standard unit, and each
+    treatment or plan addition can switch to another, converting the number.
+  - A product can be dosed by an ingredient in it at a strength, such as SO2
+    in a 15% sulfur solution (grams per 100 mL for a liquid, percent by
+    weight otherwise). The treatment form works out the product from the
+    dose, such as 536 mL adding 80.4 g of SO2.
+  - Changing a product's unit or how it's dosed keeps what existing plans
+    and planned orders dose.
   - Lots have a price in the winery's currency; they can be counted, written
     off, and closed.
 - Work orders:

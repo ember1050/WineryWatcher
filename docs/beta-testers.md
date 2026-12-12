@@ -67,6 +67,10 @@ plain lists, with the owners' names to ask for changes.
 - In a rack, split, blend, volume change, or treatment, choose **Plan as work
   order** to hand the job to the team. Whoever does it chooses **Finalize…**
   on the order to record it.
+- For a sulfur solution or another product dosed by what's in it, tick
+  **Dosed by an ingredient in it** on the product and enter the ingredient
+  and its strength. Treatments then take the dose of the ingredient and work
+  out how much product to add. The unit beside any dose can be switched.
 - When racking, splitting, or blending, pick the tanks with **Choose on
   map**. When splitting, **Choose several on map** fills many at once, such
   as a whole section of barrels with **All of B1**.
