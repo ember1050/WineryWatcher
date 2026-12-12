@@ -63,6 +63,7 @@ function CountForm({ lot, onDone }: FormProps) {
   return (
     <InlineForm
       error={count.error}
+      focusFirst
       onCancel={onDone}
       onSubmit={() => count.run({ ...draft, lotId: lot.id }) && onDone()}
       submitLabel={t.saveCount}
@@ -83,6 +84,7 @@ function WriteOffForm({ lot, onDone }: FormProps) {
   return (
     <InlineForm
       error={writeOff.error}
+      focusFirst
       onCancel={onDone}
       onSubmit={() => writeOff.run({ ...draft, lotId: lot.id }) && onDone()}
       submitLabel={t.writeOff}
@@ -106,6 +108,7 @@ function CloseForm({ lot, onDone }: FormProps) {
       <Note>{left ? t.closeLeft(formatNumber(lot.currentQuantity), lot.unit) : t.closeEmpty}</Note>
       <InlineForm
         error={closeIt.error}
+        focusFirst
         onCancel={onDone}
         onSubmit={() => closeIt.run({ lotId: lot.id, reason }) && onDone()}
         submitLabel={t.close}
@@ -133,6 +136,7 @@ function DetailsForm({ lot, onDone }: FormProps) {
   return (
     <InlineForm
       error={save.error}
+      focusFirst
       onCancel={onDone}
       onSubmit={() =>
         save.run({ ...draft, lotId: lot.id, expiresAt: new Date(`${draft.expiresAt}T12:00:00`).toISOString() }) &&

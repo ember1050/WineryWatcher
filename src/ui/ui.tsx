@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { openModal } from './focus'
 import { strings } from '../strings'
 
 export type IconName =
@@ -267,9 +268,7 @@ export function ModalFrame({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal()
-  }, [])
+  useEffect(() => openModal(ref.current), [])
   return (
     <dialog
       aria-label={title}

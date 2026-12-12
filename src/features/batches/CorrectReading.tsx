@@ -32,6 +32,7 @@ export function CorrectReading({
       <Note>{r.correcting(formatDateTime(reading.observedAt), reading.value.toFixed(definition.decimals))}</Note>
       <InlineForm
         error={correct.error}
+        focusFirst
         onCancel={onDone}
         onSubmit={() => correct.run({ ...draft, batchId: batch.id, observationId: reading.id }) && onDone()}
         submitLabel={r.saveCorrection}

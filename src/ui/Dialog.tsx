@@ -3,6 +3,7 @@ import { strings } from '../strings'
 import { Button } from './Button'
 import { cx } from './cx'
 import styles from './Dialog.module.css'
+import { openModal } from './focus'
 
 /**
  * A modal dialog on a dark surface. The browser keeps focus inside it and
@@ -24,9 +25,7 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal()
-  }, [])
+  useEffect(() => openModal(ref.current), [])
   return (
     <dialog
       aria-labelledby={titleId}
