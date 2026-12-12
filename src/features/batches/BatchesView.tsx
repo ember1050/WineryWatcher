@@ -46,7 +46,8 @@ export function BatchesView({
         return vessel ? vesselLabel(vessel) : undefined
       },
     },
-    { id: 'year', label: c.year, value: (batch) => batch.productionYear },
+    // A year reads 2026, not 2,026, and filters as typed.
+    { id: 'year', label: c.year, value: (batch) => String(batch.productionYear) },
     {
       id: 'volume',
       label: c.volume,
