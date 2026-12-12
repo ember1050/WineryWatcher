@@ -11,6 +11,7 @@ import {
 import { planProgress, planStateLabels, stageEndDensity } from '../../domain/fermentation'
 import { additionUnit, doseText, measuresIngredient } from '../../domain/dosage'
 import { Icon, ModalFrame } from '../../ui/ui'
+import { strings } from '../../strings'
 import type {
   AnalysisDefinition,
   Batch,
@@ -136,7 +137,7 @@ export function BatchReport({
         <section className="report-facts">
           {[
             ['Status', batch.status === 'active' ? 'Active' : 'Finished'],
-            ['Tank', vessel?.name ?? 'Released'],
+            ['Tank', vessel?.name ?? (batch.status === 'active' ? strings.batches.waiting.notInTank : 'Released')],
             ['Category', batch.category],
             ['Vintage', String(batch.productionYear)],
             ['Quality grade', batch.qualityGrade],

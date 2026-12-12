@@ -1,6 +1,6 @@
 import { formatNumber } from '../domain/format'
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { formatVolume, workOrderStatus, workOrderStatusLabel } from '../domain/domain'
+import { formatDate, formatVolume, isWaiting, workOrderStatus, workOrderStatusLabel } from '../domain/domain'
 import {
   canPromptInstall,
   isInstalled,
@@ -8,6 +8,7 @@ import {
   promptInstall,
   subscribeInstall,
 } from './install'
+import { ChoiceList } from '../ui/ChoiceList'
 import { Icon, ModalFrame, type IconName } from '../ui/ui'
 import { useTankSections } from '../systems/winery'
 import { strings } from '../strings'
@@ -175,18 +176,21 @@ export function SearchDialog({
   )
 }
 
-/** Picks an empty tank to start a batch in. */
+/** Picks an empty tank to start a batch in, or starts it without one. */
 export function ChooseTankDialog({
   cellars,
   onChoose,
   onClose,
+  onStartWithout,
   vessels,
 }: {
   cellars: Cellar[]
   onChoose: (vessel: Vessel) => void
   onClose: () => void
+  onStartWithout: () => void
   vessels: Vessel[]
 }) {
+  const w = strings.batches.waiting
   const sections = useTankSections()
   const byName = (left: Vessel, right: Vessel) =>
     left.name.localeCompare(right.name, undefined, { numeric: true })
@@ -237,7 +241,59 @@ export function ChooseTankDialog({
             </ul>
           </section>
         ))}
+        <section className="search-group">
+          <h3>{w.notInTank}</h3>
+          <ul>
+            <li>
+              <button onClick={onStartWithout} type="button">
+                <Icon name="plus" size={15} />
+                <span>
+                  <strong>{w.startWithout}</strong>
+                  <small>{w.startWithoutHint}</small>
+                </span>
+              </button>
+            </li>
+          </ul>
+        </section>
       </div>
+    </ModalFrame>
+  )
+}
+
+/**
+ * An empty tank, chosen while some batches aren't in a tank: start a new
+ * batch in it, or put one of them in.
+ */
+export function EmptyTankDialog({
+  batches,
+  onClose,
+  onPutIn,
+  onStart,
+  vessel,
+}: {
+  batches: Batch[]
+  onClose: () => void
+  onPutIn: (batchId: string) => void
+  onStart: () => void
+  vessel: Vessel
+}) {
+  const w = strings.batches.waiting
+  const waiting = batches.filter(isWaiting)
+  return (
+    <ModalFrame eyebrow={w.emptyTankEyebrow} onClose={onClose} title={w.emptyTank(vessel.name)}>
+      <ChoiceList
+        choices={[
+          { id: '', title: w.startNew, description: w.startNewHint(vessel.name), mark: <Icon name="plus" size={16} /> },
+          ...waiting.map((batch) => ({
+            id: batch.id,
+            title: w.putInHere(batch.number),
+            description: w.waitingSince(formatVolume(batch.currentVolumeL), batch.variety, formatDate(batch.startedAt)),
+            mark: <Icon name="batches" size={16} />,
+          })),
+        ]}
+        label={w.choices}
+        onChoose={(id) => (id ? onPutIn(id) : onStart())}
+      />
     </ModalFrame>
   )
 }

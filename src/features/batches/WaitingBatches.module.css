@@ -1,0 +1,12 @@
+.tray {
+  margin-bottom: var(--space-5);
+}
+
+/* A tank's outline, dashed: the tank the batch isn't in yet. */
+.mark {
+  border: 1.5px dashed var(--color-text-muted);
+  border-radius: var(--radius-md) var(--radius-md) var(--radius-lg) var(--radius-lg);
+  flex: none;
+  height: 22px;
+  width: 16px;
+}

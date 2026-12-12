@@ -4,6 +4,7 @@ import type { Batch, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
+import { WaitingBatches } from './WaitingBatches'
 
 const l = strings.batches.list
 const c = strings.batches.columns
@@ -12,12 +13,15 @@ export function BatchesView({
   batches,
   onNewWorkOrders,
   onOpenBatch,
+  onPutIn,
   vessels,
 }: {
   batches: Batch[]
   /** One work order for each chosen active batch; left out for people who can't plan work. */
   onNewWorkOrders?: (batchIds: string[]) => void
   onOpenBatch: (id: string) => void
+  /** Puts a batch that isn't in a tank into one; left out for people who can't move wine. */
+  onPutIn?: (batchId: string) => void
   vessels: Vessel[]
 }) {
   const [status, setStatus] = useState<'active' | 'finished'>('active')
@@ -43,7 +47,7 @@ export function BatchesView({
       label: c.tank,
       value: (batch) => {
         const vessel = vesselOf(batch)
-        return vessel ? vesselLabel(vessel) : undefined
+        return vessel ? vesselLabel(vessel) : batch.status === 'active' ? strings.batches.waiting.notInTank : undefined
       },
     },
     // A year reads 2026, not 2,026, and filters as typed.
@@ -59,7 +63,7 @@ export function BatchesView({
     {
       id: 'since',
       label: active ? c.inTankSince : c.started,
-      value: (batch) => new Date(active ? vesselSince(batch) : batch.startedAt),
+      value: (batch) => (active && !batch.vesselId ? undefined : new Date(active ? vesselSince(batch) : batch.startedAt)),
     },
   ]
 
@@ -78,6 +82,7 @@ export function BatchesView({
           </button>
         ))}
       </div>
+      {active && <WaitingBatches batches={batches} onOpenBatch={onOpenBatch} onPutIn={onPutIn} />}
       <section className="panel table-panel batches-table-panel">
         <div className="panel-heading">
           <div>

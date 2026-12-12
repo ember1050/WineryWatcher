@@ -492,13 +492,16 @@ function ensureBatchNumberAvailable(
   }
 }
 
+/** An active batch that isn't in a tank yet, such as fruit waiting to be crushed. */
+export const isWaiting = (batch: Pick<Batch, 'status' | 'vesselId'>) => batch.status === 'active' && !batch.vesselId
+
 function activeBatch(batches: Batch[], batchId: string) {
   const batch = batches.find((item) => item.id === batchId)
   if (!batch) {
     throw new Error('The selected batch no longer exists.')
   }
-  if (batch.status !== 'active' || !batch.vesselId) {
-    throw new Error('This operation requires an active batch in a vessel.')
+  if (batch.status !== 'active') {
+    throw new Error('This operation requires an active batch.')
   }
   return batch
 }
@@ -543,11 +546,11 @@ export function startBatch(
   input: StartBatchInput,
   definitions: AnalysisDefinition[],
 ): { vessels: Vessel[]; batches: Batch[]; batchId: string } {
-  const vessel = vessels.find((item) => item.id === input.vesselId)
-  if (!vessel) {
+  const vessel = input.vesselId === null ? null : vessels.find((item) => item.id === input.vesselId)
+  if (vessel === undefined) {
     throw new Error('The selected vessel no longer exists.')
   }
-  if (vessel.batchId) {
+  if (vessel?.batchId) {
     throw new Error('This vessel is already occupied.')
   }
   const batchNumber = input.batchNumber.trim()
@@ -555,13 +558,13 @@ export function startBatch(
   if (!Number.isFinite(input.startingVolumeL) || input.startingVolumeL <= 0) {
     throw new Error('Starting volume must be greater than zero.')
   }
-  if (input.startingVolumeL > vessel.capacityL) {
+  if (vessel && input.startingVolumeL > vessel.capacityL) {
     throw new Error(
       `Starting volume cannot exceed ${formatVolume(vessel.capacityL)}.`,
     )
   }
   const uncleanReason = input.uncleanReason?.trim()
-  const startsUnclean = vessel.cleanliness !== 'clean' && !input.confirmClean
+  const startsUnclean = vessel !== null && vessel.cleanliness !== 'clean' && !input.confirmClean
   if (startsUnclean && !uncleanReason) {
     throw new Error('Mark the tank as cleaned, or give a reason to start without cleaning.')
   }
@@ -586,7 +589,7 @@ export function startBatch(
     initialVolumeL: input.startingVolumeL,
     currentVolumeL: input.startingVolumeL,
     lossVolumeL: 0,
-    ...placeBatch(null, vessel.id, input.startedAt),
+    ...placeBatch(null, vessel?.id ?? null, input.startedAt),
     status: 'active',
     startedAt: input.startedAt,
     updatedAt: now,
@@ -599,12 +602,14 @@ export function startBatch(
         id: crypto.randomUUID(),
         kind: 'operation',
         title: 'Batch started',
-        detail: `${formatVolume(input.startingVolumeL)} started in vessel ${vessel.name}.${
-          startsUnclean ? ` Started without cleaning the tank: ${uncleanReason}` : ''
-        }`,
+        detail: vessel
+          ? `${formatVolume(input.startingVolumeL)} started in vessel ${vessel.name}.${
+              startsUnclean ? ` Started without cleaning the tank: ${uncleanReason}` : ''
+            }`
+          : `${formatVolume(input.startingVolumeL)} started, not in a tank yet.`,
         occurredAt: input.startedAt,
         actor: ACTOR,
-        mentions: [tankMention(vessel)],
+        mentions: vessel ? [tankMention(vessel)] : [],
       },
     ],
   }
@@ -613,7 +618,7 @@ export function startBatch(
     batchId,
     batches: [batch, ...batches],
     vessels: vessels.map((item) =>
-      item.id === vessel.id
+      item.id === vessel?.id
         ? {
             ...item,
             batchId,
@@ -709,14 +714,18 @@ export function recordObservation(
   })
 }
 
+/**
+ * Moves a batch into an empty tank. A batch that isn't in a tank yet is put
+ * in one; otherwise its tank empties and needs cleaning.
+ */
 export function rackBatch(
   vessels: Vessel[],
   batches: Batch[],
   input: RackBatchInput,
 ) {
   const batch = activeBatch(batches, input.batchId)
-  const source = vessels.find((vessel) => vessel.id === batch.vesselId)
-  if (!source) {
+  const source = batch.vesselId ? vessels.find((vessel) => vessel.id === batch.vesselId) : null
+  if (source === undefined) {
     throw new Error('The source vessel no longer exists.')
   }
   const destination = availableDestination(
@@ -724,7 +733,7 @@ export function rackBatch(
     input.destinationVesselId,
     input.confirmClean,
   )
-  if (destination.id === source.id) {
+  if (destination.id === source?.id) {
     throw new Error('Choose a different destination vessel.')
   }
   if (!Number.isFinite(input.lossVolumeL) || input.lossVolumeL < 0) {
@@ -732,7 +741,7 @@ export function rackBatch(
   }
   const remainingVolume = batch.currentVolumeL - input.lossVolumeL
   if (remainingVolume <= 0) {
-    throw new Error('Racking loss must leave a positive remaining volume.')
+    throw new Error(`${source ? 'Racking' : 'The'} loss must leave a positive remaining volume.`)
   }
   if (remainingVolume > destination.capacityL) {
     throw new Error(
@@ -750,13 +759,13 @@ export function rackBatch(
       {
         id: crypto.randomUUID(),
         kind: 'operation',
-        title: 'Batch racked',
-        detail: `${source.name} to ${destination.name}; ${formatVolume(
+        title: source ? 'Batch racked' : 'Put in a tank',
+        detail: `${source ? `${source.name} to ${destination.name}` : destination.name}; ${formatVolume(
           input.lossVolumeL,
         )} loss.${input.comment ? ` ${input.comment}` : ''}`,
         occurredAt: input.occurredAt,
         actor: ACTOR,
-        mentions: [tankMention(source), tankMention(destination)],
+        mentions: source ? [tankMention(source), tankMention(destination)] : [tankMention(destination)],
       },
       ...batch.events,
     ],
@@ -767,7 +776,7 @@ export function rackBatch(
       item.id === batch.id ? updatedBatch : item,
     ),
     vessels: vessels.map((vessel) => {
-      if (vessel.id === source.id) {
+      if (vessel.id === source?.id) {
         return {
           ...vessel,
           batchId: undefined,
@@ -838,9 +847,10 @@ export function splitBatch(
   }
 
   const remainder = sourceBatch.currentVolumeL - allocatedVolume
+  // A batch that isn't in a tank has none to empty.
   const sourceVessel = vessels.find(
     (vessel) => vessel.id === sourceBatch.vesselId,
-  )!
+  )
   const childBatches = destinations.map((destination) => {
     const childId = crypto.randomUUID()
     const child: Batch = {
@@ -934,7 +944,7 @@ export function splitBatch(
               : input.occurredAt,
         }
       }
-      if (vessel.id === sourceVessel.id && remainder === 0) {
+      if (vessel.id === sourceVessel?.id && remainder === 0) {
         return {
           ...vessel,
           batchId: undefined,
@@ -963,27 +973,33 @@ export function blendBatches(
   if (!destination) {
     throw new Error('The selected destination vessel no longer exists.')
   }
-  const targetBatch = destination.batchId
+  const occupant = destination.batchId
     ? activeBatch(batches, destination.batchId)
     : null
+  // Combining as new, the tank's batch joins the blend in full and a new batch takes the tank.
+  const targetBatch = input.combineAsNew ? null : occupant
   if (input.targetBatchId && targetBatch?.id !== input.targetBatchId) {
     throw new Error('The selected target batch no longer matches its vessel.')
   }
   const confirmClean =
     input.confirmClean ?? input.confirmTargetClean ?? false
-  if (!targetBatch && destination.cleanliness !== 'clean' && !confirmClean) {
+  if (!occupant && destination.cleanliness !== 'clean' && !confirmClean) {
     throw new Error(`Confirm sanitation for ${destination.name}.`)
   }
 
   const seenSources = new Set<string>()
-  const contributions = input.contributions.map((contribution) => {
+  const listed = input.contributions.map((contribution) => {
     if (seenSources.has(contribution.batchId)) {
       throw new Error('Each source batch can be selected only once.')
     }
     seenSources.add(contribution.batchId)
     const batch = activeBatch(batches, contribution.batchId)
-    if (batch.id === targetBatch?.id) {
-      throw new Error('The destination batch cannot also be a source.')
+    if (batch.id === occupant?.id) {
+      throw new Error(
+        targetBatch
+          ? 'The destination batch cannot also be a source.'
+          : `${batch.number} joins the new batch in full.`,
+      )
     }
     if (!Number.isFinite(contribution.volumeL) || contribution.volumeL <= 0) {
       throw new Error(`Enter a positive contribution for ${batch.number}.`)
@@ -995,6 +1011,10 @@ export function blendBatches(
     }
     return { ...contribution, batch }
   })
+  const contributions =
+    occupant && !targetBatch
+      ? [{ batchId: occupant.id, volumeL: occupant.currentVolumeL, batch: occupant }, ...listed]
+      : listed
   const totalVolume = contributions.reduce(
     (sum, contribution) => sum + contribution.volumeL,
     0,
@@ -1185,11 +1205,11 @@ export function changeBatchVolume(
   input: VolumeChangeInput,
 ) {
   const batch = activeBatch(batches, input.batchId)
-  const vessel = vessels.find((item) => item.id === batch.vesselId)!
+  const vessel = vessels.find((item) => item.id === batch.vesselId)
   if (!Number.isFinite(input.newVolumeL) || input.newVolumeL <= 0) {
     throw new Error('Volume must be greater than zero.')
   }
-  if (input.newVolumeL > vessel.capacityL) {
+  if (vessel && input.newVolumeL > vessel.capacityL) {
     throw new Error(
       `Volume cannot exceed ${formatVolume(vessel.capacityL)}.`,
     )

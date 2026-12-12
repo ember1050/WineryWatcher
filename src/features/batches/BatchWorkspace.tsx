@@ -4,6 +4,7 @@ import {
   formatDate,
   formatDateTime,
   formatVolume,
+  isWaiting,
   vesselSince,
   workOrderStatus,
   workOrderStatusLabel,
@@ -46,6 +47,7 @@ export function BatchWorkspace({
   onOpenLot,
   onOpenReport,
   onOpenWorkOrder,
+  onPutIn,
   onStopPlan,
   plan,
   products,
@@ -68,6 +70,8 @@ export function BatchWorkspace({
   onOpenLot: (lotId: string) => void
   onOpenReport: () => void
   onOpenWorkOrder: (orderId: string) => void
+  /** Puts a batch that isn't in a tank into one. */
+  onPutIn: () => void
   onStopPlan: (planId: string) => void
   plan?: FermentationPlan
   products: TreatmentProduct[]
@@ -129,6 +133,8 @@ export function BatchWorkspace({
     vessel && vessel.capacityL > 0
       ? Math.round((batch.currentVolumeL / vessel.capacityL) * 100)
       : 0
+  const waiting = isWaiting(batch)
+  const w = strings.batches.waiting
   const statusLabel =
     batch.status === 'active' ? 'Active batch' : 'Finished batch'
   const statusClass = batch.status === 'active' ? 'active' : 'ready'
@@ -159,12 +165,12 @@ export function BatchWorkspace({
         <div className="batch-hero-main">
           <div
             className={`batch-vessel-graphic ${
-              batch.status === 'finished' ? 'finished' : ''
+              batch.status === 'finished' ? 'finished' : waiting ? 'waiting' : ''
             }`}
           >
             <span />
-            <strong>{vessel?.name ?? 'ARCHIVE'}</strong>
-            <small>{vessel ? `${fillPercent}%` : 'Closed'}</small>
+            {!waiting && <strong>{vessel?.name ?? 'ARCHIVE'}</strong>}
+            <small>{vessel ? `${fillPercent}%` : waiting ? w.notInTank : 'Closed'}</small>
           </div>
           <div className="batch-hero-copy">
             <span className={`status-pill ${statusClass}`}>
@@ -181,7 +187,7 @@ export function BatchWorkspace({
               <span>
                 <small>Vessel capacity</small>
                 <strong>
-                  {vessel ? formatVolume(vessel.capacityL) : 'Released'}
+                  {vessel ? formatVolume(vessel.capacityL) : waiting ? w.notInTank : 'Released'}
                 </strong>
               </span>
               <span>
@@ -189,8 +195,8 @@ export function BatchWorkspace({
                 <strong>{batch.productionYear}</strong>
               </span>
               <span>
-                <small>{batch.status === 'active' ? 'In tank since' : 'Started'}</small>
-                <strong>{formatDate(batch.status === 'active' ? vesselSince(batch) : batch.startedAt)}</strong>
+                <small>{vessel ? 'In tank since' : 'Started'}</small>
+                <strong>{formatDate(vessel ? vesselSince(batch) : batch.startedAt)}</strong>
               </span>
             </div>
           </div>
@@ -238,10 +244,17 @@ export function BatchWorkspace({
               <Icon name="batches" size={16} />
               Blend
             </button>
-            <button onClick={() => onOpenDialog('rack')} type="button">
-              <Icon name="arrow-left" size={16} />
-              Rack
-            </button>
+            {waiting ? (
+              <button onClick={onPutIn} type="button">
+                <Icon name="vessels" size={16} />
+                {w.putIn}
+              </button>
+            ) : (
+              <button onClick={() => onOpenDialog('rack')} type="button">
+                <Icon name="arrow-left" size={16} />
+                Rack
+              </button>
+            )}
             <button onClick={() => onOpenDialog('split')} type="button">
               <Icon name="batches" size={16} />
               Split

@@ -9,6 +9,7 @@ import {
   finishBatch,
   formatVolume,
   initialsFor,
+  isWaiting,
   changeWorkOrderStatus,
   editWorkOrder,
   markVesselClean,
@@ -60,12 +61,13 @@ import type { Member, WineryRole } from '../storage/cloud/api'
 import { strings } from '../strings'
 import type { SyncStatus } from '../storage/cloud/useCloudWinery'
 import type { Screen, Screens, ViewId } from './places'
-import { AccountMenu, ChooseTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
+import { AccountMenu, ChooseTankDialog, EmptyTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
 import {
   BatchDetailsDialog,
   BlendDialog,
   FinishBatchDialog,
+  PutInTankDialog,
   RackDialog,
   SplitDialog,
   TreatmentDialog,
@@ -82,6 +84,7 @@ import { PrintOrdersDialog } from '../features/work-orders/PrintOrdersDialog'
 import { VesselsView } from '../features/tanks/VesselsView'
 import { BatchesView } from '../features/batches/BatchesView'
 import { BatchWorkspace } from '../features/batches/BatchWorkspace'
+import { WaitingBatches } from '../features/batches/WaitingBatches'
 import { WorkOrdersView } from '../features/work-orders/WorkOrdersView'
 import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
 import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
@@ -294,7 +297,12 @@ export function Workspace({
   // The batch screen's address names its batch.
   const selectedBatchId = activeView === 'batches' ? (screen.item ?? null) : null
   const openBatch = (batchId: string) => screens.show({ view: 'batches', item: batchId })
-  const [startVesselId, setStartVesselId] = useState<string | null>(null)
+  /** The start form, for a tank or, with null, for a batch not in a tank yet. */
+  const [starting, setStarting] = useState<{ vesselId: string | null } | null>(null)
+  /** An empty tank chosen while batches wait for one: start a batch, or put one in. */
+  const [emptyTankId, setEmptyTankId] = useState<string | null>(null)
+  /** A batch not in a tank being put in one, perhaps one already chosen. */
+  const [puttingIn, setPuttingIn] = useState<{ batchId: string; vesselId?: string } | null>(null)
   const [observationBatchId, setObservationBatchId] = useState<string | null>(null)
   const [batchDialog, setBatchDialog] = useState<{
     type: BatchDialogType
@@ -347,7 +355,9 @@ export function Workspace({
   const selectedVessel = selectedBatch
     ? vessels.find((vessel) => vessel.id === selectedBatch.vesselId)
     : undefined
-  const startVessel = vessels.find((vessel) => vessel.id === startVesselId)
+  const startVessel = vessels.find((vessel) => vessel.id === starting?.vesselId)
+  const emptyTank = vessels.find((vessel) => vessel.id === emptyTankId)
+  const puttingInBatch = batches.find((batch) => batch.id === puttingIn?.batchId && isWaiting(batch))
   const observationBatch = batches.find(
     (batch) => batch.id === observationBatchId,
   )
@@ -414,7 +424,8 @@ export function Workspace({
       showNotice(`${vessel.name} is empty.`)
       return
     }
-    setStartVesselId(vessel.id)
+    if (batches.some(isWaiting)) setEmptyTankId(vessel.id)
+    else setStarting({ vesselId: vessel.id })
   }
 
   const closeBatchDialog = () => setBatchDialog(null)
@@ -496,7 +507,7 @@ export function Workspace({
       )
       setVessels(result.vessels)
       setBatches(result.batches)
-      setStartVesselId(null)
+      setStarting(null)
       openBatch(result.batchId)
       showNotice('Batch started and added to the activity record.')
       return null
@@ -750,6 +761,45 @@ export function Workspace({
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to blend batches.'
+    }
+  }
+
+  const w = strings.batches.waiting
+  /** Puts a batch not in a tank into an empty one. */
+  const putInEmpty = (input: RackBatchInput): string | null => {
+    try {
+      const result = rackBatch(vessels, batches, input)
+      setVessels(result.vessels)
+      setBatches(result.batches)
+      setPuttingIn(null)
+      const batch = batches.find((item) => item.id === input.batchId)
+      const tank = vessels.find((item) => item.id === input.destinationVesselId)
+      showNotice(w.done.moved(batch?.number ?? '', tank?.name ?? ''))
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to put the batch in the tank.'
+    }
+  }
+  /** Combines a batch not in a tank with a tank's batch. Its own screen moves to the batch it went into. */
+  const putInFull = (input: BlendBatchesInput): string | null => {
+    try {
+      const result = blendBatches(vessels, batches, lineage, input)
+      setVessels(result.vessels)
+      setBatches(settlePlans(result.batches, input.occurredAt))
+      setLineage(result.lineage)
+      setPuttingIn(null)
+      const source = batches.find((item) => item.id === input.contributions[0]?.batchId)
+      const target = result.batches.find((item) => item.id === result.targetBatchId)
+      const tank = vessels.find((item) => item.id === input.targetVesselId)
+      if (selectedBatchId && selectedBatchId === source?.id) openBatch(result.targetBatchId)
+      showNotice(
+        input.combineAsNew
+          ? w.done.made(target?.number ?? '', tank?.name ?? '')
+          : w.done.added(source?.number ?? '', target?.number ?? ''),
+      )
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Unable to put the batch in the tank.'
     }
   }
 
@@ -1321,6 +1371,7 @@ export function Workspace({
               }
               onOpenReport={() => setReportBatchId(selectedBatch.id)}
               onOpenWorkOrder={setOpenOrderId}
+              onPutIn={() => setPuttingIn({ batchId: selectedBatch.id })}
               onStopPlan={handleStopPlan}
               plan={selectedPlan}
               products={treatmentProducts}
@@ -1348,6 +1399,13 @@ export function Workspace({
                   }}
                   steps={steps}
                   wineryName={wineryName}
+                />
+              )}
+              {activeView === 'cellar' && (
+                <WaitingBatches
+                  batches={batches}
+                  onOpenBatch={openBatch}
+                  onPutIn={can.edit ? (batchId) => setPuttingIn({ batchId }) : undefined}
                 />
               )}
               {activeView === 'cellar' && (
@@ -1395,7 +1453,8 @@ export function Workspace({
                       <span>
                         {formatVolume(
                           batches
-                            .filter((batch) => batch.status === 'active')
+                            // The report is by tank, so a batch not in one isn't counted.
+                            .filter((batch) => batch.status === 'active' && batch.vesselId)
                             .reduce((total, batch) => total + batch.currentVolumeL, 0),
                         )}
                       </span>
@@ -1438,6 +1497,7 @@ export function Workspace({
                   batches={batches}
                   onNewWorkOrders={can.edit ? setOrderBatchIds : undefined}
                   onOpenBatch={openBatch}
+                  onPutIn={can.edit ? (batchId) => setPuttingIn({ batchId }) : undefined}
                   vessels={vessels}
                 />
               )}
@@ -1527,11 +1587,11 @@ export function Workspace({
         ))}
       </nav>
 
-      {startVessel && (
+      {starting && (starting.vesselId === null || startVessel) && (
         <StartBatchModal
           batches={batches}
           categories={categories}
-          onClose={() => setStartVesselId(null)}
+          onClose={() => setStarting(null)}
           onMarkClean={handleMarkClean}
           onSubmit={handleStartBatch}
           qualityGrades={qualityGrades}
@@ -1797,9 +1857,40 @@ export function Workspace({
           cellars={cellars}
           onChoose={(vessel) => {
             setChoosingTank(false)
-            setStartVesselId(vessel.id)
+            setStarting({ vesselId: vessel.id })
           }}
           onClose={() => setChoosingTank(false)}
+          onStartWithout={() => {
+            setChoosingTank(false)
+            setStarting({ vesselId: null })
+          }}
+          vessels={vessels}
+        />
+      )}
+      {emptyTank && (
+        <EmptyTankDialog
+          batches={batches}
+          onClose={() => setEmptyTankId(null)}
+          onPutIn={(batchId) => {
+            setEmptyTankId(null)
+            setPuttingIn({ batchId, vesselId: emptyTank.id })
+          }}
+          onStart={() => {
+            setEmptyTankId(null)
+            setStarting({ vesselId: emptyTank.id })
+          }}
+          vessel={emptyTank}
+        />
+      )}
+      {puttingInBatch && (
+        <PutInTankDialog
+          batch={puttingInBatch}
+          batches={batches}
+          initialVesselId={puttingIn?.vesselId}
+          onBlend={putInFull}
+          onClose={() => setPuttingIn(null)}
+          onRack={putInEmpty}
+          settings={settings}
           vessels={vessels}
         />
       )}

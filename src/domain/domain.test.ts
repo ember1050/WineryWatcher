@@ -28,7 +28,9 @@ import {
   tankHistory,
   dosageFromQuantity,
   finishBatch,
+  formatVolume,
   getVesselState,
+  isWaiting,
   quantityFromDosage,
   rackBatch,
   recordObservation,
@@ -459,6 +461,116 @@ describe('batch operations', () => {
       batchId: undefined,
       cleanliness: 'needs-cleaning',
     })
+  })
+})
+
+describe('batches not in a tank', () => {
+  const at = '2026-10-29T09:00:00.000Z'
+  const waiting = (startingVolumeL = 4_500) =>
+    startBatch(initialVessels, initialBatches, validInput({ vesselId: null, startingVolumeL }), initialAnalysisDefinitions)
+
+  it('starts a batch outside any tank, with no tank to limit or change', () => {
+    const start = waiting(30_000)
+    const batch = start.batches.find((item) => item.id === start.batchId)!
+    expect(batch).toMatchObject({ vesselId: null, status: 'active', currentVolumeL: 30_000 })
+    expect(isWaiting(batch)).toBe(true)
+    expect(batch.events[0].detail).toBe('30,000 L started, not in a tank yet.')
+    expect(batchLocations(batch)).toEqual([])
+    expect(start.vessels).toEqual(initialVessels)
+  })
+
+  it('puts a waiting batch in an empty tank', () => {
+    const start = waiting()
+    const result = rackBatch(start.vessels, start.batches, {
+      batchId: start.batchId,
+      destinationVesselId: emptyCleanVessel.id,
+      lossVolumeL: 50,
+      comment: '',
+      occurredAt: at,
+      confirmClean: false,
+    })
+    const batch = result.batches.find((item) => item.id === start.batchId)!
+    expect(batch).toMatchObject({ vesselId: emptyCleanVessel.id, currentVolumeL: 4_450, lossVolumeL: 50 })
+    expect(batch.events[0]).toMatchObject({ title: 'Put in a tank', detail: 'A04; 50 L loss.' })
+    expect(batchLocations(batch)).toEqual([{ vesselId: emptyCleanVessel.id, from: at, to: null }])
+    expect(result.vessels.find((item) => item.id === emptyCleanVessel.id)?.batchId).toBe(start.batchId)
+    expect(result.vessels.filter((item) => item.id !== emptyCleanVessel.id)).toEqual(
+      initialVessels.filter((item) => item.id !== emptyCleanVessel.id),
+    )
+  })
+
+  it("adds a waiting batch to a full tank's batch, or makes a new batch of both", () => {
+    const start = waiting(1_000)
+    const riesling = start.batches.find((item) => item.vesselId === occupiedVessel.id)!
+    const into = blendBatches(start.vessels, start.batches, initialLineage, {
+      targetVesselId: occupiedVessel.id,
+      targetBatchId: riesling.id,
+      contributions: [{ batchId: start.batchId, volumeL: 1_000 }],
+      comment: '',
+      occurredAt: at,
+    })
+    expect(into.targetBatchId).toBe(riesling.id)
+    expect(into.batches.find((item) => item.id === riesling.id)?.currentVolumeL).toBe(riesling.currentVolumeL + 1_000)
+    expect(into.batches.find((item) => item.id === start.batchId)).toMatchObject({ status: 'finished', currentVolumeL: 0, vesselId: null })
+
+    const asNew = blendBatches(start.vessels, start.batches, initialLineage, {
+      targetVesselId: occupiedVessel.id,
+      combineAsNew: true,
+      contributions: [{ batchId: start.batchId, volumeL: 1_000 }],
+      newBatch: {
+        batchNumber: '2026-RI-020',
+        category: 'White',
+        variety: 'Riesling',
+        designation: 'Estate and bins',
+        productionYear: 2026,
+        qualityGrade: 'Estate',
+      },
+      comment: '',
+      occurredAt: at,
+    })
+    const made = asNew.batches.find((item) => item.id === asNew.targetBatchId)!
+    expect(made).toMatchObject({ number: '2026-RI-020', currentVolumeL: riesling.currentVolumeL + 1_000, vesselId: occupiedVessel.id })
+    expect(made.events[0].detail).toBe(`${formatVolume(riesling.currentVolumeL)} from ${riesling.number}; 1,000 L from 2026-WW-021.`)
+    expect(asNew.batches.find((item) => item.id === riesling.id)).toMatchObject({ status: 'finished', vesselId: null })
+    expect(asNew.vessels.find((item) => item.id === occupiedVessel.id)?.batchId).toBe(made.id)
+    expect(asNew.lineage.slice(0, 2).map((edge) => edge.sourceBatchId)).toEqual([riesling.id, start.batchId])
+    expect(() =>
+      blendBatches(start.vessels, start.batches, initialLineage, {
+        targetVesselId: occupiedVessel.id,
+        combineAsNew: true,
+        contributions: [{ batchId: riesling.id, volumeL: 100 }],
+        newBatchNumber: '2026-RI-021',
+        comment: '',
+        occurredAt: at,
+      }),
+    ).toThrow(`${riesling.number} joins the new batch in full.`)
+  })
+
+  it('splits a waiting batch into tanks, leaving the rest waiting', () => {
+    const start = waiting(6_000)
+    const result = splitBatch(start.vessels, start.batches, initialLineage, {
+      batchId: start.batchId,
+      destinations: [{ vesselId: emptyCleanVessel.id, volumeL: 4_000, batchNumber: '2026-WW-022', designation: '', confirmClean: false }],
+      comment: '',
+      occurredAt: at,
+    })
+    expect(result.batches.find((item) => item.id === start.batchId)).toMatchObject({ currentVolumeL: 2_000, status: 'active', vesselId: null })
+    expect(result.vessels.find((item) => item.id === emptyCleanVessel.id)?.batchId).toBe(result.childBatchIds[0])
+  })
+
+  it('changes a waiting batch’s volume without a tank to limit it, and finishes it', () => {
+    const start = waiting()
+    const batches = changeBatchVolume(start.vessels, start.batches, {
+      batchId: start.batchId,
+      newVolumeL: 20_000,
+      reason: 'Correction',
+      comment: '',
+      occurredAt: at,
+    })
+    expect(batches.find((item) => item.id === start.batchId)?.currentVolumeL).toBe(20_000)
+    const finished = finishBatch(start.vessels, batches, start.batchId, at, '')
+    expect(finished.batches.find((item) => item.id === start.batchId)).toMatchObject({ status: 'finished', vesselId: null })
+    expect(finished.vessels).toEqual(start.vessels)
   })
 })
 

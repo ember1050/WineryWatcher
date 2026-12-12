@@ -358,6 +358,205 @@ export function RackDialog({
   )
 }
 
+/**
+ * Puts a batch that isn't in a tank into one. An empty tank takes it; a full
+ * one combines it with its batch, or both make a new batch.
+ */
+export function PutInTankDialog({
+  batch,
+  batches,
+  initialVesselId,
+  onBlend,
+  onClose,
+  onRack,
+  settings,
+  vessels,
+}: {
+  batch: Batch
+  batches: Batch[]
+  /** A tank already chosen, such as the empty one clicked on the map. */
+  initialVesselId?: string
+  onBlend: (input: BlendBatchesInput) => string | null
+  onClose: () => void
+  onRack: (input: RackBatchInput) => string | null
+  settings: WinerySettings
+  vessels: Vessel[]
+}) {
+  const w = strings.batches.waiting
+  const c = strings.common
+  const occupantOf = (vessel?: Vessel) =>
+    batches.find((item) => item.id === vessel?.batchId && item.status === 'active')
+  // Empty tanks, and those whose batch it can join.
+  const tanks = vessels.filter((vessel) => !vessel.batchId || occupantOf(vessel))
+  const firstEmpty =
+    tanks.find((vessel) => !vessel.batchId && vessel.cleanliness === 'clean') ?? tanks.find((vessel) => !vessel.batchId)
+  const [vesselId, setVesselId] = useState(initialVesselId ?? firstEmpty?.id ?? tanks[0]?.id ?? '')
+  const vessel = vessels.find((item) => item.id === vesselId)
+  const occupant = occupantOf(vessel)
+  const [loss, setLoss] = useState('0')
+  const [cleaned, setCleaned] = useState(vessel?.cleanliness === 'clean')
+  const [asNew, setAsNew] = useState(false)
+  const [newNumber, setNewNumber] = useState(() =>
+    settings.autoBatchNumbers ? nextBatchNumber(batches, settings.batchNumberFormat) : '',
+  )
+  const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const choose = (id: string) => {
+    setVesselId(id)
+    setCleaned(vessels.find((item) => item.id === id)?.cleanliness === 'clean')
+  }
+  const tankLabel = (item: Vessel) => {
+    const held = occupantOf(item)
+    return held
+      ? `${item.name} · ${held.number} · ${formatVolume(held.currentVolumeL)}`
+      : `${item.name} · ${formatVolume(item.capacityL)} · ${item.cleanliness === 'clean' ? 'empty' : 'needs cleaning'}`
+  }
+  // A new batch of both keeps what they share, and is a blend of what they don't.
+  const shared = (key: 'category' | 'variety') => (occupant?.[key] === batch[key] ? batch[key] : 'Blend')
+  const combined = (occupant?.currentVolumeL ?? 0) + batch.currentVolumeL
+  const result = !occupant
+    ? w.result.empty(batch.number, vessel?.name ?? '—')
+    : asNew
+      ? w.result.asNew(newNumber.trim() || w.newNumber, formatVolume(combined))
+      : w.result.addTo(occupant.number, formatVolume(combined))
+
+  return (
+    <ModalFrame eyebrow={`${batch.number} · ${formatVolume(batch.currentVolumeL)}`} onClose={onClose} title={w.putIn}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          const at = new Date(occurredAt).toISOString()
+          if (!occupant) {
+            setError(
+              onRack({
+                batchId: batch.id,
+                destinationVesselId: vesselId,
+                lossVolumeL: Number(loss),
+                occurredAt: at,
+                comment: comment.trim(),
+                confirmClean: cleaned,
+              }),
+            )
+            return
+          }
+          setError(
+            onBlend({
+              targetVesselId: vesselId,
+              targetBatchId: asNew ? undefined : occupant.id,
+              combineAsNew: asNew || undefined,
+              contributions: [{ batchId: batch.id, volumeL: batch.currentVolumeL }],
+              newBatch: asNew
+                ? {
+                    batchNumber: newNumber.trim(),
+                    category: shared('category'),
+                    variety: shared('variety'),
+                    designation: `Blend of ${occupant.number}, ${batch.number}`,
+                    productionYear: occupant.productionYear,
+                    qualityGrade: occupant.qualityGrade,
+                  }
+                : undefined,
+              occurredAt: at,
+              actor: currentActor(),
+              comment: comment.trim(),
+            }),
+          )
+        }}
+      >
+        {tanks.length === 0 ? (
+          <p className="empty-modal-copy">{strings.tanks.list.noTanks}</p>
+        ) : (
+          <div className="form-stack">
+            <ChooseOnMap allowed={tanks} onPick={choose} selectedId={vesselId} title={w.pickTank}>
+              <label>
+                <span>{w.tank}</span>
+                <select onChange={(event) => choose(event.target.value)} value={vesselId}>
+                  {tanks.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {tankLabel(item)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </ChooseOnMap>
+            {occupant && vessel ? (
+              <>
+                <fieldset className="radio-cards">
+                  <legend>{w.holds(vessel.name, occupant.number, formatVolume(occupant.currentVolumeL))}</legend>
+                  <label className={asNew ? undefined : 'active'}>
+                    <input checked={!asNew} name="combine" onChange={() => setAsNew(false)} type="radio" />
+                    <span>
+                      <strong>{w.addTo(occupant.number)}</strong>
+                      <small>{w.addToHint}</small>
+                    </span>
+                  </label>
+                  <label className={asNew ? 'active' : undefined}>
+                    <input checked={asNew} name="combine" onChange={() => setAsNew(true)} type="radio" />
+                    <span>
+                      <strong>{w.asNew}</strong>
+                      <small>{w.asNewHint}</small>
+                    </span>
+                  </label>
+                </fieldset>
+                {asNew && (
+                  <label>
+                    <span>{w.newNumber}</span>
+                    <input onChange={(event) => setNewNumber(event.target.value)} required value={newNumber} />
+                  </label>
+                )}
+                <BlendComposition
+                  parts={[
+                    { label: occupant.number, volumeL: occupant.currentVolumeL },
+                    { label: batch.number, volumeL: batch.currentVolumeL },
+                  ]}
+                />
+              </>
+            ) : (
+              <label>
+                <span>{w.loss}</span>
+                <div className="input-suffix">
+                  <input
+                    min="0"
+                    onChange={(event) => setLoss(event.target.value)}
+                    required
+                    step="any"
+                    type="number"
+                    value={loss}
+                  />
+                  <b>L</b>
+                </div>
+                <small>
+                  {w.arrives(formatVolume(Math.max(0, batch.currentVolumeL - (Number(loss) || 0))), vessel?.name ?? '—')}
+                </small>
+              </label>
+            )}
+            <label>
+              <span>{c.occurredAt}</span>
+              <input onChange={(event) => setOccurredAt(event.target.value)} required type="datetime-local" value={occurredAt} />
+            </label>
+            {!occupant && vessel && vessel.cleanliness !== 'clean' && (
+              <label className="confirmation-row">
+                <input checked={cleaned} onChange={(event) => setCleaned(event.target.checked)} type="checkbox" />
+                {w.cleaned}
+              </label>
+            )}
+            <label>
+              <span>{c.comment}</span>
+              <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
+            </label>
+          </div>
+        )}
+        {error && <p className="form-error">{error}</p>}
+        <div className="operation-preview">
+          <strong>{c.result}</strong>
+          <span>{result}</span>
+        </div>
+        <OperationFooter disabled={tanks.length === 0} label={w.putIn} onClose={onClose} planning={false} />
+      </form>
+    </ModalFrame>
+  )
+}
+
 /** Splits part of a batch into new child batches in empty tanks. */
 export function SplitDialog({
   initial,
@@ -678,7 +877,9 @@ export function SplitDialog({
           <span>
             {formatVolume(totalSplit)} assigned ·{' '}
             {remainder >= 0
-              ? `${formatVolume(remainder)} remains in ${sourceVessel?.name ?? 'source tank'}`
+              ? sourceVessel
+                ? `${formatVolume(remainder)} remains in ${sourceVessel.name}`
+                : strings.batches.waiting.remains(formatVolume(remainder))
               : `${formatVolume(Math.abs(remainder))} over available volume`}
           </span>
         </div>
@@ -1549,9 +1750,8 @@ export function FinishBatchDialog({
           <div>
             <strong>This closes the active batch.</strong>
             <p>
-              {sourceVessel?.name ?? 'The current tank'} will become empty and
-              require sanitation. The batch record and traceability history
-              remain available.
+              {sourceVessel && `${sourceVessel.name} will become empty and require sanitation. `}
+              The batch record and traceability history remain available.
             </p>
           </div>
         </div>

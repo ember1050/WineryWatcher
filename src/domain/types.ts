@@ -444,7 +444,8 @@ export interface TreatmentApplication {
 }
 
 export interface StartBatchInput {
-  vesselId: string
+  /** Null starts the batch outside any tank, to be put in one later. */
+  vesselId: string | null
   category: string
   variety: string
   batchNumber: string
@@ -505,6 +506,8 @@ export interface BlendBatchesInput {
   confirmClean?: boolean
   confirmTargetClean?: boolean
   actor?: string
+  /** For a tank that holds a batch: its batch joins the blend in full, and a new batch takes the tank. */
+  combineAsNew?: boolean
 }
 
 export type VolumeChangeReason =

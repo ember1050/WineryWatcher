@@ -4805,6 +4805,23 @@ button {
   opacity: 0.78;
 }
 
+/* No tank yet: an empty outline, dashed, like the list of batches waiting for one. */
+.batch-vessel-graphic.waiting {
+  background: transparent;
+  border: 1.5px dashed var(--ink-400);
+  text-align: center;
+}
+
+.batch-vessel-graphic.waiting::after {
+  display: none;
+}
+
+.batch-vessel-graphic.waiting span {
+  background: transparent;
+  border: 1.5px dashed var(--ink-400);
+  border-bottom: 0;
+}
+
 .inventory-summary {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
@@ -4862,6 +4879,58 @@ button {
 
 .confirmation-row input {
   accent-color: var(--gold-400);
+}
+
+/* A choice between ways forward, each with a line saying what it does. */
+.radio-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.form-stack .radio-cards label {
+  align-items: flex-start;
+  background: var(--ink-850);
+  border: 1px solid var(--ink-650);
+  border-radius: 2px;
+  cursor: pointer;
+  flex-direction: row;
+  gap: 9px;
+  padding: 9px 10px;
+}
+
+.form-stack .radio-cards label.active {
+  border-color: var(--gold-400);
+}
+
+.form-stack .radio-cards input[type='radio'] {
+  accent-color: var(--gold-400);
+  background: none;
+  border: 0;
+  flex: none;
+  height: 14px;
+  margin: 1px 0 0;
+  min-height: 0;
+  padding: 0;
+  width: 14px;
+}
+
+.radio-cards label > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.radio-cards strong {
+  color: var(--surface-warm);
+  font-size: var(--text-sm);
+}
+
+.radio-cards small {
+  color: var(--ink-350);
+  font-size: var(--text-xs);
 }
 
 .operation-preview {

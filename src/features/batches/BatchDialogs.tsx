@@ -39,7 +39,8 @@ export function StartBatchModal({
   qualityGrades: QualityGradeDefinition[]
   settings: WinerySettings
   varieties: VarietyDefinition[]
-  vessel: Vessel
+  /** The tank it starts in; without one, the batch waits to be put in a tank. */
+  vessel?: Vessel
 }) {
   const activeCategories = categories.filter((item) => item.active)
   const activeVarieties = varieties.filter((item) => item.active)
@@ -63,7 +64,7 @@ export function StartBatchModal({
     settings.autoBatchNumbers ? nextBatchNumber(batches, settings.batchNumberFormat) : '',
   )
   const [startingVolume, setStartingVolume] = useState(
-    String(Math.round(vessel.capacityL * 0.9)),
+    vessel ? String(Math.round(vessel.capacityL * 0.9)) : '',
   )
   const [qualityGrade, setQualityGrade] = useState(
     () => qualityGrades.find((grade) => grade.active)?.name ?? '',
@@ -83,7 +84,7 @@ export function StartBatchModal({
       return
     }
     const result = onSubmit({
-      vesselId: vessel.id,
+      vesselId: vessel?.id ?? null,
       category,
       variety,
       batchNumber: batchNumber.trim(),
@@ -92,15 +93,20 @@ export function StartBatchModal({
       startingSugarBrix: Number(startingSugar),
       startedAt: new Date(startedMs).toISOString(),
       confirmClean: false,
-      uncleanReason: vessel.cleanliness !== 'clean' && startUnclean ? uncleanReason : undefined,
+      uncleanReason: vessel && vessel.cleanliness !== 'clean' && startUnclean ? uncleanReason : undefined,
     })
     setError(result)
   }
 
   return (
-    <ModalFrame eyebrow={`START IN ${vessel.name}`} onClose={onClose} title="New wine batch" wide>
+    <ModalFrame
+      eyebrow={vessel ? `START IN ${vessel.name}` : strings.batches.waiting.startEyebrow}
+      onClose={onClose}
+      title="New wine batch"
+      wide
+    >
       <form onSubmit={handleSubmit}>
-        {vessel.cleanliness !== 'clean' && (
+        {vessel && vessel.cleanliness !== 'clean' && (
           <div className="cleaning-warning">
             <Icon name="alert" size={19} />
             <div>
@@ -191,7 +197,7 @@ export function StartBatchModal({
             <span>Starting volume</span>
             <div className="input-suffix">
               <input
-                max={vessel.capacityL}
+                max={vessel?.capacityL}
                 min="1"
                 onChange={(event) => setStartingVolume(event.target.value)}
                 required
@@ -200,7 +206,7 @@ export function StartBatchModal({
               />
               <b>L</b>
             </div>
-            <small>{formatVolume(vessel.capacityL)} vessel capacity</small>
+            {vessel && <small>{formatVolume(vessel.capacityL)} vessel capacity</small>}
           </label>
           <label>
             <span>Quality grade</span>
