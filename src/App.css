@@ -1600,15 +1600,18 @@ button {
   color: var(--gold-700);
 }
 
+/* Each part of the line stays whole; when they don't fit, the next one starts a new row. */
 .order-main > div {
   align-items: center;
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 
 .order-main > div small {
   color: var(--ink-350);
   font-size: var(--text-2xs);
+  white-space: nowrap;
 }
 
 .order-status {
