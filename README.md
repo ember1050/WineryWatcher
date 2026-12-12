@@ -81,6 +81,11 @@ deliberately outside the product scope.
 - Batch lifecycle operations:
   - Start (with its start date) and finish batches, and see how long each
     batch has been in its tank.
+  - Start a batch without a tank, such as fruit waiting to be crushed, and
+    put it in one later. Batches and the cellar map list the batches not in
+    a tank. Choosing an empty tank while some wait offers them, and
+    **Put in a tank** moves one into an empty tank, adds it to a full tank's
+    batch, or makes a new batch of both.
   - Rack while preserving batch identity, with a summary of what arrives.
   - Split into child batches with lineage; volumes are proposed by tank
     capacity. **Choose several on map** picks many destinations at once,

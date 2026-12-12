@@ -71,6 +71,10 @@ plain lists, with the owners' names to ask for changes.
   **Dosed by an ingredient in it** on the product and enter the ingredient
   and its strength. Treatments then take the dose of the ingredient and work
   out how much product to add. The unit beside any dose can be switched.
+- Start a batch before it has a tank with **+** on Batches, then **Start
+  without a tank**. It waits under **Not in a tank** on Batches and the
+  cellar map until **Put in a tank** moves it into an empty tank or combines
+  it with a full one.
 - When racking, splitting, or blending, pick the tanks with **Choose on
   map**. When splitting, **Choose several on map** fills many at once, such
   as a whole section of barrels with **All of B1**.

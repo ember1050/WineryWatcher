@@ -60,3 +60,10 @@ the commit that ships it, and add anything new that's found missing.
 35. [x] Dose units chosen for each addition (g/hL, g/L, mg/L, mL/hL, mL/L),
         and products dosed by an ingredient at a strength, such as SO2 in a
         15% solution.
+36. [x] Batches not in a tank: start one before it has a tank, then put it
+        in an empty tank, add it to a full tank's batch, or make a new batch
+        of both.
+37. [ ] Harvest intake by weight: fruit received in kg before a batch has a
+        volume.
+38. [ ] Planning **Put in a tank** as a work order. Blend can be planned
+        today; a planned new batch of both would need its own way to finish.
