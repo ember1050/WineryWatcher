@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { dateStyleExample, formatDate, formatDateTime, formatDay, formatHour, setDateStyle } from './format'
+import { dateStyleExample, formatDate, formatDateTime, formatDay, formatHour, formatTime, setDateStyle } from './format'
 
 describe('date styles', () => {
   const sample = new Date(2026, 11, 31, 14, 30)
@@ -25,5 +25,12 @@ describe('date styles', () => {
       '14:00',
     ])
     expect(dateStyleExample('month-first')).toBe('Dec 31, 2026, 2:30 PM')
+  })
+
+  it('pads a 24-hour clock to two digits, and leaves a 12-hour one as is', () => {
+    const morning = new Date(2026, 11, 31, 9, 5)
+    expect([formatDateTime(morning), formatTime(morning)]).toEqual(['Dec 31, 9:05 AM', '9:05 AM'])
+    setDateStyle('day-first')
+    expect([formatDateTime(morning), formatTime(morning)]).toEqual(['31 Dec, 09:05', '09:05'])
   })
 })

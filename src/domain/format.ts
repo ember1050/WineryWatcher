@@ -30,14 +30,16 @@ const dateLocales: Record<DateStyle, string> = { 'month-first': 'en-US', 'day-fi
 
 function dateFormatters(style: DateStyle) {
   const make = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(dateLocales[style], options)
+  // A 24-hour clock reads 09:05; a 12-hour one, 9:05 AM.
+  const hour = style === 'day-first' ? '2-digit' : 'numeric'
   return {
     style,
     date: make({ month: 'short', day: 'numeric', year: 'numeric' }),
-    dateTime: make({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+    dateTime: make({ month: 'short', day: 'numeric', hour, minute: '2-digit' }),
     day: make({ month: 'short', day: 'numeric' }),
     // A 24-hour axis reads 14:00 rather than a bare 14.
     hour: make(style === 'day-first' ? { hour: '2-digit', minute: '2-digit' } : { hour: 'numeric' }),
-    time: make({ hour: 'numeric', minute: '2-digit' }),
+    time: make({ hour, minute: '2-digit' }),
     month: make({ month: 'short', year: 'numeric' }),
   }
 }
