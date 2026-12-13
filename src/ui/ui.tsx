@@ -97,10 +97,13 @@ export function Icon({
           <path {...common} d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4" />
         </>
       )}
+      {/* A dropper letting a drop fall: something added to the wine. Readings keep the flask. */}
       {name === 'treatment' && (
         <>
-          <path {...common} d="M9 3h6M10 3v6l-5 8a2.5 2.5 0 0 0 2.1 4h9.8a2.5 2.5 0 0 0 2.1-4l-5-8V3" />
-          <path {...common} d="M7.5 16h9" />
+          <g transform="rotate(45 12 12)">
+            <path {...common} d="M8.5 8.5v-3a3.5 3.5 0 0 1 7 0v3M6.5 8.5h11M9.5 8.5V16l2.5 3.5 2.5-3.5V8.5" />
+          </g>
+          <path {...common} d="M5.5 18.3s-1.5 1.8-1.5 2.8a1.5 1.5 0 0 0 3 0c0-1-1.5-2.8-1.5-2.8Z" />
         </>
       )}
       {name === 'settings' && (
