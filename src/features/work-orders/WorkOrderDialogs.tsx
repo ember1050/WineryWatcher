@@ -334,7 +334,7 @@ export function WorkOrderModal({
             Cancel
           </button>
           <button className="primary-button" disabled={cleaning && dirtyTanks.length === 0} type="submit">
-            <Icon name="plus" size={16} />
+            <Icon name="check" size={16} />
             {tanks || batches
               ? perTank.create((tanks ?? batches ?? []).length)
               : cleaning && tankIds.length > 1
@@ -651,6 +651,7 @@ export function WorkOrderDialog({
                   }}
                   type="button"
                 >
+                  {action === 'done' && <Icon name="check" size={16} />}
                   {action === 'done' && onFinalize ? strings.workOrders.finalizeAction : actionButtons[action].label}
                 </button>
               ))

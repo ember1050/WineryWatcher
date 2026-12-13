@@ -39,7 +39,7 @@ export function TargetDialog({ batch, onClose }: { batch: Batch; onClose: () => 
         <DialogFooter>
           {batch.targetTemperatureC !== null && <Button onClick={() => run('')}>{t.clear}</Button>}
           <Button onClick={onClose}>{strings.common.cancel}</Button>
-          <Button type="submit" variant="primary">
+          <Button icon="check" type="submit" variant="primary">
             {t.save}
           </Button>
         </DialogFooter>

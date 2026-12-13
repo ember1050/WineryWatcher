@@ -172,7 +172,7 @@ export function ProductDialog({ onClose, product }: { onClose: () => void; produ
         {save.error && <FormError>{save.error}</FormError>}
         <DialogFooter>
           <Button onClick={onClose}>{strings.common.cancel}</Button>
-          <Button type="submit" variant="primary">
+          <Button icon="check" type="submit" variant="primary">
             {product ? strings.common.save : s.products.add}
           </Button>
         </DialogFooter>

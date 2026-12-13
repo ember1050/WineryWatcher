@@ -134,7 +134,7 @@ export function TankDialog({
             </Button>
           )}
           <Button onClick={onClose}>{strings.common.cancel}</Button>
-          <Button type="submit" variant="primary">
+          <Button icon="check" type="submit" variant="primary">
             {vessel ? t.save : t.addTitle}
           </Button>
         </DialogFooter>

@@ -215,7 +215,7 @@ function WorkerAddsForm({ saved }: { saved: WorkerAddable[] }) {
           }
         />
       ))}
-      <Button disabled={!changed} type="submit" variant="primary">
+      <Button disabled={!changed} icon="check" type="submit" variant="primary">
         {strings.common.save}
       </Button>
     </form>
@@ -290,7 +290,7 @@ function NumberingForm({ batches, settings }: { batches: Batch[]; settings: Wine
       ) : (
         <FormError>{s.numbering.needsRunningNumber}</FormError>
       )}
-      <Button disabled={!changed || !valid} type="submit" variant="primary">
+      <Button disabled={!changed || !valid} icon="check" type="submit" variant="primary">
         {s.numbering.save}
       </Button>
     </form>

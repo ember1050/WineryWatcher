@@ -81,7 +81,7 @@ export function ReceiveLotDialog({ onClose }: { onClose: () => void }) {
           {receive.error && <FormError>{receive.error}</FormError>}
           <DialogFooter>
             <Button onClick={onClose}>{strings.common.cancel}</Button>
-            <Button type="submit" variant="primary">
+            <Button icon="check" type="submit" variant="primary">
               {t.receive}
             </Button>
           </DialogFooter>

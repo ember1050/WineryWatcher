@@ -76,7 +76,7 @@ function OperationFooter({
   return (
     <div className="modal-footer">
       <Button onClick={onClose}>{strings.common.cancel}</Button>
-      <Button className={footerStyles.main} disabled={disabled} type="submit" variant="primary">
+      <Button className={footerStyles.main} disabled={disabled} icon="check" type="submit" variant="primary">
         {submitLabel ?? label}
       </Button>
       {planning && (
@@ -197,6 +197,7 @@ export function BatchDetailsDialog({
             Cancel
           </button>
           <button className="primary-button" type="submit">
+            <Icon name="check" size={16} />
             Save details
           </button>
         </div>

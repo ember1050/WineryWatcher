@@ -84,7 +84,7 @@ export function AddTanksDialog({
         {add.error && <FormError>{add.error}</FormError>}
         <DialogFooter>
           <Button onClick={onClose}>{strings.common.cancel}</Button>
-          <Button type="submit" variant="primary">
+          <Button icon="check" type="submit" variant="primary">
             {b.submit(names ? count : 0, draft.tankType === 'barrel')}
           </Button>
         </DialogFooter>

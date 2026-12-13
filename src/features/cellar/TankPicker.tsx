@@ -221,6 +221,7 @@ function TankPickerDialog({
         <Button onClick={onClose}>{strings.common.cancel}</Button>
         <Button
           disabled={chosenIds.length === 0}
+          icon="check"
           onClick={() => {
             if (chosenIds.length === 0) return
             onPick(chosenIds)

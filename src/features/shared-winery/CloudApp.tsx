@@ -250,6 +250,7 @@ function AuthScreen({
         {error && <p className="form-error">{error}</p>}
         {message && <p className="cloud-note">{message}</p>}
         <button className="primary-button cloud-submit" disabled={busy} type="submit">
+          {!busy && <Icon name="check" size={16} />}
           {busy ? s.auth.working : mode === 'sign-in' ? s.auth.signIn : s.auth.signUp}
         </button>
         {mode === 'sign-in' && (
@@ -453,6 +454,7 @@ function JoinScreen({
         </label>
         {error && <p className="form-error">{error}</p>}
         <button className="primary-button cloud-submit" disabled={busy} type="submit">
+          {!busy && <Icon name="check" size={16} />}
           {busy ? s.join.joining : s.join.join}
         </button>
       </form>
@@ -725,6 +727,7 @@ function CreateWineryForm({
           </button>
         )}
         <button className="primary-button cloud-submit" disabled={busy} type="submit">
+          {!busy && <Icon name="check" size={16} />}
           {busy ? s.create.creating : s.create.create}
         </button>
       </div>
