@@ -96,6 +96,13 @@ deliberately outside the product scope.
 - Batch lifecycle operations:
   - Start (with its start date and, if measured, its starting sugar) and
     finish batches, and see how long each batch has been in its tank.
+  - Finishing asks where the wine went: bottles, kegs, or bag-in-box by size
+    and count, or a volume sold in bulk or otherwise, with an optional
+    bottling lot. What wasn't packaged is recorded as lost. To keep part of a
+    batch, split it first.
+  - **Batches → Finished** lists each finished batch's last tank, finish
+    date, packaging, and bottling lot, to sort and filter by; search finds a
+    finished batch by its lot or the tank it was last in.
   - Start a batch without a tank, such as fruit waiting to be crushed, and
     put it in one later. Batches and the cellar map list the batches not in
     a tank. Choosing an empty tank while some wait offers them, and

@@ -131,6 +131,10 @@ plain lists, with the owners' names to ask for changes.
 - Add **Links** to documents on the web: a tank's in its details (owners),
   a batch's under **Details**, and a work order's in the order. They show on
   the tank's **History**, the batch page, and the order and its printout.
+- Finish a batch: say where its wine went (try bottles and a few kegs), add
+  a bottling lot, and check what's counted as lost. Then find it under
+  **Batches → Finished**, with its last tank, packaging, and lot, or search
+  for its lot.
 - Clean an empty tank from **Tanks**, or create a cleaning work order for
   several dirty tanks; finishing it marks each tank clean. The tank's
   **History** shows who cleaned it and when.

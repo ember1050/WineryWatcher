@@ -29,8 +29,8 @@ the commit that ships it, and add anything new that's found missing.
         app on phones.
 20. [ ] Languages, regional formats, and units. Dates can read day first
         with a 24-hour clock; decimal commas and other languages remain.
-21. [ ] Finishing a batch with a final volume and disposition, and reopening
-        it.
+21. [ ] Reopening a finished batch, and correcting where its wine went.
+        Finishing records its packaging and loss today (item 42).
 22. [ ] Batch history that a cellar worker's save can't rewrite (enforced by
         the server).
 23. [x] Barrel group members, sanitation history, and attachments. Barrels
@@ -77,3 +77,7 @@ the commit that ships it, and add anything new that's found missing.
 41. [x] Snapping in the layout editor: tanks line up with other tanks, and
         sections with other sections and the walls, with guide lines. It
         can be turned off, and Alt (Option) places freely.
+42. [x] Finishing a batch records where its wine went (bottles, kegs,
+        bag-in-box, bulk, or other) and its bottling lot, the rest as lost;
+        finished batches show their last tank, packaging, and lot, and
+        search finds them by lot or tank.
