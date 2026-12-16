@@ -346,6 +346,24 @@ describe('batch operations', () => {
     ).toThrow('Confirm sanitation for B03.')
   })
 
+  it('asks for a rinse before wine goes into a barrel in storage, and records it', () => {
+    const stored = { ...emptyDirtyVessel, id: 'v-stored', name: 'B1 1', tankType: 'barrel' as const, capacityL: 5000, cleanliness: 'stored' as const }
+    const input = {
+      batchId: 'batch-pinot-alert',
+      destinationVesselId: stored.id,
+      lossVolumeL: 0,
+      comment: '',
+      occurredAt: '2026-10-29T10:00:00.000Z',
+      confirmClean: false,
+    }
+    expect(() => rackBatch([...initialVessels, stored], initialBatches, input)).toThrow('Confirm B1 1 was drained and rinsed.')
+    const result = rackBatch([...initialVessels, stored], initialBatches, { ...input, confirmClean: true })
+    expect(result.vessels.find((item) => item.id === stored.id)).toMatchObject({
+      cleanliness: 'clean',
+      lastSanitizedAt: input.occurredAt,
+    })
+  })
+
   it('splits volume into child batches and records lineage', () => {
     const result = splitBatch(
       initialVessels,

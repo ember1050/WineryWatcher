@@ -169,8 +169,9 @@ export function WorkOrderModal({
     }
   }
 
+  // Barrels in storage are kept, not dirty; they're rinsed when filled.
   const dirtyTanks = vessels
-    .filter((vessel) => !vessel.batchId && vessel.cleanliness !== 'clean')
+    .filter((vessel) => !vessel.batchId && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored')
     .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
   const cleaning = type === 'Cleaning' && !tanks && !batches
   const perTank = strings.workOrders.perTank

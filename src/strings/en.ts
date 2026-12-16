@@ -712,6 +712,16 @@ export const en = {
     whenInvalid: 'Enter when it was done.',
     eyebrow: (names: string[]) => (names.length === 1 ? names[0] : `${names.length} barrels`),
     storageColumn: 'Storage',
+    /** Before a stored barrel is filled. */
+    rinse: (name: string) => `Drained and rinsed ${name} before filling`,
+    /** Starting a batch in a barrel that's in storage. */
+    rinseStart: {
+      title: (name: string) => `${name} is in storage.`,
+      detail: (storage: string) => `${storage}. Drain and rinse it first, or start without it and say why.`,
+      done: 'Drained and rinsed',
+      skip: 'Start without rinsing',
+      reason: 'Reason for starting without rinsing',
+    },
     settings: {
       title: 'Barrel care',
       sulfurWeeks: 'Burn sulfur again after (weeks)',

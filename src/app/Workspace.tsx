@@ -1614,6 +1614,7 @@ export function Workspace({
           onSubmit={handleStartBatch}
           qualityGrades={qualityGrades}
           settings={settings}
+          storage={startVessel && barrelStorage(startVessel, sanitationRecords, settings, now)}
           varieties={varieties}
           vessel={startVessel}
         />

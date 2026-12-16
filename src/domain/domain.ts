@@ -510,6 +510,12 @@ function activeBatch(batches: Batch[], batchId: string) {
   return batch
 }
 
+/** A tank that isn't clean needs its check before wine goes in; a barrel in storage is drained and rinsed. */
+const fillCheckMissing = (vessel: Vessel) =>
+  vessel.cleanliness === 'stored'
+    ? `Confirm ${vessel.name} was drained and rinsed.`
+    : `Confirm sanitation for ${vessel.name}.`
+
 function availableDestination(
   vessels: Vessel[],
   vesselId: string,
@@ -523,7 +529,7 @@ function availableDestination(
     throw new Error(`${vessel.name} is already occupied.`)
   }
   if (vessel.cleanliness !== 'clean' && !confirmClean) {
-    throw new Error(`Confirm sanitation for ${vessel.name}.`)
+    throw new Error(fillCheckMissing(vessel))
   }
   return vessel
 }
@@ -570,7 +576,11 @@ export function startBatch(
   const uncleanReason = input.uncleanReason?.trim()
   const startsUnclean = vessel !== null && vessel.cleanliness !== 'clean' && !input.confirmClean
   if (startsUnclean && !uncleanReason) {
-    throw new Error('Mark the tank as cleaned, or give a reason to start without cleaning.')
+    throw new Error(
+      vessel.cleanliness === 'stored'
+        ? `Record that ${vessel.name} was drained and rinsed, or give a reason to start without rinsing.`
+        : 'Mark the tank as cleaned, or give a reason to start without cleaning.',
+    )
   }
   if (
     input.startingSugarBrix !== null &&
@@ -608,7 +618,11 @@ export function startBatch(
         title: 'Batch started',
         detail: vessel
           ? `${formatVolume(input.startingVolumeL)} started in tank ${vessel.name}.${
-              startsUnclean ? ` Started without cleaning the tank: ${uncleanReason}` : ''
+              !startsUnclean
+                ? ''
+                : vessel.cleanliness === 'stored'
+                  ? ` Started without rinsing the barrel: ${uncleanReason}`
+                  : ` Started without cleaning the tank: ${uncleanReason}`
             }`
           : `${formatVolume(input.startingVolumeL)} started, not in a tank yet.`,
         occurredAt: input.startedAt,
@@ -988,7 +1002,7 @@ export function blendBatches(
   const confirmClean =
     input.confirmClean ?? input.confirmTargetClean ?? false
   if (!occupant && destination.cleanliness !== 'clean' && !confirmClean) {
-    throw new Error(`Confirm sanitation for ${destination.name}.`)
+    throw new Error(fillCheckMissing(destination))
   }
 
   const seenSources = new Set<string>()

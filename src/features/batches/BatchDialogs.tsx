@@ -12,6 +12,8 @@ import type {
   Vessel,
   WinerySettings,
 } from '../../domain/types'
+import type { BarrelStorage } from '../../domain/barrels'
+import { storageText } from '../barrels/storageText'
 import { GradeOptions } from './OperationDialogs'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -28,6 +30,7 @@ export function StartBatchModal({
   onSubmit,
   qualityGrades,
   settings,
+  storage,
   varieties,
   vessel,
 }: {
@@ -41,6 +44,8 @@ export function StartBatchModal({
   varieties: VarietyDefinition[]
   /** The tank it starts in; without one, the batch waits to be put in a tank. */
   vessel?: Vessel
+  /** How the tank is kept, when it's a barrel in storage. */
+  storage?: BarrelStorage | null
 }) {
   const activeCategories = categories.filter((item) => item.active)
   const activeVarieties = varieties.filter((item) => item.active)
@@ -58,6 +63,8 @@ export function StartBatchModal({
   )
   const [startedAt, setStartedAt] = useState(() => localDateTimeValue())
   const [startUnclean, setStartUnclean] = useState(false)
+  const stored = vessel?.cleanliness === 'stored'
+  const rinse = strings.barrels.rinseStart
   const [uncleanReason, setUncleanReason] = useState('')
   const varietyOptions = varietiesFor(category)
   const [batchNumber, setBatchNumber] = useState(() =>
@@ -111,15 +118,24 @@ export function StartBatchModal({
           <div className="cleaning-warning">
             <Icon name="alert" size={19} />
             <div>
-              <strong>{vessel.name} needs cleaning.</strong>
-              <p>Record the cleaning first, or start without it and say why.</p>
+              {stored ? (
+                <>
+                  <strong>{rinse.title(vessel.name)}</strong>
+                  <p>{rinse.detail(storage ? storageText(storage) : strings.barrels.storage.unknown)}</p>
+                </>
+              ) : (
+                <>
+                  <strong>{vessel.name} needs cleaning.</strong>
+                  <p>Record the cleaning first, or start without it and say why.</p>
+                </>
+              )}
               <button
                 className="secondary-button"
                 onClick={() => setError(onMarkClean(vessel.id))}
                 type="button"
               >
                 <Icon name="spark" size={15} />
-                Mark as cleaned now
+                {stored ? rinse.done : 'Mark as cleaned now'}
               </button>
               <label>
                 <input
@@ -127,11 +143,11 @@ export function StartBatchModal({
                   onChange={(event) => setStartUnclean(event.target.checked)}
                   type="checkbox"
                 />
-                Start without cleaning
+                {stored ? rinse.skip : 'Start without cleaning'}
               </label>
               {startUnclean && (
                 <input
-                  aria-label="Reason for starting without cleaning"
+                  aria-label={stored ? rinse.reason : 'Reason for starting without cleaning'}
                   className="unclean-reason"
                   onChange={(event) => setUncleanReason(event.target.value)}
                   placeholder="Reason, kept in the batch record"

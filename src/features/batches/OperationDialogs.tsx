@@ -36,6 +36,7 @@ import type {
   WinerySettings,
 } from '../../domain/types'
 import { isLotUsable } from '../../domain/inventory'
+import { emptyTankState, fillCheck } from '../tanks/fillCheck'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import footerStyles from './OperationFooter.module.css'
@@ -281,10 +282,7 @@ export function RackDialog({
                 <select onChange={(event) => chooseDestination(event.target.value)} value={rackDestinationId}>
                   {emptyVessels.map((vessel) => (
                     <option key={vessel.id} value={vessel.id}>
-                      {vessel.name} · {formatVolume(vessel.capacityL)} ·{' '}
-                      {vessel.cleanliness === 'clean'
-                        ? 'clean'
-                        : 'needs cleaning'}
+                      {vessel.name} · {formatVolume(vessel.capacityL)} · {emptyTankState(vessel, 'clean')}
                     </option>
                   ))}
                 </select>
@@ -326,7 +324,7 @@ export function RackDialog({
                   }
                   type="checkbox"
                 />
-                Sanitation completed before this transfer
+                {fillCheck(rackDestination, 'Sanitation completed before this transfer')}
               </label>
             )}
             <label>
@@ -411,7 +409,7 @@ export function PutInTankDialog({
     const held = occupantOf(item)
     return held
       ? `${item.name} · ${held.number} · ${formatVolume(held.currentVolumeL)}`
-      : `${item.name} · ${formatVolume(item.capacityL)} · ${item.cleanliness === 'clean' ? 'empty' : 'needs cleaning'}`
+      : `${item.name} · ${formatVolume(item.capacityL)} · ${emptyTankState(item, 'empty')}`
   }
   // A new batch of both keeps what they share, and is a blend of what they don't.
   const shared = (key: 'category' | 'variety') => (occupant?.[key] === batch[key] ? batch[key] : 'Blend')
@@ -538,7 +536,7 @@ export function PutInTankDialog({
             {!occupant && vessel && vessel.cleanliness !== 'clean' && (
               <label className="confirmation-row">
                 <input checked={cleaned} onChange={(event) => setCleaned(event.target.checked)} type="checkbox" />
-                {w.cleaned}
+                {fillCheck(vessel, w.cleaned)}
               </label>
             )}
             <label>
@@ -783,7 +781,7 @@ export function SplitDialog({
                         }
                         type="checkbox"
                       />
-                      Sanitation completed before filling {destination?.name}
+                      {fillCheck(destination, `Sanitation completed before filling ${destination?.name}`)}
                     </label>
                   )}
                   {splitRows.length > 1 && (
@@ -1259,7 +1257,7 @@ export function BlendDialog({
                   }
                   type="checkbox"
                 />
-                Sanitation completed before filling {targetVessel?.name}
+                {fillCheck(targetVessel, `Sanitation completed before filling ${targetVessel?.name}`)}
               </label>
             )}
           </>

@@ -97,7 +97,10 @@ export function TankDialog({
           </Field>
           <Field label={t.cleanliness}>
             <Select {...bind('cleanliness')}>
-              {(['clean', 'needs-cleaning'] as const).map((state) => (
+              {(vessel?.cleanliness === 'stored'
+                ? (['clean', 'needs-cleaning', 'stored'] as const)
+                : (['clean', 'needs-cleaning'] as const)
+              ).map((state) => (
                 <option key={state} value={state}>
                   {t.cleanlinessOptions[state]}
                 </option>

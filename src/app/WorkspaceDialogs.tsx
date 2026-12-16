@@ -15,6 +15,7 @@ import { strings } from '../strings'
 import type { BarrelCare, Batch, Cellar, InventoryLot, Vessel, WorkOrder } from '../domain/types'
 import type { BarrelStorage } from '../domain/barrels'
 import { storageText } from '../features/barrels/storageText'
+import { emptyTankState, fillOrder } from '../features/tanks/fillCheck'
 import './WorkspaceDialogs.css'
 
 interface SearchResult {
@@ -201,13 +202,7 @@ export function ChooseTankDialog({
       cellar,
       tanks: vessels
         .filter((vessel) => vessel.cellarId === cellar.id && !vessel.batchId)
-        .sort((left, right) =>
-          left.cleanliness === right.cleanliness
-            ? byName(left, right)
-            : left.cleanliness === 'clean'
-              ? -1
-              : 1,
-        ),
+        .sort((left, right) => fillOrder(left) - fillOrder(right) || byName(left, right)),
     }))
     .filter((group) => group.tanks.length > 0)
 
@@ -231,7 +226,7 @@ export function ChooseTankDialog({
                         {[
                           sections.get(vessel.id)?.name,
                           formatVolume(vessel.capacityL),
-                          vessel.cleanliness === 'clean' ? 'ready' : 'needs cleaning',
+                          emptyTankState(vessel, 'ready'),
                         ]
                           .filter(Boolean)
                           .join(' · ')}
