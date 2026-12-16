@@ -70,3 +70,7 @@ the commit that ships it, and add anything new that's found missing.
 39. [x] Tank types chosen from pictures, with eggs and open-top fermenters,
         and small-lot tanks drawn as stackable boxes, each drawn as such on
         the map.
+40. [x] Barrel care: sulfur burned in empty barrels and holding water kept
+        in them, with when each was last done on the map and in Tanks, a
+        notice when the next is due, and a rinse confirmed before a stored
+        barrel is filled again.

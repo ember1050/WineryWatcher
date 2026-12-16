@@ -52,6 +52,14 @@ deliberately outside the product scope.
   then **Add several** barrels (B1 1, B1 2, and so on) into it.
   Barrel racks from before, one record for a whole rack, still show as racks
   filled in proportion to their contents.
+- Barrel care: choose an empty barrel on the map, or several in **Tanks**, to
+  **Burn sulfur** or **Fill with holding water**, and later **Top up holding
+  water**. A flame or waves on the barrel, and the **Storage** column, say how
+  it's kept and since when. They turn amber once the next burn or top-up is
+  due, and the bell gives one notice for each section. The default intervals
+  are 4 and 3 weeks, set under **Settings → Preferences → Barrel care**.
+  Before wine goes back in, the app asks you to confirm the barrel was
+  drained and rinsed.
 - Layout editor, with changes kept as a draft until saved:
   - Move tanks by pointer or keyboard, resize them, and copy and paste them
     with the next free number.

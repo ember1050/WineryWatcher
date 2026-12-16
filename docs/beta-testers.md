@@ -97,6 +97,11 @@ plain lists, with the owners' names to ask for changes.
   section for the group (such as B1), then **Add several** with the type
   **Barrel**. Each type's card shows how it's drawn on the map: try an
   **Egg** or an **Open-top fermenter**, as in the sample's C04 and A03.
+- Choose an empty barrel to **Burn sulfur** or **Fill with holding water**,
+  or select several barrels in **Tanks** to do a whole rack at once. Set
+  **When** to a few weeks ago: the barrel's mark turns amber and the bell
+  says its care is due. Then start a batch in it, and check that it asks you
+  to confirm the barrel was drained and rinsed.
 - In **Edit layout**, enter the cellar's width and length under **Room** to
   draw it to scale, then drag the room's far corner to resize it, and try
   **Rotate 90°** and **North side**. Choose feet or meters under
