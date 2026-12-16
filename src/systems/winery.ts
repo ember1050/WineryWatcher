@@ -74,7 +74,7 @@ export function useCommand<Input>(command: Command<Input>) {
     const changes = { ...outcome.changes }
     // Cleanings the change makes go into each tank's history.
     const cleanings = changes.vessels ? cleaningsBetween(data.state.vessels, changes.vessels, user.name) : []
-    if (cleanings.length > 0) changes.sanitationRecords = [...cleanings, ...data.state.sanitationRecords]
+    if (cleanings.length > 0) changes.sanitationRecords = [...cleanings, ...(changes.sanitationRecords ?? data.state.sanitationRecords)]
     const set = data.set as unknown as Record<WineryKey, (value: unknown) => void>
     for (const key of Object.keys(changes) as WineryKey[]) set[key](changes[key])
     setError(null)

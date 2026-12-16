@@ -1,4 +1,5 @@
-export type Cleanliness = 'clean' | 'needs-cleaning' | 'unknown'
+/** In storage: an empty barrel kept with sulfur or holding water, to drain and rinse before it's filled. */
+export type Cleanliness = 'clean' | 'needs-cleaning' | 'stored' | 'unknown'
 export type VesselState = 'active' | 'attention' | 'ready' | 'needs-cleaning'
 export type BatchStatus = 'active' | 'finished'
 export type MetricId = string
@@ -50,14 +51,21 @@ export interface Vessel {
   links?: WebLink[]
 }
 
-/** One cleaning of a tank, kept as its history. */
+/** What keeps an empty barrel sound: sulfur burned in it, or holding water filled or topped up. */
+export type BarrelCare = 'sulfured' | 'holding-water' | 'topped-up'
+
+/** One cleaning of a tank, or care of an empty barrel, kept as its history. */
 export interface SanitationRecord {
   id: string
   vesselId: string
-  /** ISO time the tank was cleaned. */
+  /** ISO time it was done. */
   at: string
   /** Who recorded it. */
   by: string
+  /** Barrel care; a cleaning when unset. */
+  kind?: BarrelCare
+  /** Such as how much sulfur was burned. */
+  note?: string
 }
 
 /** A named area drawn on a cellar map, such as a row or bay. Tanks sit on top of sections. */
@@ -105,6 +113,10 @@ export interface WinerySettings {
   dateStyle: DateStyle
   /** Lists cellar workers may add to. Changing or removing items stays with owners; the database enforces both. */
   workerAdds: WorkerAddable[]
+  /** Weeks before an empty barrel's sulfur is due to be burned again. */
+  sulfurEveryWeeks: number
+  /** Weeks before a barrel's holding water is due to be topped up. */
+  topUpEveryWeeks: number
 }
 
 export interface QualityGradeDefinition {

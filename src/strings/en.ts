@@ -674,6 +674,18 @@ export const en = {
     extraLimit: 'Up to four extra series at once',
   },
 
+  /** Keeping empty barrels sound between wines: sulfur burned in them, or holding water. */
+  barrels: {
+    /** Each kind of care, as the button that records it. */
+    action: { sulfured: 'Burn sulfur', 'holding-water': 'Fill with holding water', 'topped-up': 'Top up holding water' },
+    /** Each kind of care, as it reads in a barrel's history. */
+    done: { sulfured: 'Sulfur burned', 'holding-water': 'Filled with holding water', 'topped-up': 'Holding water topped up' },
+    recorded: (action: string, names: string[]) =>
+      names.length === 1 ? `${action}: ${names[0]}.` : `${action}: ${names.length} barrels.`,
+    onlyEmptyBarrels: 'Only empty barrels can be kept with sulfur or holding water.',
+    onlyWater: 'Only barrels kept with holding water can be topped up.',
+    whenInvalid: 'Enter when it was done.',
+  },
   batches: {
     /** The + buttons on a batch's analyses and on its work orders. */
     recordAnalysis: 'Record a reading',
@@ -816,7 +828,7 @@ export const en = {
     },
     barrelCapacity: 'A standard barrel holds 225 L.',
     cleanliness: 'Sanitation state',
-    cleanlinessOptions: { clean: 'Clean', 'needs-cleaning': 'Needs cleaning', unknown: 'Unknown' },
+    cleanlinessOptions: { clean: 'Clean', 'needs-cleaning': 'Needs cleaning', stored: 'In storage', unknown: 'Unknown' },
     lastSanitized: 'Last sanitized',
     cardLabel: 'Card shows',
     cardLabels: { number: 'Batch number', designation: 'Batch designation' },

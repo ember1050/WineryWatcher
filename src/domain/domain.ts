@@ -146,7 +146,8 @@ export function getVesselState(
     return 'active'
   }
 
-  return vessel.cleanliness === 'clean' ? 'ready' : 'needs-cleaning'
+  // A barrel in storage is sound and ready, once drained and rinsed.
+  return vessel.cleanliness === 'clean' || vessel.cleanliness === 'stored' ? 'ready' : 'needs-cleaning'
 }
 
 export const defaultSettings: Omit<WinerySettings, 'id'> = {
@@ -156,6 +157,9 @@ export const defaultSettings: Omit<WinerySettings, 'id'> = {
   lengthUnit: 'm',
   dateStyle: 'month-first',
   workerAdds: [],
+  // Purdue Extension FS-57-W burns sulfur every three to four weeks; Enartis tops holding water up every two to four.
+  sulfurEveryWeeks: 4,
+  topUpEveryWeeks: 3,
 }
 
 /** The winery's settings, with defaults for anything not set yet. */
