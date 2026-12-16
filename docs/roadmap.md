@@ -74,3 +74,6 @@ the commit that ships it, and add anything new that's found missing.
         in them, with when each was last done on the map and in Tanks, a
         notice when the next is due, and a rinse confirmed before a stored
         barrel is filled again.
+41. [x] Snapping in the layout editor: tanks line up with other tanks, and
+        sections with other sections and the walls, with guide lines. It
+        can be turned off, and Alt (Option) places freely.

@@ -102,6 +102,9 @@ plain lists, with the owners' names to ask for changes.
   **When** to a few weeks ago: the barrel's mark turns amber and the bell
   says its care is due. Then start a batch in it, and check that it asks you
   to confirm the barrel was drained and rinsed.
+- In **Edit layout**, drag a tank close to another tank's column or row: it
+  snaps into line, and a guide shows where. Do the same with a section's
+  edge. Hold Alt (Option on a Mac) to place it freely, or turn off **Snap**.
 - In **Edit layout**, enter the cellar's width and length under **Room** to
   draw it to scale, then drag the room's far corner to resize it, and try
   **Rotate 90°** and **North side**. Choose feet or meters under

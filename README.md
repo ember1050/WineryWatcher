@@ -66,6 +66,10 @@ deliberately outside the product scope.
   - Shift-click several tanks to move, size, line up, or space them
     together; **Arrange in rows** tidies a whole cellar, keeping each tank
     in its section.
+  - With **Snap** on, as it is at first, a dragged tank lines up with other
+    tanks' columns and rows, and a section with other sections' edges and
+    the walls, with a guide line while it does. Hold Alt (Option on a Mac)
+    to place one freely, or turn **Snap** off; each device keeps the choice.
   - Draw named sections, such as rows and bays, under the tanks; move,
     resize, and layer them. The sample cellar's floor plan is sections. A
     tank's section is the one it stands in: the rail beside the map filters
