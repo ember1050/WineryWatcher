@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { mentionParts } from '../../domain/activity'
+import { describePackaging, finishedAt, lastVesselId } from '../../domain/packaging'
 import {
   formatDate,
   formatDateTime,
@@ -138,6 +139,10 @@ export function BatchWorkspace({
   const statusLabel =
     batch.status === 'active' ? 'Active batch' : 'Finished batch'
   const statusClass = batch.status === 'active' ? 'active' : 'ready'
+  // A finished batch says where its wine went instead of its tank.
+  const finished = batch.status === 'finished'
+  const finishedOn = finishedAt(batch)
+  const lastTank = finished ? vessels.find((item) => item.id === lastVesselId(batch)) : undefined
 
   const lineLink = (edge: BatchLineage, side: 'parent' | 'child') => {
     const otherId = side === 'parent' ? edge.sourceBatchId : edge.targetBatchId
@@ -169,7 +174,7 @@ export function BatchWorkspace({
             }`}
           >
             <span />
-            {!waiting && <strong>{vessel?.name ?? 'ARCHIVE'}</strong>}
+            {!waiting && <strong>{vessel?.name ?? lastTank?.name ?? 'ARCHIVE'}</strong>}
             <small>{vessel ? `${fillPercent}%` : waiting ? w.notInTank : 'Closed'}</small>
           </div>
           <div className="batch-hero-copy">
@@ -178,7 +183,27 @@ export function BatchWorkspace({
               {statusLabel}
             </span>
             <h2>{batch.variety}</h2>
-            <p>{batch.designation}</p>
+            <p>{finished ? `${batch.designation} · ${batch.productionYear}` : batch.designation}</p>
+            {finished ? (
+              <div className="batch-facts">
+                <span>
+                  <small>{strings.batches.finish.volumeAt}</small>
+                  <strong>{formatVolume(batch.currentVolumeL)}</strong>
+                </span>
+                <span>
+                  <small>{strings.batches.columns.packaged}</small>
+                  <strong>{describePackaging(batch) ?? '—'}</strong>
+                </span>
+                <span>
+                  <small>{strings.batches.columns.lot}</small>
+                  <strong>{batch.finish?.lot ?? '—'}</strong>
+                </span>
+                <span>
+                  <small>{strings.batches.columns.finished}</small>
+                  <strong>{finishedOn ? formatDate(finishedOn) : '—'}</strong>
+                </span>
+              </div>
+            ) : (
             <div className="batch-facts">
               <span>
                 <small>Current volume</small>
@@ -199,6 +224,7 @@ export function BatchWorkspace({
                 <strong>{formatDate(vessel ? vesselSince(batch) : batch.startedAt)}</strong>
               </span>
             </div>
+            )}
           </div>
         </div>
         <div className="manual-observation-card">

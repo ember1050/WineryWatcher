@@ -105,6 +105,7 @@ import {
 } from '../features/batches/BatchDialogs'
 import { TargetDialog } from '../features/batches/TargetDialog'
 import { barrelStorage, isBarrel } from '../domain/barrels'
+import { lastVesselId } from '../domain/packaging'
 import { BarrelCareDialog } from '../features/barrels/BarrelCareDialog'
 
 
@@ -1843,7 +1844,7 @@ export function Workspace({
           onClose={() => setReportBatchId(null)}
           plan={planForBatch(fermentationPlans, reportBatch.id)}
           products={treatmentProducts}
-          vessel={vessels.find((vessel) => vessel.id === reportBatch.vesselId)}
+          vessel={vessels.find((vessel) => vessel.id === lastVesselId(reportBatch))}
           wineryName={wineryName}
           workOrders={workOrders}
         />

@@ -9,6 +9,7 @@ import {
   workOrderStatus,
 } from '../../domain/domain'
 import { planProgress, planStateLabels, stageEndDensity } from '../../domain/fermentation'
+import { describePackaging, finishedAt } from '../../domain/packaging'
 import { additionUnit, doseText, measuresIngredient } from '../../domain/dosage'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { strings } from '../../strings'
@@ -96,7 +97,9 @@ export function BatchReport({
     .sort(byTime((order) => order.scheduledAt))
   const events = [...batch.events].sort(byTime((event) => event.occurredAt))
   const progress = plan ? planProgress(plan, batch.observations, now) : null
-  const finishedEvent = batch.events.find((event) => event.title === 'Batch finished')
+  const finishedOn = finishedAt(batch)
+  const finished = batch.status === 'finished'
+  const f = strings.batches.finish
 
   return (
     <ModalFrame
@@ -137,16 +140,26 @@ export function BatchReport({
         <section className="report-facts">
           {[
             ['Status', batch.status === 'active' ? 'Active' : 'Finished'],
-            ['Tank', vessel?.name ?? (batch.status === 'active' ? strings.batches.waiting.notInTank : 'Released')],
+            // A finished batch gives the tank it was last in.
+            finished
+              ? [strings.batches.columns.lastTank, vessel?.name ?? '—']
+              : ['Tank', vessel?.name ?? strings.batches.waiting.notInTank],
             ['Category', batch.category],
             ['Vintage', String(batch.productionYear)],
             ['Quality grade', batch.qualityGrade],
             ['Starting sugar', batch.startingSugarBrix === null ? '—' : `${batch.startingSugarBrix} °Bx`],
             ['Started', formatDate(batch.startedAt)],
-            ['Finished', finishedEvent ? formatDate(finishedEvent.occurredAt) : '—'],
+            ['Finished', finishedOn ? formatDate(finishedOn) : '—'],
             ['Starting volume', formatVolume(batch.initialVolumeL)],
-            ['Current volume', formatVolume(batch.currentVolumeL)],
+            [finished ? f.volumeAt : 'Current volume', formatVolume(batch.currentVolumeL)],
             ['Recorded loss', formatVolume(batch.lossVolumeL)],
+            ...(batch.finish
+              ? [
+                  [strings.batches.columns.packaged, describePackaging(batch) ?? '—'],
+                  [strings.batches.columns.lot, batch.finish.lot ?? '—'],
+                  [f.lost, formatVolume(batch.finish.lossL)],
+                ]
+              : []),
             ['Treatments', String(treatments.length)],
           ].map(([label, value]) => (
             <div key={label}>

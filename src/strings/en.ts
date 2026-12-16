@@ -750,6 +750,8 @@ export const en = {
       noBatches: 'No batches yet. Start one by choosing an empty tank on the Cellars map.',
       open: (batch: string) => `Open ${batch}`,
       newOrders: (count: number) => (count === 1 ? 'New work order for 1 batch' : `New work orders for ${count} batches`),
+      /** A finished batch in search results, with the tank it was last in. */
+      finishedIn: (tank?: string) => (tank ? `finished in ${tank}` : 'finished'),
     },
     columns: {
       batch: 'Batch',
@@ -762,6 +764,10 @@ export const en = {
       variety: 'Variety',
       inTankSince: 'In tank since',
       started: 'Started',
+      finished: 'Finished',
+      lastTank: 'Last tank',
+      packaged: 'Packaged',
+      lot: 'Bottling lot',
     },
     /** Finishing a batch: where its wine went, all at once. */
     finish: {

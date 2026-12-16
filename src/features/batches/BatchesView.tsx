@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { formatVolume, vesselLabel, vesselSince } from '../../domain/domain'
+import { describePackaging, finishedAt, lastVesselId } from '../../domain/packaging'
 import type { Batch, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
@@ -28,6 +29,35 @@ export function BatchesView({
   const active = status === 'active'
   const filtered = batches.filter((batch) => batch.status === status)
   const vesselOf = (batch: Batch) => vessels.find((item) => item.id === batch.vesselId)
+  const lastTank = (batch: Batch) => {
+    const vessel = vessels.find((item) => item.id === lastVesselId(batch))
+    return vessel ? vesselLabel(vessel) : undefined
+  }
+  const tankColumn: Column<Batch> = active
+    ? {
+        id: 'tank',
+        label: c.tank,
+        value: (batch) => {
+          const vessel = vesselOf(batch)
+          return vessel ? vesselLabel(vessel) : strings.batches.waiting.notInTank
+        },
+      }
+    : { id: 'lastTank', label: c.lastTank, value: lastTank }
+  // A finished batch says when it finished, where its wine went, and its bottling lot.
+  const finishColumns: Column<Batch>[] = active
+    ? []
+    : [
+        {
+          id: 'finished',
+          label: c.finished,
+          value: (batch) => {
+            const at = finishedAt(batch)
+            return at ? new Date(at) : undefined
+          },
+        },
+        { id: 'packaged', label: c.packaged, value: describePackaging },
+        { id: 'lot', label: c.lot, value: (batch) => batch.finish?.lot },
+      ]
   const columns: Column<Batch>[] = [
     {
       id: 'batch',
@@ -42,14 +72,7 @@ export function BatchesView({
     },
     { id: 'designation', label: c.designation, value: (batch) => batch.designation, hidden: true },
     { id: 'prefix', label: c.prefix, value: (batch) => vesselOf(batch)?.prefix, hidden: true },
-    {
-      id: 'tank',
-      label: c.tank,
-      value: (batch) => {
-        const vessel = vesselOf(batch)
-        return vessel ? vesselLabel(vessel) : batch.status === 'active' ? strings.batches.waiting.notInTank : undefined
-      },
-    },
+    tankColumn,
     // A year reads 2026, not 2,026, and filters as typed.
     { id: 'year', label: c.year, value: (batch) => String(batch.productionYear) },
     {
@@ -65,6 +88,7 @@ export function BatchesView({
       label: active ? c.inTankSince : c.started,
       value: (batch) => (active && !batch.vesselId ? undefined : new Date(active ? vesselSince(batch) : batch.startedAt)),
     },
+    ...finishColumns,
   ]
 
   return (

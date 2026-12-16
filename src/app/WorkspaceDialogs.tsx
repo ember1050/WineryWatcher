@@ -16,6 +16,7 @@ import type { BarrelCare, Batch, Cellar, InventoryLot, Vessel, WorkOrder } from 
 import type { BarrelStorage } from '../domain/barrels'
 import { storageText } from '../features/barrels/storageText'
 import { emptyTankState, fillOrder } from '../features/tanks/fillCheck'
+import { lastVesselId } from '../domain/packaging'
 import './WorkspaceDialogs.css'
 
 interface SearchResult {
@@ -63,6 +64,7 @@ export function SearchDialog({
     action()
     onClose()
   }
+  const lastTankName = (batch: Batch) => vessels.find((vessel) => vessel.id === lastVesselId(batch))?.name
 
   const groups: Array<{ label: string; results: SearchResult[] }> =
     terms.length === 0
@@ -92,13 +94,30 @@ export function SearchDialog({
             label: 'Batches',
             results: batches
               .filter((batch) =>
-                matches(batch.number, batch.variety, batch.designation, batch.category, batch.productionYear),
+                matches(
+                  batch.number,
+                  batch.variety,
+                  batch.designation,
+                  batch.category,
+                  batch.productionYear,
+                  // A finished batch is found by its bottling lot, and by the tank it was last in.
+                  batch.finish?.lot,
+                  batch.status === 'finished' ? lastTankName(batch) : undefined,
+                ),
               )
               .map((batch) => ({
                 key: `batch-${batch.id}`,
                 icon: 'batches' as const,
                 title: batch.number,
-                detail: `${batch.variety} · ${batch.designation}${batch.status === 'finished' ? ' · finished' : ''}`,
+                detail: [
+                  batch.variety,
+                  batch.designation,
+                  ...(batch.status === 'finished'
+                    ? [strings.batches.list.finishedIn(lastTankName(batch)), batch.finish?.lot]
+                    : []),
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
                 open: go(() => onOpenBatch(batch.id)),
               })),
           },
