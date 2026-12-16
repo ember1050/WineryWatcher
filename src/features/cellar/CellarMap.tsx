@@ -14,6 +14,7 @@ import { Button } from '../../ui/Button'
 import { cx } from '../../ui/cx'
 import { Icon } from '../../ui/ui'
 import styles from './CellarMap.module.css'
+import { TankShape } from './TankShape'
 
 const m = strings.map
 
@@ -372,9 +373,9 @@ export function MapVessel({
       </span>
       {vessel.tankType === 'barrel' ? (
         // A barrel is its round top, numbered as in its row; its section names the row.
-        <span className="map-barrel-top">
+        <TankShape type="barrel">
           <b>{/(\d+)$/.exec(label)?.[1] ?? label}</b>
-        </span>
+        </TankShape>
       ) : vessel.tankType === 'barrel-group' ? (
         <span className="map-barrel-rack">
           <span
@@ -399,9 +400,7 @@ export function MapVessel({
           </span>
         </span>
       ) : (
-        <span className="map-tank-shell">
-          <span className="map-tank-neck" />
-          <span className="map-tank-fill" />
+        <TankShape type={vessel.tankType}>
           <span className="map-tank-copy">
             <strong>{label}</strong>
             {batch ? (
@@ -414,7 +413,7 @@ export function MapVessel({
               <b>{m.empty}</b>
             )}
           </span>
-        </span>
+        </TankShape>
       )}
       {showDetails && (
         <span className="map-vessel-caption">

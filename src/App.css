@@ -4116,6 +4116,14 @@ button {
   width: 15px;
 }
 
+/* Holds the fill inside the tank's outline, whatever its shape; the words on top aren't cut off. */
+.map-tank-body {
+  border-radius: inherit;
+  inset: 0;
+  overflow: hidden;
+  position: absolute;
+}
+
 .map-tank-fill {
   background: linear-gradient(
     90deg,
@@ -4141,6 +4149,99 @@ button {
 
 .state-attention .map-tank-shell {
   border-color: var(--wine-600);
+}
+
+/*
+ * Each tank type's outline. The rules don't need .map-vessel, so the type
+ * chooser draws the same shapes: a small-lot tank as a long box on feet,
+ * like the rectangular ones that stack; an open-top fermenter with an open
+ * rim and no lid; and a concrete egg.
+ */
+.type-small .map-tank-shell {
+  border-bottom: 3px solid var(--ink-500);
+  border-radius: 2px;
+  border-top: 3px solid var(--ink-500);
+  height: 62px;
+  margin-bottom: 5px;
+  width: 98px;
+}
+
+.map-vessel.size-large.type-small .map-tank-shell {
+  height: 66px;
+  width: 110px;
+}
+
+.map-vessel.size-small.type-small .map-tank-shell {
+  height: 62px;
+  width: 92px;
+}
+
+.type-small .map-tank-neck {
+  display: none;
+}
+
+/* Its feet, which another tank's frame can stand on. */
+.type-small .map-tank-shell::after {
+  background: linear-gradient(90deg, var(--ink-500) 0 12px, transparent 12px calc(100% - 12px), var(--ink-500) calc(100% - 12px));
+  bottom: -7px;
+  content: '';
+  height: 4px;
+  left: 4px;
+  position: absolute;
+  right: 4px;
+}
+
+.type-open-top .map-tank-shell {
+  border-radius: 2px 2px 4px 4px;
+  width: 64px;
+}
+
+.map-vessel.size-large.type-open-top .map-tank-shell {
+  width: 75px;
+}
+
+.map-vessel.size-small.type-open-top .map-tank-shell {
+  width: 57px;
+}
+
+.type-open-top .map-tank-neck,
+.type-egg .map-tank-neck {
+  display: none;
+}
+
+/* The open top: its rim, seen from just above. */
+.type-open-top .map-tank-shell::before {
+  background: radial-gradient(ellipse at 50% 70%, var(--ink-600), var(--ink-750));
+  border: 1px solid var(--ink-400);
+  border-radius: 50%;
+  content: '';
+  height: 10px;
+  left: -1px;
+  position: absolute;
+  right: -1px;
+  top: -6px;
+  z-index: 2;
+}
+
+.state-attention.type-open-top .map-tank-shell::before {
+  border-color: var(--wine-600);
+}
+
+.type-egg .map-tank-shell {
+  background: linear-gradient(90deg, var(--ink-300), var(--surface-warm) 46%, var(--oak-200));
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  height: 80px;
+  width: 64px;
+}
+
+.map-vessel.size-large.type-egg .map-tank-shell {
+  height: 92px;
+  width: 74px;
+}
+
+.map-vessel.size-small.type-egg .map-tank-shell {
+  height: 74px;
+  width: 62px;
 }
 
 .map-tank-copy {

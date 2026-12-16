@@ -8,7 +8,7 @@ import { CommandError, type Command } from './winery'
 const t = strings.tanks
 
 /** The kinds of tank a new one can be. Barrel racks, one record for a whole rack, are kept only for tanks that have them. */
-export const tankTypes: Vessel['tankType'][] = ['standard', 'small', 'barrel']
+export const tankTypes: Vessel['tankType'][] = ['standard', 'small', 'open-top', 'egg', 'barrel']
 
 export interface TankInput {
   id?: string
