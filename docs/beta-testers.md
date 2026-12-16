@@ -97,6 +97,9 @@ plain lists, with the owners' names to ask for changes.
   section for the group (such as B1), then **Add several** with the type
   **Barrel**. Each type's card shows how it's drawn on the map: try an
   **Egg** or an **Open-top fermenter**, as in the sample's C04 and A03.
+- On the map, switch **Cellar** to **Barrel room**: rack R1's barrels are
+  sulfured or in holding water, one of each is due (amber), and the bell
+  says so.
 - Choose an empty barrel to **Burn sulfur** or **Fill with holding water**,
   or select several barrels in **Tanks** to do a whole rack at once. Set
   **When** to a few weeks ago: the barrel's mark turns amber and the bell

@@ -59,7 +59,8 @@ deliberately outside the product scope.
   due, and the bell gives one notice for each section. The default intervals
   are 4 and 3 weeks, set under **Settings → Preferences → Barrel care**.
   Before wine goes back in, the app asks you to confirm the barrel was
-  drained and rinsed.
+  drained and rinsed. The sample winery's **Barrel room** has a rack, R1,
+  with barrels in each kind of storage and two due.
 - Layout editor, with changes kept as a draft until saved:
   - Move tanks by pointer or keyboard, resize them, and copy and paste them
     with the next free number.
