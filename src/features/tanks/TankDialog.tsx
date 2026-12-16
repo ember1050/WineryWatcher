@@ -13,6 +13,7 @@ import { Input, Select } from '../../ui/Input'
 import { LinkEditor } from '../../ui/LinkEditor'
 import { useDraft } from '../../ui/useDraft'
 import { SectionField } from './SectionField'
+import { TankTypePicker } from './TankTypePicker'
 import styles from './TankDialog.module.css'
 
 const t = strings.tanks
@@ -87,17 +88,12 @@ export function TankDialog({
           <Field label={t.description} wide>
             <Input {...bind('description')} />
           </Field>
+          <TankTypePicker
+            {...bind('tankType')}
+            types={vessel?.tankType === 'barrel-group' ? [...tankTypes, vessel.tankType] : tankTypes}
+          />
           <Field hint={draft.tankType === 'barrel' ? t.barrelCapacity : undefined} label={t.capacity}>
             <Input min="1" required type="number" {...bind('capacityL')} />
-          </Field>
-          <Field label={t.type}>
-            <Select {...bind('tankType')}>
-              {(vessel?.tankType === 'barrel-group' ? [...tankTypes, vessel.tankType] : tankTypes).map((type) => (
-                <option key={type} value={type}>
-                  {t.types[type]}
-                </option>
-              ))}
-            </Select>
           </Field>
           <Field label={t.cleanliness}>
             <Select {...bind('cleanliness')}>

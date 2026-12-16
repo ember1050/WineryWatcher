@@ -12,6 +12,7 @@ import { FormGrid } from '../../ui/FormGrid'
 import { Input, Select } from '../../ui/Input'
 import { useDraft } from '../../ui/useDraft'
 import { SectionField } from './SectionField'
+import { TankTypePicker } from './TankTypePicker'
 
 const t = strings.tanks
 const b = t.bulk
@@ -62,6 +63,7 @@ export function AddTanksDialog({
             </Select>
           </Field>
           <SectionField cellarId={draft.cellarId} hint={b.sectionHint} onChange={setSectionId} value={sectionId} />
+          <TankTypePicker {...bind('tankType')} types={tankTypes} />
           <Field hint={names ? b.preview(count, names[0], names[count - 1]) : b.firstHint} label={b.first}>
             <Input required {...bind('first')} />
           </Field>
@@ -70,15 +72,6 @@ export function AddTanksDialog({
           </Field>
           <Field hint={draft.tankType === 'barrel' ? t.barrelCapacity : undefined} label={t.capacity}>
             <Input min="1" required type="number" {...bind('capacityL')} />
-          </Field>
-          <Field label={t.type}>
-            <Select {...bind('tankType')}>
-              {tankTypes.map((type) => (
-                <option key={type} value={type}>
-                  {t.types[type]}
-                </option>
-              ))}
-            </Select>
           </Field>
         </FormGrid>
         {add.error && <FormError>{add.error}</FormError>}
