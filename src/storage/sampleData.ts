@@ -955,12 +955,23 @@ export const initialBatches: Batch[] = [
       labAt: demoTime('2026-08-18T15:30:00-07:00'),
       finalDensity: 0.994,
     }),
+    // Bottled from A03, before this year's Pinot Noir went in.
+    finish: {
+      at: demoTime('2026-08-18T15:45:00-07:00'),
+      vesselId: 'v-a03',
+      outputs: [
+        { kind: 'bottles', sizeL: 0.75, count: 6200 },
+        { kind: 'kegs', sizeL: 20, count: 8 },
+      ],
+      lot: 'L25-PN-018',
+      lossL: 10,
+    },
     events: [
       {
         id: 'evt-finished-1',
         kind: 'operation',
         title: 'Batch finished',
-        detail: 'Batch closed with 4,820 L final volume.',
+        detail: 'Batch closed with 4,820 L: 6,200 × 750 mL bottles, 8 × 20 L kegs; 10 L lost. Bottling lot L25-PN-018.',
         occurredAt: demoTime('2026-08-18T15:45:00-07:00'),
         actor: 'Emma Pinnell',
       },
