@@ -196,3 +196,19 @@
   overflow-y: auto;
   padding: 14px 15px 16px;
 }
+
+/* An empty barrel's storage, above what can be done with it. */
+.empty-tank-storage {
+  align-items: center;
+  color: var(--ink-300);
+  display: flex;
+  font-size: var(--text-sm);
+  gap: var(--space-4);
+  margin: 0;
+  /* In line with the title above. */
+  padding: var(--space-6) 15px;
+}
+
+.empty-tank-storage.due {
+  color: var(--amber-400);
+}

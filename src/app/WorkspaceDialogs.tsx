@@ -12,7 +12,9 @@ import { ChoiceList } from '../ui/ChoiceList'
 import { Icon, ModalFrame, type IconName } from '../ui/ui'
 import { useTankSections } from '../systems/winery'
 import { strings } from '../strings'
-import type { Batch, Cellar, InventoryLot, Vessel, WorkOrder } from '../domain/types'
+import type { BarrelCare, Batch, Cellar, InventoryLot, Vessel, WorkOrder } from '../domain/types'
+import type { BarrelStorage } from '../domain/barrels'
+import { storageText } from '../features/barrels/storageText'
 import './WorkspaceDialogs.css'
 
 interface SearchResult {
@@ -266,21 +268,42 @@ export function ChooseTankDialog({
  */
 export function EmptyTankDialog({
   batches,
+  barrelCare,
+  onCare,
   onClose,
   onPutIn,
   onStart,
+  storage,
   vessel,
 }: {
   batches: Batch[]
+  /** Weeks between sulfur burns and between top-ups, for an empty barrel's choices. */
+  barrelCare?: { sulfurWeeks: number; topUpWeeks: number }
+  /** For an empty barrel: burn sulfur in it, or fill or top up its holding water. */
+  onCare?: (kind: BarrelCare) => void
   onClose: () => void
   onPutIn: (batchId: string) => void
   onStart: () => void
+  storage?: BarrelStorage | null
   vessel: Vessel
 }) {
   const w = strings.batches.waiting
+  const b = strings.barrels
   const waiting = batches.filter(isWaiting)
+  const care = (kind: BarrelCare, description: string, icon: 'sulfur' | 'water') => ({
+    id: `care:${kind}`,
+    title: b.action[kind],
+    description,
+    mark: <Icon name={icon} size={16} />,
+  })
   return (
     <ModalFrame eyebrow={w.emptyTankEyebrow} onClose={onClose} title={w.emptyTank(vessel.name)}>
+      {storage && (
+        <p className={`empty-tank-storage ${storage.due ? 'due' : ''}`}>
+          {storage.method && <Icon name={storage.method === 'water' ? 'water' : 'sulfur'} size={15} />}
+          {storageText(storage, { next: true })}
+        </p>
+      )}
       <ChoiceList
         choices={[
           { id: '', title: w.startNew, description: w.startNewHint(vessel.name), mark: <Icon name="plus" size={16} /> },
@@ -290,9 +313,20 @@ export function EmptyTankDialog({
             description: w.waitingSince(formatVolume(batch.currentVolumeL), batch.variety, formatDate(batch.startedAt)),
             mark: <Icon name="batches" size={16} />,
           })),
+          ...(onCare && barrelCare
+            ? [
+                care('sulfured', b.choice.sulfured(barrelCare.sulfurWeeks), 'sulfur'),
+                care('holding-water', b.choice['holding-water'](barrelCare.topUpWeeks), 'water'),
+                ...(storage?.method === 'water' ? [care('topped-up', b.choice['topped-up'], 'water')] : []),
+              ]
+            : []),
         ]}
         label={w.choices}
-        onChoose={(id) => (id ? onPutIn(id) : onStart())}
+        onChoose={(id) => {
+          if (id.startsWith('care:')) onCare?.(id.slice('care:'.length) as BarrelCare)
+          else if (id) onPutIn(id)
+          else onStart()
+        }}
       />
     </ModalFrame>
   )

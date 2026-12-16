@@ -680,11 +680,37 @@ export const en = {
     action: { sulfured: 'Burn sulfur', 'holding-water': 'Fill with holding water', 'topped-up': 'Top up holding water' },
     /** Each kind of care, as it reads in a barrel's history. */
     done: { sulfured: 'Sulfur burned', 'holding-water': 'Filled with holding water', 'topped-up': 'Holding water topped up' },
+    /** Under each choice for an empty barrel. */
+    choice: {
+      sulfured: (weeks: number) => `Drained and dry; burn sulfur again in ${weeks} weeks.`,
+      'holding-water': (weeks: number) => `Water with acid and SO2 keeps the wood swollen; top it up in ${weeks} weeks.`,
+      'topped-up': 'Add water up to the bung.',
+    },
+    noteHint: {
+      sulfured: 'Optional, such as 2.5 g of sulfur.',
+      'holding-water': 'Optional, such as 180 g citric acid and 160 g metabisulfite.',
+      'topped-up': 'Optional, such as 8 L of water.',
+    },
+    when: 'When',
+    note: 'Note',
+    /** How a barrel in storage is kept, as one line. */
+    storage: {
+      sulfur: (date: string) => `Sulfured ${date}`,
+      water: (since: string) => `Holding water since ${since}`,
+      waterTopped: (since: string, last: string) => `Holding water since ${since}, topped up ${last}`,
+      unknown: 'In storage',
+    },
+    /** Added to a storage line once the next burn or top-up is due. */
+    due: { sulfur: 'sulfur due', water: 'top-up due' },
+    dueOn: (date: string) => `next ${date}`,
+    /** A barrel's map label adds its storage. */
+    mapLabel: (label: string, storage: string) => `${label}, ${storage}`,
     recorded: (action: string, names: string[]) =>
       names.length === 1 ? `${action}: ${names[0]}.` : `${action}: ${names.length} barrels.`,
     onlyEmptyBarrels: 'Only empty barrels can be kept with sulfur or holding water.',
     onlyWater: 'Only barrels kept with holding water can be topped up.',
     whenInvalid: 'Enter when it was done.',
+    eyebrow: (names: string[]) => (names.length === 1 ? names[0] : `${names.length} barrels`),
   },
   batches: {
     /** The + buttons on a batch's analyses and on its work orders. */

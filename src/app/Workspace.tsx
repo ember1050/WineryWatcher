@@ -43,6 +43,7 @@ import { NotificationBell } from '../features/notifications/NotificationBell'
 import { deriveNotifications, type AppNotification } from '../domain/notifications'
 import { StockReport } from '../features/tanks/StockReport'
 import type {
+  BarrelCare,
   Batch,
   BlendBatchesInput,
   FermentationPlanTemplate,
@@ -102,6 +103,8 @@ import {
   AnalysisHistoryModal,
 } from '../features/batches/BatchDialogs'
 import { TargetDialog } from '../features/batches/TargetDialog'
+import { barrelStorage, isBarrel } from '../domain/barrels'
+import { BarrelCareDialog } from '../features/barrels/BarrelCareDialog'
 
 
 export type BatchDialogType =
@@ -228,6 +231,7 @@ export function Workspace({
     lineage,
     planTemplates,
     qualityGrades,
+    sanitationRecords,
     treatmentApplications,
     treatmentProducts,
     varieties,
@@ -301,6 +305,8 @@ export function Workspace({
   const [starting, setStarting] = useState<{ vesselId: string | null } | null>(null)
   /** An empty tank chosen while batches wait for one: start a batch, or put one in. */
   const [emptyTankId, setEmptyTankId] = useState<string | null>(null)
+  /** Barrels whose sulfur or holding water is being recorded. */
+  const [caring, setCaring] = useState<{ vesselIds: string[]; kind: BarrelCare } | null>(null)
   /** A batch not in a tank being put in one, perhaps one already chosen. */
   const [puttingIn, setPuttingIn] = useState<{ batchId: string; vesselId?: string } | null>(null)
   const [observationBatchId, setObservationBatchId] = useState<string | null>(null)
@@ -424,7 +430,8 @@ export function Workspace({
       showNotice(`${vessel.name} is empty.`)
       return
     }
-    if (batches.some(isWaiting)) setEmptyTankId(vessel.id)
+    // An empty barrel also offers its care: sulfur or holding water.
+    if (isBarrel(vessel) || batches.some(isWaiting)) setEmptyTankId(vessel.id)
     else setStarting({ vesselId: vessel.id })
   }
 
@@ -1869,7 +1876,12 @@ export function Workspace({
       )}
       {emptyTank && (
         <EmptyTankDialog
+          barrelCare={isBarrel(emptyTank) ? { sulfurWeeks: settings.sulfurEveryWeeks, topUpWeeks: settings.topUpEveryWeeks } : undefined}
           batches={batches}
+          onCare={(kind) => {
+            setEmptyTankId(null)
+            setCaring({ vesselIds: [emptyTank.id], kind })
+          }}
           onClose={() => setEmptyTankId(null)}
           onPutIn={(batchId) => {
             setEmptyTankId(null)
@@ -1879,9 +1891,11 @@ export function Workspace({
             setEmptyTankId(null)
             setStarting({ vesselId: emptyTank.id })
           }}
+          storage={barrelStorage(emptyTank, sanitationRecords, settings, now)}
           vessel={emptyTank}
         />
       )}
+      {caring && <BarrelCareDialog kind={caring.kind} onClose={() => setCaring(null)} vesselIds={caring.vesselIds} />}
       {puttingInBatch && (
         <PutInTankDialog
           batch={puttingInBatch}

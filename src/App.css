@@ -5509,6 +5509,33 @@ button {
   width: 30px;
 }
 
+/* An empty barrel's storage: a flame for sulfur or waves for holding water, amber once it's due. */
+.map-barrel-top,
+.map-barrel-rack {
+  position: relative;
+}
+
+.map-care-mark {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--ink-450);
+  border-radius: 50%;
+  color: var(--ink-700);
+  display: flex;
+  height: 15px;
+  justify-content: center;
+  position: absolute;
+  right: -6px;
+  top: -6px;
+  width: 15px;
+}
+
+.map-care-mark.due {
+  background: var(--amber-400);
+  border-color: var(--amber-700);
+  color: var(--amber-900);
+}
+
 .map-barrel-top b {
   font-size: var(--text-3xs);
   font-weight: 850;

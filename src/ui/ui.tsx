@@ -38,10 +38,12 @@ export type IconName =
   | 'share'
   | 'spark'
   | 'split'
+  | 'sulfur'
   | 'team'
   | 'treatment'
   | 'undo'
   | 'vessels'
+  | 'water'
   | 'zoom-in'
   | 'zoom-out'
 
@@ -179,6 +181,13 @@ export function Icon({
           <path {...common} d="M7 21v-4a5 5 0 0 1 5-5 5 5 0 0 1 5 5v4" />
           <path {...common} d="m4 18 3 3 3-3M14 18l3 3 3-3" />
         </>
+      )}
+      {/* Sulfur burned in a barrel: a flame. Holding water: waves, as a drop already means batches. */}
+      {name === 'sulfur' && (
+        <path {...common} d="M12 3c.6 3.2 4.5 5.4 4.5 10a4.5 4.5 0 0 1-9 0c0-2.6 1.5-4.4 2.8-5.6.2 1.7 1 2.8 2.2 3.3C12.3 8.2 11.4 5.6 12 3Z" />
+      )}
+      {name === 'water' && (
+        <path {...common} d="M3 8c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0M3 12.5c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0M3 17c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0" />
       )}
       {name === 'level' && (
         <>

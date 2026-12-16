@@ -32,6 +32,7 @@ import {
   zoomStepsFor,
   type RoomSize,
 } from '../../domain/layout'
+import { barrelStorage } from '../../domain/barrels'
 import { planProgress } from '../../domain/fermentation'
 import type {
   Batch,
@@ -109,12 +110,13 @@ export function CellarView({
   // Moves stay in a draft until Save; Cancel throws them away.
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
   // Section changes are drafts too, kept per cellar.
-  const { cellarSections, settings } = useWinery().data.state
+  const { cellarSections, sanitationRecords, settings } = useWinery().data.state
   const [draftSections, setDraftSections] = useState<Record<string, CellarSection[]>>({})
   // The room's size and north side are drafts too, kept per cellar.
   const [draftRooms, setDraftRooms] = useState<Record<string, Room>>({})
   const scrollRef = useRef<HTMLDivElement>(null)
   const unit = winerySettings(settings).lengthUnit
+  const storageOf = (vessel: Vessel) => barrelStorage(vessel, sanitationRecords, winerySettings(settings), now)
   const selectedCellar = cellars.find((cellar) => cellar.id === selectedCellarId)
   const room: Room = draftRooms[selectedCellarId] ?? {
     widthM: selectedCellar?.widthM,
@@ -853,6 +855,7 @@ export function CellarView({
                     onPointerUp={(event) => endDrag(event, vessel.id)}
                     position={positionOf(vessel.id)}
                     showDetails={showDetails}
+                    storage={storageOf(vessel)}
                     tile={zoom < tileZoom}
                     vessel={vessel}
                   />

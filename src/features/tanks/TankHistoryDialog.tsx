@@ -13,7 +13,7 @@ type Entry =
   | { kind: 'stay'; at: string; stay: ReturnType<typeof tankHistory>[number] }
   | { kind: 'cleaning'; at: string; cleaning: SanitationRecord }
 
-/** A tank's links, then the batches it has held and when it was cleaned, newest first. */
+/** A tank's links, then the batches it has held, its cleanings, and a barrel's care, newest first. */
 export function TankHistoryDialog({
   onClose,
   onOpenBatch,
@@ -36,8 +36,16 @@ export function TankHistoryDialog({
       <List empty={t.historyEmpty} label={t.historyTitle(vessel.name)} scroll={false}>
         {entries.map((entry) => {
           if (entry.kind === 'cleaning') {
-            const { at, by, id } = entry.cleaning
-            return <ListItem key={id} meta={t.cleanedBy(formatDateTime(at), by)} title={t.cleaned} />
+            const { at, by, id, kind, note } = entry.cleaning
+            // Barrel care says what was done, with its note.
+            const meta = t.cleanedBy(formatDateTime(at), by)
+            return (
+              <ListItem
+                key={id}
+                meta={note ? `${meta} · ${note}` : meta}
+                title={kind ? strings.barrels.done[kind] : t.cleaned}
+              />
+            )
           }
           const { batch, from, to } = entry.stay
           return (

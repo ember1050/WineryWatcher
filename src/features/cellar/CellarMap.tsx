@@ -15,6 +15,8 @@ import { cx } from '../../ui/cx'
 import { Icon } from '../../ui/ui'
 import styles from './CellarMap.module.css'
 import { TankShape } from './TankShape'
+import type { BarrelStorage } from '../../domain/barrels'
+import { storageText } from '../barrels/storageText'
 
 const m = strings.map
 
@@ -294,6 +296,7 @@ export function MapVessel({
   onPointerUp,
   position,
   showDetails,
+  storage,
   tile = false,
   vessel,
 }: {
@@ -310,6 +313,8 @@ export function MapVessel({
   onPointerUp?: (event: ReactPointerEvent<HTMLButtonElement>) => void
   position: CellarLayoutPosition
   showDetails: boolean
+  /** An empty barrel's storage, shown as a mark on it. */
+  storage?: BarrelStorage | null
   /** Too small to read in full, it shows its name, fill and state colour, and says the rest on hover. */
   tile?: boolean
   vessel: Vessel
@@ -336,12 +341,15 @@ export function MapVessel({
     ? Math.min(barrelCount, Math.round((barrelCount * fillPercent) / 100))
     : 0
 
+  // A barrel in storage says how it's kept, on hover and to screen readers.
+  const withStorage = (text: string) => (storage ? strings.barrels.mapLabel(text, storageText(storage)) : text)
+
   return (
     <button
       aria-label={
         moving
           ? m.moveVessel(label, Math.round(position.xPercent), Math.round(position.yPercent))
-          : m.vessel(label, stateLabel, behindPlan)
+          : withStorage(m.vessel(label, stateLabel, behindPlan))
       }
       aria-pressed={isSelected}
       className={`map-vessel state-${state} size-${size} type-${vessel.tankType} ${
@@ -362,7 +370,9 @@ export function MapVessel({
         } as CSSProperties
       }
       title={
-        moving ? m.move(label) : tile ? m.vessel(label, stateLabel, behindPlan) : action === 'choose' ? m.choose(label) : m.open(label)
+        moving
+          ? m.move(label)
+          : withStorage(tile ? m.vessel(label, stateLabel, behindPlan) : action === 'choose' ? m.choose(label) : m.open(label))
       }
       type="button"
     >
@@ -375,6 +385,7 @@ export function MapVessel({
         // A barrel is its round top, numbered as in its row; its section names the row.
         <TankShape type="barrel">
           <b>{/(\d+)$/.exec(label)?.[1] ?? label}</b>
+          {storage && <CareMark storage={storage} />}
         </TankShape>
       ) : vessel.tankType === 'barrel-group' ? (
         <span className="map-barrel-rack">
@@ -394,6 +405,7 @@ export function MapVessel({
               />
             ))}
           </span>
+          {storage && <CareMark storage={storage} />}
           <span className="map-barrel-copy">
             <strong>{label}</strong>
             <small>{batch ? m.barrelsFull(fillPercent, formatVolume(batch.currentVolumeL)) : m.empty}</small>
@@ -431,5 +443,15 @@ export function MapVessel({
         </span>
       )}
     </button>
+  )
+}
+
+/** An empty barrel's storage, as a mark on it: a flame for sulfur, waves for holding water, amber once it's due. */
+function CareMark({ storage }: { storage: BarrelStorage }) {
+  if (!storage.method) return null
+  return (
+    <span aria-hidden="true" className={`map-care-mark ${storage.due ? 'due' : ''}`}>
+      <Icon name={storage.method === 'water' ? 'water' : 'sulfur'} size={10} />
+    </span>
   )
 }
