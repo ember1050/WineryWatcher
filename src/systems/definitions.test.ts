@@ -5,6 +5,7 @@ import { sampleWineryState } from '../storage/wineryData'
 import {
   deleteAnalysisDefinition,
   saveAnalysisDefinition,
+  saveBarrelCare,
   saveCellar,
   saveCurrency,
   saveLengthUnit,
@@ -280,6 +281,17 @@ describe('definition commands', () => {
         topUpEveryWeeks: 3,
       },
     ])
+  })
+
+  it('saves barrel care in whole weeks from 1 to 26', () => {
+    expect(saveBarrelCare(state, { sulfurEveryWeeks: '6', topUpEveryWeeks: '2' }, context).changes.settings).toEqual([
+      expect.objectContaining({ sulfurEveryWeeks: 6, topUpEveryWeeks: 2 }),
+    ])
+    for (const weeks of ['0', '27', '2.5', '']) {
+      expect(() => saveBarrelCare(state, { sulfurEveryWeeks: weeks, topUpEveryWeeks: '3' }, context)).toThrow(
+        'whole weeks',
+      )
+    }
   })
 })
 

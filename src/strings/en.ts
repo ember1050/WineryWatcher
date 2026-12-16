@@ -712,6 +712,15 @@ export const en = {
     whenInvalid: 'Enter when it was done.',
     eyebrow: (names: string[]) => (names.length === 1 ? names[0] : `${names.length} barrels`),
     storageColumn: 'Storage',
+    settings: {
+      title: 'Barrel care',
+      sulfurWeeks: 'Burn sulfur again after (weeks)',
+      topUpWeeks: 'Top up holding water after (weeks)',
+      hint: 'Purdue Extension burns sulfur every 3 to 4 weeks; Enartis tops holding water up every 2 to 4.',
+      save: 'Save barrel care',
+      saved: 'Barrel care saved.',
+      invalid: 'Enter whole weeks from 1 to 26.',
+    },
   },
   batches: {
     /** The + buttons on a batch's analyses and on its work orders. */

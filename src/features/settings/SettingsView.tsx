@@ -5,12 +5,13 @@ import { isBatchNumberFormat, nextBatchNumber, winerySettings } from '../../doma
 import { dateStyleExample } from '../../domain/format'
 import type { Batch, DateStyle, LengthUnit, WinerySettings, WorkerAddable } from '../../domain/types'
 import { strings } from '../../strings'
-import { saveCurrency, saveDateStyle, saveLengthUnit, saveNumbering, saveWorkerAdds } from '../../systems/definitions'
+import { saveBarrelCare, saveCurrency, saveDateStyle, saveLengthUnit, saveNumbering, saveWorkerAdds } from '../../systems/definitions'
 import { useCommand, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
 import { Input, Select } from '../../ui/Input'
+import { useDraft } from '../../ui/useDraft'
 import { List, ListItem } from '../../ui/List'
 import { Panel } from '../../ui/Panel'
 import { Icon } from '../../ui/ui'
@@ -148,6 +149,7 @@ export function SettingsView({
                   <PricesSection />
                   <UnitsSection />
                   <DatesSection />
+                  <BarrelCareSection />
                 </>
               ) : (
                 <WineryPreferences owners={owners} />
@@ -379,6 +381,33 @@ function DatesForm({ saved }: { saved: DateStyle }) {
             </option>
           ))}
         </Select>
+      </Field>
+    </InlineForm>
+  )
+}
+
+function BarrelCareSection() {
+  const { sulfurEveryWeeks, topUpEveryWeeks } = winerySettings(useWinery().data.state.settings)
+  const c = strings.barrels.settings
+  return (
+    <Panel description={c.hint} eyebrow={p.sections.preferences} padded title={c.title}>
+      <BarrelCareForm key={`${sulfurEveryWeeks}-${topUpEveryWeeks}`} sulfur={sulfurEveryWeeks} topUp={topUpEveryWeeks} />
+    </Panel>
+  )
+}
+
+function BarrelCareForm({ sulfur, topUp }: { sulfur: number; topUp: number }) {
+  const save = useCommand(saveBarrelCare)
+  const c = strings.barrels.settings
+  const [draft, bind] = useDraft({ sulfurEveryWeeks: String(sulfur), topUpEveryWeeks: String(topUp) })
+  const changed = draft.sulfurEveryWeeks !== String(sulfur) || draft.topUpEveryWeeks !== String(topUp)
+  return (
+    <InlineForm error={save.error} onSubmit={() => save.run(draft)} submitDisabled={!changed} submitLabel={c.save}>
+      <Field label={c.sulfurWeeks}>
+        <Input max="26" min="1" required step="1" type="number" {...bind('sulfurEveryWeeks')} />
+      </Field>
+      <Field label={c.topUpWeeks}>
+        <Input max="26" min="1" required step="1" type="number" {...bind('topUpEveryWeeks')} />
       </Field>
     </InlineForm>
   )

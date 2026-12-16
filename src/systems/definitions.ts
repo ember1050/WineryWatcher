@@ -92,6 +92,19 @@ export const saveDateStyle: Command<DateStyle> = (state, dateStyle) => ({
   notice: s.dates.saved,
 })
 
+/** How many weeks before an empty barrel's sulfur, or its holding water, is due again. */
+export const saveBarrelCare: Command<{ sulfurEveryWeeks: string; topUpEveryWeeks: string }> = (state, input) => {
+  const weeks = [input.sulfurEveryWeeks, input.topUpEveryWeeks].map(Number)
+  if (weeks.some((value) => !Number.isInteger(value) || value < 1 || value > 26)) {
+    throw new CommandError(strings.barrels.settings.invalid)
+  }
+  const [sulfurEveryWeeks, topUpEveryWeeks] = weeks
+  return {
+    changes: { settings: [{ ...winerySettings(state.settings), sulfurEveryWeeks, topUpEveryWeeks }] },
+    notice: strings.barrels.settings.saved,
+  }
+}
+
 export const saveCellar: Command<{ id?: string; name: string; description: string }> = (state, input) => {
   const name = uniqueName(input.name, state.cellars, input.id, s.cellars.thing)
   const existing = state.cellars.find((cellar) => cellar.id === input.id)
