@@ -30,7 +30,8 @@ export function AddTanksDialog({
 }) {
   const { cellars, cellarSections, vessels } = useWinery().data.state
   const add = useCommand(addTanks)
-  const last = vessels.at(-1)
+  // A run continues the chosen cellar's last tank, or the winery's when that cellar has none yet.
+  const last = vessels.filter((vessel) => vessel.cellarId === cellarId).at(-1) ?? vessels.at(-1)
   const [draft, bind] = useDraft({
     cellarId,
     first: last ? nextTankName(last.name, vessels) : 'T01',
