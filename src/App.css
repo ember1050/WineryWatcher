@@ -5130,6 +5130,40 @@ button {
   align-self: flex-start;
 }
 
+/* Where a finished batch's wine went: a row for each kind and size, and a way to add another. */
+.finish-outputs {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.finish-output-row {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.finish-output-row label {
+  flex: 1 1 110px;
+}
+
+/* A line between rows shows where each ends, as they wrap on a phone. */
+.finish-output-row + .finish-output-row {
+  border-top: 1px solid var(--ink-650);
+  padding-top: 9px;
+}
+
+.finish-outputs > small {
+  color: var(--forest-400);
+  font-size: var(--text-2xs);
+}
+
+.operation-preview.over span {
+  color: var(--wine-200);
+}
+
 .danger-text {
   color: var(--wine-200);
 }

@@ -499,6 +499,39 @@ describe('batch operations', () => {
       cleanliness: 'needs-cleaning',
     })
   })
+
+  it('records where a finished batch went, and loses the rest', () => {
+    const at = '2026-10-29T14:00:00.000Z'
+    const { batches } = finishBatch(initialVessels, initialBatches, 'batch-gamay', at, 'Good year.', {
+      outputs: [
+        { kind: 'bottles', sizeL: 0.75, count: 3000, volumeL: 99 },
+        { kind: 'other', volumeL: 300, description: '  distilled ' },
+      ],
+      lot: ' L26-GA-003 ',
+    })
+    const finished = batches.find((item) => item.id === 'batch-gamay')!
+    expect(finished.finish).toEqual({
+      at,
+      vesselId: 'v-c01',
+      outputs: [
+        { kind: 'bottles', sizeL: 0.75, count: 3000 },
+        { kind: 'other', volumeL: 300, description: 'distilled' },
+      ],
+      lot: 'L26-GA-003',
+      lossL: 130,
+    })
+    expect(finished.events[0].detail).toBe(
+      'Batch closed with 2,680 L: 3,000 × 750 mL bottles, 300 L distilled; 130 L lost. Bottling lot L26-GA-003. Good year.',
+    )
+  })
+
+  it('refuses to package more than the batch holds', () => {
+    expect(() =>
+      finishBatch(initialVessels, initialBatches, 'batch-gamay', '2026-10-29T14:00:00.000Z', '', {
+        outputs: [{ kind: 'bulk', volumeL: 2700 }],
+      }),
+    ).toThrow("That's 2,700 L, more than the 2,680 L in the batch.")
+  })
 })
 
 describe('batches not in a tank', () => {

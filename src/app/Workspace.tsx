@@ -45,6 +45,7 @@ import { StockReport } from '../features/tanks/StockReport'
 import type {
   BarrelCare,
   Batch,
+  PackagedOutput,
   BlendBatchesInput,
   FermentationPlanTemplate,
   MetricId,
@@ -834,19 +835,16 @@ export function Workspace({
     batchId: string,
     occurredAt: string,
     comment: string,
+    packaging: { outputs: PackagedOutput[]; lot: string },
   ): string | null => {
     try {
-      const result = finishBatch(
-        vessels,
-        batches,
-        batchId,
-        occurredAt,
-        comment,
-      )
+      const batch = batches.find((item) => item.id === batchId)
+      const result = finishBatch(vessels, batches, batchId, occurredAt, comment, packaging)
       setVessels(result.vessels)
       setBatches(settlePlans(result.batches, occurredAt))
       setBatchDialog(null)
-      showNotice('Batch finished; its tank now requires sanitation.')
+      const tank = vessels.find((vessel) => vessel.id === batch?.vesselId)
+      showNotice(strings.batches.finish.done(batch?.number ?? '', tank?.name))
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to finish batch.'

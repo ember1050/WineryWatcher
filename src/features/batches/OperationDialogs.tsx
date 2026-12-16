@@ -25,6 +25,8 @@ import type {
   BlendBatchesInput,
   DosageUnit,
   InventoryLot,
+  PackagedOutput,
+  PackageKind,
   QualityGradeDefinition,
   RackBatchInput,
   SplitBatchInput,
@@ -36,6 +38,7 @@ import type {
   WinerySettings,
 } from '../../domain/types'
 import { isLotUsable } from '../../domain/inventory'
+import { containerSizes, formatSize, isContainer, packageKinds, packagedVolume } from '../../domain/packaging'
 import { emptyTankState, fillCheck } from '../tanks/fillCheck'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
@@ -1714,6 +1717,33 @@ export function TreatmentDialog({
 }
 
 /** Finishes a batch and releases its tank for cleaning. */
+/** One line of where the wine went, as typed. */
+interface PackagingLine {
+  key: string
+  kind: PackageKind
+  /** A common size in liters, or 'other' to type one. */
+  size: string
+  otherSize: string
+  count: string
+  volume: string
+  description: string
+}
+
+const newPackagingLine = (kind: PackageKind = 'bottles'): PackagingLine => ({
+  key: crypto.randomUUID(),
+  kind,
+  size: isContainer(kind) ? String(containerSizes[kind][0]) : '',
+  otherSize: '',
+  count: '',
+  volume: '',
+  description: '',
+})
+
+const toOutput = (line: PackagingLine): PackagedOutput =>
+  isContainer(line.kind)
+    ? { kind: line.kind, sizeL: Number(line.size === 'other' ? line.otherSize : line.size), count: Number(line.count) }
+    : { kind: line.kind, volumeL: Number(line.volume), description: line.description }
+
 export function FinishBatchDialog({
   batch,
   onClose,
@@ -1722,64 +1752,189 @@ export function FinishBatchDialog({
 }: {
   batch: Batch
   onClose: () => void
-  onFinish: (batchId: string, occurredAt: string, comment: string) => string | null
+  onFinish: (
+    batchId: string,
+    occurredAt: string,
+    comment: string,
+    packaging: { outputs: PackagedOutput[]; lot: string },
+  ) => string | null
   vessels: Vessel[]
 }) {
+  const f = strings.batches.finish
   const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
+  const [lines, setLines] = useState(() => [newPackagingLine()])
+  const [lot, setLot] = useState('')
   const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const change = (key: string, patch: Partial<PackagingLine>) =>
+    setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)))
+  const packaged = packagedVolume(lines.map(toOutput))
+  const total = formatVolume(batch.currentVolumeL)
+  const over = packaged > batch.currentVolumeL + 0.001
+  const result =
+    lines.length === 0
+      ? f.nothing(total)
+      : over
+        ? f.over(formatVolume(packaged), total)
+        : f.packaged(formatVolume(packaged), total, formatVolume(Math.max(0, batch.currentVolumeL - packaged)))
 
   return (
-    <ModalFrame eyebrow={batch.number} onClose={onClose} title="Finish batch">
+    <ModalFrame eyebrow={batch.number} onClose={onClose} title={f.title}>
       <form
         onSubmit={(event) => {
           event.preventDefault()
           setError(
-            onFinish(
-              batch.id,
-              new Date(occurredAt).toISOString(),
-              comment.trim(),
-            ),
+            onFinish(batch.id, new Date(occurredAt).toISOString(), comment.trim(), {
+              outputs: lines.map(toOutput),
+              lot,
+            }),
           )
         }}
       >
         <div className="cleaning-warning finish-warning">
           <Icon name="alert" size={19} />
           <div>
-            <strong>This closes the active batch.</strong>
+            <strong>{f.closes}</strong>
             <p>
-              {sourceVessel && `${sourceVessel.name} will become empty and require sanitation. `}
-              The batch record and traceability history remain available.
+              {sourceVessel && f.empties(sourceVessel.name)}
+              {f.kept}
             </p>
           </div>
         </div>
         <div className="form-stack">
           <label>
-            <span>Finished at</span>
-            <input
-              onChange={(event) => setOccurredAt(event.target.value)}
-              required
-              type="datetime-local"
-              value={occurredAt}
-            />
+            <span>{f.at}</span>
+            <input onChange={(event) => setOccurredAt(event.target.value)} required type="datetime-local" value={occurredAt} />
+          </label>
+          <fieldset className="finish-outputs">
+            <legend>{f.went}</legend>
+            {lines.map((line, index) => (
+              <div className="finish-output-row" key={line.key}>
+                <label>
+                  <span>{f.kind}</span>
+                  <select
+                    onChange={(event) => {
+                      const fresh = newPackagingLine(event.target.value as PackageKind)
+                      change(line.key, { kind: fresh.kind, size: fresh.size })
+                    }}
+                    value={line.kind}
+                  >
+                    {packageKinds.map((kind) => (
+                      <option key={kind} value={kind}>
+                        {f.kinds[kind]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {isContainer(line.kind) ? (
+                  <>
+                    <label>
+                      <span>{f.size}</span>
+                      <select onChange={(event) => change(line.key, { size: event.target.value })} value={line.size}>
+                        {containerSizes[line.kind].map((size) => (
+                          <option key={size} value={String(size)}>
+                            {formatSize(size)}
+                          </option>
+                        ))}
+                        <option value="other">{f.otherSize}</option>
+                      </select>
+                    </label>
+                    {line.size === 'other' && (
+                      <label>
+                        <span>{f.sizeL}</span>
+                        <input
+                          min="0.001"
+                          onChange={(event) => change(line.key, { otherSize: event.target.value })}
+                          required
+                          step="any"
+                          type="number"
+                          value={line.otherSize}
+                        />
+                      </label>
+                    )}
+                    <label>
+                      <span>{f.count}</span>
+                      <input
+                        min="1"
+                        onChange={(event) => change(line.key, { count: event.target.value })}
+                        required
+                        step="1"
+                        type="number"
+                        value={line.count}
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <label>
+                      <span>{f.volume}</span>
+                      <div className="input-suffix">
+                        <input
+                          min="0.001"
+                          onChange={(event) => change(line.key, { volume: event.target.value })}
+                          required
+                          step="any"
+                          type="number"
+                          value={line.volume}
+                        />
+                        <b>L</b>
+                      </div>
+                    </label>
+                    {line.kind === 'other' && (
+                      <label>
+                        <span>{f.description}</span>
+                        <input
+                          onChange={(event) => change(line.key, { description: event.target.value })}
+                          placeholder={f.descriptionPlaceholder}
+                          value={line.description}
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
+                <button
+                  aria-label={f.remove(index + 1)}
+                  className="row-button"
+                  onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
+                  title={f.remove(index + 1)}
+                  type="button"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+            ))}
+            <button
+              className="secondary-button add-row-button"
+              onClick={() => setLines((current) => [...current, newPackagingLine(current.at(-1)?.kind)])}
+              type="button"
+            >
+              <Icon name="plus" size={15} />
+              {f.add}
+            </button>
+            <small>{f.keepPart}</small>
+          </fieldset>
+          <label>
+            <span>{f.lot}</span>
+            <input onChange={(event) => setLot(event.target.value)} value={lot} />
+            <small>{f.lotHint}</small>
           </label>
           <label>
-            <span>Final comment</span>
-            <textarea
-              onChange={(event) => setComment(event.target.value)}
-              rows={3}
-              value={comment}
-            />
+            <span>{f.comment}</span>
+            <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
           </label>
+        </div>
+        <div className={`operation-preview ${over ? 'over' : ''}`}>
+          <strong>{strings.common.result}</strong>
+          <span>{result}</span>
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="modal-footer">
           <button className="secondary-button" onClick={onClose} type="button">
-            Cancel
+            {strings.common.cancel}
           </button>
           <button className="danger-button" type="submit">
-            Finish batch
+            {f.submit}
           </button>
         </div>
       </form>

@@ -222,6 +222,35 @@ export interface Batch {
   events: TimelineEvent[]
   /** Documents about the wine, such as lab reports. */
   links?: WebLink[]
+  /** Where its wine went when it was finished. Older records lack it. */
+  finish?: BatchFinish
+}
+
+/** What a finished batch's wine went into. */
+export type PackageKind = 'bottles' | 'kegs' | 'bag-in-box' | 'bulk' | 'other'
+
+/** One part of a finished batch: containers of one size and how many, or a volume. */
+export interface PackagedOutput {
+  kind: PackageKind
+  /** Bottles, kegs, and bag-in-box: each one's size in liters, and how many. */
+  sizeL?: number
+  count?: number
+  /** Sold in bulk, or other: its volume in liters. */
+  volumeL?: number
+  /** Other: what became of it, such as distilled. */
+  description?: string
+}
+
+/** Where a batch's wine went when it was finished, all at once; what wasn't packaged was lost. */
+export interface BatchFinish {
+  at: string
+  /** The tank it was finished from, if it was in one. */
+  vesselId: string | null
+  outputs: PackagedOutput[]
+  /** The bottling lot, as VinPilot's Bottling batch. */
+  lot?: string
+  /** What wasn't packaged, in liters. */
+  lossL: number
 }
 
 /** A target temperature set by hand. A fermentation plan sets its own at each stage. */

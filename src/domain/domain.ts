@@ -7,6 +7,7 @@ import type {
   CellarLayoutPosition,
   InventoryLot,
   InventoryMovement,
+  PackagedOutput,
   RackBatchInput,
   SanitationRecord,
   SplitBatchInput,
@@ -26,6 +27,7 @@ import type {
 import { batchMention, tankMention } from './activity'
 import { dosageUnitsFor, doseText, measuresIngredient } from './dosage'
 import { formatNumber, formatVolume } from './format'
+import { describeOutput, isContainer, outputProblem, packagedVolume } from './packaging'
 
 export { formatDate, formatDateTime, formatMoney, formatNumber, formatVolume } from './format'
 export { convertDosage, dosageFromQuantity, dosageUnitsFor, doseText, measuresIngredient, quantityFromDosage } from './dosage'
@@ -1269,15 +1271,43 @@ export function changeBatchVolume(
   )
 }
 
+/** Keeps only what each kind of output records. */
+const cleanOutput = (output: PackagedOutput): PackagedOutput => {
+  if (isContainer(output.kind)) return { kind: output.kind, sizeL: Number(output.sizeL), count: Number(output.count) }
+  const description = output.kind === 'other' ? output.description?.trim() : undefined
+  return { kind: output.kind, volumeL: Number(output.volumeL), ...(description ? { description } : {}) }
+}
+
+/**
+ * Finishes a batch, all at once: its wine goes into bottles, kegs, bag-in-box,
+ * bulk, or other, with a bottling lot if there is one, and the rest is lost.
+ * To keep part of a batch, split it first.
+ */
 export function finishBatch(
   vessels: Vessel[],
   batches: Batch[],
   batchId: string,
   occurredAt: string,
   comment: string,
+  packaging: { outputs: PackagedOutput[]; lot?: string } = { outputs: [] },
 ) {
   const batch = activeBatch(batches, batchId)
   const vesselId = batch.vesselId
+  const outputs = packaging.outputs.map(cleanOutput)
+  for (const output of outputs) {
+    const problem = outputProblem(output)
+    if (problem) throw new Error(problem)
+  }
+  const packaged = packagedVolume(outputs)
+  if (packaged > batch.currentVolumeL + 0.001) {
+    throw new Error(`That's ${formatVolume(packaged)}, more than the ${formatVolume(batch.currentVolumeL)} in the batch.`)
+  }
+  const lossL = Math.round((batch.currentVolumeL - packaged) * 1000) / 1000
+  const lot = packaging.lot?.trim()
+  const went =
+    outputs.length === 0
+      ? ', none of it packaged'
+      : `: ${outputs.map(describeOutput).join(', ')}${lossL > 0 ? `; ${formatVolume(lossL)} lost` : ''}`
   return {
     batches: batches.map((item) =>
       item.id === batch.id
@@ -1286,14 +1316,15 @@ export function finishBatch(
             ...placeBatch(item, null, occurredAt),
             status: 'finished' as const,
             updatedAt: occurredAt,
+            finish: { at: occurredAt, vesselId, outputs, ...(lot ? { lot } : {}), lossL },
             events: [
               {
                 id: crypto.randomUUID(),
                 kind: 'operation' as const,
                 title: 'Batch finished',
-                detail: `Batch closed with ${formatVolume(
-                  item.currentVolumeL,
-                )}.${comment ? ` ${comment}` : ''}`,
+                detail: `Batch closed with ${formatVolume(item.currentVolumeL)}${went}.${lot ? ` Bottling lot ${lot}.` : ''}${
+                  comment ? ` ${comment}` : ''
+                }`,
                 occurredAt,
                 actor: ACTOR,
               },
