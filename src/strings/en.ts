@@ -1010,7 +1010,7 @@ export const en = {
     },
     layout: {
       title: 'Layout editor',
-      help: 'Drag tanks to match the cellar floor plan. For precise placement, click a tank and use the arrow keys; hold Shift for bigger steps. Shift-click to choose several tanks; + and − change their size; Ctrl or ⌘ with C and V copy a tank.',
+      help: 'Drag tanks to match the cellar floor plan. For precise placement, click a tank and use the arrow keys; hold Shift for bigger steps. Shift-click to choose several tanks; + and − change their size; Ctrl or ⌘ with C and V copy a tank. With Snap on, dragged tanks and sections line up with others; hold Alt (Option on a Mac) to place one freely.',
       none: 'Select a tank to move it',
       one: (tank: string) => `Selected ${tank}`,
       many: (count: number) => `${count} tanks selected`,
@@ -1025,6 +1025,8 @@ export const en = {
       editTank: 'Edit tank',
       copy: 'Copy',
       paste: (tank: string) => `Paste a copy of ${tank}`,
+      snap: 'Snap',
+      snapHint: 'Line dragged tanks up with other tanks, and sections with other sections and the walls.',
     },
     room: {
       title: 'Room',

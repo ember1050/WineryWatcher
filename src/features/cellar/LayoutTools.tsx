@@ -32,11 +32,13 @@ export function LayoutTools({
   onResize,
   onResizeRoom,
   onRotateRoom,
+  onSnap,
   onSpaceEvenly,
   room,
   roomKey,
   section,
   selected,
+  snap,
   unit,
   unsaved,
 }: {
@@ -57,6 +59,8 @@ export function LayoutTools({
   /** Gives the room a new size; returns why it can't, if it can't. */
   onResizeRoom: (size: RoomSize) => string | null
   onRotateRoom: () => void
+  /** Turns snapping into line on or off, on this device. */
+  onSnap: (on: boolean) => void
   onSpaceEvenly: () => void
   room: Room
   /** Changes when the room changes elsewhere, such as by turning it, so the size fields refill. */
@@ -64,6 +68,7 @@ export function LayoutTools({
   /** The chosen section, when a section rather than tanks is chosen. */
   section?: CellarSection
   selected: Vessel[]
+  snap: boolean
   unit: LengthUnit
   unsaved: boolean
 }) {
@@ -145,6 +150,9 @@ export function LayoutTools({
         )}
         <Button icon="plus" onClick={onAddSection} size="small">
           {s.add}
+        </Button>
+        <Button aria-pressed={snap} className={styles.toggle} icon="magnet" onClick={() => onSnap(!snap)} size="small" title={t.snapHint}>
+          {t.snap}
         </Button>
       </div>
       {error && <FormError>{error}</FormError>}

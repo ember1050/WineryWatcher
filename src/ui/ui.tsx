@@ -29,6 +29,7 @@ export type IconName =
   | 'flask'
   | 'last'
   | 'level'
+  | 'magnet'
   | 'merge'
   | 'pencil'
   | 'plus'
@@ -188,6 +189,13 @@ export function Icon({
       )}
       {name === 'water' && (
         <path {...common} d="M3 8c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0M3 12.5c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0M3 17c1.5-1.3 3-1.3 4.5 0s3 1.3 4.5 0 3-1.3 4.5 0 3 1.3 4.5 0" />
+      )}
+      {/* Snapping into line: a horseshoe magnet. */}
+      {name === 'magnet' && (
+        <>
+          <path {...common} d="M5 3v9a7 7 0 0 0 14 0V3h-4v9a3 3 0 0 1-6 0V3Z" />
+          <path {...common} d="M5 7h4M15 7h4" />
+        </>
       )}
       {name === 'level' && (
         <>

@@ -7,7 +7,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from 'react'
 import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
-import { lengthIn, metersPerFoot, nextStep, pixelsPerMeter, roomSize } from '../../domain/layout'
+import { lengthIn, metersPerFoot, nextStep, pixelsPerMeter, roomSize, type SnapGuides } from '../../domain/layout'
 import type { Batch, Cellar, CellarLayoutPosition, CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
@@ -158,6 +158,16 @@ export function MapRoom({
       )}
       {overlay}
     </div>
+  )
+}
+
+/** Lines across the room where a dragged tank or section lines up with others. */
+export function SnapLines({ guides }: { guides: SnapGuides }) {
+  return (
+    <>
+      {guides.x !== undefined && <span aria-hidden="true" className={styles.snapLine} data-axis="x" style={{ left: `${guides.x}%` }} />}
+      {guides.y !== undefined && <span aria-hidden="true" className={styles.snapLine} data-axis="y" style={{ top: `${guides.y}%` }} />}
+    </>
   )
 }
 

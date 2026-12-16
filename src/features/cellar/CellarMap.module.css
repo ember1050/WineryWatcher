@@ -154,3 +154,24 @@
   letter-spacing: 0.45px;
   position: absolute;
 }
+
+/* Where a dragged tank or section lines up with others, across the whole room. */
+.snapLine {
+  pointer-events: none;
+  position: absolute;
+  z-index: 8;
+}
+
+.snapLine[data-axis='x'] {
+  border-left: 2px solid var(--color-focus);
+  bottom: 0;
+  margin-left: -1px;
+  top: 0;
+}
+
+.snapLine[data-axis='y'] {
+  border-top: 2px solid var(--color-focus);
+  left: 0;
+  margin-top: -1px;
+  right: 0;
+}

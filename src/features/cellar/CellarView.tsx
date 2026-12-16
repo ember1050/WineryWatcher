@@ -24,6 +24,8 @@ import {
   roomSize,
   rotateRoom,
   sectionAt,
+  snapSection,
+  snapTank,
   spaceEvenly,
   stepWithin,
   tankSizes,
@@ -31,6 +33,7 @@ import {
   toMeters,
   zoomStepsFor,
   type RoomSize,
+  type SnapGuides,
 } from '../../domain/layout'
 import { barrelStorage } from '../../domain/barrels'
 import { planProgress } from '../../domain/fermentation'
@@ -51,7 +54,8 @@ import { copyTank } from '../../systems/tanks'
 import { useCommand, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
-import { MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle } from './CellarMap'
+import { usePersistentState } from '../../lib/usePersistentState'
+import { MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
 import { mapSpace, useMapFit } from './useMapFit'
@@ -146,6 +150,9 @@ export function CellarView({
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   // Set once a press on a tank turns into a drag.
   const dragged = useRef(false)
+  // Dragged tanks and sections snap into line with others, unless turned off on this device or Alt is held.
+  const [snap, setSnap] = usePersistentState('winerywatcher.layout-snap', true)
+  const [guides, setGuides] = useState<SnapGuides>({})
   const copy = useCommand(copyTank)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const cellarVessels = vessels.filter(
@@ -238,23 +245,36 @@ export function CellarView({
     setDraggingVesselId(vesselId)
   }
 
-  /** Drags the chosen tanks together, keeping the pressed one under the pointer. */
+  /** How far a snap pulls, in percent of the room: a few pixels, more for a finger. */
+  const snapReach = (box: DOMRect, pointerType: string) => {
+    const pixels = pointerType === 'touch' ? 12 : 8
+    return { x: (pixels / box.width) * 100, y: (pixels / box.height) * 100 }
+  }
+
+  /** Drags the chosen tanks together, keeping the pressed one under the pointer, snapped into line with the others. */
   const moveVesselFromPointer = (event: ReactPointerEvent<HTMLButtonElement>, vesselId: string) => {
     if (!isEditingLayout || draggingVesselId !== vesselId) return
     const box = roomRef.current?.getBoundingClientRect()
     if (!box) return
     const current = positionOf(vesselId)
     dragged.current = true
-    changeTanks(
-      (positions) =>
-        moveTanks(
-          positions,
-          ((event.clientX - box.left) / box.width) * 100 - current.xPercent,
-          ((event.clientY - box.top) / box.height) * 100 - current.yPercent,
-          bounds,
-        ),
-      selectedIds.includes(vesselId) ? selectedIds : [vesselId],
+    const ids = selectedIds.includes(vesselId) ? selectedIds : [vesselId]
+    const pointer = { x: ((event.clientX - box.left) / box.width) * 100, y: ((event.clientY - box.top) / box.height) * 100 }
+    const others = cellarVessels.filter((vessel) => !ids.includes(vessel.id)).map((vessel) => positionOf(vessel.id))
+    const target = snap && !event.altKey ? snapTank(pointer, others, snapReach(box, event.pointerType)) : { ...pointer, guides: {} }
+    const moved = moveTanks(
+      Object.fromEntries(ids.map((id) => [id, positionOf(id)])),
+      target.x - current.xPercent,
+      target.y - current.yPercent,
+      bounds,
     )
+    setDraftLayout((drafts) => ({ ...drafts, ...moved }))
+    // A guide shows only where the tank really lined up; the room's edge can stop a group short.
+    const landed = moved[vesselId]
+    setGuides({
+      x: target.guides.x !== undefined && Math.abs(landed.xPercent - target.guides.x) < 0.01 ? target.guides.x : undefined,
+      y: target.guides.y !== undefined && Math.abs(landed.yPercent - target.guides.y) < 0.01 ? target.guides.y : undefined,
+    })
   }
 
   const endDrag = (event: ReactPointerEvent<HTMLButtonElement>, vesselId: string) => {
@@ -264,6 +284,7 @@ export function CellarView({
     // Pressing one of several chosen tanks without dragging chooses just that one.
     if (draggingVesselId === vesselId && !dragged.current && selectedIds.length > 1) setSelectedIds([vesselId])
     setDraggingVesselId(null)
+    setGuides({})
   }
 
   /** Adds a copy of the copied tank to the cellar on screen, chosen so it can be moved straight away. */
@@ -343,13 +364,23 @@ export function CellarView({
     chooseSection(section.id)
     const start = pointerOnMap(event)
     const change = part === 'move' ? moveSection : resizeSection
+    const others = sections.filter((other) => other.id !== section.id)
     const follow = (move: PointerEvent) => {
       const at = pointerOnMap(move)
-      changeSection(section.id, change(section, at.x - start.x, at.y - start.y))
+      const changed = { ...section, ...change(section, at.x - start.x, at.y - start.y) }
+      if (!snap || move.altKey || !roomRef.current) {
+        changeSection(section.id, changed)
+        setGuides({})
+        return
+      }
+      const snapped = snapSection(changed, others, snapReach(roomRef.current.getBoundingClientRect(), move.pointerType), part)
+      changeSection(section.id, { ...changed, ...snapped.change })
+      setGuides(snapped.guides)
     }
     const stop = () => {
       window.removeEventListener('pointermove', follow)
       window.removeEventListener('pointerup', stop)
+      setGuides({})
     }
     window.addEventListener('pointermove', follow)
     window.addEventListener('pointerup', stop)
@@ -870,6 +901,7 @@ export function CellarView({
                     onPointerDown={startRoomDrag}
                   />
                 )}
+                {isEditingLayout && <SnapLines guides={guides} />}
                 {isEditingLayout && selectedSection && (
                   <SectionHandle
                     mapZoom={zoom}
@@ -914,8 +946,10 @@ export function CellarView({
                 onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
                 onPaste={pasteTank}
                 onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
+                onSnap={setSnap}
                 onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
                 selected={selectedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))}
+                snap={snap}
                 unsaved={hasUnsavedLayout}
               />
             </div>

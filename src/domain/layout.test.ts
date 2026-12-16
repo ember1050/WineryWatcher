@@ -19,6 +19,8 @@ import {
   sectionAt,
   sectionBounds,
   sideInRange,
+  snapSection,
+  snapTank,
   spaceEvenly,
   stepWithin,
   toMeters,
@@ -112,6 +114,45 @@ describe('layout tools', () => {
 
   it('lets tanks reach the walls of a room of known size', () => {
     expect(moveTanks({ a: { xPercent: 3, yPercent: 98 } }, -10, 10, roomBounds).a).toEqual({ xPercent: 0, yPercent: 100 })
+  })
+})
+
+describe('snapping', () => {
+  const reach = { x: 1, y: 1 }
+  const others: CellarLayoutPosition[] = [
+    { xPercent: 20, yPercent: 30 },
+    { xPercent: 40, yPercent: 31.5 },
+  ]
+
+  it('lines a dragged tank up with the nearest column and row within reach', () => {
+    expect(snapTank({ x: 20.6, y: 31.2 }, others, reach)).toEqual({ x: 20, y: 31.5, guides: { x: 20, y: 31.5 } })
+  })
+
+  it('leaves a tank where it is when nothing is within reach', () => {
+    expect(snapTank({ x: 30, y: 50 }, others, reach)).toEqual({ x: 30, y: 50, guides: { x: undefined, y: undefined } })
+  })
+
+  const box = { xPercent: 40.5, yPercent: 10, widthPercent: 20, heightPercent: 20 }
+  const neighbour = { xPercent: 10, yPercent: 30.8, widthPercent: 30, heightPercent: 20 }
+
+  it('moves a section so either edge meets a nearby section’s edge', () => {
+    expect(snapSection(box, [neighbour], reach, 'move')).toEqual({ change: { xPercent: 40, yPercent: 10.8 }, guides: { x: 40, y: 30.8 } })
+  })
+
+  it('lines a section up with the room’s walls, but never past them', () => {
+    expect(snapSection({ ...box, xPercent: 79.4 }, [], reach, 'move').change.xPercent).toBe(80)
+    // Its left edge would meet the other's right edge, but its right edge would leave the room.
+    const tight = snapSection({ ...box, xPercent: 79.6 }, [{ ...neighbour, xPercent: 50, widthPercent: 30.2 }], reach, 'move')
+    expect(tight.change.xPercent).toBe(80)
+  })
+
+  it('resizes a section to a nearby edge, keeping it at least 5% each way', () => {
+    expect(snapSection(box, [{ ...neighbour, xPercent: 61 }], reach, 'resize')).toEqual({
+      change: { widthPercent: 20.5, heightPercent: 20.8 },
+      guides: { x: 61, y: 30.8 },
+    })
+    const small = { xPercent: 10, yPercent: 10, widthPercent: 5.3, heightPercent: 5 }
+    expect(snapSection(small, [{ ...neighbour, xPercent: 14.8 }], reach, 'resize').change.widthPercent).toBe(5.3)
   })
 })
 

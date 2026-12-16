@@ -95,6 +95,62 @@ export const resizeSection = (section: SectionBox, dx: number, dy: number) => ({
   heightPercent: round(clamp(section.heightPercent + dy, 5, 100 - section.yPercent)),
 })
 
+/** Where a dragged tank or section lined up, in percent of the room: a line down at x, a line across at y. */
+export interface SnapGuides {
+  x?: number
+  y?: number
+}
+
+/** How far a snap may pull, in percent of the room's width (x) and length (y). */
+export type SnapReach = { x: number; y: number }
+
+/** The smallest move, within reach, that lands one of `values` on one of `targets`, and where. */
+function nearestSnap(values: number[], targets: number[], reach: number, allowed: (shift: number) => boolean = () => true) {
+  let best: { shift: number; at: number } | undefined
+  for (const value of values) {
+    for (const at of targets) {
+      const shift = at - value
+      if (Math.abs(shift) <= reach && allowed(shift) && (!best || Math.abs(shift) < Math.abs(best.shift))) best = { shift, at }
+    }
+  }
+  return best
+}
+
+/** Snaps a dragged tank's centre into line with other tanks: to the nearest column and row within reach. */
+export function snapTank(point: { x: number; y: number }, others: CellarLayoutPosition[], reach: SnapReach) {
+  const x = nearestSnap([point.x], others.map((other) => other.xPercent), reach.x)
+  const y = nearestSnap([point.y], others.map((other) => other.yPercent), reach.y)
+  const guides: SnapGuides = { x: x?.at, y: y?.at }
+  return { x: point.x + (x?.shift ?? 0), y: point.y + (y?.shift ?? 0), guides }
+}
+
+/**
+ * Snaps a section to other sections' edges and to the room's walls, staying
+ * inside the room. Moving lines up either of its edges; resizing, the right
+ * and bottom edges it drags, keeping it at least 5% each way.
+ */
+export function snapSection(box: SectionBox, others: SectionBox[], reach: SnapReach, part: 'move' | 'resize') {
+  const xs = [0, 100, ...others.flatMap((other) => [other.xPercent, other.xPercent + other.widthPercent])]
+  const ys = [0, 100, ...others.flatMap((other) => [other.yPercent, other.yPercent + other.heightPercent])]
+  const right = box.xPercent + box.widthPercent
+  const bottom = box.yPercent + box.heightPercent
+  const fits = (start: number, length: number) => start >= -0.001 && start + length <= 100.001 && length >= 4.999
+  if (part === 'move') {
+    const x = nearestSnap([box.xPercent, right], xs, reach.x, (shift) => fits(box.xPercent + shift, box.widthPercent))
+    const y = nearestSnap([box.yPercent, bottom], ys, reach.y, (shift) => fits(box.yPercent + shift, box.heightPercent))
+    return {
+      change: { xPercent: round(box.xPercent + (x?.shift ?? 0)), yPercent: round(box.yPercent + (y?.shift ?? 0)) },
+      guides: { x: x?.at, y: y?.at } as SnapGuides,
+    }
+  }
+  const x = nearestSnap([right], xs, reach.x, (shift) => fits(box.xPercent, box.widthPercent + shift))
+  const y = nearestSnap([bottom], ys, reach.y, (shift) => fits(box.yPercent, box.heightPercent + shift))
+  return {
+    change: { widthPercent: round(box.widthPercent + (x?.shift ?? 0)), heightPercent: round(box.heightPercent + (y?.shift ?? 0)) },
+    guides: { x: x?.at, y: y?.at } as SnapGuides,
+  }
+}
+
 /** A section's edges, as bounds to place tanks within. */
 export const sectionBounds = (section: SectionBox): Bounds => ({
   left: section.xPercent,
