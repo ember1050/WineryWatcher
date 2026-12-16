@@ -7,7 +7,7 @@ import {
   initialWorkOrders,
 } from '../storage/sampleData'
 import { deriveNotifications } from './notifications'
-import type { WorkOrder } from './types'
+import type { SanitationRecord, Vessel, WorkOrder } from './types'
 
 describe('deriveNotifications', () => {
   const base = {
@@ -69,5 +69,54 @@ describe('deriveNotifications', () => {
       )
     expect(assignedTo({ name: 'Samantha Reyes', userId: 'user-sam' })).toHaveLength(1)
     expect(assignedTo({ name: 'Sam', userId: 'user-other' })).toHaveLength(0)
+  })
+
+  it('groups due barrel care by section and kind', () => {
+    const barrel = (id: string, section: string): Vessel => ({
+      id,
+      cellarId: 'c',
+      name: id,
+      description: section,
+      tankType: 'barrel',
+      capacityL: 225,
+      cleanliness: 'stored',
+      lastSanitizedAt: '2026-01-01T00:00:00.000Z',
+    })
+    const record = (vesselId: string, at: string, kind: SanitationRecord['kind']): SanitationRecord => ({
+      id: `${vesselId}-${at}`,
+      vesselId,
+      at,
+      by: 'Maya',
+      kind,
+    })
+    const vessels = [barrel('b1', 'B1'), barrel('b2', 'B1'), barrel('b3', 'B1'), barrel('b4', 'B1'), barrel('b5', 'B2')]
+    const records = [
+      record('b1', '2026-03-01T09:00:00.000Z', 'sulfured'),
+      record('b2', '2026-03-03T09:00:00.000Z', 'sulfured'),
+      record('b3', '2026-03-20T09:00:00.000Z', 'sulfured'),
+      record('b4', '2026-03-05T09:00:00.000Z', 'holding-water'),
+      record('b5', '2026-03-02T09:00:00.000Z', 'sulfured'),
+    ]
+    const notices = deriveNotifications({
+      ...base,
+      vessels,
+      batches: [],
+      plans: [],
+      lots: [],
+      workOrders: [],
+      now: Date.parse('2026-04-02T12:00:00.000Z'),
+      barrels: { records, settings: { sulfurEveryWeeks: 4, topUpEveryWeeks: 3 }, placeOf: (vessel) => vessel.description },
+    })
+    expect(notices.map(({ kind, title, target }) => ({ kind, title, target }))).toEqual(
+      expect.arrayContaining([
+        { kind: 'sulfur-due', title: 'Sulfur due for 2 barrels in B1', target: { type: 'tanks' } },
+        { kind: 'top-up-due', title: 'Top-up due for 1 barrel in B1', target: { type: 'tanks' } },
+        { kind: 'sulfur-due', title: 'Sulfur due for 1 barrel in B2', target: { type: 'tanks' } },
+      ]),
+    )
+    expect(notices).toHaveLength(3)
+    expect(notices.find((notice) => notice.title.endsWith('in B1') && notice.kind === 'sulfur-due')?.detail).toBe(
+      'Sulfur last burned Mar 1, 2026.',
+    )
   })
 })

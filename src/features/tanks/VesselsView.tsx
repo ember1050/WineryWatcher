@@ -1,22 +1,26 @@
 import { useState } from 'react'
-import { formatVolume, getVesselState, vesselLabel } from '../../domain/domain'
-import type { Batch, Vessel, VesselState } from '../../domain/types'
+import { barrelStorage, isBarrel, type BarrelStorage } from '../../domain/barrels'
+import { formatVolume, getVesselState, vesselLabel, winerySettings } from '../../domain/domain'
+import type { BarrelCare, Batch, Vessel, VesselState } from '../../domain/types'
 import { strings } from '../../strings'
 import { useTankSections, useWinery, type Permissions } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
 import { Icon } from '../../ui/ui'
+import { storageText } from '../barrels/storageText'
 import { TankHistoryDialog } from './TankHistoryDialog'
 
 const l = strings.tanks.list
 const c = strings.tanks.columns
 
-type TankRow = { vessel: Vessel; batch?: Batch; state: VesselState }
+type TankRow = { vessel: Vessel; batch?: Batch; state: VesselState; storage: BarrelStorage | null }
 
 export function VesselsView({
   batches,
   can,
+  now,
   onAddVessel,
+  onCare,
   onEditVessel,
   onMarkClean,
   onNewWorkOrders,
@@ -26,7 +30,10 @@ export function VesselsView({
 }: {
   batches: Batch[]
   can: Permissions
+  now: number
   onAddVessel: () => void
+  /** Burns sulfur in the chosen empty barrels, or fills or tops up their holding water. */
+  onCare?: (vesselIds: string[], kind: BarrelCare) => void
   onEditVessel: (vesselId: string) => void
   onOpenBatch: (batchId: string) => void
   onMarkClean: (vesselId: string) => void
@@ -35,7 +42,8 @@ export function VesselsView({
   onOpenVessel: (vessel: Vessel) => void
   vessels: Vessel[]
 }) {
-  const { cellars } = useWinery().data.state
+  const { cellars, sanitationRecords, settings } = useWinery().data.state
+  const care = winerySettings(settings)
   const sections = useTankSections()
   const [query, setQuery] = useState('')
   const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
@@ -44,6 +52,7 @@ export function VesselsView({
       vessel,
       batch: batches.find((item) => item.id === vessel.batchId),
       state: getVesselState(vessel, batches),
+      storage: barrelStorage(vessel, sanitationRecords, care, now),
     }))
     .filter(({ vessel, batch }) =>
       `${vessel.name} ${sections.get(vessel.id)?.name ?? ''} ${batch?.number ?? ''} ${batch?.variety ?? ''}`
@@ -101,6 +110,16 @@ export function VesselsView({
       hidden: true,
     },
     { id: 'sanitized', label: c.lastSanitized, value: ({ vessel }) => new Date(vessel.lastSanitizedAt) },
+    // Only with barrels, so it shows once the first one is added, even where Tanks was opened before.
+    ...(vessels.some(isBarrel)
+      ? [
+          {
+            id: 'storage',
+            label: strings.barrels.storageColumn,
+            value: ({ storage }: TankRow) => (storage ? storageText(storage, { next: true }) : undefined),
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -131,7 +150,7 @@ export function VesselsView({
       <DataTable
         actions={({ vessel }) => (
           <>
-            {can.edit && !vessel.batchId && vessel.cleanliness !== 'clean' && (
+            {can.edit && !vessel.batchId && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored' && (
               <Button
                 aria-label={l.markClean(vessel.name)}
                 icon="spark"
@@ -177,14 +196,37 @@ export function VesselsView({
         rowKey={({ vessel }) => vessel.id}
         rowLabel={({ vessel }) => vesselLabel(vessel)}
         rows={rows}
-        tools={(chosen, selected) =>
-          selected &&
-          onNewWorkOrders && (
-            <Button icon="plus" onClick={() => onNewWorkOrders(chosen.map(({ vessel }) => vessel.id))} size="small">
-              {l.newOrders(chosen.length)}
-            </Button>
+        tools={(chosen, selected) => {
+          if (!selected) return null
+          const ids = chosen.map(({ vessel }) => vessel.id)
+          // A whole rack of empty barrels can be cared for at once.
+          const emptyBarrels = chosen.length > 0 && chosen.every(({ vessel }) => isBarrel(vessel) && !vessel.batchId)
+          const allWater = emptyBarrels && chosen.every(({ storage }) => storage?.method === 'water')
+          return (
+            <>
+              {onCare && emptyBarrels && (
+                <>
+                  <Button icon="sulfur" onClick={() => onCare(ids, 'sulfured')} size="small">
+                    {strings.barrels.action.sulfured}
+                  </Button>
+                  <Button icon="water" onClick={() => onCare(ids, 'holding-water')} size="small">
+                    {strings.barrels.action['holding-water']}
+                  </Button>
+                  {allWater && (
+                    <Button icon="water" onClick={() => onCare(ids, 'topped-up')} size="small">
+                      {strings.barrels.action['topped-up']}
+                    </Button>
+                  )}
+                </>
+              )}
+              {onNewWorkOrders && (
+                <Button icon="plus" onClick={() => onNewWorkOrders(ids)} size="small">
+                  {l.newOrders(chosen.length)}
+                </Button>
+              )}
+            </>
           )
-        }
+        }}
       />
       {historyVessel && (
         <TankHistoryDialog

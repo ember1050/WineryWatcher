@@ -376,6 +376,8 @@ export function Workspace({
   const applyPlanBatch = batches.find((batch) => batch.id === applyPlanBatchId)
   const reportBatch = batches.find((batch) => batch.id === reportBatchId)
   const openOrder = openOrderId ? workOrders.find((order) => order.id === openOrderId) : undefined
+  // Where each tank stands, for notices about a section's barrels.
+  const tankPlaces = tankSections(state)
   const notifications = deriveNotifications({
     batches,
     vessels,
@@ -384,6 +386,11 @@ export function Workspace({
     lots: inventoryLots,
     now,
     currentUser,
+    barrels: {
+      records: sanitationRecords,
+      settings,
+      placeOf: (vessel) => tankPlaces.get(vessel.id)?.name ?? cellars.find((cellar) => cellar.id === vessel.cellarId)?.name ?? vessel.name,
+    },
   })
   const people = assignableMembers
     ? assignableMembers.map((member) => member.displayName)
@@ -708,6 +715,8 @@ export function Workspace({
     } else if (target.type === 'lot') {
       changeView('treatments')
       setSelectedLotId(target.lotId)
+    } else if (target.type === 'tanks') {
+      changeView('vessels')
     } else if (target.orderId) {
       openWorkOrder(target.orderId)
     } else {
@@ -1471,6 +1480,8 @@ export function Workspace({
                     <VesselsView
                       batches={batches}
                       can={can}
+                      now={now}
+                      onCare={can.edit ? (vesselIds, kind) => setCaring({ vesselIds, kind }) : undefined}
                       onMarkClean={(vesselId) => {
                         const error = handleMarkClean(vesselId)
                         if (error) showNotice(error)

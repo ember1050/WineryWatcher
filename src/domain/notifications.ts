@@ -6,12 +6,15 @@ import {
   workOrderStatus,
   type CurrentUser,
 } from './domain'
+import { barrelStorage } from './barrels'
 import { fermentationDay, planProgress } from './fermentation'
 import type {
   Batch,
   FermentationPlan,
   InventoryLot,
+  SanitationRecord,
   Vessel,
+  WinerySettings,
   WorkOrder,
 } from './types'
 
@@ -22,6 +25,7 @@ export type NotificationTarget =
   | { type: 'batch'; batchId: string }
   | { type: 'work-orders'; orderId?: string }
   | { type: 'lot'; lotId: string }
+  | { type: 'tanks' }
 
 export interface AppNotification {
   /** Stable while the condition is unchanged, so read state survives reloads. */
@@ -33,6 +37,8 @@ export interface AppNotification {
     | 'assigned'
     | 'low-stock'
     | 'expiring'
+    | 'sulfur-due'
+    | 'top-up-due'
   severity: 'critical' | 'warning' | 'info'
   title: string
   detail: string
@@ -50,6 +56,12 @@ export function deriveNotifications(input: {
   lots: InventoryLot[]
   now: number
   currentUser: CurrentUser
+  /** Empty barrels' care, and where each barrel stands: its section, or its cellar. */
+  barrels?: {
+    records: SanitationRecord[]
+    settings: Pick<WinerySettings, 'sulfurEveryWeeks' | 'topUpEveryWeeks'>
+    placeOf: (vessel: Vessel) => string
+  }
 }): AppNotification[] {
   const notifications: AppNotification[] = []
 
@@ -172,6 +184,38 @@ export function deriveNotifications(input: {
       })
     }
   })
+
+  // Empty barrels whose sulfur or holding water is due: one notice for each place and kind of care.
+  if (input.barrels) {
+    const { placeOf, records, settings } = input.barrels
+    const groups = new Map<string, { method: 'sulfur' | 'water'; place: string; ids: string[]; last: string; dueAt: string }>()
+    for (const vessel of input.vessels) {
+      const storage = barrelStorage(vessel, records, settings, input.now)
+      if (!storage?.due || !storage.method) continue
+      const place = placeOf(vessel)
+      const key = `${storage.method}:${place}`
+      const group = groups.get(key) ?? { method: storage.method, place, ids: [], last: storage.last, dueAt: storage.dueAt }
+      group.ids.push(vessel.id)
+      if (Date.parse(storage.last) < Date.parse(group.last)) group.last = storage.last
+      if (Date.parse(storage.dueAt) < Date.parse(group.dueAt)) group.dueAt = storage.dueAt
+      groups.set(key, group)
+    }
+    for (const group of groups.values()) {
+      const count = group.ids.length === 1 ? '1 barrel' : `${group.ids.length} barrels`
+      const sulfur = group.method === 'sulfur'
+      notifications.push({
+        id: `${sulfur ? 'sulfur-due' : 'top-up-due'}:${group.place}:${[...group.ids].sort().join(',')}:${group.last}`,
+        kind: sulfur ? 'sulfur-due' : 'top-up-due',
+        severity: 'warning',
+        title: `${sulfur ? 'Sulfur' : 'Top-up'} due for ${count} in ${group.place}`,
+        detail: sulfur
+          ? `Sulfur last burned ${formatDate(group.last)}.`
+          : `Holding water last filled or topped up ${formatDate(group.last)}.`,
+        at: group.dueAt,
+        target: { type: 'tanks' },
+      })
+    }
+  }
 
   return notifications.sort(
     (left, right) =>

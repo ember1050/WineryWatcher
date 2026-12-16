@@ -711,6 +711,7 @@ export const en = {
     onlyWater: 'Only barrels kept with holding water can be topped up.',
     whenInvalid: 'Enter when it was done.',
     eyebrow: (names: string[]) => (names.length === 1 ? names[0] : `${names.length} barrels`),
+    storageColumn: 'Storage',
   },
   batches: {
     /** The + buttons on a batch's analyses and on its work orders. */

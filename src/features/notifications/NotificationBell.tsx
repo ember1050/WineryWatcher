@@ -11,6 +11,8 @@ const icons: Record<AppNotification['kind'], IconName> = {
   assigned: 'clipboard',
   'low-stock': 'treatment',
   expiring: 'calendar',
+  'sulfur-due': 'sulfur',
+  'top-up-due': 'water',
 }
 
 export function NotificationBell({
