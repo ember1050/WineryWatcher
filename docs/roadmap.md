@@ -67,3 +67,6 @@ the commit that ships it, and add anything new that's found missing.
         volume.
 38. [ ] Planning **Put in a tank** as a work order. Blend can be planned
         today; a planned new batch of both would need its own way to finish.
+39. [x] Tank types chosen from pictures, with eggs and open-top fermenters,
+        and small-lot tanks drawn as stackable boxes, each drawn as such on
+        the map.

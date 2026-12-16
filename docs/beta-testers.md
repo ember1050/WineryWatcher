@@ -95,7 +95,8 @@ plain lists, with the owners' names to ask for changes.
   layout**. A tank belongs to the section it stands in, so **Add tank** and
   **Add several** ask which section to put new tanks in. For barrels, draw a
   section for the group (such as B1), then **Add several** with the type
-  **Barrel**.
+  **Barrel**. Each type's card shows how it's drawn on the map: try an
+  **Egg** or an **Open-top fermenter**, as in the sample's C04 and A03.
 - In **Edit layout**, enter the cellar's width and length under **Room** to
   draw it to scale, then drag the room's far corner to resize it, and try
   **Rotate 90°** and **North side**. Choose feet or meters under

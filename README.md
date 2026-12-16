@@ -44,9 +44,12 @@ deliberately outside the product scope.
 - Coordinate-based cellar map with operational status. It opens showing the
   whole room, which is 100%, and zooms in from there or to a section; tanks
   too small to read show as tiles (name, fill, and state colour), and the map
-  can fill the screen. Each barrel is a tank of its own, drawn as a numbered round top,
-  and a barrel group is the section the barrels stand in: draw a section
-  such as B1, then **Add several** barrels (B1 1, B1 2, and so on) into it.
+  can fill the screen. Each tank type has its own outline: a standard tank,
+  a small-lot tank as a long box on feet like the rectangular ones that
+  stack, an open-top fermenter with its open rim, and a concrete egg. Each
+  barrel is a tank of its own, drawn as a numbered round top, and a barrel
+  group is the section the barrels stand in: draw a section such as B1,
+  then **Add several** barrels (B1 1, B1 2, and so on) into it.
   Barrel racks from before, one record for a whole rack, still show as racks
   filled in proportion to their contents.
 - Layout editor, with changes kept as a draft until saved:
@@ -70,10 +73,10 @@ deliberately outside the product scope.
 - Batch numbering set by the winery, such as `{YYYY}-WW-{NNN}`, filled in
   automatically or left for people to enter.
 - Cellar creation and editing, plus tank administration: prefix and name,
-  capacity, tank type, whether the card shows the batch number or
-  designation, create/edit/delete, a numbered run of up to 100 tanks at
-  once, occupancy-aware validation, and each tank's history of the batches
-  it held.
+  capacity, tank type (chosen from pictures that match the map), whether
+  the card shows the batch number or designation, create/edit/delete, a
+  numbered run of up to 100 tanks at once, occupancy-aware validation, and
+  each tank's history of the batches it held.
 - Tank cleaning: mark an empty tank as cleaned, or create cleaning work orders
   for dirty tanks that mark each tank clean when done. Starting a batch in a
   dirty tank asks you to clean it first or record why not. Each tank's
