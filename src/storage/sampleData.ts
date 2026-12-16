@@ -47,6 +47,14 @@ export const initialCellars: Cellar[] = [
     lengthM: 12,
     north: 'top',
   },
+  {
+    id: 'cellar-barrels',
+    name: 'Barrel room',
+    description: 'Barrels between wines',
+    widthM: 12,
+    lengthM: 6,
+    north: 'top',
+  },
 ]
 
 export const initialCategories: CategoryDefinition[] = [
@@ -222,6 +230,44 @@ export const initialAnalysisDefinitions: AnalysisDefinition[] = [
   },
 ]
 
+/**
+ * Rack R1 in the barrel room, empty between wines: three sulfured lately and
+ * one due again, three in holding water with one due a top-up, and one
+ * rinsed and ready.
+ */
+const rack: Array<{ care: Array<[kind: NonNullable<SanitationRecord['kind']>, at: string, note: string]>; rinsedAt: string }> = [
+  { rinsedAt: '2026-10-17T10:00:00-07:00', care: [['sulfured', '2026-10-19T10:30:00-07:00', '2.5 g of sulfur']] },
+  { rinsedAt: '2026-10-17T10:10:00-07:00', care: [['sulfured', '2026-10-19T10:40:00-07:00', '2.5 g of sulfur']] },
+  { rinsedAt: '2026-10-17T10:20:00-07:00', care: [['sulfured', '2026-10-19T10:50:00-07:00', '2.5 g of sulfur']] },
+  { rinsedAt: '2026-09-22T09:00:00-07:00', care: [['sulfured', '2026-09-24T09:30:00-07:00', '2.5 g of sulfur']] },
+  {
+    rinsedAt: '2026-09-26T10:00:00-07:00',
+    care: [
+      ['holding-water', '2026-09-28T10:00:00-07:00', '180 g citric acid and 160 g metabisulfite'],
+      ['topped-up', '2026-10-22T11:00:00-07:00', '8 L of water'],
+    ],
+  },
+  { rinsedAt: '2026-10-02T10:00:00-07:00', care: [['holding-water', '2026-10-04T10:00:00-07:00', '180 g citric acid and 160 g metabisulfite']] },
+  { rinsedAt: '2026-10-16T10:00:00-07:00', care: [['holding-water', '2026-10-18T10:00:00-07:00', '180 g citric acid and 160 g metabisulfite']] },
+  { rinsedAt: '2026-10-27T15:00:00-07:00', care: [] },
+]
+const sampleTeam = ['Avery Stone', 'Luca Moretti', 'Maya Chen']
+
+export const initialBarrels: Vessel[] = rack.map(({ care, rinsedAt }, index) => {
+  // Sulfur and holding water sanitize a barrel; a top-up only adds water.
+  const sanitized = care.filter(([kind]) => kind !== 'topped-up').at(-1)?.[1] ?? rinsedAt
+  return {
+    id: `v-r1-${index + 1}`,
+    cellarId: 'cellar-barrels',
+    name: `R1 ${index + 1}`,
+    description: '',
+    tankType: 'barrel',
+    capacityL: 225,
+    cleanliness: care.length > 0 ? 'stored' : 'clean',
+    lastSanitizedAt: demoTime(sanitized),
+  }
+})
+
 export const initialVessels: Vessel[] = [
   {
     id: 'v-a01',
@@ -350,15 +396,29 @@ export const initialVessels: Vessel[] = [
     cleanliness: 'clean',
     lastSanitizedAt: demoTime('2026-10-26T09:05:00-07:00'),
   },
+  ...initialBarrels,
 ]
 
-/** Each sample tank's last cleaning, by the sample team. */
-export const initialSanitationRecords: SanitationRecord[] = initialVessels.map((vessel, index) => ({
-  id: `cleaning-${vessel.id}`,
-  vesselId: vessel.id,
-  at: vessel.lastSanitizedAt,
-  by: ['Avery Stone', 'Luca Moretti', 'Maya Chen'][index % 3],
-}))
+
+/** Each sample tank's last cleaning, by the sample team, and the rack's rinses and care. */
+export const initialSanitationRecords: SanitationRecord[] = [
+  ...initialVessels
+    .filter((vessel) => vessel.cellarId !== 'cellar-barrels')
+    .map((vessel, index) => ({
+      id: `cleaning-${vessel.id}`,
+      vesselId: vessel.id,
+      at: vessel.lastSanitizedAt,
+      by: sampleTeam[index % 3],
+    })),
+  ...rack.flatMap(({ care, rinsedAt }, index) => {
+    const vesselId = `v-r1-${index + 1}`
+    const by = sampleTeam[index % 3]
+    return [
+      ...care.map(([kind, at, note]) => ({ id: `care-${vesselId}-${kind}`, vesselId, at: demoTime(at), by, kind, note })),
+      { id: `cleaning-${vesselId}`, vesselId, at: demoTime(rinsedAt), by },
+    ]
+  }),
+]
 
 /** The sample cellar's floor plan: its rows, small lot bay, and forklift aisle. */
 export const initialCellarSections: CellarSection[] = [
@@ -366,6 +426,7 @@ export const initialCellarSections: CellarSection[] = [
   { id: 'section-aisle', cellarId: 'cellar-north', name: 'Main forklift aisle', xPercent: 3, yPercent: 42.5, widthPercent: 61, heightPercent: 6, layer: 2 },
   { id: 'section-south', cellarId: 'cellar-north', name: 'South processing row', xPercent: 3, yPercent: 54, widthPercent: 61, heightPercent: 39, layer: 3 },
   { id: 'section-small-lots', cellarId: 'cellar-north', name: 'Small lot bay', xPercent: 68, yPercent: 5, widthPercent: 29, heightPercent: 86, layer: 4 },
+  { id: 'section-r1', cellarId: 'cellar-barrels', name: 'R1', xPercent: 6, yPercent: 25, widthPercent: 88, heightPercent: 50, layer: 1 },
 ]
 
 export const initialCellarLayout: Record<string, CellarLayoutPosition> = {
@@ -381,6 +442,7 @@ export const initialCellarLayout: Record<string, CellarLayoutPosition> = {
   'v-c02': { xPercent: 87, yPercent: 22 },
   'v-c03': { xPercent: 73, yPercent: 65 },
   'v-c04': { xPercent: 87, yPercent: 65 },
+  ...Object.fromEntries(initialBarrels.map((barrel, index) => [barrel.id, { xPercent: 15 + index * 10, yPercent: 50 }])),
 }
 
 export const initialLineage: BatchLineage[] = []

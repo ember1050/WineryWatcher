@@ -10,7 +10,7 @@ const section = { id: 's1', cellarId: 'other', name: ' Barrel room ', xPercent: 
 describe('saveSections', () => {
   it("replaces only that cellar's sections, with trimmed names", () => {
     const { changes } = saveSections(state, { cellarId: 'cellar-south', sections: [section] }, context)
-    expect(changes.cellarSections?.filter((item) => item.cellarId === 'cellar-north')).toEqual(state.cellarSections)
+    expect(changes.cellarSections?.filter((item) => item.cellarId !== 'cellar-south')).toEqual(state.cellarSections)
     expect(changes.cellarSections?.find((item) => item.id === 's1')).toMatchObject({ cellarId: 'cellar-south', name: 'Barrel room' })
   })
 

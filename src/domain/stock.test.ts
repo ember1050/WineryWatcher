@@ -8,9 +8,10 @@ describe('cellar stock', () => {
   it('totals wine and capacity across every tank', () => {
     expect(stockTotals(rows)).toMatchObject({
       volumeL: 40_790,
-      capacityL: 71_000,
+      // Twelve tanks, and the barrel room's eight 225 L barrels.
+      capacityL: 72_800,
       occupied: 7,
-      vessels: 12,
+      vessels: 20,
     })
   })
 
