@@ -35,7 +35,7 @@ import {
   type RoomSize,
   type SnapGuides,
 } from '../../domain/layout'
-import { barrelStorage } from '../../domain/barrels'
+import { barrelStorage, isBarrel } from '../../domain/barrels'
 import { planProgress } from '../../domain/fermentation'
 import type {
   Batch,
@@ -55,7 +55,7 @@ import { useCommand, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { usePersistentState } from '../../lib/usePersistentState'
-import { MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines } from './CellarMap'
+import { CareLegend, MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
 import { mapSpace, useMapFit } from './useMapFit'
@@ -208,6 +208,8 @@ export function CellarView({
     if (filter === 'all') return true
     return getVesselState(vessel, batches) === filter
   })
+  // Empty barrels on the map get a key to what their rims mean.
+  const emptyBarrels = filteredVessels.filter((vessel) => isBarrel(vessel) && !vessel.batchId)
 
   const chooseTank = (vesselId: string) => {
     setSelectedSectionId(null)
@@ -920,6 +922,10 @@ export function CellarView({
               steps={zoomSteps}
             />
           </div>
+
+          {emptyBarrels.length > 0 && (
+            <CareLegend needsCleaning={emptyBarrels.some((vessel) => getVesselState(vessel, batches) === 'needs-cleaning')} />
+          )}
 
           {isEditingLayout && (
             <div className={styles.tools}>

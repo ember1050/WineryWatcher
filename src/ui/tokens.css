@@ -87,7 +87,12 @@
   /* Blues: information and lineage */
   --blue-700: #2f5b78;
   --blue-500: #4f7fa3;
+  --blue-300: #9cc0dc;
   --blue-50: #dde9f1;
+
+  /* Sulfur: barrels kept with sulfur burned in them */
+  --sulfur-700: #8f7614;
+  --sulfur-300: #e2c64f;
 
   /* Oak: barrel wood */
   --oak-600: #8a7a5f;
@@ -178,6 +183,14 @@
   --color-map-grid: color-mix(in srgb, var(--ink-650) 8%, transparent);
   --color-map-wall: var(--ink-700);
   --color-map-outside: var(--ink-400);
+  /* An empty barrel's rim on the map: how it's kept, and amber once the next care is due. */
+  --color-care-sulfur: var(--sulfur-300);
+  --color-care-sulfur-edge: var(--sulfur-700);
+  --color-care-water: var(--blue-300);
+  --color-care-water-edge: var(--blue-500);
+  --color-care-due: var(--amber-400);
+  --color-care-due-edge: var(--amber-700);
+  --color-care-due-glow: color-mix(in srgb, var(--amber-400) 55%, transparent);
   --color-control-text: var(--ink-700);
   --color-focus: var(--gold-500);
   --color-label: var(--ink-650);

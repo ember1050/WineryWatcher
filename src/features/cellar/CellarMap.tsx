@@ -353,6 +353,8 @@ export function MapVessel({
 
   // A barrel in storage says how it's kept, on hover and to screen readers.
   const withStorage = (text: string) => (storage ? strings.barrels.mapLabel(text, storageText(storage)) : text)
+  // Its rim shows the same: yellow for sulfur, blue for holding water, amber once the next is due.
+  const care = storage ? `care-${storage.method ?? 'kept'}${storage.due ? ' care-due' : ''}` : ''
 
   return (
     <button
@@ -362,7 +364,7 @@ export function MapVessel({
           : withStorage(m.vessel(label, stateLabel, behindPlan))
       }
       aria-pressed={isSelected}
-      className={`map-vessel state-${state} size-${size} type-${vessel.tankType} ${
+      className={`map-vessel state-${state} size-${size} type-${vessel.tankType} ${care} ${
         moving ? 'editing' : ''
       } ${isSelected ? 'selected' : ''} ${behindPlan ? 'behind-plan' : ''} ${tile ? 'tile' : ''}`}
       disabled={disabled}
@@ -463,5 +465,27 @@ function CareMark({ storage }: { storage: BarrelStorage }) {
     <span aria-hidden="true" className={`map-care-mark ${storage.due ? 'due' : ''}`}>
       <Icon name={storage.method === 'water' ? 'water' : 'sulfur'} size={10} />
     </span>
+  )
+}
+
+/** Under a map with empty barrels: what each rim means, and the dashed one when a barrel needs cleaning. */
+export function CareLegend({ needsCleaning = false }: { needsCleaning?: boolean }) {
+  const l = strings.barrels.legend
+  const items = [
+    ['sulfur', l.sulfur],
+    ['water', l.water],
+    ['due', l.due],
+    ['none', l.none],
+    ...(needsCleaning ? [['cleaning', l.cleaning]] : []),
+  ]
+  return (
+    <ul aria-label={l.label} className={styles.careLegend}>
+      {items.map(([kind, text]) => (
+        <li key={kind}>
+          <i aria-hidden="true" data-care={kind} />
+          {text}
+        </li>
+      ))}
+    </ul>
   )
 }

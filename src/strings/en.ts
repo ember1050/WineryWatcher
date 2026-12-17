@@ -705,6 +705,15 @@ export const en = {
     dueOn: (date: string) => `next ${date}`,
     /** A barrel's map label adds its storage. */
     mapLabel: (label: string, storage: string) => `${label}, ${storage}`,
+    /** Under a map with empty barrels: what each rim means. */
+    legend: {
+      label: 'Barrel rims',
+      sulfur: 'Sulfured',
+      water: 'Holding water',
+      due: 'Due',
+      none: 'Nothing recorded',
+      cleaning: 'Needs cleaning',
+    },
     recorded: (action: string, names: string[]) =>
       names.length === 1 ? `${action}: ${names[0]}.` : `${action}: ${names.length} barrels.`,
     onlyEmptyBarrels: 'Only empty barrels can be kept with sulfur or holding water.',

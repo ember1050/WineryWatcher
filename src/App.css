@@ -5570,6 +5570,36 @@ button {
   color: var(--amber-900);
 }
 
+/* The rim says the same: yellow for sulfur, blue for holding water, amber once the next is due. Before
+   the selection rules, so a chosen barrel still shows it's chosen. */
+.map-vessel.care-sulfur .map-barrel-top {
+  background: radial-gradient(circle, var(--surface-warm) 48%, var(--color-care-sulfur) 49% 72%, var(--color-care-sulfur-edge) 73%);
+  border-color: var(--color-care-sulfur-edge);
+}
+
+.map-vessel.care-water .map-barrel-top {
+  background: radial-gradient(circle, var(--surface-warm) 48%, var(--color-care-water) 49% 72%, var(--color-care-water-edge) 73%);
+  border-color: var(--color-care-water-edge);
+}
+
+.map-vessel.care-due .map-barrel-top {
+  background: radial-gradient(circle, var(--surface-warm) 48%, var(--color-care-due) 49% 72%, var(--color-care-due-edge) 73%);
+  border-color: var(--color-care-due-edge);
+  box-shadow: 0 0 0 3px var(--color-care-due-glow);
+}
+
+.map-vessel.care-sulfur .map-barrel-rack {
+  box-shadow: 0 0 0 2px var(--color-care-sulfur);
+}
+
+.map-vessel.care-water .map-barrel-rack {
+  box-shadow: 0 0 0 2px var(--color-care-water);
+}
+
+.map-vessel.care-due .map-barrel-rack {
+  box-shadow: 0 0 0 3px var(--color-care-due-glow);
+}
+
 .map-barrel-top b {
   font-size: var(--text-3xs);
   font-weight: 850;
