@@ -197,18 +197,54 @@
   padding: 14px 15px 16px;
 }
 
-/* An empty barrel's storage, above what can be done with it. */
+/* An empty barrel's storage, above what can be done with it: how it's kept, how long ago, and what's next. */
 .empty-tank-storage {
   align-items: center;
-  color: var(--ink-300);
-  display: flex;
-  font-size: var(--text-sm);
-  gap: var(--space-4);
+  background: var(--forest-800);
+  column-gap: var(--space-5);
+  display: grid;
+  grid-template-columns: auto 1fr;
   margin: 0;
   /* In line with the title above. */
   padding: var(--space-6) 15px;
+  row-gap: var(--space-1);
+}
+
+.empty-tank-storage-mark {
+  align-items: center;
+  background: var(--metal);
+  border-radius: var(--radius-full);
+  color: var(--ink-800);
+  display: flex;
+  grid-row: span 2;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
+}
+
+.empty-tank-storage strong {
+  color: var(--metal);
+  font-size: var(--text-base);
+}
+
+.empty-tank-storage-detail {
+  color: var(--ink-300);
+  font-size: var(--text-sm);
 }
 
 .empty-tank-storage.due {
-  color: var(--amber-400);
+  background: color-mix(in srgb, var(--amber-400) 22%, var(--forest-850));
+}
+
+.empty-tank-storage.due .empty-tank-storage-mark {
+  background: var(--amber-400);
+  color: var(--amber-900);
+}
+
+.empty-tank-storage.due .empty-tank-storage-detail {
+  color: var(--amber-100);
+}
+
+.empty-tank-storage.none {
+  background: color-mix(in srgb, var(--oak-600) 22%, var(--forest-850));
 }

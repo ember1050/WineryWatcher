@@ -1889,6 +1889,7 @@ export function Workspace({
         <EmptyTankDialog
           barrelCare={isBarrel(emptyTank) ? { sulfurWeeks: settings.sulfurEveryWeeks, topUpWeeks: settings.topUpEveryWeeks } : undefined}
           batches={batches}
+          now={now}
           onCare={(kind) => {
             setEmptyTankId(null)
             setCaring({ vesselIds: [emptyTank.id], kind })

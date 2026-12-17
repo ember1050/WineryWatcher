@@ -5,6 +5,7 @@
  */
 /** Names joined for a sentence: Olive, Sam, and Ana. */
 const listOf = (items: string[]) => new Intl.ListFormat('en', { type: 'conjunction' }).format(items)
+const dayCount = (count: number) => (count === 1 ? '1 day' : `${count} days`)
 
 export const en = {
   common: {
@@ -713,6 +714,27 @@ export const en = {
       due: 'Due',
       none: 'Nothing recorded',
       cleaning: 'Needs cleaning',
+    },
+    /** At the top of an empty barrel's dialog: how it's kept, since when, and what's next. */
+    status: {
+      ago: (days: number) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`),
+      sulfur: (ago: string) => `Sulfured ${ago}`,
+      sulfurDue: (ago: string) => `Sulfur due · burned ${ago}`,
+      water: (days: number) => (days === 0 ? 'In holding water since today' : `In holding water · ${dayCount(days)}`),
+      waterDue: (days: number) => `Top-up due · in holding water ${dayCount(days)}`,
+      kept: (days: number) => (days === 0 ? 'In storage since today' : `In storage · ${dayCount(days)}`),
+      keptDue: (days: number) => `Care due · in storage ${dayCount(days)}`,
+      none: 'No storage care recorded',
+      noneDetail: "Empty barrels dry out and leak unless they're kept with sulfur or holding water.",
+      unknownHow: "How it's kept isn't recorded",
+      filled: (date: string) => `Filled ${date}`,
+      toppedUp: (date: string) => `topped up ${date}`,
+      nextBurn: (date: string) => `next burn ${date}`,
+      nextTopUp: (date: string) => `next top-up ${date}`,
+      nextCare: (date: string) => `next care ${date}`,
+      dueSince: (date: string, days: number) => (days === 0 ? 'due today' : `due since ${date}, ${dayCount(days)} overdue`),
+      /** Beside the choice that's due. */
+      flag: 'Due',
     },
     recorded: (action: string, names: string[]) =>
       names.length === 1 ? `${action}: ${names[0]}.` : `${action}: ${names.length} barrels.`,

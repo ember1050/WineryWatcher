@@ -13,8 +13,8 @@ import { Icon, ModalFrame, type IconName } from '../ui/ui'
 import { useTankSections } from '../systems/winery'
 import { strings } from '../strings'
 import type { BarrelCare, Batch, Cellar, InventoryLot, Vessel, WorkOrder } from '../domain/types'
-import type { BarrelStorage } from '../domain/barrels'
-import { storageText } from '../features/barrels/storageText'
+import { isBarrel, type BarrelStorage } from '../domain/barrels'
+import { storageStatus } from '../features/barrels/storageText'
 import { emptyTankState, fillOrder } from '../features/tanks/fillCheck'
 import { lastVesselId } from '../domain/packaging'
 import './WorkspaceDialogs.css'
@@ -283,6 +283,7 @@ export function ChooseTankDialog({
 export function EmptyTankDialog({
   batches,
   barrelCare,
+  now,
   onCare,
   onClose,
   onPutIn,
@@ -293,6 +294,8 @@ export function EmptyTankDialog({
   batches: Batch[]
   /** Weeks between sulfur burns and between top-ups, for an empty barrel's choices. */
   barrelCare?: { sulfurWeeks: number; topUpWeeks: number }
+  /** For an empty barrel's status: how long ago its care was done, and how overdue the next is. */
+  now: number
   /** For an empty barrel: burn sulfur in it, or fill or top up its holding water. */
   onCare?: (kind: BarrelCare) => void
   onClose: () => void
@@ -304,19 +307,32 @@ export function EmptyTankDialog({
   const w = strings.batches.waiting
   const b = strings.barrels
   const waiting = batches.filter(isWaiting)
+  const status = isBarrel(vessel) ? storageStatus(storage ?? null, now) : null
+  // The care that's due is picked out: sulfur or a top-up, or either when it isn't known how the barrel is kept.
+  const dueCare: BarrelCare[] = !storage?.due
+    ? []
+    : storage.method === 'sulfur'
+      ? ['sulfured']
+      : storage.method === 'water'
+        ? ['topped-up']
+        : ['sulfured', 'holding-water']
   const care = (kind: BarrelCare, description: string, icon: 'sulfur' | 'water') => ({
     id: `care:${kind}`,
     title: b.action[kind],
     description,
     mark: <Icon name={icon} size={16} />,
+    flag: dueCare.includes(kind) ? b.status.flag : undefined,
   })
   return (
     <ModalFrame eyebrow={w.emptyTankEyebrow} onClose={onClose} title={w.emptyTank(vessel.name)}>
-      {storage && (
-        <p className={`empty-tank-storage ${storage.due ? 'due' : ''}`}>
-          {storage.method && <Icon name={storage.method === 'water' ? 'water' : 'sulfur'} size={15} />}
-          {storageText(storage, { next: true })}
-        </p>
+      {status && (
+        <div className={`empty-tank-storage ${status.tone}`}>
+          <span aria-hidden="true" className="empty-tank-storage-mark">
+            <Icon name={status.icon} size={16} />
+          </span>
+          <strong>{status.title}</strong>
+          <span className="empty-tank-storage-detail">{status.detail}</span>
+        </div>
       )}
       <ChoiceList
         choices={[

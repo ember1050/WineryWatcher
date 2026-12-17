@@ -57,3 +57,25 @@
   font-size: var(--text-xs);
   line-height: 1.4;
 }
+
+/* A choice that's due, such as burning sulfur once it's due again. */
+.flagged {
+  border-color: var(--amber-600);
+}
+
+.flagged .mark {
+  background: var(--amber-400);
+  color: var(--amber-900);
+}
+
+.flag {
+  background: var(--amber-400);
+  border-radius: var(--radius-full);
+  color: var(--amber-900);
+  flex: none;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-heavy);
+  letter-spacing: 0.04em;
+  padding: var(--space-1) var(--space-4);
+  text-transform: uppercase;
+}
