@@ -97,12 +97,15 @@ plain lists, with the owners' names to ask for changes.
   section for the group (such as B1), then **Add several** with the type
   **Barrel**. Each type's card shows how it's drawn on the map: try an
   **Egg** or an **Open-top fermenter**, as in the sample's C04 and A03.
-- On the map, switch **Cellar** to **Barrel room**: rack R1's barrels are
-  sulfured or in holding water, one of each is due (amber), and the bell
-  says so.
+- On the map, switch **Cellar** to **Barrel room**: rack R1's rims show
+  which barrels are sulfured (yellow) or in holding water (blue) and which
+  are due (amber), as the key under the map says, and the bell says so too.
+  Choose R1 4 to see how overdue its sulfur is, with **Burn sulfur** picked
+  out. If there's no **Barrel room**, your browser has older sample data:
+  **Settings → Data and backup → Reset demo data** brings it in.
 - Choose an empty barrel to **Burn sulfur** or **Fill with holding water**,
   or select several barrels in **Tanks** to do a whole rack at once. Set
-  **When** to a few weeks ago: the barrel's mark turns amber and the bell
+  **When** to a few weeks ago: the barrel's rim turns amber and the bell
   says its care is due. Then start a batch in it, and check that it asks you
   to confirm the barrel was drained and rinsed.
 - In **Edit layout**, drag a tank close to another tank's column or row: it

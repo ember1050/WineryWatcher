@@ -54,13 +54,16 @@ deliberately outside the product scope.
   filled in proportion to their contents.
 - Barrel care: choose an empty barrel on the map, or several in **Tanks**, to
   **Burn sulfur** or **Fill with holding water**, and later **Top up holding
-  water**. A flame or waves on the barrel, and the **Storage** column, say how
-  it's kept and since when. They turn amber once the next burn or top-up is
-  due, and the bell gives one notice for each section. The default intervals
-  are 4 and 3 weeks, set under **Settings → Preferences → Barrel care**.
-  Before wine goes back in, the app asks you to confirm the barrel was
-  drained and rinsed. The sample winery's **Barrel room** has a rack, R1,
-  with barrels in each kind of storage and two due.
+  water**. An empty barrel's rim says how it's kept, as the key under the
+  map explains: yellow for sulfur, blue for holding water, and amber once the
+  next burn or top-up is due, with a flame or waves on the barrel too.
+  Choosing it says how long ago its care was done and when the next falls,
+  or how overdue it is, and picks out the care that's due. The **Storage**
+  column says the same, and the bell gives one notice for each section. The
+  default intervals are 4 and 3 weeks, set under **Settings → Preferences →
+  Barrel care**. Before wine goes back in, the app asks you to confirm the
+  barrel was drained and rinsed. The sample winery's **Barrel room** has a
+  rack, R1, with barrels in each kind of storage and two due.
 - Layout editor, with changes kept as a draft until saved:
   - Move tanks by pointer or keyboard, resize them, and copy and paste them
     with the next free number.
