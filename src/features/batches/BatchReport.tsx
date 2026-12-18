@@ -1,3 +1,4 @@
+import { densityScale, fixed, readingUnit, shownReading, startingSugarText, wineryDensityUnit } from '../../domain/density'
 import { formatNumber } from '../../domain/format'
 import { useEffect } from 'react'
 import { MeasurementChart } from '../measurements/MeasurementChart'
@@ -83,6 +84,8 @@ export function BatchReport({
   const outputs = lineage.filter((edge) => edge.sourceBatchId === batch.id)
   const numberOf = (id: string) =>
     batches.find((item) => item.id === id)?.number ?? 'Unknown batch'
+  // Densities are kept as SG and read in the winery's unit (#6).
+  const density = densityScale(wineryDensityUnit(definitions))
   const labDefinitions = new Map(
     definitions
       .filter((definition) => definition.group === 'analysis')
@@ -147,7 +150,7 @@ export function BatchReport({
             ['Category', batch.category],
             ['Vintage', String(batch.productionYear)],
             ['Quality grade', batch.qualityGrade],
-            ['Starting sugar', batch.startingSugarBrix === null ? '—' : `${batch.startingSugarBrix} °Bx`],
+            ['Starting sugar', batch.startingSugarBrix === null ? '—' : startingSugarText(batch.startingSugarBrix, density.unit)],
             ['Started', formatDate(batch.startedAt)],
             ['Finished', finishedOn ? formatDate(finishedOn) : '—'],
             ['Starting volume', formatVolume(batch.initialVolumeL)],
@@ -193,15 +196,16 @@ export function BatchReport({
               </span>
             </h2>
             <p className="report-note">
-              Started {formatDateTime(plan.startedAt)} at {plan.startDensity.toFixed(3)} SG ·
-              ends at {plan.endDensity.toFixed(3)} SG · behind after a{' '}
-              {plan.toleranceSg.toFixed(3)} SG lag · work to {plan.assignee}
+              Started {formatDateTime(plan.startedAt)} at {density.format(plan.startDensity)} ·
+              ends at {density.format(plan.endDensity)} · behind after a{' '}
+              {density.approximate ? '≈ ' : ''}
+              {density.differenceText(plan.toleranceSg)} {density.label} lag · work to {plan.assignee}
             </p>
             <table className="report-table">
               <thead>
                 <tr>
                   <th>Stage</th>
-                  <th>Density range</th>
+                  <th>Density range ({density.label})</th>
                   <th>Days</th>
                   <th>Target</th>
                   <th>Planned additions</th>
@@ -215,8 +219,8 @@ export function BatchReport({
                     <td>
                       {stage.startsAtDensity === null
                         ? 'Start'
-                        : stage.startsAtDensity.toFixed(3)}{' '}
-                      → {stageEndDensity(plan, index).toFixed(3)}
+                        : density.text(stage.startsAtDensity)}{' '}
+                      → {density.text(stageEndDensity(plan, index))}
                     </td>
                     <td>{stage.expectedDays}</td>
                     <td>
@@ -353,8 +357,8 @@ export function BatchReport({
               <div key={analysis.id}>
                 <dt>{analysis.label}</dt>
                 <dd>
-                  {analysis.value ?? '—'}
-                  {analysis.value !== null && analysis.unit ? ` ${analysis.unit}` : ''}
+                  {analysis.value === null ? '—' : analysis.id === 'density' ? density.text(analysis.value) : analysis.value}
+                  {analysis.value !== null && (analysis.id === 'density' ? ` ${density.label}` : analysis.unit ? ` ${analysis.unit}` : '')}
                 </dd>
                 <small>
                   {analysis.observedAt ? formatDate(analysis.observedAt) : 'No result'}
@@ -380,7 +384,7 @@ export function BatchReport({
                       <td>{formatDateTime(reading.observedAt)}</td>
                       <td>{definition.name}</td>
                       <td>
-                        {reading.value.toFixed(definition.decimals)} {definition.unit}
+                        {fixed(shownReading(definition, reading.value), definition.decimals)} {readingUnit(definition)}
                       </td>
                       <td>{reading.actor}</td>
                     </tr>

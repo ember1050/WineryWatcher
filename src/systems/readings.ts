@@ -1,3 +1,4 @@
+import { readingUnit, shownReading } from '../domain/density'
 import type { Batch } from '../domain/types'
 import { strings } from '../strings'
 import { CommandError, type Command } from './winery'
@@ -47,7 +48,10 @@ export const correctReading: Command<CorrectReadingInput> = (state, input, { act
         id: crypto.randomUUID(),
         kind: 'analysis',
         title: r.correctedTitle(name),
-        detail: r.correctedDetail(reading.value, value, definition?.unit ?? '', reason),
+        // As read at the time, so the history stays true if the unit changes later (#6).
+        detail: definition
+          ? r.correctedDetail(shownReading(definition, reading.value), shownReading(definition, value), readingUnit(definition), reason)
+          : r.correctedDetail(reading.value, value, '', reason),
         occurredAt: at,
         actor,
       },

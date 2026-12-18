@@ -177,6 +177,14 @@ export const en = {
       thing: 'analysis definition',
       unit: 'Unit',
       unitless: 'unitless',
+      /** Density's unit is a choice: readings, plans, and the chart all use it (#6). */
+      densityUnits: {
+        sg: 'SG (specific gravity)',
+        oechsle: '°Oe (Oechsle)',
+        brix: '°Bx (Brix)',
+        kmw: '°KMW (Klosterneuburger Mostwaage)',
+      },
+      densityUnitHint: 'Readings, plans, and the chart use this unit. Changing it converts the default and the allowed range.',
       group: 'Group',
       decimals: 'Decimals',
       defaultValue: 'Default value',

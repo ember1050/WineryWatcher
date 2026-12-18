@@ -12,6 +12,7 @@ import {
   metricSeries,
   niceScale,
   planSeries,
+  projectSeries,
   readingsWithLineage,
   stackLabels,
   targetSeries,
@@ -21,6 +22,7 @@ import {
   type SeriesPoint,
   type WindowPreset,
 } from '../../domain/chart'
+import { densityScale, fixed, fromSg, readingUnit, shownReading, wineryDensityUnit } from '../../domain/density'
 import { formatDateTime } from '../../domain/domain'
 import { downloadWorkbook } from '../../lib/download'
 import { estimatedSugar, fermentationDay, planProgress, planStateLabels } from '../../domain/fermentation'
@@ -128,13 +130,21 @@ export function MeasurementChart({
   const extras = extraOptions
     .filter((definition) => extraIds.includes(definition.id))
     .slice(0, MAX_EXTRAS)
-    .map((definition, index) => ({ definition, series: metricSeries(readings, definition.id), tone: `extra-${index + 1}` }))
+    .map((definition, index) => {
+      const kept = metricSeries(readings, definition.id)
+      return { definition, kept, series: projectSeries(kept, (value) => shownReading(definition, value)), tone: `extra-${index + 1}` }
+    })
   const toggleExtra = (id: string) =>
     setExtraIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]))
 
   const temperature = metricSeries(readings, 'temperature')
-  const metric = metricSeries(readings, metricId)
-  const planCurve = metricId === 'density' ? planSeries(plan) : []
+  // Densities are kept as SG, which the sugar estimate and the plan use; what's drawn and labelled is
+  // in the winery's unit (#6).
+  const density = densityScale(wineryDensityUnit(definitions))
+  const metricKept = metricSeries(readings, metricId)
+  const metric = metricDefinition ? projectSeries(metricKept, (value) => shownReading(metricDefinition, value)) : metricKept
+  // A plan curve straight in SG bends a little in °Bx and °KMW, so it's drawn through points along it.
+  const planCurve = projectSeries(metricId === 'density' ? planSeries(plan) : [], (value) => fromSg(value, density.unit), density.approximate ? 8 : 0)
 
   const additionMarkers: ChartMarker[] = applications
     .filter((application) => application.batchId === batch.id)
@@ -446,8 +456,8 @@ export function MeasurementChart({
           Batch: batch.number,
           'Observed at': new Date(reading.observedAt),
           Measurement: definition?.name ?? reading.metricId,
-          Value: reading.value,
-          Unit: definition?.unit ?? '',
+          Value: definition ? shownReading(definition, reading.value) : reading.value,
+          Unit: definition ? readingUnit(definition) : '',
           RecordedBy: reading.actor,
           InheritedFrom: reading.inheritedFrom ?? '',
         }
@@ -480,7 +490,7 @@ export function MeasurementChart({
       unit: string,
     ) =>
       result
-        ? `${result.exact ? '' : '≈ '}${result.value.toFixed(decimals)}${unit ? ` ${unit}` : ''}`
+        ? `${result.exact ? '' : '≈ '}${fixed(result.value, decimals)}${unit ? ` ${unit}` : ''}`
         : null
     if (showTemperature) {
       const value = describe(valueAt(temperature, activeHover, SNAP_TOLERANCE_MS), 1, '°C')
@@ -492,15 +502,15 @@ export function MeasurementChart({
     }
     if (showMetric && metricDefinition) {
       const result = valueAt(metric, activeHover, SNAP_TOLERANCE_MS)
-      const value = describe(result, metricDecimals, metricDefinition.unit)
+      const value = describe(result, metricDecimals, readingUnit(metricDefinition))
       if (value) rows.push({ key: 'metric', label: metricDefinition.name, value, tone: 'metric' })
-      addSugar(metricDefinition.id, result)
+      addSugar(metricDefinition.id, valueAt(metricKept, activeHover, SNAP_TOLERANCE_MS))
     }
-    extraLines.forEach(({ definition, series, tone }) => {
+    extraLines.forEach(({ definition, kept, series, tone }) => {
       const result = valueAt(series, activeHover, SNAP_TOLERANCE_MS)
-      const value = describe(result, definition.decimals, definition.unit)
+      const value = describe(result, definition.decimals, readingUnit(definition))
       if (value) rows.push({ key: definition.id, label: definition.name, value, tone })
-      addSugar(definition.id, result)
+      addSugar(definition.id, valueAt(kept, activeHover, SNAP_TOLERANCE_MS))
     })
     if (showPlan) {
       const result = valueAt(planCurve, activeHover, 0)
@@ -508,7 +518,7 @@ export function MeasurementChart({
         rows.push({
           key: 'plan',
           label: 'Plan',
-          value: `${result.value.toFixed(3)} SG`,
+          value: `${fixed(result.value, density.decimals)} ${density.label}`,
           tone: 'plan',
         })
       }
@@ -776,7 +786,7 @@ export function MeasurementChart({
             )}
             {rightAxis && metricDefinition && (
               <text className="mc-axis-unit metric" x={plotRight + 5} y={plotTop - 10}>
-                {metricDefinition.unit}
+                {readingUnit(metricDefinition)}
               </text>
             )}
 
@@ -957,7 +967,7 @@ export function MeasurementChart({
         </div>
         <div>
           <dt>Density</dt>
-          <dd>{latestDensity ? `${latestDensity.value.toFixed(3)} SG` : '—'}</dd>
+          <dd>{latestDensity ? density.format(latestDensity.value) : '—'}</dd>
         </div>
         <div>
           <dt>Temperature</dt>
@@ -989,8 +999,8 @@ export function MeasurementChart({
           <dd>
             <span className={`plan-chip ${progress?.state ?? 'none'}`}>
               {progress ? planStateLabels[progress.state] : 'No plan'}
-              {progress?.state === 'behind' && progress.lag !== null
-                ? ` · ${progress.lag.toFixed(3)} SG`
+              {progress?.state === 'behind' && progress.actual !== null && progress.expected !== null
+                ? ` · ${density.gap(progress.actual, progress.expected)} ${density.label}`
                 : ''}
             </span>
           </dd>

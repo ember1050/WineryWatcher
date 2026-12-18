@@ -141,6 +141,27 @@ export function targetSeries(
   return points
 }
 
+/**
+ * A series with its values mapped, such as densities kept as SG drawn in °Oe. `between` adds that
+ * many points along each straight stretch first, so a mapping that isn't straight bends the line
+ * as it should.
+ */
+export function projectSeries(series: SeriesPoint[], project: (value: number) => number, between = 0): SeriesPoint[] {
+  const points =
+    between > 0
+      ? series.flatMap((point, index) => {
+          const next = series[index + 1]
+          if (!next) return [point]
+          const stretch = Array.from({ length: between }, (_, step) => {
+            const share = (step + 1) / (between + 1)
+            return { at: point.at + (next.at - point.at) * share, value: point.value + (next.value - point.value) * share }
+          })
+          return [point, ...stretch]
+        })
+      : series
+  return points.map((point) => ({ ...point, value: project(point.value) }))
+}
+
 export function planSeries(plan: FermentationPlan | undefined): SeriesPoint[] {
   if (!plan || plan.status === 'cancelled') return []
   return expectedCurve(plan).map((point) => ({

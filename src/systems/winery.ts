@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState } from 'react'
 import { cleaningsBetween, type CurrentUser } from '../domain/domain'
+import { densityScale, wineryDensityUnit } from '../domain/density'
 import { tankSections } from '../domain/layout'
 import type { WorkerAddable } from '../domain/types'
 import type { WineryData, WineryKey, WineryState } from '../storage/wineryData'
@@ -57,6 +58,12 @@ export type Command<Input> = (
   input: Input,
   context: CommandContext,
 ) => { changes: Partial<WineryState>; notice?: string }
+
+/** How densities read in the open winery: in the unit its Density analysis names (#6). */
+export function useDensityScale() {
+  const { data } = useWinery()
+  return densityScale(wineryDensityUnit(data.state.analysisDefinitions))
+}
 
 /** Runs a command against the open winery and saves what it changes. `error` says why the last run was refused. */
 export function useCommand<Input>(command: Command<Input>) {

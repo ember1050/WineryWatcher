@@ -25,6 +25,7 @@ import type {
   WorkOrderType,
 } from './types'
 import { batchMention, tankMention } from './activity'
+import { fixed, readingUnit, shownReading } from './density'
 import { dosageUnitsFor, doseText, measuresIngredient } from './dosage'
 import { formatNumber, formatVolume } from './format'
 import { describeOutput, isContainer, outputProblem, packagedVolume } from './packaging'
@@ -724,7 +725,10 @@ export function recordObservation(
           id: crypto.randomUUID(),
           kind: 'analysis' as const,
           title: `${definition.name} recorded`,
-          detail: `${definition.name} measured at ${value} ${definition.unit}.`,
+          // A density as read, in its unit at the time; it's kept as SG (#6).
+          detail: `${definition.name} measured at ${
+            definition.id === 'density' ? fixed(shownReading(definition, value), definition.decimals) : value
+          } ${readingUnit(definition)}.`,
           occurredAt: observedAt,
           actor: ACTOR,
         },

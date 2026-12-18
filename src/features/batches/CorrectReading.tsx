@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { fixed, keptReading, readingUnit, shownReading } from '../../domain/density'
 import { formatDateTime, isOutsideRange } from '../../domain/domain'
 import type { AnalysisDefinition, Batch, Observation } from '../../domain/types'
 import { strings } from '../../strings'
@@ -25,26 +27,36 @@ export function CorrectReading({
   reading: Observation
 }) {
   const correct = useCommand(correctReading)
-  const [draft, bind] = useDraft({ value: String(reading.value), reason: '' })
-  const outside = draft.value.trim() !== '' && isOutsideRange(Number(draft.value), definition)
+  // Typed in the unit the analysis had when the correction began; a density is kept as SG (#6).
+  const [entry] = useState({ id: definition.id, unit: definition.unit })
+  const [draft, bind] = useDraft({ value: String(shownReading(entry, reading.value)), reason: '' })
+  const typed = draft.value.trim() !== '' && Number.isFinite(Number(draft.value))
+  const outside = typed && definition.unit === entry.unit && isOutsideRange(Number(draft.value), definition)
   return (
     <div className={styles.correction}>
-      <Note>{r.correcting(formatDateTime(reading.observedAt), reading.value.toFixed(definition.decimals))}</Note>
+      <Note>{r.correcting(formatDateTime(reading.observedAt), fixed(shownReading(definition, reading.value), definition.decimals))}</Note>
       <InlineForm
         error={correct.error}
         focusFirst
         onCancel={onDone}
-        onSubmit={() => correct.run({ ...draft, batchId: batch.id, observationId: reading.id }) && onDone()}
+        onSubmit={() =>
+          correct.run({
+            ...draft,
+            value: typed ? String(keptReading(entry, Number(draft.value))) : draft.value,
+            batchId: batch.id,
+            observationId: reading.id,
+          }) && onDone()
+        }
         submitLabel={r.saveCorrection}
       >
-        <Field label={r.correctedValue(definition.unit)}>
+        <Field label={r.correctedValue(readingUnit(entry))}>
           <Input step="any" type="number" {...bind('value')} />
         </Field>
         <Field label={strings.common.reason}>
           <Input {...bind('reason')} />
         </Field>
       </InlineForm>
-      {outside && <Note>{r.outsideRange(definition.name, r.range(definition.min, definition.max, definition.unit))}</Note>}
+      {outside && <Note>{r.outsideRange(definition.name, r.range(definition.min, definition.max, readingUnit(definition)))}</Note>}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch } from '../../domain/domain'
+import { densityScale, fixed, keptReading, readingUnit, shownReading, sugarToBrix, sugarUnit } from '../../domain/density'
 import { downloadWorkbook } from '../../lib/download'
 import type {
   AnalysisDefinition,
@@ -16,7 +17,7 @@ import type { BarrelStorage } from '../../domain/barrels'
 import { storageText } from '../barrels/storageText'
 import { GradeOptions } from './OperationDialogs'
 import { strings } from '../../strings'
-import { useWinery } from '../../systems/winery'
+import { useDensityScale, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Note } from '../../ui/Note'
 import { CorrectReading } from './CorrectReading'
@@ -78,6 +79,10 @@ export function StartBatchModal({
   )
   // Left blank rather than guessed; a batch can start without it.
   const [startingSugar, setStartingSugar] = useState('')
+  // Typed in the winery's unit as the dialog opened, and kept as °Brix.
+  const live = useDensityScale()
+  const [densityUnit] = useState(live.unit)
+  const sugar = densityScale(sugarUnit(densityUnit))
   const [error, setError] = useState<string | null>(null)
 
   const handleSubmit = (event: FormEvent) => {
@@ -98,7 +103,7 @@ export function StartBatchModal({
       batchNumber: batchNumber.trim(),
       startingVolumeL: Number(startingVolume),
       qualityGrade,
-      startingSugarBrix: startingSugar.trim() === '' ? null : Number(startingSugar),
+      startingSugarBrix: startingSugar.trim() === '' ? null : sugarToBrix(Number(startingSugar), densityUnit),
       startedAt: new Date(startedMs).toISOString(),
       confirmClean: false,
       uncleanReason: vessel && vessel.cleanliness !== 'clean' && startUnclean ? uncleanReason : undefined,
@@ -241,11 +246,11 @@ export function StartBatchModal({
                 min="0"
                 onChange={(event) => setStartingSugar(event.target.value)}
                 placeholder={strings.common.optional}
-                step="0.1"
+                step={sugar.step}
                 type="number"
                 value={startingSugar}
               />
-              <b>°Bx</b>
+              <b>{sugar.label}</b>
             </div>
           </label>
         </div>
@@ -288,23 +293,29 @@ export function ObservationModal({
   const [value, setValue] = useState(
     initialDefinition?.defaultValue?.toString() ?? '',
   )
+  // The unit the value is typed in, kept from when the measurement was chosen: a unit changed
+  // meanwhile on another device can't change what the typed number means (#6).
+  const [entryUnit, setEntryUnit] = useState(initialDefinition?.unit ?? '')
   const [observedAt, setObservedAt] = useState(localDateTimeValue())
   const [error, setError] = useState<string | null>(null)
   const selectedMetric = visibleDefinitions.find(
     (metric) => metric.id === metricId,
   )
+  const entry = { id: metricId, unit: entryUnit }
 
   const selectMetric = (nextMetricId: MetricId) => {
     setMetricId(nextMetricId)
     const metric = visibleDefinitions.find((item) => item.id === nextMetricId)
     setValue(metric?.defaultValue?.toString() ?? '')
+    setEntryUnit(metric?.unit ?? '')
   }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
+    // A density is kept as SG whatever unit it's read in.
     const result = onSubmit(
       metricId,
-      Number(value),
+      keptReading(entry, Number(value)),
       new Date(observedAt).toISOString(),
     )
     setError(result)
@@ -339,14 +350,14 @@ export function ObservationModal({
                 type="number"
                 value={value}
               />
-              <b>{selectedMetric?.unit ?? ''}</b>
+              <b>{readingUnit(entry)}</b>
             </div>
           </label>
-          {selectedMetric && value !== '' && isOutsideRange(Number(value), selectedMetric) && (
+          {selectedMetric?.unit === entryUnit && value !== '' && isOutsideRange(Number(value), selectedMetric) && (
             <Note>
               {strings.readings.outsideRange(
                 selectedMetric.name,
-                strings.readings.range(selectedMetric.min, selectedMetric.max, selectedMetric.unit),
+                strings.readings.range(selectedMetric.min, selectedMetric.max, readingUnit(selectedMetric)),
               )}
             </Note>
           )}
@@ -377,9 +388,9 @@ export function ObservationModal({
 
 /** A reading's value, flagged when outside its range, with the value first recorded if corrected. */
 function readingText(observation: Observation, definition: AnalysisDefinition) {
-  const format = (value: number) => value.toFixed(definition.decimals)
+  const format = (kept: number) => fixed(shownReading(definition, kept), definition.decimals)
   const value = format(observation.value)
-  const shown = isOutsideRange(observation.value, definition) ? strings.readings.flagged(value) : value
+  const shown = isOutsideRange(shownReading(definition, observation.value), definition) ? strings.readings.flagged(value) : value
   const original = observation.corrections?.[0]?.from
   return original === undefined ? shown : strings.readings.wasValue(shown, format(original))
 }
@@ -435,12 +446,12 @@ export function AnalysisHistoryModal({
               observations.map((observation) => ({
                 Batch: batch.number,
                 Measurement: definition.name,
-                Value: observation.value,
-                Unit: definition.unit,
+                Value: shownReading(definition, observation.value),
+                Unit: readingUnit(definition),
                 'Observed at': new Date(observation.observedAt),
                 Actor: observation.actor,
                 Corrections: (observation.corrections ?? [])
-                  .map((correction) => `${correction.from} by ${correction.actor}: ${correction.reason}`)
+                  .map((correction) => `${shownReading(definition, correction.from)} by ${correction.actor}: ${correction.reason}`)
                   .join('; '),
               })),
             )
@@ -476,7 +487,7 @@ export function AnalysisHistoryModal({
               <tr key={observation.id}>
                 <td>{formatDateTime(observation.observedAt)}</td>
                 <td>{readingText(observation, definition)}</td>
-                <td>{definition.unit || '—'}</td>
+                <td>{readingUnit(definition) || '—'}</td>
                 <td>{observation.actor}</td>
                 {can.manage && (
                   <td>

@@ -10,6 +10,7 @@ import type {
   WorkOrderTemplate,
   WorkOrderType,
 } from '../../domain/types'
+import { densityDecimals, densityLabels, densityUnitOf, densityUnits, fixed, fromSg, readingUnit, toSg, type DensityUnit } from '../../domain/density'
 import { workOrderTypes } from '../../domain/domain'
 import { standardDoseText } from '../../domain/dosage'
 import { strings } from '../../strings'
@@ -370,11 +371,12 @@ function AnalysesSection() {
         items={can.manage ? state.analysisDefinitions : state.analysisDefinitions.filter((item) => !item.hidden)}
         label={s.analyses.title}
         meta={(item) => {
-          const range = strings.readings.range(item.min, item.max, item.unit)
+          const unit = readingUnit(item)
+          const range = strings.readings.range(item.min, item.max, unit)
           return s.analyses.summary(
             item.abbreviation,
             s.analyses.groups[item.group],
-            item.unit || s.analyses.unitless,
+            unit || s.analyses.unitless,
             item.decimals,
             range && strings.readings.allowed(range),
           )
@@ -386,7 +388,8 @@ function AnalysesSection() {
 
 function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
   const save = useCommand(saveAnalysisDefinition)
-  const [draft, bind] = useDraft({
+  const isDensity = item?.id === 'density'
+  const [draft, bind, setDraft] = useDraft({
     name: item?.name ?? '',
     abbreviation: item?.abbreviation ?? '',
     unit: item?.unit ?? '',
@@ -396,11 +399,28 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
     min: item?.min === null || item?.min === undefined ? '' : String(item.min),
     max: item?.max === null || item?.max === undefined ? '' : String(item.max),
   })
+  // Density's default and range move with its unit, kept to that unit's usual decimals.
+  const changeDensityUnit = (next: DensityUnit) =>
+    setDraft((current) => {
+      const from = densityUnitOf(current.unit)
+      const convert = (text: string) =>
+        text.trim() === '' || !Number.isFinite(Number(text)) ? text : fixed(fromSg(toSg(Number(text), from), next), densityDecimals[next])
+      return {
+        ...current,
+        unit: densityLabels[next],
+        decimals: String(densityDecimals[next]),
+        defaultValue: convert(current.defaultValue),
+        min: convert(current.min),
+        max: convert(current.max),
+      }
+    })
   return (
     <InlineForm
       error={save.error}
       onCancel={item ? onDone : undefined}
-      onSubmit={() => save.run({ ...draft, id: item?.id }) && onDone()}
+      onSubmit={() =>
+        save.run({ ...draft, unit: isDensity ? densityLabels[densityUnitOf(draft.unit)] : draft.unit, id: item?.id }) && onDone()
+      }
       submitLabel={item ? c.save : s.analyses.add}
     >
       <Field label={s.name}>
@@ -409,9 +429,21 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
       <Field label={s.abbreviation}>
         <Input {...bind('abbreviation')} />
       </Field>
-      <Field label={s.analyses.unit}>
-        <Input {...bind('unit')} />
-      </Field>
+      {isDensity ? (
+        <Field hint={s.analyses.densityUnitHint} label={s.analyses.unit}>
+          <Select onChange={(event) => changeDensityUnit(event.target.value as DensityUnit)} value={densityUnitOf(draft.unit)}>
+            {densityUnits.map((unit) => (
+              <option key={unit} value={unit}>
+                {s.analyses.densityUnits[unit]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : (
+        <Field label={s.analyses.unit}>
+          <Input {...bind('unit')} />
+        </Field>
+      )}
       <Field label={s.analyses.group}>
         <Select {...bind('group')}>
           {(['measurement', 'analysis'] as const).map((group) => (

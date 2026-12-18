@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { mentionParts } from '../../domain/activity'
+import { fixed, readingUnit, shownReading, startingSugarText } from '../../domain/density'
 import { describePackaging, finishedAt, lastVesselId } from '../../domain/packaging'
 import {
   formatDate,
@@ -27,7 +28,7 @@ import type {
 import { LinkList } from '../../ui/LinkList'
 import { Icon } from '../../ui/ui'
 import type { BatchDialogType } from '../../app/Workspace'
-import { useWinery, type Permissions } from '../../systems/winery'
+import { useDensityScale, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { TankHistoryDialog } from '../tanks/TankHistoryDialog'
 import styles from './BatchWorkspace.module.css'
@@ -81,6 +82,8 @@ export function BatchWorkspace({
   workOrders: WorkOrder[]
 }) {
   const { vessels } = useWinery().data.state
+  // Densities are kept as SG and read in the winery's unit (#6).
+  const density = useDensityScale()
   const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
   const mentioned = (mention: EventMention) =>
     mention.kind === 'batch'
@@ -233,8 +236,8 @@ export function BatchWorkspace({
             <span>Latest reading</span>
           </div>
           <strong>
-            {latestDensity?.value?.toFixed(3) ?? '—'}
-            <small>SG</small>
+            {latestDensity?.value === null || latestDensity?.value === undefined ? '—' : density.text(latestDensity.value)}
+            <small>{density.label}</small>
           </strong>
           <div className="manual-observation-meta">
             <span>
@@ -440,9 +443,13 @@ export function BatchWorkspace({
                 >
                   <span>{definition.abbreviation}</span>
                   <strong>
-                    {snapshot?.value ?? '—'}
+                    {snapshot?.value === null || snapshot?.value === undefined
+                      ? '—'
+                      : definition.id === 'density'
+                        ? fixed(shownReading(definition, snapshot.value), definition.decimals)
+                        : snapshot.value}
                     {snapshot?.value !== null && snapshot?.value !== undefined && (
-                      <small>{definition.unit}</small>
+                      <small>{readingUnit(definition)}</small>
                     )}
                   </strong>
                   <p>
@@ -473,7 +480,7 @@ export function BatchWorkspace({
               </div>
               <div>
                 <dt>Starting sugar</dt>
-                <dd>{batch.startingSugarBrix === null ? '—' : `${batch.startingSugarBrix} °Bx`}</dd>
+                <dd>{batch.startingSugarBrix === null ? '—' : startingSugarText(batch.startingSugarBrix, density.unit)}</dd>
               </div>
               <div>
                 <dt>Starting volume</dt>
