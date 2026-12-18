@@ -28,7 +28,8 @@ the commit that ships it, and add anything new that's found missing.
 19. [x] A web address for each screen, so links work and Back stays in the
         app on phones.
 20. [ ] Languages, regional formats, and units. Dates can read day first
-        with a 24-hour clock; decimal commas and other languages remain.
+        with a 24-hour clock, and density in SG, °Oechsle, °Brix, or °KMW;
+        decimal commas and other languages remain.
 21. [ ] Reopening a finished batch, and correcting where its wine went.
         Finishing records its packaging and loss today (item 42).
 22. [ ] Batch history that a cellar worker's save can't rewrite (enforced by

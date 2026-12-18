@@ -126,6 +126,10 @@ plain lists, with the owners' names to ask for changes.
   fermentation plan update. Hover over a density on the chart to see the
   estimated sugar left; it needs the batch's starting sugar, which is
   optional when you start a batch.
+- Read density in °Oechsle, °Brix, or °KMW instead of SG: **Settings →
+  Analyses**, edit Density, and choose its unit. Readings, plans, and
+  starting sugar then read in that unit; activity already recorded keeps
+  the unit it was written in.
 - On a batch without a plan, choose **Target** under the chart and set a
   target temperature; the chart's target line steps to it from now on.
 - Rack, treat, or split a batch, then use the underlined tank, lot, or batch

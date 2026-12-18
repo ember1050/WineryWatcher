@@ -132,6 +132,9 @@ deliberately outside the product scope.
 - Dynamic manual measurements and analyses with timestamped readings,
   allowed ranges, owner corrections with a visible trail, latest-result
   cards, history, and Excel export.
+- Density read in SG, °Oechsle, °Brix, or °KMW, chosen in Settings →
+  Analyses. Readings and plans convert when it changes; history entries
+  keep the unit they were written in.
 - Measurement chart for every batch:
   - Time windows (1 hour to 30 days, or all), date and time range, pan,
     zoom, and jump to start or latest.

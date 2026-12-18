@@ -70,6 +70,21 @@ In migrated folders and files, lint (`react/jsx-no-literals` in
 placeholders. Add a folder or file to that list when it moves over. Older
 screens and some domain rules still hold English text until then.
 
+## Density: kept as SG
+
+A winery reads density in SG, °Oechsle, °Brix, or °KMW, chosen as the
+Density analysis's unit. Readings, plans, plan templates, and their
+tolerances are always kept as specific gravity, so changing the unit changes
+only what's typed and shown. The Density analysis's default and allowed
+range are in its unit. Starting sugar is kept in °Brix and shown in °Brix
+for an SG winery, otherwise in its density unit.
+
+`src/domain/density.ts` holds the conversions, and `useDensityScale()` gives
+a screen the winery's unit. A form keeps the unit it opened with, and reads
+back a field left as it was without converting it, since °Brix and °KMW
+don't survive one decimal exactly. History entries are written in the unit
+of the day and keep it.
+
 ## Styling: tokens and shared components
 
 - `src/ui/tokens.css` is the only place with raw colours, font sizes, and
