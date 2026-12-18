@@ -1,3 +1,4 @@
+import { gravityFromBrix } from './density'
 import { formatNumber } from './format'
 import { formatVolume, initialsFor, nextWorkOrderCode } from './domain'
 import { additionUnit, amountText, doseText, doseTotal, dosageUnitsFor, gramsText, measuresIngredient, quantityFromDosage } from './dosage'
@@ -124,9 +125,6 @@ export function expectedDensityAt(curve: CurvePoint[], at: number) {
   }
   return curve[curve.length - 1].density
 }
-
-/** The specific gravity of a must with this much sugar, in °Brix (the usual conversion). */
-const gravityFromBrix = (brix: number) => 1 + brix / (258.6 - (brix / 258.2) * 227.1)
 
 /** A dry wine's usual specific gravity, once all its sugar has fermented. */
 const dryGravity = 0.993
