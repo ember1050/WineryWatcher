@@ -4,10 +4,11 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { initialCellarLayout, initialCellars, initialCellarSections } from '../../storage/sampleData'
-import { getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
+import { cardBatchLabel, formatVolume, getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import {
   arrangeCellar,
   lineUp,
@@ -25,6 +26,7 @@ import {
   roomSize,
   rotateRoom,
   sectionAt,
+  shapeContains,
   shapesOverlap,
   snapSection,
   snapTank,
@@ -50,7 +52,8 @@ import type {
   Vessel,
   VesselState,
 } from '../../domain/types'
-import { Icon } from '../../ui/ui'
+import { ChoiceList } from '../../ui/ChoiceList'
+import { Icon, ModalFrame } from '../../ui/ui'
 import { saveRoom } from '../../systems/definitions'
 import { saveSections } from '../../systems/sections'
 import { copyTank } from '../../systems/tanks'
@@ -75,6 +78,14 @@ function drawnShape(node: Element): DrawnShape {
   }
   const box = (node.querySelector('.map-tank-shell, .map-barrel-rack') ?? node).getBoundingClientRect()
   return { kind: 'box', left: box.left, top: box.top, right: box.right, bottom: box.bottom }
+}
+
+/** The tanks drawn at a point on screen, the one on top first. */
+function tanksAt(x: number, y: number) {
+  return document
+    .elementsFromPoint(x, y)
+    .filter((node) => node.matches('.map-vessel[data-vessel-id]') && shapeContains(drawnShape(node), x, y))
+    .map((node) => node.getAttribute('data-vessel-id') ?? '')
 }
 
 export function CellarView({
@@ -229,6 +240,7 @@ export function CellarView({
   // from the screen, since a room without a size changes shape with it. A click where several are
   // drawn asks which was meant.
   const [overlaps, setOverlaps] = useState<Array<[string, string]>>([])
+  const [choosingAmong, setChoosingAmong] = useState<string[] | null>(null)
   const drawnIds = filteredVessels.map((vessel) => vessel.id).join(' ')
   useLayoutEffect(() => {
     const floor = roomRef.current
@@ -260,6 +272,13 @@ export function CellarView({
     shownOverlaps.length > 0
       ? strings.map.overlap.note(shownOverlaps.map(([first, second]) => strings.map.overlap.pair(labelOf(first), labelOf(second))))
       : null
+  /** Opens the tank clicked; where tanks are drawn over each other, asks which. Enter or Space opens the focused one. */
+  const openAt = (event: ReactMouseEvent<HTMLButtonElement>, vessel: Vessel) => {
+    const here = event.detail === 0 ? [] : tanksAt(event.clientX, event.clientY)
+    if (here.length > 1) setChoosingAmong(here)
+    else onOpenVessel(vessels.find((item) => item.id === here[0]) ?? vessel)
+  }
+
   const chooseTank = (vesselId: string) => {
     setSelectedSectionId(null)
     setSelectedIds([vesselId])
@@ -924,7 +943,7 @@ export function CellarView({
                     isSelected={isEditingLayout ? selectedIds.includes(vessel.id) : undefined}
                     key={vessel.id}
                     onClick={(event) => {
-                      if (!isEditingLayout) onOpenVessel(vessel)
+                      if (!isEditingLayout) openAt(event, vessel)
                       // Presses choose tanks as they start; this is Enter or Space.
                       else if (event.detail === 0) {
                         if (event.shiftKey) toggleSelected(vessel.id)
@@ -1013,6 +1032,35 @@ export function CellarView({
           )}
         </section>
       </div>
+      {choosingAmong && (
+        <ModalFrame eyebrow={strings.map.overlap.eyebrow} onClose={() => setChoosingAmong(null)} title={strings.map.overlap.title}>
+          <ChoiceList
+            choices={choosingAmong.flatMap((id) => {
+              const vessel = vessels.find((item) => item.id === id)
+              if (!vessel) return []
+              const batch = batches.find((item) => item.id === vessel.batchId)
+              const group = vessel.tankType === 'barrel-group'
+              const capacity = formatVolume(vessel.capacityL)
+              return [
+                {
+                  id,
+                  title: vesselLabel(vessel),
+                  description: batch
+                    ? `${cardBatchLabel(vessel, batch)} · ${strings.map.batchCaption(batch.variety, capacity, group)}`
+                    : strings.map.emptyCaption(capacity, group),
+                  mark: <Icon name="vessels" size={16} />,
+                },
+              ]
+            })}
+            label={strings.map.overlap.label}
+            onChoose={(id) => {
+              setChoosingAmong(null)
+              const vessel = vessels.find((item) => item.id === id)
+              if (vessel) onOpenVessel(vessel)
+            }}
+          />
+        </ModalFrame>
+      )}
     </div>
   )
 }

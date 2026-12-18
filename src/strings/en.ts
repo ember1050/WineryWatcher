@@ -1047,6 +1047,9 @@ export const en = {
       note: (pairs: string[]) =>
         `These tanks are drawn over each other: ${pairs.join('; ')}. Move them apart so each can be chosen on the map.`,
       pair: (first: string, second: string) => `${first} and ${second}`,
+      title: 'Which tank?',
+      eyebrow: 'Tanks drawn over each other',
+      label: 'Tanks here',
     },
     states: { active: 'Active', attention: 'Attention', ready: 'Ready', 'needs-cleaning': 'Needs cleaning' },
     vessel: (tank: string, state: string, behindPlan: boolean) =>
