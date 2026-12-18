@@ -101,8 +101,7 @@ plain lists, with the owners' names to ask for changes.
   which barrels are sulfured (yellow) or in holding water (blue) and which
   are due (amber), as the key under the map says, and the bell says so too.
   Choose R1 4 to see how overdue its sulfur is, with **Burn sulfur** picked
-  out. If there's no **Barrel room**, your browser has older sample data:
-  **Settings → Data and backup → Reset demo data** brings it in.
+  out.
 - Choose an empty barrel to **Burn sulfur** or **Fill with holding water**,
   or select several barrels in **Tanks** to do a whole rack at once. Set
   **When** to a few weeks ago: the barrel's rim turns amber and the bell

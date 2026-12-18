@@ -246,7 +246,10 @@ shared components. See
 [docs/architecture.md](docs/architecture.md) for the rules each follows.
 
 Use **Settings → Data and backup → Reset demo data** to restore the original
-fixtures.
+fixtures. When a new version changes the sample winery, a browser's demo
+starts again from the new sample by itself, with a note saying so, so new
+sample tanks and records always show; changes made in the demo are lost
+then.
 Demo data is not synchronized between devices; a banner reminds visitors not
 to enter real winery records. A JSON backup downloaded from the demo can be
 imported when creating a shared winery.
