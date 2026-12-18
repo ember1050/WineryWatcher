@@ -57,7 +57,7 @@ import { Icon, ModalFrame } from '../../ui/ui'
 import { saveRoom } from '../../systems/definitions'
 import { saveSections } from '../../systems/sections'
 import { copyTank } from '../../systems/tanks'
-import { useCommand, useWinery, type Permissions } from '../../systems/winery'
+import { useCommand, useDensityScale, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { usePersistentState } from '../../lib/usePersistentState'
@@ -140,6 +140,7 @@ export function CellarView({
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
   // Section changes are drafts too, kept per cellar.
   const { cellarSections, sanitationRecords, settings } = useWinery().data.state
+  const density = useDensityScale()
   const [draftSections, setDraftSections] = useState<Record<string, CellarSection[]>>({})
   // The room's size and north side are drafts too, kept per cellar.
   const [draftRooms, setDraftRooms] = useState<Record<string, Room>>({})
@@ -708,7 +709,7 @@ export function CellarView({
                 : behindProgress?.actual !== null &&
                     behindProgress?.actual !== undefined &&
                     behindProgress.expected !== null
-                  ? `${behindProgress.actual.toFixed(3)} SG recorded, plan ${behindProgress.expected.toFixed(3)} SG`
+                  ? `${density.format(behindProgress.actual)} recorded, plan ${density.format(behindProgress.expected)}`
                   : 'review the latest density reading'}
               {reviewCount > 1 ? ` · ${reviewCount - 1} more to review` : ''}
             </span>

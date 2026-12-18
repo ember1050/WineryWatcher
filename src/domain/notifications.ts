@@ -7,6 +7,7 @@ import {
   type CurrentUser,
 } from './domain'
 import { barrelStorage } from './barrels'
+import { sgWords, type DensityWords } from './density'
 import { fermentationDay, planProgress } from './fermentation'
 import type {
   Batch,
@@ -62,8 +63,11 @@ export function deriveNotifications(input: {
     settings: Pick<WinerySettings, 'sulfurEveryWeeks' | 'topUpEveryWeeks'>
     placeOf: (vessel: Vessel) => string
   }
+  /** How densities read, in the winery's unit (#6). */
+  densityWords?: DensityWords
 }): AppNotification[] {
   const notifications: AppNotification[] = []
+  const words = input.densityWords ?? sgWords
 
   input.batches
     .filter((batch) => batch.status === 'active')
@@ -85,12 +89,10 @@ export function deriveNotifications(input: {
             kind: 'behind-plan',
             severity: 'critical',
             title: `${label}: fermentation behind plan`,
-            detail: `${batch.number} · ${progress.reading.value.toFixed(
-              3,
-            )} SG on day ${fermentationDay(
+            detail: `${batch.number} · ${words.value(progress.reading.value)} on day ${fermentationDay(
               plan.startedAt,
               Date.parse(progress.reading.observedAt),
-            )}; plan ${progress.expected.toFixed(3)} SG`,
+            )}; plan ${words.value(progress.expected)}`,
             at: progress.reading.observedAt,
             target: { type: 'batch', batchId: batch.id },
           })

@@ -10,6 +10,7 @@ import {
   planProgress,
   validatePlanTemplate,
 } from './fermentation'
+import { densityScale, type DensityWords } from './density'
 import type { FermentationPlanTemplate, Observation } from './types'
 
 const T0 = '2026-10-01T08:00:00.000Z'
@@ -59,7 +60,7 @@ const template: FermentationPlanTemplate = {
   ],
 }
 
-function startPlan(startDensity = 1.1) {
+function startPlan(startDensity = 1.1, densityWords?: DensityWords) {
   return applyFermentationPlan({
     template,
     batch,
@@ -72,6 +73,7 @@ function startPlan(startDensity = 1.1) {
     startDensity,
     assignee: 'Luca Moretti',
     actor: 'Emma Pinnell',
+    densityWords,
   })
 }
 
@@ -284,6 +286,30 @@ describe('advanceFermentationPlan', () => {
     expect(record(1.07, 4)).toEqual([])
     expect(record(1.036, 5)).toEqual([])
     expect(record(1.03, 6)).toEqual(['Fermentation behind plan'])
+  })
+
+  it("writes its history in the winery's density unit", () => {
+    const words = densityScale('oechsle').words
+    const started = startPlan(1.1, words)
+    expect(started.batch.events[0].detail).toMatch(/^Test plan from 100 °Oe · stage Start/)
+    const result = advanceFermentationPlan({
+      plan: started.plan,
+      batch: started.batch,
+      vessel,
+      reading: { value: 1.075, observedAt: at(3) },
+      products: initialTreatmentProducts,
+      lots: initialInventoryLots,
+      workOrders: started.createdOrders,
+      actor: 'Emma Pinnell',
+      densityWords: words,
+    })
+    expect(result.batch.events.slice(0, 2).map((event) => event.detail)).toEqual([
+      '75 °Oe on fermentation day 4; the plan expects 65 °Oe.',
+      expect.stringMatching(/^75 °Oe reached the 80 °Oe threshold/),
+    ])
+    expect(validatePlanTemplate({ ...template, endDensity: 1.1 }, undefined, words)).toBe(
+      'End density must be between -20 °Oe and 50 °Oe.',
+    )
   })
 })
 

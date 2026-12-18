@@ -1351,8 +1351,9 @@ export const en = {
     /** `{place}` is where in Settings plan templates are made. */
     noTemplate: (place: string) => `Create a plan template in ${place} first.`,
     hiddenName: (name: string) => `${name} · hidden`,
+    /** `endsAt` and `tolerance` come with their unit: "-5 °Oe", "≈ 1.4 °Bx". */
     summary: (stages: number, endsAt: string, tolerance: string) =>
-      `${stages === 1 ? '1 stage' : `${stages} stages`} · ends at ${endsAt} SG · behind after ${tolerance} SG`,
+      `${stages === 1 ? '1 stage' : `${stages} stages`} · ends at ${endsAt} · behind after ${tolerance}`,
     stage: (name: string, startsAt: string | null, temperatureC: number | null, additions: string) =>
       [startsAt === null ? name : `${name} ≤ ${startsAt}`, temperatureC === null ? '' : `${temperatureC} °C`, additions]
         .filter(Boolean)

@@ -39,6 +39,7 @@ import {
   planForBatch,
   planProgress,
 } from '../domain/fermentation'
+import { densityScale, wineryDensityUnit } from '../domain/density'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { deriveNotifications, type AppNotification } from '../domain/notifications'
 import { StockReport } from '../features/tanks/StockReport'
@@ -398,6 +399,7 @@ export function Workspace({
       settings,
       placeOf: (vessel) => tankPlaces.get(vessel.id)?.name ?? cellars.find((cellar) => cellar.id === vessel.cellarId)?.name ?? vessel.name,
     },
+    densityWords: densityScale(wineryDensityUnit(analysisDefinitions)).words,
   })
   const people = assignableMembers
     ? assignableMembers.map((member) => member.displayName)
@@ -576,6 +578,7 @@ export function Workspace({
           lots: inventoryLots,
           workOrders,
           actor: currentActor(),
+          densityWords: densityScale(wineryDensityUnit(analysisDefinitions)).words,
         })
         nextBatches = nextBatches.map((batch) =>
           batch.id === recorded.id ? result.batch : batch,
@@ -637,6 +640,7 @@ export function Workspace({
         assignee: input.assignee,
         assigneeUserId: input.assigneeUserId,
         actor: currentActor(),
+        densityWords: densityScale(wineryDensityUnit(analysisDefinitions)).words,
       })
       setFermentationPlans((current) => [result.plan, ...current])
       setBatches((current) =>

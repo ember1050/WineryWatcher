@@ -1,4 +1,4 @@
-import { gravityFromBrix } from './density'
+import { gravityFromBrix, sgWords, type DensityWords } from './density'
 import { formatNumber } from './format'
 import { formatVolume, initialsFor, nextWorkOrderCode } from './domain'
 import { additionUnit, amountText, doseText, doseTotal, dosageUnitsFor, gramsText, measuresIngredient, quantityFromDosage } from './dosage'
@@ -57,8 +57,6 @@ export interface PlanProgress {
   lag: number | null
   reading: Observation | null
 }
-
-const sg = (value: number) => value.toFixed(3)
 
 const formatAmount = (value: number) => formatNumber(value, 2)
 
@@ -224,6 +222,8 @@ export function validatePlanTemplate(
   >,
   /** When given, each addition's unit must suit its product. */
   products?: TreatmentProduct[],
+  /** How densities read in the messages, in the winery's unit (#6). */
+  words: DensityWords = sgWords,
 ): string | null {
   if (!template.name.trim()) return 'Enter a plan name.'
   if (template.stages.length === 0) return 'Add at least one stage.'
@@ -232,14 +232,14 @@ export function validatePlanTemplate(
     template.endDensity < 0.98 ||
     template.endDensity > 1.05
   ) {
-    return 'End density must be between 0.980 and 1.050 SG.'
+    return `End density must be between ${words.value(0.98)} and ${words.value(1.05)}.`
   }
   if (
     !Number.isFinite(template.toleranceSg) ||
     template.toleranceSg <= 0 ||
     template.toleranceSg > 0.05
   ) {
-    return 'Allowed lag must be greater than 0 and at most 0.050 SG.'
+    return `Allowed lag must be greater than 0 and at most ${words.difference(0.05)}.`
   }
   let previousThreshold = Number.POSITIVE_INFINITY
   for (const [index, stage] of template.stages.entries()) {
@@ -259,7 +259,7 @@ export function validatePlanTemplate(
       if (threshold <= template.endDensity) {
         return `${label} must start above the end density.`
       }
-      if (threshold > 1.2) return `${label} starts above 1.200 SG.`
+      if (threshold > 1.2) return `${label} starts above ${words.value(1.2)}.`
       previousThreshold = threshold
     }
     if (!Number.isFinite(stage.expectedDays) || stage.expectedDays <= 0) {
@@ -427,10 +427,13 @@ export interface ApplyPlanInput {
   assignee: string
   assigneeUserId?: string
   actor: string
+  /** How densities read in the plan's messages, in the winery's unit (#6). */
+  densityWords?: DensityWords
 }
 
 export function applyFermentationPlan(input: ApplyPlanInput) {
   const { batch, template } = input
+  const words = input.densityWords ?? sgWords
   if (batch.status !== 'active') {
     throw new Error('Plans can only be applied to an active batch.')
   }
@@ -441,17 +444,13 @@ export function applyFermentationPlan(input: ApplyPlanInput) {
   ) {
     throw new Error('This batch already has an active fermentation plan.')
   }
-  const templateError = validatePlanTemplate(template)
+  const templateError = validatePlanTemplate(template, undefined, words)
   if (templateError) throw new Error(templateError)
   if (
     !Number.isFinite(input.startDensity) ||
     input.startDensity <= template.endDensity
   ) {
-    throw new Error(
-      `The start density must be above the plan's ${sg(
-        template.endDensity,
-      )} SG end density.`,
-    )
+    throw new Error(`The start density must be above the plan's ${words.value(template.endDensity)} end density.`)
   }
   if (Number.isNaN(Date.parse(input.startedAt))) {
     throw new Error('Enter a valid plan start time.')
@@ -511,7 +510,7 @@ export function applyFermentationPlan(input: ApplyPlanInput) {
       planEvent(
         'operation',
         'Fermentation plan started',
-        `${template.name} from ${sg(input.startDensity)} SG · stage ${
+        `${template.name} from ${words.value(input.startDensity)} · stage ${
           current.name
         }${skipped} · ${ordersCreated(createdOrders.length)}.`,
         input.startedAt,
@@ -534,6 +533,8 @@ export interface AdvancePlanInput {
   lots: InventoryLot[]
   workOrders: WorkOrder[]
   actor: string
+  /** How densities read in the plan's messages, in the winery's unit (#6). */
+  densityWords?: DensityWords
 }
 
 /**
@@ -544,6 +545,7 @@ export interface AdvancePlanInput {
  */
 export function advanceFermentationPlan(input: AdvancePlanInput) {
   const { plan, reading } = input
+  const words = input.densityWords ?? sgWords
   const readingAt = Date.parse(reading.observedAt)
   if (plan.status !== 'active' || readingAt < Date.parse(plan.startedAt)) {
     return { plan, batch: input.batch, createdOrders: [] as WorkOrder[] }
@@ -581,9 +583,7 @@ export function advanceFermentationPlan(input: AdvancePlanInput) {
       planEvent(
         'operation',
         `Plan stage reached: ${stage.name}`,
-        `${sg(reading.value)} SG reached the ${sg(
-          stage.startsAtDensity,
-        )} SG threshold${
+        `${words.value(reading.value)} reached the ${words.value(stage.startsAtDensity)} threshold${
           stage.targetTemperatureC !== null
             ? ` · target ${stage.targetTemperatureC} °C`
             : ''
@@ -611,9 +611,7 @@ export function advanceFermentationPlan(input: AdvancePlanInput) {
       planEvent(
         'operation',
         'Fermentation plan complete',
-        `${sg(reading.value)} SG reached the ${sg(
-          plan.endDensity,
-        )} SG end density on fermentation day ${day}.`,
+        `${words.value(reading.value)} reached the ${words.value(plan.endDensity)} end density on fermentation day ${day}.`,
         reading.observedAt,
         input.actor,
       ),
@@ -641,9 +639,7 @@ export function advanceFermentationPlan(input: AdvancePlanInput) {
         planEvent(
           'alert',
           'Fermentation behind plan',
-          `${sg(reading.value)} SG on fermentation day ${day}; the plan expects ${sg(
-            reading.value - lag,
-          )} SG.`,
+          `${words.value(reading.value)} on fermentation day ${day}; the plan expects ${words.value(reading.value - lag)}.`,
           reading.observedAt,
           'WineryWatcher',
         ),

@@ -18,9 +18,10 @@ import {
   stageIndexForDensity,
   validatePlanTemplate,
 } from '../../domain/fermentation'
+import type { DensityScale } from '../../domain/density'
 import { strings } from '../../strings'
 import { toggleActive } from '../../systems/definitions'
-import { useCommand, useWinery } from '../../systems/winery'
+import { useCommand, useDensityScale, useWinery } from '../../systems/winery'
 import { ActiveToggle, EditButton } from '../../ui/Button'
 import { List, ListItem } from '../../ui/List'
 import { Icon, ModalFrame } from '../../ui/ui'
@@ -36,8 +37,6 @@ import type {
   WorkOrder,
 } from '../../domain/types'
 import './FermentationPlans.css'
-
-const sg = (value: number) => value.toFixed(3)
 
 function additionLabel(addition: PlannedAddition, products: TreatmentProduct[], volumeL?: number) {
   const product = products.find((item) => item.id === addition.productId)
@@ -57,12 +56,13 @@ function additionLabel(addition: PlannedAddition, products: TreatmentProduct[], 
 function stageRange(
   plan: { startDensity: number; endDensity: number; stages: FermentationStageTemplate[] },
   index: number,
+  scale: DensityScale,
 ) {
   const stage = plan.stages[index]
   const end = stageEndDensity(plan, index)
   return stage.startsAtDensity === null
-    ? `Start → ${sg(end)} SG`
-    : `${sg(stage.startsAtDensity)} → ${sg(end)} SG`
+    ? `Start → ${scale.format(end)}`
+    : `${scale.text(stage.startsAtDensity)} → ${scale.format(end)}`
 }
 
 export function FermentationPanel({
@@ -83,6 +83,7 @@ export function FermentationPanel({
   products: TreatmentProduct[]
   workOrders: WorkOrder[]
 }) {
+  const density = useDensityScale()
   const progress = plan ? planProgress(plan, batch.observations, now) : null
   const canApply =
     batch.status === 'active' && (!plan || plan.status !== 'active')
@@ -95,9 +96,7 @@ export function FermentationPanel({
           <h2>{plan?.name ?? 'No plan'}</h2>
           <span>
             {plan
-              ? `Started ${formatDateTime(plan.startedAt)} at ${sg(
-                  plan.startDensity,
-                )} SG · work to ${plan.assignee}`
+              ? `Started ${formatDateTime(plan.startedAt)} at ${density.format(plan.startDensity)} · work to ${plan.assignee}`
               : 'Stage targets, planned additions, and a behind-plan check'}
           </span>
         </div>
@@ -117,13 +116,13 @@ export function FermentationPanel({
             </span>
             {progress.actual !== null && progress.expected !== null && (
               <span>
-                Recorded <b>{sg(progress.actual)} SG</b> · plan{' '}
-                <b>{sg(progress.expected)} SG</b>
+                Recorded <b>{density.format(progress.actual)}</b> · plan{' '}
+                <b>{density.format(progress.expected)}</b>
                 {progress.lag !== null && Math.abs(progress.lag) >= 0.0005 && (
                   <>
                     {' '}
                     ({progress.lag > 0 ? '+' : ''}
-                    {sg(progress.lag)})
+                    {density.gap(progress.actual, progress.expected)})
                   </>
                 )}
               </span>
@@ -152,7 +151,7 @@ export function FermentationPanel({
                       {state === 'current' && <em>Current</em>}
                     </strong>
                     <span>
-                      {stageRange(plan, index)} · {stage.expectedDays} d
+                      {stageRange(plan, index, density)} · {stage.expectedDays} d
                       {stage.targetTemperatureC !== null &&
                         ` · ${stage.targetTemperatureC} °C`}
                     </span>
@@ -243,6 +242,9 @@ export function ApplyPlanModal({
   templates: FermentationPlanTemplate[]
   vessel?: Vessel
 }) {
+  const live = useDensityScale()
+  // Typed densities keep the unit the dialog opened with, even if the winery's changes meanwhile.
+  const [scale] = useState(live)
   const activeTemplates = templates.filter((template) => template.active)
   const latestDensity = densityReadings(batch.observations).at(-1)
   const [templateId, setTemplateId] = useState(activeTemplates[0]?.id ?? '')
@@ -252,7 +254,7 @@ export function ApplyPlanModal({
     ),
   )
   const [startDensity, setStartDensity] = useState(
-    latestDensity ? sg(latestDensity.value) : '',
+    latestDensity ? scale.text(latestDensity.value) : '',
   )
   const [assignee, setAssignee] = useState(defaultAssignee)
   const [assigneeUserId, setAssigneeUserId] = useState(
@@ -264,9 +266,9 @@ export function ApplyPlanModal({
   const assignedMember = members?.find((member) => member.userId === assigneeUserId)
   const [error, setError] = useState<string | null>(null)
   const template = activeTemplates.find((item) => item.id === templateId)
-  const density = Number(startDensity)
+  const density = scale.read(startDensity, latestDensity?.value)
   const validDensity =
-    startDensity.trim() !== '' && Number.isFinite(density) && template
+    Number.isFinite(density) && template
       ? density > template.endDensity
       : false
   const currentIndex =
@@ -337,15 +339,15 @@ export function ApplyPlanModal({
               <span>Density at start</span>
               <div className="input-suffix">
                 <input
-                  max="1.2"
-                  min="0.98"
+                  max={scale.text(1.2)}
+                  min={scale.text(0.98)}
                   onChange={(event) => setStartDensity(event.target.value)}
                   required
-                  step="0.001"
+                  step={scale.step}
                   type="number"
                   value={startDensity}
                 />
-                <b>SG</b>
+                <b>{scale.label}</b>
               </div>
             </label>
           </div>
@@ -408,7 +410,7 @@ export function ApplyPlanModal({
               Later stages create their work orders when a density reading
               reaches them.
               {finishAt
-                ? ` Planned to reach ${sg(template.endDensity)} SG around ${formatDateTime(
+                ? ` Planned to reach ${scale.format(template.endDensity)} around ${formatDateTime(
                     new Date(finishAt).toISOString(),
                   )}.`
                 : ''}
@@ -417,8 +419,7 @@ export function ApplyPlanModal({
         )}
         {template && startDensity.trim() !== '' && !validDensity && (
           <p className="form-error">
-            The start density must be above the plan's {sg(template.endDensity)} SG
-            end density.
+            The start density must be above the plan's {scale.format(template.endDensity)} end density.
           </p>
         )}
         {error && <p className="form-error">{error}</p>}
@@ -440,18 +441,21 @@ interface StageDraft {
   id: string
   name: string
   startsAtDensity: string
+  /** The threshold as kept when the form opened, so an untouched one saves exactly. */
+  keptStartsAt: number | null
   expectedDays: string
   targetTemperatureC: string
   instructions: string
   additions: Array<{ productId: string; dosage: string; dosageUnit: DosageUnit }>
 }
 
-function toDraft(stage: FermentationStageTemplate, products: TreatmentProduct[]): StageDraft {
+function toDraft(stage: FermentationStageTemplate, products: TreatmentProduct[], scale: DensityScale): StageDraft {
   return {
     id: stage.id,
     name: stage.name,
     startsAtDensity:
-      stage.startsAtDensity === null ? '' : sg(stage.startsAtDensity),
+      stage.startsAtDensity === null ? '' : scale.text(stage.startsAtDensity),
+    keptStartsAt: stage.startsAtDensity,
     expectedDays: String(stage.expectedDays),
     targetTemperatureC:
       stage.targetTemperatureC === null ? '' : String(stage.targetTemperatureC),
@@ -464,16 +468,11 @@ function toDraft(stage: FermentationStageTemplate, products: TreatmentProduct[])
   }
 }
 
-function fromDraft(stage: StageDraft, index: number): FermentationStageTemplate {
+function fromDraft(stage: StageDraft, index: number, scale: DensityScale): FermentationStageTemplate {
   return {
     id: stage.id,
     name: stage.name.trim(),
-    startsAtDensity:
-      index === 0
-        ? null
-        : stage.startsAtDensity.trim() === ''
-          ? Number.NaN
-          : Number(stage.startsAtDensity),
+    startsAtDensity: index === 0 ? null : scale.read(stage.startsAtDensity, stage.keptStartsAt),
     expectedDays: Number(stage.expectedDays),
     targetTemperatureC:
       stage.targetTemperatureC.trim() === ''
@@ -499,23 +498,25 @@ export function PlanTemplateModal({
   products: TreatmentProduct[]
   template?: FermentationPlanTemplate
 }) {
+  const live = useDensityScale()
+  // Typed densities keep the unit the form opened with, even if the winery's changes meanwhile.
+  const [scale] = useState(live)
+  const keptEnd = template?.endDensity ?? 0.995
+  const keptTolerance = template?.toleranceSg ?? 0.006
   const activeProducts = products.filter((product) => product.active)
   const [name, setName] = useState(template?.name ?? '')
   const [description, setDescription] = useState(template?.description ?? '')
-  const [endDensity, setEndDensity] = useState(
-    template ? sg(template.endDensity) : '0.995',
-  )
-  const [tolerance, setTolerance] = useState(
-    template ? sg(template.toleranceSg) : '0.006',
-  )
+  const [endDensity, setEndDensity] = useState(scale.text(keptEnd))
+  const [tolerance, setTolerance] = useState(scale.differenceText(keptTolerance))
   const [stages, setStages] = useState<StageDraft[]>(
     template
-      ? template.stages.map((stage) => toDraft(stage, products))
+      ? template.stages.map((stage) => toDraft(stage, products, scale))
       : [
           {
             id: crypto.randomUUID(),
             name: 'Inoculation',
             startsAtDensity: '',
+            keptStartsAt: null,
             expectedDays: '2',
             targetTemperatureC: '',
             instructions: '',
@@ -538,12 +539,12 @@ export function PlanTemplateModal({
       id: template?.id ?? crypto.randomUUID(),
       name: name.trim(),
       description: description.trim(),
-      endDensity: Number(endDensity),
-      toleranceSg: Number(tolerance),
+      endDensity: scale.read(endDensity, keptEnd),
+      toleranceSg: scale.readDifference(tolerance, keptTolerance),
       active: template?.active ?? true,
-      stages: stages.map(fromDraft),
+      stages: stages.map((stage, index) => fromDraft(stage, index, scale)),
     }
-    const validation = validatePlanTemplate(next, products)
+    const validation = validatePlanTemplate(next, products, scale.words)
     if (validation) {
       setError(validation)
       return
@@ -575,25 +576,25 @@ export function PlanTemplateModal({
                 <input
                   onChange={(event) => setEndDensity(event.target.value)}
                   required
-                  step="0.001"
+                  step={scale.step}
                   type="number"
                   value={endDensity}
                 />
-                <b>SG</b>
+                <b>{scale.label}</b>
               </div>
             </label>
             <label>
               <span>Behind plan after a lag of</span>
               <div className="input-suffix">
                 <input
-                  min="0.001"
+                  min={scale.differenceStep}
                   onChange={(event) => setTolerance(event.target.value)}
                   required
-                  step="0.001"
+                  step={scale.differenceStep}
                   type="number"
                   value={tolerance}
                 />
-                <b>SG</b>
+                <b>{scale.label}</b>
               </div>
             </label>
           </div>
@@ -621,7 +622,7 @@ export function PlanTemplateModal({
                           updateStage(index, { startsAtDensity: event.target.value })
                         }
                         required
-                        step="0.001"
+                        step={scale.step}
                         type="number"
                         value={stage.startsAtDensity}
                       />
@@ -786,18 +787,21 @@ export function PlanTemplateModal({
               className="secondary-button"
               onClick={() =>
                 setStages((current) => {
+                  // Worked out in SG, then shown in the unit.
                   const previous = current.at(-1)
-                  const previousThreshold = Number(previous?.startsAtDensity)
-                  const suggestion =
-                    current.length > 1 && Number.isFinite(previousThreshold)
-                      ? previousThreshold - 0.02
-                      : 1.06
+                  const previousThreshold =
+                    current.length > 1 && previous
+                      ? scale.read(previous.startsAtDensity, previous.keptStartsAt)
+                      : Number.NaN
+                  const suggestion = Number.isFinite(previousThreshold) ? previousThreshold - 0.02 : 1.06
+                  const end = scale.read(endDensity, keptEnd)
                   return [
                     ...current,
                     {
                       id: crypto.randomUUID(),
                       name: '',
-                      startsAtDensity: sg(Math.max(Number(endDensity) + 0.005, suggestion)),
+                      startsAtDensity: scale.text(Number.isFinite(end) ? Math.max(end + 0.005, suggestion) : suggestion),
+                      keptStartsAt: null,
                       expectedDays: '3',
                       targetTemperatureC: '',
                       instructions: '',
@@ -833,6 +837,7 @@ export function PlanTemplateModal({
 export function PlanTemplateList({ editable = true, onEdit }: { editable?: boolean; onEdit: (templateId: string) => void }) {
   const { planTemplates, treatmentProducts } = useWinery().data.state
   const toggle = useCommand(toggleActive)
+  const density = useDensityScale()
   const p = strings.plans
   return (
     <List empty={p.empty} label={p.templates}>
@@ -854,14 +859,14 @@ export function PlanTemplateList({ editable = true, onEdit }: { editable?: boole
             template.stages.map((stage) =>
               p.stage(
                 stage.name,
-                stage.startsAtDensity === null ? null : sg(stage.startsAtDensity),
+                stage.startsAtDensity === null ? null : density.text(stage.startsAtDensity),
                 stage.targetTemperatureC,
                 stage.additions.map((addition) => additionLabel(addition, treatmentProducts)).join(', '),
               ),
             ),
           )}
           key={template.id}
-          meta={p.summary(template.stages.length, sg(template.endDensity), sg(template.toleranceSg))}
+          meta={p.summary(template.stages.length, density.format(template.endDensity), density.words.difference(template.toleranceSg))}
           title={template.active ? template.name : p.hiddenName(template.name)}
         />
       ))}
