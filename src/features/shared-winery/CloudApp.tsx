@@ -8,6 +8,7 @@ import { ChoiceList } from '../../ui/ChoiceList'
 import { PasswordInput } from '../../ui/PasswordInput'
 import { ScreenCard } from '../../ui/ScreenCard'
 import { FullScreenMessage, Icon } from '../../ui/ui'
+import { holdReload, reportRefused } from '../../lib/appUpdate'
 import { go, resuming } from '../../lib/hashRoute'
 import {
   sampleWineryState,
@@ -769,6 +770,12 @@ function CloudWorkspace({
   useEffect(() => {
     setActorName(displayName)
   }, [displayName])
+
+  // A new version never reloads the tab over changes still saving, and a save refused as too old asks for one (#7).
+  useEffect(() => holdReload(cloud.hasUnsavedChanges), [cloud.hasUnsavedChanges])
+  useEffect(() => {
+    if (cloud.outdated) reportRefused()
+  }, [cloud.outdated])
 
   useEffect(() => {
     setErrorReporter((message, stack, context) => {

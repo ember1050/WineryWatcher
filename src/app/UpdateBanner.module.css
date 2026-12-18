@@ -1,0 +1,20 @@
+/* Above the page and its toasts, clear of the notch on phones. */
+.banner {
+  align-items: center;
+  background: var(--color-tip);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dialog);
+  color: var(--color-tip-text);
+  display: flex;
+  font-size: var(--text-md);
+  font-weight: 650;
+  gap: var(--space-4);
+  left: 50%;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
+  position: fixed;
+  top: max(var(--space-4), env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: max-content;
+  z-index: 160;
+}

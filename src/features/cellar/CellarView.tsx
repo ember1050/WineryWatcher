@@ -761,6 +761,8 @@ export function CellarView({
 
         <section
           className={`panel cellar-panel ${showDetails ? 'show-details' : ''}`}
+          // Layout changes are a draft until saved, so a new version waits to reload (#7).
+          data-editing={isEditingLayout || undefined}
         >
           <div className="panel-heading cellar-heading">
             <div className="cellar-heading-main">

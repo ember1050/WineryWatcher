@@ -29,6 +29,8 @@ export interface CloudWinery {
   loadError: string | null
   /** The winery was deleted, or this member was removed from it. */
   gone: boolean
+  /** The server refused a save from this version of the app; reloading gets the new one (#7). */
+  outdated: boolean
   role: WineryRole | null
   members: Member[]
   wineryName: string
@@ -65,6 +67,7 @@ export function useCloudWinery(
   const [status, setStatus] = useState<SyncStatus>('loading')
   const [loadError, setLoadError] = useState<string | null>(null)
   const [gone, setGone] = useState(false)
+  const [outdated, setOutdated] = useState(false)
 
   const stateRef = useRef<WineryState | null>(null)
   const baseRef = useRef<BaseMap>(new Map())
@@ -185,11 +188,14 @@ export function useCloudWinery(
       return
     }
     pendingRef.current = null
-    noticeRef.current(
-      failure.conflict
-        ? `${failure.message} Your last change wasn't saved, so the latest records are shown. Please try it again.`
-        : `Couldn't save: ${failure.message} The latest records are shown.`,
-    )
+    // A refused older version is said once, with a way to reload, rather than at every save.
+    if (failure.outdated) setOutdated(true)
+    else
+      noticeRef.current(
+        failure.conflict
+          ? `${failure.message} Your last change wasn't saved, so the latest records are shown. Please try it again.`
+          : `Couldn't save: ${failure.message} The latest records are shown.`,
+      )
     try {
       await load(true)
       setStatus('saved')
@@ -344,6 +350,7 @@ export function useCloudWinery(
     status,
     loadError,
     gone,
+    outdated,
     role: meta?.role ?? null,
     members: meta?.members ?? [],
     wineryName: meta?.name ?? '',

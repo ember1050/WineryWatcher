@@ -416,6 +416,13 @@ export const en = {
     refreshed: 'The sample winery was updated, so the demo started afresh.',
   },
 
+  /** When this tab runs an older version of the app than the one deployed (#7). */
+  update: {
+    ready: 'A new version of WineryWatcher is ready.',
+    refused: "WineryWatcher was updated, so your last change wasn't saved. Reload, then enter it again.",
+    reload: 'Reload',
+  },
+
   account: {
     label: 'Account',
     demoPlace: 'Demo · saved in this browser',
