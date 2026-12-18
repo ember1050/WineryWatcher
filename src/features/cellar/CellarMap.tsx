@@ -304,6 +304,7 @@ export function MapVessel({
   onPointerDown,
   onPointerMove,
   onPointerUp,
+  overlapping = false,
   position,
   showDetails,
   storage,
@@ -321,6 +322,8 @@ export function MapVessel({
   onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void
   onPointerMove?: (event: ReactPointerEvent<HTMLButtonElement>) => void
   onPointerUp?: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  /** While the layout is edited: drawn over another tank, so it's outlined to be moved apart. */
+  overlapping?: boolean
   position: CellarLayoutPosition
   showDetails: boolean
   /** An empty barrel's storage, shown as a mark on it. */
@@ -366,7 +369,8 @@ export function MapVessel({
       aria-pressed={isSelected}
       className={`map-vessel state-${state} size-${size} type-${vessel.tankType} ${care} ${
         moving ? 'editing' : ''
-      } ${isSelected ? 'selected' : ''} ${behindPlan ? 'behind-plan' : ''} ${tile ? 'tile' : ''}`}
+      } ${isSelected ? 'selected' : ''} ${behindPlan ? 'behind-plan' : ''} ${tile ? 'tile' : ''} ${overlapping ? 'overlapping' : ''}`}
+      data-vessel-id={vessel.id}
       disabled={disabled}
       onClick={onClick}
       onKeyDown={onKeyDown}

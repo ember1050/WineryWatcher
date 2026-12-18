@@ -6,6 +6,7 @@ import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { Field, FormError } from '../../ui/Field'
 import { Input, Select } from '../../ui/Input'
+import { Note } from '../../ui/Note'
 import styles from './LayoutTools.module.css'
 
 const t = strings.map.layout
@@ -34,6 +35,7 @@ export function LayoutTools({
   onRotateRoom,
   onSnap,
   onSpaceEvenly,
+  overlapNote,
   room,
   roomKey,
   section,
@@ -62,6 +64,8 @@ export function LayoutTools({
   /** Turns snapping into line on or off, on this device. */
   onSnap: (on: boolean) => void
   onSpaceEvenly: () => void
+  /** Which tanks are drawn over each other, when any are. */
+  overlapNote?: string | null
   room: Room
   /** Changes when the room changes elsewhere, such as by turning it, so the size fields refill. */
   roomKey: string
@@ -156,6 +160,7 @@ export function LayoutTools({
         </Button>
       </div>
       {error && <FormError>{error}</FormError>}
+      {overlapNote && <Note>{overlapNote}</Note>}
       <RoomTools key={`${roomKey}|${unit}`} onNorth={onNorth} onResize={onResizeRoom} onRotate={onRotateRoom} room={room} unit={unit} />
     </div>
   )

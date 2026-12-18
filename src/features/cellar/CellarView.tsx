@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -24,6 +25,7 @@ import {
   roomSize,
   rotateRoom,
   sectionAt,
+  shapesOverlap,
   snapSection,
   snapTank,
   spaceEvenly,
@@ -32,6 +34,7 @@ import {
   tileZoom,
   toMeters,
   zoomStepsFor,
+  type DrawnShape,
   type RoomSize,
   type SnapGuides,
 } from '../../domain/layout'
@@ -62,6 +65,17 @@ import { mapSpace, useMapFit } from './useMapFit'
 
 /** A cellar's room as the layout editor changes it: its size, once set, and its north side. */
 type Room = Pick<Cellar, 'widthM' | 'lengthM'> & { north: MapSide }
+
+/** A tank on the map as drawn on screen: a barrel's round top, or any other tank's box. */
+function drawnShape(node: Element): DrawnShape {
+  const top = node.querySelector('.map-barrel-top')
+  if (top) {
+    const box = top.getBoundingClientRect()
+    return { kind: 'circle', x: box.left + box.width / 2, y: box.top + box.height / 2, r: box.width / 2 }
+  }
+  const box = (node.querySelector('.map-tank-shell, .map-barrel-rack') ?? node).getBoundingClientRect()
+  return { kind: 'box', left: box.left, top: box.top, right: box.right, bottom: box.bottom }
+}
 
 export function CellarView({
   batches,
@@ -211,6 +225,41 @@ export function CellarView({
   // Empty barrels on the map get a key to what their rims mean.
   const emptyBarrels = filteredVessels.filter((vessel) => isBarrel(vessel) && !vessel.batchId)
 
+  // Tanks drawn over each other (#3): while the layout is edited they're outlined and named, read
+  // from the screen, since a room without a size changes shape with it. A click where several are
+  // drawn asks which was meant.
+  const [overlaps, setOverlaps] = useState<Array<[string, string]>>([])
+  const drawnIds = filteredVessels.map((vessel) => vessel.id).join(' ')
+  useLayoutEffect(() => {
+    const floor = roomRef.current
+    if (!isEditingLayout || !floor) return
+    const measure = () => {
+      const drawn = [...floor.querySelectorAll('.map-vessel[data-vessel-id]')].map((node) => ({
+        id: node.getAttribute('data-vessel-id') ?? '',
+        shape: drawnShape(node),
+      }))
+      const found: Array<[string, string]> = []
+      drawn.forEach((first, index) => {
+        for (const second of drawn.slice(index + 1)) if (shapesOverlap(first.shape, second.shape)) found.push([first.id, second.id])
+      })
+      setOverlaps((current) => (JSON.stringify(current) === JSON.stringify(found) ? current : found))
+    }
+    measure()
+    // A room without a size takes the shape of the window, so tanks can come to overlap as it changes.
+    const observer = new ResizeObserver(measure)
+    observer.observe(floor)
+    return () => observer.disconnect()
+  }, [isEditingLayout, draftLayout, layoutPositions, room.widthM, room.lengthM, room.north, zoom, drawnIds])
+  const shownOverlaps = isEditingLayout ? overlaps : []
+  const overlapping = new Set(shownOverlaps.flat())
+  const labelOf = (id: string) => {
+    const vessel = vessels.find((item) => item.id === id)
+    return vessel ? vesselLabel(vessel) : id
+  }
+  const overlapNote =
+    shownOverlaps.length > 0
+      ? strings.map.overlap.note(shownOverlaps.map(([first, second]) => strings.map.overlap.pair(labelOf(first), labelOf(second))))
+      : null
   const chooseTank = (vesselId: string) => {
     setSelectedSectionId(null)
     setSelectedIds([vesselId])
@@ -886,6 +935,7 @@ export function CellarView({
                     onPointerDown={(event) => startDrag(event, vessel.id)}
                     onPointerMove={(event) => moveVesselFromPointer(event, vessel.id)}
                     onPointerUp={(event) => endDrag(event, vessel.id)}
+                    overlapping={overlapping.has(vessel.id)}
                     position={positionOf(vessel.id)}
                     showDetails={showDetails}
                     storage={storageOf(vessel)}
@@ -954,6 +1004,7 @@ export function CellarView({
                 onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
                 onSnap={setSnap}
                 onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
+                overlapNote={overlapNote}
                 selected={selectedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))}
                 snap={snap}
                 unsaved={hasUnsavedLayout}

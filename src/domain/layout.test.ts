@@ -18,6 +18,8 @@ import {
   rotateRoom,
   sectionAt,
   sectionBounds,
+  shapeContains,
+  shapesOverlap,
   sideInRange,
   snapSection,
   snapTank,
@@ -153,6 +155,32 @@ describe('snapping', () => {
     })
     const small = { xPercent: 10, yPercent: 10, widthPercent: 5.3, heightPercent: 5 }
     expect(snapSection(small, [{ ...neighbour, xPercent: 14.8 }], reach, 'resize').change.widthPercent).toBe(5.3)
+  })
+})
+
+describe('tanks drawn over each other', () => {
+  const barrel = (x: number, y: number, r = 15) => ({ kind: 'circle' as const, x, y, r })
+  const box = (left: number, top: number, right: number, bottom: number) => ({ kind: 'box' as const, left, top, right, bottom })
+
+  it('counts barrels as overlapping only when their round tops do, not when they touch', () => {
+    expect(shapesOverlap(barrel(0, 0), barrel(30, 0))).toBe(false)
+    expect(shapesOverlap(barrel(0, 0), barrel(25, 0))).toBe(true)
+    // A small barrel drawn inside a big one, as a tester's 225 L barrel sat inside a 500 L one.
+    expect(shapesOverlap(barrel(0, 0, 27), barrel(-2, 3, 15))).toBe(true)
+  })
+
+  it('goes by the round top, not its box, beside a tank', () => {
+    const tank = box(0, 0, 40, 40)
+    // The barrel's box reaches 2 px into the tank's corner, but its round top doesn't.
+    expect(shapesOverlap(barrel(48, 48, 10), tank)).toBe(false)
+    expect(shapesOverlap(tank, barrel(45, 20, 10))).toBe(true)
+    expect(shapeContains(barrel(48, 48, 10), 39, 39)).toBe(false)
+    expect(shapeContains(barrel(48, 48, 10), 44, 44)).toBe(true)
+  })
+
+  it('counts boxes that share more than an edge', () => {
+    expect(shapesOverlap(box(0, 0, 40, 40), box(40, 0, 80, 40))).toBe(false)
+    expect(shapesOverlap(box(0, 0, 40, 40), box(30, 30, 70, 70))).toBe(true)
   })
 })
 

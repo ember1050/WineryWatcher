@@ -5630,6 +5630,14 @@ button {
   box-shadow: 0 0 0 2px var(--wine-500);
 }
 
+/* While the layout is edited, tanks drawn over each other are outlined so they can be moved apart. */
+.map-vessel.overlapping .map-barrel-top,
+.map-vessel.overlapping .map-tank-shell,
+.map-vessel.overlapping .map-barrel-rack {
+  outline: 2px dashed var(--color-error);
+  outline-offset: 2px;
+}
+
 /* Shared wineries: sync state, permissions, and personal filters */
 .sync-pill {
   align-items: center;

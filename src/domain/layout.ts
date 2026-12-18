@@ -124,6 +124,34 @@ export function snapTank(point: { x: number; y: number }, others: CellarLayoutPo
   return { x: point.x + (x?.shift ?? 0), y: point.y + (y?.shift ?? 0), guides }
 }
 
+/** A tank as drawn on screen, in pixels: a barrel's round top, or any other tank's box. */
+export type DrawnShape =
+  | { kind: 'circle'; x: number; y: number; r: number }
+  | { kind: 'box'; left: number; top: number; right: number; bottom: number }
+
+/** Whether a point falls on a drawn tank. */
+export function shapeContains(shape: DrawnShape, x: number, y: number) {
+  if (shape.kind === 'circle') return Math.hypot(x - shape.x, y - shape.y) <= shape.r
+  return x >= shape.left && x <= shape.right && y >= shape.top && y <= shape.bottom
+}
+
+/** How far into a box a circle reaches past its rim: positive when they overlap. */
+const circleIntoBox = (circle: Extract<DrawnShape, { kind: 'circle' }>, box: Extract<DrawnShape, { kind: 'box' }>) =>
+  circle.r - Math.hypot(circle.x - Math.min(Math.max(circle.x, box.left), box.right), circle.y - Math.min(Math.max(circle.y, box.top), box.bottom))
+
+/**
+ * Whether two drawn tanks overlap by more than `margin` pixels, so that one
+ * hides part of the other and a click there could mean either. Tanks that only
+ * touch don't count.
+ */
+export function shapesOverlap(a: DrawnShape, b: DrawnShape, margin = 1) {
+  if (a.kind === 'circle' && b.kind === 'circle') return a.r + b.r - Math.hypot(a.x - b.x, a.y - b.y) > margin
+  if (a.kind === 'circle' && b.kind === 'box') return circleIntoBox(a, b) > margin
+  if (a.kind === 'box' && b.kind === 'circle') return circleIntoBox(b, a) > margin
+  if (a.kind !== 'box' || b.kind !== 'box') return false
+  return Math.min(a.right, b.right) - Math.max(a.left, b.left) > margin && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > margin
+}
+
 /**
  * Snaps a section to other sections' edges and to the room's walls, staying
  * inside the room. Moving lines up either of its edges; resizing, the right
