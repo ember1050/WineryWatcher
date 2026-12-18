@@ -40,7 +40,7 @@ function settleAddress() {
 const demoScreens = screensFor(demoBase)
 
 function DemoApp({ onSignIn, screen }: { onSignIn?: () => void; screen: Screen }) {
-  const data = useLocalWinery()
+  const { refreshed, ...data } = useLocalWinery()
   useEffect(() => {
     setActorName(DEMO_ACTOR)
   }, [])
@@ -51,6 +51,7 @@ function DemoApp({ onSignIn, screen }: { onSignIn?: () => void; screen: Screen }
       onSignIn={onSignIn}
       screen={screen}
       screens={demoScreens}
+      startNotice={refreshed ? strings.demoBanner.refreshed : undefined}
       storagePrefix="winerywatcher.v3"
       wineryName="Juniper Ridge"
       winerySubtitle="Willamette Valley"

@@ -404,6 +404,8 @@ export const en = {
   demoBanner: {
     label: 'Demo',
     text: "Data is saved only in this browser. Don't enter real winery records.",
+    /** Once, when a demo kept from an older sample winery starts again from the current one. */
+    refreshed: 'The sample winery was updated, so the demo started afresh.',
   },
 
   account: {

@@ -187,6 +187,8 @@ export interface WorkspaceProps {
   account?: WorkspaceAccount
   syncStatus?: SyncStatus
   externalNotice?: { id: number; message: string } | null
+  /** Shown once as the workspace opens, such as the demo starting again from a newer sample. */
+  startNotice?: string
   /** Shared wineries: the account, team, and (owners) winery name panels of Settings. */
   settingsPanels?: { account: ReactNode; team: ReactNode; activity?: ReactNode; wineryName?: ReactNode }
   /** Shared wineries, owners only: deletes the open winery, then leaves it. */
@@ -213,6 +215,7 @@ export function Workspace({
   screen,
   screens,
   settingsPanels,
+  startNotice,
   storagePrefix,
   syncStatus,
   wineryName,
@@ -348,7 +351,9 @@ export function Workspace({
   const orderTanks = orderTankIds?.flatMap((id) => vessels.filter((vessel) => vessel.id === id))
   const [orderBatchIds, setOrderBatchIds] = useState<string[] | null>(null)
   const orderBatches = orderBatchIds?.flatMap((id) => batches.filter((batch) => batch.id === id))
-  const [notice, setNotice] = useState<{ id: number; message: string } | null>(null)
+  const [notice, setNotice] = useState<{ id: number; message: string } | null>(() =>
+    startNotice ? { id: 1, message: startNotice } : null,
+  )
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })

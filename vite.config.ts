@@ -6,6 +6,13 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 const serviceWorkerSource = new URL('./src/service-worker.js', import.meta.url)
 
+// A fingerprint of the sample winery's source: a demo a browser has kept is
+// replaced once the sample changes, so new sample tanks and records show (#5).
+const sampleVersion = createHash('sha256')
+  .update(readFileSync(new URL('./src/storage/sampleData.ts', import.meta.url)))
+  .digest('hex')
+  .slice(0, 12)
+
 // Emits sw.js with a version derived from the build output, so every deploy
 // that changes the app installs a new worker and clears the previous cache.
 function serviceWorker(): Plugin {
@@ -107,6 +114,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   return {
     base: './',
+    define: { __SAMPLE_VERSION__: JSON.stringify(sampleVersion) },
     plugins: [react(), serviceWorker(), securityHeaders(env.VITE_SUPABASE_URL)],
     css: {
       // Readable class names such as Button_primary; module file names are unique.
