@@ -48,14 +48,24 @@ export class CloudError extends Error {
   code: string
   network: boolean
   conflict: boolean
+  /** The server refused a save from this version of the app as too old (#7). */
+  outdated: boolean
 
   constructor(message: string, code = '', network = false) {
     super(message)
     this.code = code
     this.network = network
     this.conflict = code === 'PT409' || code === '23P01'
+    this.outdated = code === 'PT426'
   }
 }
+
+/**
+ * Which version of the app's saves these are (#7). Raise it in a change that alters what saved
+ * values mean, as #6 did for densities. Once that change is live, raise the server's minimum to
+ * match (docs/architecture.md), so tabs still running older code can't save.
+ */
+export const CLIENT_VERSION = 1
 
 interface ApiError {
   message?: string
@@ -147,6 +157,7 @@ export const applyChanges = (
       })),
       p_summary: summary,
       p_request_id: requestId,
+      p_client_version: CLIENT_VERSION,
     },
   )
 

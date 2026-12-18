@@ -6,7 +6,7 @@
 //
 // The secret key is needed only to create and delete the test users. Never
 // commit it. The URL and publishable key are read from .env.
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 const env = Object.fromEntries(
   readFileSync(new URL('../.env', import.meta.url), 'utf8')
@@ -21,6 +21,17 @@ if (!url || !publishable || !secret) {
   console.error('Set SUPABASE_SECRET_KEY (and .env must hold the URL and publishable key).')
   process.exit(2)
 }
+
+// The version the app sends with each save, and the lowest the server accepts, as the
+// repository has them (#7): the last value the migrations give the minimum.
+const clientVersion = Number(
+  /export const CLIENT_VERSION = (\d+)/.exec(readFileSync(new URL('../src/storage/cloud/api.ts', import.meta.url), 'utf8'))?.[1],
+)
+const migrations = new URL('../supabase/migrations/', import.meta.url)
+const minimumVersion = readdirSync(migrations)
+  .sort()
+  .flatMap((file) => [...readFileSync(new URL(file, migrations), 'utf8').matchAll(/min_client_version(?:\)\s*values\s*\(|\s*=\s*)(\d+)/g)])
+  .reduce((_, match) => Number(match[1]), 0)
 
 const run = `check-${Date.now().toString(36)}`
 const password = `Ww-${crypto.randomUUID()}`
@@ -79,12 +90,14 @@ const denied = (response) => response.status === 401 || response.status === 403
 let wineryId
 let revision = 0
 const versions = new Map()
-const save = async (user, changes, requestId) => {
+/** Saves as the app does, with its version; `version: null` saves as an app from before versions. */
+const save = async (user, changes, requestId, version = clientVersion) => {
   const response = await rpc(user, 'apply_winery_changes', {
     p_winery_id: wineryId,
     p_changes: changes,
     p_summary: 'Backend check',
     p_request_id: requestId ?? crypto.randomUUID(),
+    ...(version === null ? {} : { p_client_version: version }),
   })
   if (ok(response)) {
     revision = response.json.revision
@@ -158,6 +171,26 @@ try {
     ok(once) && ok(again) && again.json.revision === once.json.revision,
     `revision ${once.json?.revision} then ${again.json?.revision}`,
   )
+
+  // App versions (#7)
+  check("the app's version meets the server's minimum", clientVersion >= minimumVersion, `app ${clientVersion}, minimum ${minimumVersion}`)
+  const serverRevision = async () =>
+    (await call(`/rest/v1/wineries?select=revision&id=eq.${wineryId}`, { token: owner.token })).json?.[0]?.revision
+  const revisionBefore = await serverRevision()
+  // Saved again as it is, so a save that's let through leaves the records as they were.
+  const unversioned = await save(owner, [upsert('cellars', 'c1', { name: 'Main' })], undefined, null)
+  const revisionAfter = await serverRevision()
+  if (minimumVersion > 0) {
+    check(
+      'a save from an app older than the minimum is refused, and changes nothing',
+      unversioned.status === 426 && unversioned.json?.code === 'PT426' && revisionAfter === revisionBefore,
+      `${describe(unversioned)}; revision ${revisionBefore} then ${revisionAfter}`,
+    )
+  } else {
+    check('apps from before versions still save while the minimum is 0', ok(unversioned), describe(unversioned))
+  }
+  const belowMinimum = minimumVersion > 0 ? await save(owner, [upsert('cellars', 'c1', { name: 'Main' })], undefined, minimumVersion - 1) : null
+  if (belowMinimum) check('a version below the minimum is refused', belowMinimum.json?.code === 'PT426', describe(belowMinimum))
 
   // Invitations
   const workerToken = (await rpc(owner, 'create_winery_invitation', {
