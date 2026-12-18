@@ -155,6 +155,11 @@ plain lists, with the owners' names to ask for changes.
 - Install the app from the account menu (your initials, top right) when your
   browser offers it. On an iPhone or iPad, open the site in Safari, tap
   **Share**, then **Add to Home Screen**.
+- When there's a new version, the app reloads itself the next time you come
+  back to it, unless you're in the middle of something; then it shows **A new
+  version of WineryWatcher is ready** with **Reload**. If it ever says your
+  last change wasn't saved because WineryWatcher was updated, reload and
+  enter that change again.
 - Search for a tank, batch, work order, or lot with the magnifier, or press
   Ctrl+K (Cmd+K on a Mac).
 

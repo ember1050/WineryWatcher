@@ -232,7 +232,10 @@ where records are kept differs (`src/storage/wineryData.ts`).
   rejected, explained, and replaced with the latest records instead of
   overwriting someone's work. Other members' saves arrive live, with
   refreshes on focus, reconnect, and every minute as fallbacks. Offline edits
-  are retried while the app stays open.
+  are retried while the app stays open. Each save carries the app's version,
+  and the database refuses saves from versions older than a minimum it keeps,
+  so a tab still running older code can't save values that now mean
+  something else.
 - `src/domain/domain.ts` contains pure, validated operational commands.
 - `src/domain/fermentation.ts` contains plan logic: the expected curve, stage
   progress, and work-order creation.
@@ -319,9 +322,11 @@ at a domain root or in a subfolder.
 The service worker (`src/service-worker.js`) is generated at build time with a
 version derived from the build output. Some hosts let browsers reuse a page
 for minutes, so the worker rechecks the page with the server each time the app
-opens and caches each new version directly from the server. A new deploy
-appears the next time the app is opened, and the last version stays available
-offline.
+opens and caches each new version directly from the server, and the last
+version stays available offline. A tab already open notices a new deploy when
+someone comes back to it, or within ten minutes on screen, and reloads itself
+when that would lose nothing; otherwise it offers a reload
+(`src/lib/appUpdate.ts`).
 
 The project `.npmrc` keeps registry URLs out of `package-lock.json`, so the
 same lockfile installs from your configured npm registry locally and from the

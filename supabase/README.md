@@ -22,6 +22,12 @@ schema; apply new ones in filename order.
   workers add new items only.
 - Invite links carry a random token. Only its SHA-256 hash is stored, and a
   link works once.
+- Saves carry the app's version (`p_client_version`). `apply_winery_changes`
+  refuses a save from a version below `private.app_requirements.min_client_version`
+  with `PT426` and stores nothing of it, so a tab still running older code
+  can't save values that now mean something else; the app asks for a reload.
+  Raise the minimum only once the app sending the new version is live
+  (`docs/architecture.md`, "New versions and old tabs").
 - Owners can delete a winery (`delete_winery`), which removes its members,
   invites, records, and history. Members who still have it open are told it
   is gone the next time the app checks for changes.

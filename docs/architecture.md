@@ -85,6 +85,33 @@ back a field left as it was without converting it, since °Brix and °KMW
 don't survive one decimal exactly. History entries are written in the unit
 of the day and keep it.
 
+## New versions and old tabs
+
+A tab keeps the code it loaded until it's reloaded. `src/lib/appUpdate.ts`
+checks for a newer deploy when someone comes back to the tab, and every ten
+minutes while it's on screen. Coming back after a while, the tab reloads
+itself if that would lose nothing: no dialog open, no form edited, no field
+in use, no layout being edited (marked `data-editing`), and no shared-winery
+change still saving. Otherwise a banner offers the reload.
+
+A change that alters what saved values mean, as density units did, must also
+stop older tabs from saving:
+
+1. Raise `CLIENT_VERSION` in `src/storage/cloud/api.ts` in that change; every
+   save sends it.
+2. Deploy, and check that the live app is the new one.
+3. Then apply a migration raising the server's minimum to the same number:
+   `update private.app_requirements set min_client_version = N;`. Raised
+   before the new app is live, it would refuse everyone's saves.
+
+From then on the server refuses saves from older tabs (`PT426`), stores
+nothing of them, and the app asks for a reload. `scripts/check-backend.mjs`
+checks that the app's version meets the minimum the migrations give.
+
+Such a change never reinterprets records already saved. If they need
+converting, a migration converts them, rehearsed first in a transaction that
+rolls back.
+
 ## Styling: tokens and shared components
 
 - `src/ui/tokens.css` is the only place with raw colours, font sizes, and

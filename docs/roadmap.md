@@ -82,3 +82,6 @@ the commit that ships it, and add anything new that's found missing.
         bag-in-box, bulk, or other) and its bottling lot, the rest as lost;
         finished batches show their last tank, packaging, and lot, and
         search finds them by lot or tank.
+43. [x] Open tabs and installed apps move to a new version by themselves
+        when nothing would be lost, and the server refuses saves from app
+        versions that would save values wrongly.
