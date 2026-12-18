@@ -74,6 +74,9 @@ deliberately outside the product scope.
     tanks' columns and rows, and a section with other sections' edges and
     the walls, with a guide line while it does. Hold Alt (Option on a Mac)
     to place one freely, or turn **Snap** off; each device keeps the choice.
+  - Tanks drawn over each other get a dashed red outline, and a note names
+    them until they're moved apart. Outside the editor, a click or tap where
+    tanks overlap asks which one you meant.
   - Draw named sections, such as rows and bays, under the tanks; move,
     resize, and layer them. The sample cellar's floor plan is sections. A
     tank's section is the one it stands in: the rail beside the map filters
