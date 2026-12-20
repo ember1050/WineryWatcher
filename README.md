@@ -235,7 +235,8 @@ where records are kept differs (`src/storage/wineryData.ts`).
   are retried while the app stays open. Each save carries the app's version,
   and the database refuses saves from versions older than a minimum it keeps,
   so a tab still running older code can't save values that now mean
-  something else.
+  something else. A nightly backup copies every winery's records
+  (`supabase/README.md`).
 - `src/domain/domain.ts` contains pure, validated operational commands.
 - `src/domain/fermentation.ts` contains plan logic: the expected curve, stage
   progress, and work-order creation.

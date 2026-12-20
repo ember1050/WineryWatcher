@@ -57,3 +57,17 @@ It needs the project's secret key, which must never be committed:
 ```bash
 SUPABASE_SECRET_KEY=sb_secret_... node scripts/check-backend.mjs
 ```
+
+## Backups
+
+The Free plan keeps no backups, so a nightly job in a separate private
+repository copies the `public` and `private` schemas with `pg_dump`: their
+tables and functions, and every winery's records. Each copy is restored into
+a throwaway database before it's kept, and a run that can't copy or restore
+fails loudly. Sign-in accounts aren't copied.
+
+The job connects as `winerywatcher_backup`
+(`migrations/20261218214845_backup_role.sql`), a login that can read every
+table but change nothing. Its password is kept only in that repository's
+secrets. Restoring is done by hand: into a throwaway database first, and
+never over the live records without the owner's OK.
