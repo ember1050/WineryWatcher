@@ -2117,6 +2117,11 @@ button {
   padding-top: 18px;
 }
 
+/* A button that leaves the form for something else, such as Edit tank, sits apart at the start. */
+.modal-footer .footer-start {
+  margin-right: auto;
+}
+
 .toast {
   align-items: center;
   animation: toast-in 220ms ease-out;

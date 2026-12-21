@@ -1618,6 +1618,14 @@ export function Workspace({
           batches={batches}
           categories={categories}
           onClose={() => setStarting(null)}
+          onEditTank={
+            startVessel && can.manage
+              ? () => {
+                  setStarting(null)
+                  setVesselEditor({ mode: 'edit', vesselId: startVessel.id })
+                }
+              : undefined
+          }
           onMarkClean={handleMarkClean}
           onSubmit={handleStartBatch}
           qualityGrades={qualityGrades}
@@ -1904,6 +1912,14 @@ export function Workspace({
             setCaring({ vesselIds: [emptyTank.id], kind })
           }}
           onClose={() => setEmptyTankId(null)}
+          onEditTank={
+            can.manage
+              ? () => {
+                  setEmptyTankId(null)
+                  setVesselEditor({ mode: 'edit', vesselId: emptyTank.id })
+                }
+              : undefined
+          }
           onPutIn={(batchId) => {
             setEmptyTankId(null)
             setPuttingIn({ batchId, vesselId: emptyTank.id })

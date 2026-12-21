@@ -27,6 +27,7 @@ export function StartBatchModal({
   batches,
   categories,
   onClose,
+  onEditTank,
   onMarkClean,
   onSubmit,
   qualityGrades,
@@ -38,6 +39,8 @@ export function StartBatchModal({
   batches: Batch[]
   categories: CategoryDefinition[]
   onClose: () => void
+  /** Owners: leaves for the tank's own dialog, to fix or remove it. */
+  onEditTank?: () => void
   onMarkClean: (vesselId: string) => string | null
   onSubmit: (values: Parameters<typeof startBatch>[2]) => string | null
   qualityGrades: QualityGradeDefinition[]
@@ -256,6 +259,12 @@ export function StartBatchModal({
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="modal-footer">
+          {onEditTank && (
+            <button className="secondary-button footer-start" onClick={onEditTank} type="button">
+              <Icon name="pencil" size={16} />
+              {strings.tanks.editTitle}
+            </button>
+          )}
           <button className="secondary-button" onClick={onClose} type="button">
             Cancel
           </button>

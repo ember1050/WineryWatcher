@@ -286,6 +286,7 @@ export function EmptyTankDialog({
   now,
   onCare,
   onClose,
+  onEditTank,
   onPutIn,
   onStart,
   storage,
@@ -299,6 +300,8 @@ export function EmptyTankDialog({
   /** For an empty barrel: burn sulfur in it, or fill or top up its holding water. */
   onCare?: (kind: BarrelCare) => void
   onClose: () => void
+  /** Owners: leaves for the tank's own dialog, to fix or remove it. */
+  onEditTank?: () => void
   onPutIn: (batchId: string) => void
   onStart: () => void
   storage?: BarrelStorage | null
@@ -358,6 +361,14 @@ export function EmptyTankDialog({
           else onStart()
         }}
       />
+      {onEditTank && (
+        <div className="modal-footer">
+          <button className="secondary-button footer-start" onClick={onEditTank} type="button">
+            <Icon name="pencil" size={16} />
+            {strings.tanks.editTitle}
+          </button>
+        </div>
+      )}
     </ModalFrame>
   )
 }
