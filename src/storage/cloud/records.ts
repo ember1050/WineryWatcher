@@ -32,6 +32,9 @@ export interface RecordChange {
 
 const recordKey = (collection: string, id: string) => `${collection}/${id}`
 
+/** The collections this version stores. Records of any other, from a newer version, are left alone. */
+const storedCollections = new Set(collections.map((spec) => spec.storage))
+
 /** JSON with sorted keys, so key order never counts as a change. */
 export function stableStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') {
@@ -94,7 +97,7 @@ export function diffState(base: BaseMap, state: WineryState): RecordChange[] {
     })
   }
   for (const [key, prior] of base) {
-    if (seen.has(key)) continue
+    if (seen.has(key) || !storedCollections.has(prior.collection)) continue
     changes.push({
       key,
       collection: prior.collection,

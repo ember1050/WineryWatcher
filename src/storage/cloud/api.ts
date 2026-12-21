@@ -67,8 +67,10 @@ export class CloudError extends Error {
  *
  * 2: tanks can be archived. Older code would show archived tanks as empty ones, put wine in them,
  * and delete tanks that held wine.
+ * 3: saves leave records of collections the app doesn't know alone. Older code deleted them, so
+ * records of a collection added later would be lost to it.
  */
-export const CLIENT_VERSION = 2
+export const CLIENT_VERSION = 3
 
 interface ApiError {
   message?: string

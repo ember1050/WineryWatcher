@@ -67,6 +67,19 @@ describe('cloud records', () => {
     expect(summarizeChanges(changes)).toBe('1 batch, 1 tank, 1 map position')
   })
 
+  it("leaves records of a collection it doesn't know alone, as a newer version saved them", () => {
+    const { records } = store(diffState(new Map(), sampleWineryState()))
+    const newer = [...records, { collection: 'later-things', id: 'l1', data: { name: 'From a newer version' }, version: 1 }]
+    const state = stateFromRecords(newer)
+    state.vessels = state.vessels.filter((vessel) => vessel.id !== 'v-c04')
+    delete state.cellarLayout['v-c04']
+
+    expect(diffState(baseFromRecords(newer), state).map((change) => [change.op, change.collection, change.id])).toEqual([
+      ['delete', 'vessels', 'v-c04'],
+      ['delete', 'layout', 'v-c04'],
+    ])
+  })
+
   it('stores new front-of-list records last so they load first', () => {
     const { records } = store(diffState(new Map(), sampleWineryState()))
     const base = baseFromRecords(records)
