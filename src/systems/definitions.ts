@@ -1,5 +1,6 @@
 import { isBatchNumberFormat, isCurrencyCode, winerySettings } from '../domain/domain'
 import { dosageUnitsOf, measuresIngredient, restateDose } from '../domain/dosage'
+import { isProvidedForm, removedProvidedForms, wineryForms } from '../domain/forms'
 import { fromMeters, roomLimits, sideInRange } from '../domain/layout'
 import { categoryInUse, cellarRemoval, gradeInUse, productInUse, varietyInUse, type CellarRemoval } from '../domain/removal'
 import type {
@@ -9,8 +10,10 @@ import type {
   DateStyle,
   DosageUnit,
   FermentationStageTemplate,
+  FormTemplate,
   LengthUnit,
   MapSide,
+  MetricId,
   WebLink,
   WorkerAddable,
   QualityGradeDefinition,
@@ -357,6 +360,51 @@ export const saveAnalysisDefinition: Command<AnalysisInput & { id?: string }> = 
   return {
     changes: { analysisDefinitions: upsert(state.analysisDefinitions, definition), batches },
     notice: savedNotice(input.id, name),
+  }
+}
+
+export interface ReadingSetInput {
+  /** None to add a set. */
+  id?: string
+  name: string
+  /** In the order they're recorded. */
+  metricIds: MetricId[]
+}
+
+/** Saves a reading set (#8). A provided one becomes the winery's own copy under the same id. */
+export const saveReadingSet: Command<ReadingSetInput> = (state, input) => {
+  const settings = winerySettings(state.settings)
+  const sets = wineryForms(settings, 'reading')
+  if (input.id && !sets.some((set) => set.id === input.id)) throw new CommandError(s.forms.missing)
+  const name = uniqueName(input.name, sets, input.id, s.forms.set)
+  const metricIds = [...new Set(input.metricIds)].filter((id) => state.analysisDefinitions.some((definition) => definition.id === id))
+  if (metricIds.length === 0) throw new CommandError(s.forms.measurementsRequired)
+  const set: FormTemplate = { id: input.id ?? newId(name), kind: 'reading', name, items: metricIds.map((metricId) => ({ metricId })) }
+  return {
+    changes: { settings: [{ ...settings, forms: upsert(settings.forms ?? [], set) }] },
+    notice: savedNotice(input.id, name),
+  }
+}
+
+/** Deletes a reading set. A provided one stays deleted until restored; readings recorded with it stay. */
+export const deleteReadingSet: Command<string> = (state, id) => {
+  const settings = winerySettings(state.settings)
+  const set = wineryForms(settings, 'reading').find((item) => item.id === id)
+  if (!set) throw new CommandError(s.forms.missing)
+  const forms = (settings.forms ?? []).filter((item) => item.id !== id)
+  const removedForms = isProvidedForm(id) ? [...(settings.removedForms ?? []), id] : settings.removedForms
+  return { changes: { settings: [{ ...settings, forms, removedForms }] }, notice: s.forms.deleted(set.name) }
+}
+
+/** Brings back the provided reading sets an owner deleted, as provided. */
+export const restoreReadingSets: Command<void> = (state) => {
+  const settings = winerySettings(state.settings)
+  const restored = removedProvidedForms(settings, 'reading')
+  if (restored.length === 0) throw new CommandError(s.forms.missing)
+  const ids = restored.map((set) => set.id)
+  return {
+    changes: { settings: [{ ...settings, removedForms: (settings.removedForms ?? []).filter((id) => !ids.includes(id)) }] },
+    notice: s.forms.restored(restored.map((set) => set.name).join(', ')),
   }
 }
 

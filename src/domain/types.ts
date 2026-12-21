@@ -122,6 +122,29 @@ export interface WinerySettings {
   sulfurEveryWeeks: number
   /** Weeks before a barrel's holding water is due to be topped up. */
   topUpEveryWeeks: number
+  /** The winery's own forms, and its copies of provided ones under the same id. Older records lack it. */
+  forms?: FormTemplate[]
+  /** Provided forms an owner deleted, until restored. */
+  removedForms?: string[]
+}
+
+/** What a form is for: a reading set records measurements together (#8). */
+export type FormKind = 'reading'
+
+/** One row of a form: a measurement, recorded as a reading. */
+export interface FormItem {
+  metricId: MetricId
+}
+
+/**
+ * A form a winery fills in, such as a reading set. The app provides some; a
+ * winery keeps its own copy of one only once an owner changes it.
+ */
+export interface FormTemplate {
+  id: string
+  kind: FormKind
+  name: string
+  items: FormItem[]
 }
 
 export interface QualityGradeDefinition {

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { winerySettings } from '../domain/domain'
+import { wineryForms } from '../domain/forms'
 import { roomSize, toMeters } from '../domain/layout'
 import type { PlannedAddition, TreatmentProduct } from '../domain/types'
-import { sampleWineryState } from '../storage/wineryData'
+import { sampleWineryState, type WineryState } from '../storage/wineryData'
 import {
   canDeleteItem,
   deleteAnalysisDefinition,
   deleteCellar,
+  deleteReadingSet,
   deleteSetupItem,
+  restoreReadingSets,
   saveAnalysisDefinition,
   saveBarrelCare,
   saveCellar,
@@ -14,10 +18,12 @@ import {
   saveLengthUnit,
   saveNumbering,
   saveProduct,
+  saveReadingSet,
   saveRoom,
   saveVariety,
   toggleActive,
   type ProductInput,
+  type ReadingSetInput,
   saveWorkOrderTemplate,
 } from './definitions'
 import { CommandError, type CommandContext } from './winery'
@@ -314,6 +320,39 @@ describe('work-order templates', () => {
     expect(save({ id: first.id, name: first.name }, off).changes.workOrderTemplates![0].active).toBe(false)
     expect(() => save({ estimate: '12.5' })).toThrow(CommandError)
     expect(() => save({ name: first.name.toUpperCase() })).toThrow('That template name already exists.')
+  })
+})
+
+describe('reading sets (#8)', () => {
+  const apply = (changes: Partial<WineryState>, from: WineryState) => ({ ...from, ...changes })
+  const sets = (from = state) => wineryForms(winerySettings(from.settings), 'reading')
+  const names = (from = state) => sets(from).map((set) => set.name)
+  const save = (input: Partial<ReadingSetInput>, from = state) =>
+    apply(saveReadingSet(from, { name: 'Malo check', metricIds: ['ph', 'ta'], ...input }, context).changes, from)
+
+  it('offers the provided sets until an owner changes one, which keeps its place as the winery\'s copy', () => {
+    expect(names()).toEqual(['Fermentation check', 'Lab panel'])
+    const edited = save({ id: 'reading-lab-panel', name: 'Lab', metricIds: ['ph', 'missing', 'ph'] })
+    expect(sets(edited).map((set) => [set.name, set.items.map((item) => item.metricId)])).toEqual([
+      ['Fermentation check', ['density', 'temperature']],
+      ['Lab', ['ph']],
+    ])
+  })
+
+  it("adds the winery's own after them, refusing a name in use or no measurements", () => {
+    expect(sets(save({})).at(-1)).toMatchObject({ name: 'Malo check', items: [{ metricId: 'ph' }, { metricId: 'ta' }] })
+    expect(() => save({ name: 'lab panel' })).toThrow('That reading set name already exists.')
+    expect(() => save({ metricIds: ['missing'] })).toThrow('Choose at least one measurement.')
+  })
+
+  it("deletes a provided set until it's restored, and the winery's own for good", () => {
+    const own = save({})
+    const ownId = sets(own).at(-1)!.id
+    const withoutProvided = apply(deleteReadingSet(own, 'reading-lab-panel', context).changes, own)
+    const withoutBoth = apply(deleteReadingSet(withoutProvided, ownId, context).changes, withoutProvided)
+    expect(names(withoutBoth)).toEqual(['Fermentation check'])
+    const restored = apply(restoreReadingSets(withoutBoth, undefined, context).changes, withoutBoth)
+    expect(names(restored)).toEqual(['Fermentation check', 'Lab panel'])
   })
 })
 

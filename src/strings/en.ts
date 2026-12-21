@@ -70,6 +70,7 @@ export const en = {
         products: 'Products',
         plans: 'Plans',
         orders: 'Work orders',
+        forms: 'Reading sets',
       },
       /** Where something is in Settings, for directions. */
       place: (section: string) => `Settings › ${section}`,
@@ -289,6 +290,34 @@ export const en = {
       estimateInvalid: 'Estimated minutes must be a whole number, 0 or more.',
       details: 'Description',
       summary: (type: string, minutes?: number) => (minutes === undefined ? type : `${type} · ${minutes} min`),
+    },
+
+    forms: {
+      title: 'Reading sets',
+      description:
+        'Measurements recorded together, such as a lab panel. When recording readings, a set lists each of its measurements to fill in at once.',
+      set: 'reading set name',
+      add: 'Add reading set',
+      measurements: 'Measurements',
+      addMeasurement: 'Add a measurement',
+      choose: 'Choose a measurement',
+      measurementsRequired: 'Choose at least one measurement.',
+      none: 'None of its measurements are shown.',
+      copy: 'Copy',
+      copyItem: (name: string) => `Copy ${name}`,
+      copyName: (name: string) => `${name} copy`,
+      moveUp: (name: string) => `Move ${name} up`,
+      moveDown: (name: string) => `Move ${name} down`,
+      up: '↑',
+      down: '↓',
+      alreadyFirst: 'Already first.',
+      alreadyLast: 'Already last.',
+      remove: (name: string) => `Remove ${name}`,
+      confirmDelete: (name: string) => `Delete the reading set ${name}? Readings recorded with it stay.`,
+      deleted: (name: string) => `${name} deleted.`,
+      missing: 'That reading set no longer exists.',
+      restore: (count: number) => (count === 1 ? 'Restore the deleted provided set' : `Restore ${count} deleted provided sets`),
+      restored: (names: string) => `${names} restored.`,
     },
 
     data: {
