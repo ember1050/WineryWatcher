@@ -7,6 +7,7 @@ import { ErrorBoundary } from './app/ErrorBoundary'
 import { UpdateBanner } from './app/UpdateBanner'
 import './app/errorReporting'
 import './app/install'
+import './app/launchLinks'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
