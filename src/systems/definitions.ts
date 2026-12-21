@@ -1,7 +1,7 @@
 import { isBatchNumberFormat, isCurrencyCode, winerySettings } from '../domain/domain'
 import { dosageUnitsOf, measuresIngredient, restateDose } from '../domain/dosage'
 import { fromMeters, roomLimits, sideInRange } from '../domain/layout'
-import { cellarRemoval, type CellarRemoval } from '../domain/removal'
+import { categoryInUse, cellarRemoval, gradeInUse, productInUse, varietyInUse, type CellarRemoval } from '../domain/removal'
 import type {
   AnalysisDefinition,
   CategoryDefinition,
@@ -220,7 +220,7 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
   }
 }
 
-/** Collections whose items are switched off rather than deleted. */
+/** Setup lists whose items are switched off to stop offering them, and deleted while nothing uses them. */
 export type Switchable =
   | 'categories'
   | 'varieties'
@@ -233,6 +233,43 @@ export const toggleActive: Command<{ collection: Switchable; id: string }> = (st
   const items = state[collection] as Array<{ id: string; active: boolean }>
   const next = items.map((item) => (item.id === id ? { ...item, active: !item.active } : item))
   return { changes: { [collection]: next } as Partial<WineryState> }
+}
+
+/**
+ * Whether a setup item can be deleted: no record carries it. Templates are
+ * copied into the plans and work orders made from them, so they always can.
+ */
+export function canDeleteItem(state: WineryState, collection: Switchable, id: string) {
+  switch (collection) {
+    case 'categories': {
+      const category = state.categories.find((item) => item.id === id)
+      return !category || !categoryInUse(category, state)
+    }
+    case 'varieties': {
+      const variety = state.varieties.find((item) => item.id === id)
+      return !variety || !varietyInUse(variety, state.batches)
+    }
+    case 'qualityGrades': {
+      const grade = state.qualityGrades.find((item) => item.id === id)
+      return !grade || !gradeInUse(grade, state.batches)
+    }
+    case 'treatmentProducts':
+      return !productInUse(id, state)
+    case 'planTemplates':
+    case 'workOrderTemplates':
+      return true
+  }
+}
+
+export const deleteSetupItem: Command<{ collection: Switchable; id: string }> = (state, { collection, id }) => {
+  const items = state[collection] as Array<{ id: string; name: string }>
+  const item = items.find((entry) => entry.id === id)
+  if (!item) throw new CommandError(s.items.missing)
+  if (!canDeleteItem(state, collection, id)) throw new CommandError(s.items.inUse(item.name))
+  return {
+    changes: { [collection]: items.filter((entry) => entry.id !== id) } as Partial<WineryState>,
+    notice: s.items.deleted(item.name),
+  }
 }
 
 /** Charts, fermentation plans, and alerts are built on these, so they can only be hidden. */

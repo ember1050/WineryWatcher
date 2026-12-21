@@ -160,6 +160,15 @@ export const en = {
       deleted: (name: string) => `${name} deleted.`,
     },
 
+    /** Setup items nothing uses can be deleted; those in use can only be hidden. */
+    items: {
+      missing: 'This item no longer exists.',
+      inUse: (name: string) => `Records use ${name}, so it can only be hidden.`,
+      confirmDelete: (name: string, copied?: 'plans' | 'work orders') =>
+        copied ? `Delete ${name}? ${copied === 'plans' ? 'Plans' : 'Work orders'} made from it keep their own copy.` : `Delete ${name}? Nothing uses it yet.`,
+      deleted: (name: string) => `${name} deleted.`,
+    },
+
     wine: {
       title: 'Wine definitions',
       description: 'Maintain the category and variety choices used when starting batches.',

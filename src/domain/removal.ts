@@ -1,9 +1,16 @@
 import type {
   Batch,
+  CategoryDefinition,
   Cellar,
   CellarSection,
+  FermentationPlan,
+  FermentationPlanTemplate,
+  InventoryLot,
+  PlannedAddition,
   PlannedOperation,
+  QualityGradeDefinition,
   SanitationRecord,
+  VarietyDefinition,
   Vessel,
   WorkOrder,
 } from './types'
@@ -93,4 +100,42 @@ export function cellarRemoval(
     tanks: records.vessels.filter((vessel) => vessel.cellarId === cellarId && inUse(vessel)).length,
     sections: records.cellarSections.filter((section) => section.cellarId === cellarId).length,
   }
+}
+
+// Batches keep category, variety, and grade as text, so a setup item is in
+// use while any batch carries its name, however it's capitalized or spaced.
+const sameName = (left: string, right: string) => left.trim().toLocaleLowerCase() === right.trim().toLocaleLowerCase()
+
+/** A category is in use while varieties belong to it or batches carry it. */
+export function categoryInUse(category: Pick<CategoryDefinition, 'id' | 'name'>, records: { varieties: VarietyDefinition[]; batches: Batch[] }) {
+  return (
+    records.varieties.some((variety) => variety.categoryId === category.id) ||
+    records.batches.some((batch) => sameName(batch.category, category.name))
+  )
+}
+
+export const varietyInUse = (variety: Pick<VarietyDefinition, 'name'>, batches: Batch[]) =>
+  batches.some((batch) => sameName(batch.variety, variety.name))
+
+export const gradeInUse = (grade: Pick<QualityGradeDefinition, 'name'>, batches: Batch[]) =>
+  batches.some((batch) => sameName(batch.qualityGrade, grade.name))
+
+/** A product is in use while stock was received of it, a plan adds it, or a work order applies it. */
+export function productInUse(
+  productId: string,
+  records: {
+    inventoryLots: InventoryLot[]
+    planTemplates: FermentationPlanTemplate[]
+    fermentationPlans: FermentationPlan[]
+    workOrders: WorkOrder[]
+  },
+) {
+  const planned = (stages: Array<{ additions: PlannedAddition[] }>) =>
+    stages.some((stage) => stage.additions.some((addition) => addition.productId === productId))
+  return (
+    records.inventoryLots.some((lot) => lot.productId === productId) ||
+    records.planTemplates.some((template) => planned(template.stages)) ||
+    records.fermentationPlans.some((plan) => planned(plan.stages)) ||
+    records.workOrders.some((order) => order.operation?.kind === 'treatment' && order.operation.input.productId === productId)
+  )
 }

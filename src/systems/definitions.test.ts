@@ -3,8 +3,10 @@ import { roomSize, toMeters } from '../domain/layout'
 import type { PlannedAddition, TreatmentProduct } from '../domain/types'
 import { sampleWineryState } from '../storage/wineryData'
 import {
+  canDeleteItem,
   deleteAnalysisDefinition,
   deleteCellar,
+  deleteSetupItem,
   saveAnalysisDefinition,
   saveBarrelCare,
   saveCellar,
@@ -335,5 +337,60 @@ describe('deleting cellars', () => {
     expect(() => deleteCellar({ ...state, cellars: [north], vessels: [] }, north.id, context)).toThrow(
       'A winery needs a cellar. Rename this one instead.',
     )
+  })
+})
+
+describe('deleting setup items', () => {
+  it('deletes a category, variety, or grade only while no record carries it', () => {
+    const orange = { ...state.categories[0], id: 'category-orange', name: 'Orange' }
+    const skin = { ...state.varieties[0], id: 'variety-skin', name: 'Skin contact', categoryId: orange.id }
+    const grade = { ...state.qualityGrades[0], id: 'grade-late', name: 'Late harvest' }
+    const added = {
+      ...state,
+      categories: [...state.categories, orange],
+      varieties: [...state.varieties, skin],
+      qualityGrades: [...state.qualityGrades, grade],
+    }
+    // A category goes after its varieties.
+    expect(canDeleteItem(added, 'categories', orange.id)).toBe(false)
+    expect(canDeleteItem(added, 'qualityGrades', grade.id)).toBe(true)
+    const { changes, notice } = deleteSetupItem(added, { collection: 'varieties', id: skin.id }, context)
+    expect(changes.varieties).toEqual(state.varieties)
+    expect(notice).toBe('Skin contact deleted.')
+    expect(canDeleteItem({ ...added, varieties: state.varieties }, 'categories', orange.id)).toBe(true)
+    // Batches keep these as text, which counts however it's written.
+    const [first, ...rest] = state.batches
+    const carried = { ...added, batches: [{ ...first, category: ' orange', variety: 'SKIN CONTACT', qualityGrade: 'late harvest ' }, ...rest] }
+    expect(canDeleteItem({ ...carried, varieties: state.varieties }, 'categories', orange.id)).toBe(false)
+    expect(canDeleteItem(carried, 'varieties', skin.id)).toBe(false)
+    expect(() => deleteSetupItem(carried, { collection: 'qualityGrades', id: grade.id }, context)).toThrow(
+      'Records use Late harvest, so it can only be hidden.',
+    )
+  })
+
+  it('deletes a product until stock, a plan, or a work order uses it', () => {
+    const product = { ...state.treatmentProducts[0], id: 'product-new', name: 'Tannin X' }
+    const added = { ...state, treatmentProducts: [...state.treatmentProducts, product] }
+    const additions: PlannedAddition[] = [{ productId: product.id, dosage: 10 }]
+    expect(canDeleteItem(added, 'treatmentProducts', product.id)).toBe(true)
+    const lot = { ...state.inventoryLots[0], id: 'lot-new', productId: product.id }
+    expect(canDeleteItem({ ...added, inventoryLots: [lot] }, 'treatmentProducts', product.id)).toBe(false)
+    const [template] = state.planTemplates
+    const planned = { ...template, stages: [{ ...template.stages[0], additions }] }
+    expect(canDeleteItem({ ...added, planTemplates: [planned] }, 'treatmentProducts', product.id)).toBe(false)
+    const [plan] = state.fermentationPlans
+    const applied = { ...plan, stages: [{ ...plan.stages[0], additions }] }
+    expect(canDeleteItem({ ...added, fermentationPlans: [applied] }, 'treatmentProducts', product.id)).toBe(false)
+    const input = { batchId: 'batch', lotId: 'lot', productId: product.id, dosage: 1, quantity: 1, appliedAt: context.at, comment: '' }
+    const order = { ...state.workOrders[0], operation: { kind: 'treatment' as const, input } }
+    expect(canDeleteItem({ ...added, workOrders: [order] }, 'treatmentProducts', product.id)).toBe(false)
+  })
+
+  it('deletes templates, as plans and orders made from them keep their own copy', () => {
+    const plan = state.fermentationPlans.find((item) => item.templateId)!
+    const { changes } = deleteSetupItem(state, { collection: 'planTemplates', id: plan.templateId! }, context)
+    expect(changes.planTemplates).toHaveLength(state.planTemplates.length - 1)
+    expect(changes.fermentationPlans).toBeUndefined()
+    expect(canDeleteItem(state, 'workOrderTemplates', state.workOrderTemplates[0].id)).toBe(true)
   })
 })

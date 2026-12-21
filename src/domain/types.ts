@@ -291,7 +291,7 @@ export interface WorkOrderTemplate {
   estimatedMinutes?: number
   /** Copied into each new order's description. */
   description: string
-  /** Templates are switched off rather than deleted; only active ones are offered. */
+  /** Off stops a template being offered. Orders keep their own copy of it, so it can also be deleted. */
   active: boolean
 }
 

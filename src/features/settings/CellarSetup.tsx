@@ -41,6 +41,7 @@ import { Panel } from '../../ui/Panel'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
 import styles from './CellarSetup.module.css'
+import { DeleteItem } from './DeleteItem'
 import { ProductDetails, ProductDialog } from './ProductDialog'
 import type { SetupSection } from './sections'
 
@@ -169,11 +170,14 @@ function WineSection() {
           <h3 className={styles.columnTitle}>{s.wine.categories}</h3>
           <EditableList
             actions={(item) => (
-              <ActiveToggle
-                active={item.active}
-                name={item.name}
-                onToggle={() => toggle.run({ collection: 'categories', id: item.id })}
-              />
+              <>
+                <ActiveToggle
+                  active={item.active}
+                  name={item.name}
+                  onToggle={() => toggle.run({ collection: 'categories', id: item.id })}
+                />
+                <DeleteItem collection="categories" item={item} />
+              </>
             )}
             editable={can.manage}
             form={(item, done) => <CategoryForm item={item} onDone={done} />}
@@ -186,11 +190,14 @@ function WineSection() {
           <h3 className={styles.columnTitle}>{s.wine.varieties}</h3>
           <EditableList
             actions={(item) => (
-              <ActiveToggle
-                active={item.active}
-                name={item.name}
-                onToggle={() => toggle.run({ collection: 'varieties', id: item.id })}
-              />
+              <>
+                <ActiveToggle
+                  active={item.active}
+                  name={item.name}
+                  onToggle={() => toggle.run({ collection: 'varieties', id: item.id })}
+                />
+                <DeleteItem collection="varieties" item={item} />
+              </>
             )}
             addable={can.add('varieties')}
             editable={can.manage}
@@ -266,11 +273,14 @@ function OrderTemplatesSection() {
     <Panel description={s.orders.description} eyebrow={s.eyebrow} title={s.orders.title}>
       <EditableList
         actions={(item) => (
-          <ActiveToggle
-            active={item.active}
-            name={item.name}
-            onToggle={() => toggle.run({ collection: 'workOrderTemplates', id: item.id })}
-          />
+          <>
+            <ActiveToggle
+              active={item.active}
+              name={item.name}
+              onToggle={() => toggle.run({ collection: 'workOrderTemplates', id: item.id })}
+            />
+            <DeleteItem collection="workOrderTemplates" item={item} />
+          </>
         )}
         editable={can.manage}
         form={(item, done) => <OrderTemplateForm item={item} onDone={done} />}
@@ -325,11 +335,14 @@ function GradesSection() {
     <Panel description={s.grades.description} eyebrow={s.eyebrow} title={s.grades.title}>
       <EditableList
         actions={(item) => (
-          <ActiveToggle
-            active={item.active}
-            name={item.name}
-            onToggle={() => toggle.run({ collection: 'qualityGrades', id: item.id })}
-          />
+          <>
+            <ActiveToggle
+              active={item.active}
+              name={item.name}
+              onToggle={() => toggle.run({ collection: 'qualityGrades', id: item.id })}
+            />
+            <DeleteItem collection="qualityGrades" item={item} />
+          </>
         )}
         editable={can.manage}
         form={(item, done) => <GradeForm item={item} onDone={done} />}
@@ -511,6 +524,7 @@ function ProductsSection() {
                     name={product.name}
                     onToggle={() => toggle.run({ collection: 'treatmentProducts', id: product.id })}
                   />
+                  <DeleteItem collection="treatmentProducts" item={product} />
                 </>
               ) : (
                 <Button aria-label={c.viewItem(product.name)} onClick={() => setViewing(product)} size="small">

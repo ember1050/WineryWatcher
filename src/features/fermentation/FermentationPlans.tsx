@@ -25,6 +25,7 @@ import { useCommand, useDensityScale, useWinery } from '../../systems/winery'
 import { ActiveToggle, EditButton } from '../../ui/Button'
 import { List, ListItem } from '../../ui/List'
 import { Icon, ModalFrame } from '../../ui/ui'
+import { DeleteItem } from '../settings/DeleteItem'
 import type {
   Batch,
   DosageUnit,
@@ -852,6 +853,7 @@ export function PlanTemplateList({ editable = true, onEdit }: { editable?: boole
                   name={template.name}
                   onToggle={() => toggle.run({ collection: 'planTemplates', id: template.id })}
                 />
+                <DeleteItem collection="planTemplates" item={template} />
               </>
             )
           }
