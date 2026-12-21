@@ -85,3 +85,6 @@ the commit that ships it, and add anything new that's found missing.
 43. [x] Open tabs and installed apps move to a new version by themselves
         when nothing would be lost, and the server refuses saves from app
         versions that would save values wrongly.
+44. [x] Removing what was set up by mistake: delete a tank no wine has been
+        in, archive any empty tank (listed under Tanks, restorable), **Edit
+        tank** from the map, and delete cellars and setup items nothing uses.

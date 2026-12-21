@@ -42,6 +42,24 @@ new last-cleaned time adds a sanitation record, by `cleaningsBetween` in
 `useCommand` and in the workspace's `setVessels`. On a shared winery,
 cellar workers can add records but only owners can change them.
 
+## Removing things: delete what nothing uses, archive what history needs
+
+Records refer to each other by id, so nothing is deleted while a record
+names it. The rules are in `src/domain/removal.ts`.
+
+- A tank no wine has been in can be deleted, with its map place and
+  cleanings. Any empty tank can be archived (`archivedAt`), for good or for
+  part of a season; one that has held wine can only be archived. Both need the tank
+  empty, with no open work orders for it.
+- Archived tanks stay in `state.vessels`: commands write that whole list back,
+  and on a shared winery a tank missing from it is deleted. Screens and
+  choices use tanks in use (`inUse`), which the workspace passes as `tanks`.
+  Operations refuse to put wine in an archived tank, and its name is free for a
+  tank in use.
+- A cellar is deleted, with its sections, once no tank in use stands in it.
+  Setup items that records use can only be hidden; templates can always be
+  deleted, since what was made from them keeps its own copy.
+
 ## Addresses and Back
 
 Every screen has an address after the `#`, such as `#/demo/batches/<id>` or
