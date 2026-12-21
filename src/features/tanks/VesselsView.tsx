@@ -102,10 +102,12 @@ export function VesselsView({
     {
       id: 'volume',
       label: c.volume,
-      value: ({ batch }) => batch?.currentVolumeL ?? 0,
+      // A tank's volume is its size, so sorting and filtering go by capacity; the cell also shows the wine in it.
+      value: ({ vessel }) => vessel.capacityL,
       render: ({ batch, vessel }) => c.volumeOf(formatVolume(batch?.currentVolumeL ?? 0), formatVolume(vessel.capacityL)),
     },
-    { id: 'capacity', label: c.capacity, value: ({ vessel }) => vessel.capacityL, hidden: true },
+    // Keeps the id of the capacity column it replaced, so people's column choices carry over.
+    { id: 'capacity', label: c.wine, value: ({ batch }) => batch?.currentVolumeL ?? 0, hidden: true },
     {
       id: 'cellar',
       label: c.cellar,

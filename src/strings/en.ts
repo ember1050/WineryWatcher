@@ -935,7 +935,7 @@ export const en = {
       variety: 'Variety',
       volume: 'Volume (L)',
       volumeOf: (volume: string, capacity: string) => `${volume} / ${capacity}`,
-      capacity: 'Capacity (L)',
+      wine: 'Wine (L)',
       cellar: 'Cellar',
       section: 'Section',
       sanitation: 'Sanitation',
