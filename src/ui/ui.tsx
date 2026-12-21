@@ -27,6 +27,7 @@ export type IconName =
   | 'file'
   | 'first'
   | 'flask'
+  | 'grip'
   | 'last'
   | 'level'
   | 'magnet'
@@ -158,6 +159,8 @@ export function Icon({
         </>
       )}
       {name === 'bars' && <path {...common} d="M4 20h16M7 16v-5M12 16V6M17 16V9" />}
+      {/* The handle that drags a row into order: three lines. */}
+      {name === 'grip' && <path {...common} d="M5 8h14M5 12h14M5 16h14" />}
       {name === 'plus' && <path {...common} d="M12 5v14M5 12h14" />}
       {name === 'close' && <path {...common} d="m6 6 12 12M18 6 6 18" />}
       {name === 'expand' && <path {...common} d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />}

@@ -43,6 +43,7 @@ import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
+import { SortableList } from '../../ui/SortableList'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
 import styles from './CellarSetup.module.css'
@@ -574,8 +575,6 @@ function ReadingSetForm({ item, onDone }: FormProps<FormTemplate>) {
   )
   const chosen = metricIds.flatMap((id) => definitions.filter((definition) => definition.id === id))
   const addable = definitions.filter((definition) => !definition.hidden && !metricIds.includes(definition.id))
-  const move = (index: number, by: -1 | 1) =>
-    setMetricIds((ids) => ids.map((id, at) => (at === index ? ids[index + by] : at === index + by ? ids[index] : id)))
   return (
     <InlineForm
       error={save.error}
@@ -589,41 +588,24 @@ function ReadingSetForm({ item, onDone }: FormProps<FormTemplate>) {
       <fieldset className={styles.measurements} data-wide>
         <legend className={styles.legend}>{s.forms.measurements}</legend>
         {chosen.length > 0 && (
-          <ol className={styles.chosen}>
-            {chosen.map((definition, index) => (
-              <li key={definition.id}>
-                <span>{definition.name}</span>
-                <Button
-                  aria-label={s.forms.moveUp(definition.name)}
-                  onClick={() => move(index, -1)}
-                  size="small"
-                  title={s.forms.moveUp(definition.name)}
-                  unavailable={index === 0 ? s.forms.alreadyFirst : undefined}
-                  variant="ghost"
-                >
-                  {s.forms.up}
-                </Button>
-                <Button
-                  aria-label={s.forms.moveDown(definition.name)}
-                  onClick={() => move(index, 1)}
-                  size="small"
-                  title={s.forms.moveDown(definition.name)}
-                  unavailable={index === chosen.length - 1 ? s.forms.alreadyLast : undefined}
-                  variant="ghost"
-                >
-                  {s.forms.down}
-                </Button>
-                <Button
-                  aria-label={s.forms.remove(definition.name)}
-                  icon="close"
-                  onClick={() => setMetricIds((ids) => ids.filter((id) => id !== definition.id))}
-                  size="small"
-                  title={s.forms.remove(definition.name)}
-                  variant="ghost"
-                />
-              </li>
-            ))}
-          </ol>
+          <SortableList
+            actions={(definition) => (
+              <Button
+                aria-label={s.forms.remove(definition.name)}
+                icon="close"
+                onClick={() => setMetricIds((ids) => ids.filter((id) => id !== definition.id))}
+                size="small"
+                title={s.forms.remove(definition.name)}
+                variant="ghost"
+              />
+            )}
+            handleLabel={(definition) => s.forms.drag(definition.name)}
+            items={chosen}
+            label={s.forms.measurements}
+            moved={(definition, position, count) => s.forms.moved(definition.name, position, count)}
+            onMove={setMetricIds}
+            render={(definition) => definition.name}
+          />
         )}
         {addable.length > 0 && (
           <Field label={s.forms.addMeasurement}>
