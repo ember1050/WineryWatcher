@@ -1,5 +1,6 @@
 import { formatVolume, mapPosition, nextTankName, tankRun, vesselLabel } from '../domain/domain'
 import { arrangeInRows, mapBounds, sectionAt, sectionBounds } from '../domain/layout'
+import { inUse, tankRemoval, type TankRemoval } from '../domain/removal'
 import type { Vessel, WebLink } from '../domain/types'
 import { strings } from '../strings'
 import { cleanLinks } from './links'
@@ -25,15 +26,21 @@ export interface TankInput {
   lastSanitizedAt: string
   cardLabel: NonNullable<Vessel['cardLabel']>
   links: WebLink[]
+  /** Brings an archived tank back into use, with these details. */
+  restore?: boolean
 }
 
-/** Adds a tank, placed near the middle of its section or of the map, or edits one. */
+/**
+ * Adds a tank, placed near the middle of its section or of the map, or edits
+ * one. Names are checked against tanks in use; an archived tank's can be reused.
+ */
 export const saveTank: Command<TankInput> = (state, input) => {
   const name = input.name.trim().toUpperCase()
   if (!name) throw new CommandError(t.nameRequired)
-  if (state.vessels.some((vessel) => vessel.id !== input.id && vessel.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
-    throw new CommandError(t.nameTaken)
-  }
+  const taken = state.vessels.some(
+    (vessel) => vessel.id !== input.id && inUse(vessel) && vessel.name.toLocaleLowerCase() === name.toLocaleLowerCase(),
+  )
+  if (taken) throw new CommandError(t.nameTaken)
   const capacityL = Number(input.capacityL)
   if (!(capacityL > 0)) throw new CommandError(t.capacityInvalid)
   const existing = state.vessels.find((vessel) => vessel.id === input.id)
@@ -54,11 +61,12 @@ export const saveTank: Command<TankInput> = (state, input) => {
     lastSanitizedAt: input.lastSanitizedAt,
     cardLabel: input.cardLabel,
     links: links.length > 0 ? links : undefined,
+    archivedAt: input.restore ? undefined : existing?.archivedAt,
   }
   if (existing) {
     return {
       changes: { vessels: state.vessels.map((item) => (item.id === vessel.id ? vessel : item)) },
-      notice: t.updated(vesselLabel(vessel)),
+      notice: input.restore ? t.remove.restored(vesselLabel(vessel)) : t.updated(vesselLabel(vessel)),
     }
   }
   // Each new tank lands a little apart from the last, so they don't stack.
@@ -103,7 +111,7 @@ export const addTanks: Command<TanksInput> = (state, input, { at }) => {
   }
   const names = tankRun(input.first, count)
   if (!names) throw new CommandError(t.bulk.firstInvalid)
-  const existing = new Set(state.vessels.map((vessel) => vessel.name.toLocaleLowerCase()))
+  const existing = new Set(state.vessels.filter(inUse).map((vessel) => vessel.name.toLocaleLowerCase()))
   const taken = names.filter((name) => existing.has(name.toLocaleLowerCase()))
   if (taken.length > 0) throw new CommandError(t.bulk.taken(taken.join(', ')))
   const capacityL = Number(input.capacityL)
@@ -156,15 +164,42 @@ export const copyTank: Command<{ from: string; id: string; cellarId: string }> =
   }
 }
 
+/** Why a tank can't be deleted or archived yet, or null when it can. */
+export function removalProblem(removal: TankRemoval) {
+  if (removal.holding !== undefined) return t.remove.holding(removal.holding)
+  if (removal.openOrders.length > 0) return t.remove.openOrders(removal.openOrders.map((order) => order.code))
+  return null
+}
+
+/** Deletes a tank no wine has been in, with its place on the map and its cleaning records. */
 export const deleteTank: Command<string> = (state, id) => {
   const vessel = state.vessels.find((item) => item.id === id)
   if (!vessel) throw new CommandError(t.missing)
-  if (vessel.batchId) throw new CommandError(t.occupied)
+  const removal = tankRemoval(vessel, state)
+  const problem = removalProblem(removal)
+  if (problem) throw new CommandError(problem)
+  if (!removal.deletable) throw new CommandError(t.remove.hasHistory(vesselLabel(vessel)))
   return {
     changes: {
       vessels: state.vessels.filter((item) => item.id !== id),
       cellarLayout: Object.fromEntries(Object.entries(state.cellarLayout).filter(([vesselId]) => vesselId !== id)),
+      ...(removal.cleanings > 0 ? { sanitationRecords: state.sanitationRecords.filter((record) => record.vesselId !== id) } : {}),
     },
     notice: t.deleted(vesselLabel(vessel)),
+  }
+}
+
+/**
+ * Puts an empty tank away, for example for part of a season: off the map and
+ * out of lists and choices until restored. Its history still names it.
+ */
+export const archiveTank: Command<string> = (state, id, { at }) => {
+  const vessel = state.vessels.find((item) => item.id === id)
+  if (!vessel) throw new CommandError(t.missing)
+  const problem = removalProblem(tankRemoval(vessel, state))
+  if (problem) throw new CommandError(problem)
+  return {
+    changes: { vessels: state.vessels.map((item) => (item.id === id ? { ...item, archivedAt: at } : item)) },
+    notice: t.remove.archived(vesselLabel(vessel)),
   }
 }

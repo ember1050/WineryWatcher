@@ -966,18 +966,41 @@ export const en = {
     cardLabels: { number: 'Batch number', designation: 'Batch designation' },
     save: 'Save tank',
     delete: 'Delete tank',
-    confirmDelete: (name: string) => `Delete empty tank ${name}?`,
+    /** A tank no wine has been in; its cleanings go with it. */
+    confirmDelete: (name: string, cleanings: number) =>
+      cleanings === 0
+        ? `Delete ${name}? No wine has been in it.`
+        : `Delete ${name} and its ${cleanings === 1 ? 'cleaning record' : `${cleanings} cleaning records`}? No wine has been in it.`,
     nameRequired: 'Enter a name for the tank.',
     nameTaken: 'Another tank already has that name.',
     capacityInvalid: 'Tank capacity must be greater than zero.',
     capacityBelowWine: (volume: string) => `Capacity cannot be lower than the current ${volume}.`,
     dateInvalid: 'Enter when the tank was last sanitized.',
     missing: 'The selected tank no longer exists.',
-    occupied: 'Occupied tanks cannot be deleted.',
     updated: (name: string) => `${name} updated.`,
     added: (name: string) => `${name} added to the cellar map.`,
     copied: (name: string, source: string) => `${name} added as a copy of ${source}.`,
     deleted: (name: string) => `${name} deleted.`,
+    /** A tank that held wine can be archived but not deleted, so its history keeps it. */
+    remove: {
+      archive: 'Archive tank',
+      confirmArchive: (name: string) => `Archive ${name}? It leaves the map, lists, and choices until restored. Its history is kept.`,
+      archived: (name: string) => `${name} archived. Restore it from the Tanks page.`,
+      hasHistory: (name: string) => `Wine has been in ${name}, so it can be archived but not deleted.`,
+      holding: (batch: string) => (batch ? `Empty it first: it holds ${batch}.` : 'Empty it first.'),
+      openOrders: (codes: string[]) => `Finish or cancel ${listOf(codes)} first.`,
+      restoreTitle: 'Restore tank',
+      restore: 'Restore tank',
+      restored: (name: string) => `${name} restored to the cellar map.`,
+      /** The Tanks page's list of archived tanks, under the register. */
+      list: {
+        eyebrow: 'ARCHIVED',
+        title: (count: number) => (count === 1 ? '1 archived tank' : `${count} archived tanks`),
+        description: 'Off the map until restored. Their history is kept.',
+        meta: (date: string, cellar?: string) => [`Archived ${date}`, cellar].filter(Boolean).join(' · '),
+        restore: (name: string) => `Restore ${name}`,
+      },
+    },
     bulk: {
       open: 'Add several',
       title: 'Add tanks',

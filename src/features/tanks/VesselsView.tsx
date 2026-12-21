@@ -1,21 +1,26 @@
 import { useState } from 'react'
 import { barrelStorage, isBarrel, type BarrelStorage } from '../../domain/barrels'
-import { formatVolume, getVesselState, vesselLabel, winerySettings } from '../../domain/domain'
+import { formatDate, formatVolume, getVesselState, vesselLabel, winerySettings } from '../../domain/domain'
 import type { BarrelCare, Batch, Vessel, VesselState } from '../../domain/types'
 import { strings } from '../../strings'
 import { useTankSections, useWinery, type Permissions } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
+import { List, ListItem } from '../../ui/List'
+import { Panel } from '../../ui/Panel'
 import { Icon } from '../../ui/ui'
 import { storageText } from '../barrels/storageText'
 import { TankHistoryDialog } from './TankHistoryDialog'
 
 const l = strings.tanks.list
 const c = strings.tanks.columns
+const r = strings.tanks.remove.list
 
 type TankRow = { vessel: Vessel; batch?: Batch; state: VesselState; storage: BarrelStorage | null }
 
+/** The register of tanks in use, and under it any archived ones with their history. */
 export function VesselsView({
+  archived,
   batches,
   can,
   now,
@@ -26,8 +31,11 @@ export function VesselsView({
   onNewWorkOrders,
   onOpenBatch,
   onOpenVessel,
+  onRestore,
   vessels,
 }: {
+  /** Tanks put away, listed under the register with their history. */
+  archived: Vessel[]
   batches: Batch[]
   can: Permissions
   now: number
@@ -40,6 +48,8 @@ export function VesselsView({
   /** One work order for each chosen tank; members who can edit only. */
   onNewWorkOrders?: (vesselIds: string[]) => void
   onOpenVessel: (vessel: Vessel) => void
+  /** Owners: opens an archived tank to put it back in use. */
+  onRestore?: (vesselId: string) => void
   vessels: Vessel[]
 }) {
   const { cellars, sanitationRecords, settings } = useWinery().data.state
@@ -123,111 +133,146 @@ export function VesselsView({
   ]
 
   return (
-    <section className="panel table-panel">
-      <div className="panel-heading list-heading">
-        <div>
-          <p>{l.eyebrow}</p>
-          <h2>{l.count(rows.length)}</h2>
-        </div>
-        <div className="list-tools">
-          <label className="search-field">
-            <Icon name="search" size={17} />
-            <input
-              aria-label={l.search}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={l.searchPlaceholder}
-              type="search"
-              value={query}
-            />
-          </label>
-          {can.manage && (
-            <Button icon="plus" onClick={onAddVessel}>
-              {strings.tanks.addTitle}
-            </Button>
-          )}
-        </div>
-      </div>
-      <DataTable
-        actions={({ vessel }) => (
-          <>
-            {can.edit && !vessel.batchId && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored' && (
-              <Button
-                aria-label={l.markClean(vessel.name)}
-                icon="spark"
-                onClick={() => onMarkClean(vessel.id)}
-                size="small"
-                title={l.markClean(vessel.name)}
-                variant="ghost"
+    <>
+      <section className="panel table-panel">
+        <div className="panel-heading list-heading">
+          <div>
+            <p>{l.eyebrow}</p>
+            <h2>{l.count(rows.length)}</h2>
+          </div>
+          <div className="list-tools">
+            <label className="search-field">
+              <Icon name="search" size={17} />
+              <input
+                aria-label={l.search}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={l.searchPlaceholder}
+                type="search"
+                value={query}
               />
-            )}
-            <Button
-              aria-label={strings.tanks.historyItem(vessel.name)}
-              icon="clock"
-              onClick={() => setHistoryVessel(vessel)}
-              size="small"
-              title={strings.tanks.history}
-              variant="ghost"
-            />
+            </label>
             {can.manage && (
+              <Button icon="plus" onClick={onAddVessel}>
+                {strings.tanks.addTitle}
+              </Button>
+            )}
+          </div>
+        </div>
+        <DataTable
+          actions={({ vessel }) => (
+            <>
+              {can.edit && !vessel.batchId && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored' && (
+                <Button
+                  aria-label={l.markClean(vessel.name)}
+                  icon="spark"
+                  onClick={() => onMarkClean(vessel.id)}
+                  size="small"
+                  title={l.markClean(vessel.name)}
+                  variant="ghost"
+                />
+              )}
               <Button
-                aria-label={l.edit(vessel.name)}
-                icon="pencil"
-                onClick={() => onEditVessel(vessel.id)}
+                aria-label={strings.tanks.historyItem(vessel.name)}
+                icon="clock"
+                onClick={() => setHistoryVessel(vessel)}
                 size="small"
-                title={l.edit(vessel.name)}
+                title={strings.tanks.history}
                 variant="ghost"
               />
-            )}
-            <Button
-              aria-label={l.open(vessel.name)}
-              icon="chevron-right"
-              onClick={() => onOpenVessel(vessel)}
-              size="small"
-              title={l.open(vessel.name)}
-              variant="ghost"
-            />
-          </>
-        )}
-        columns={columns}
-        empty={vessels.length === 0 ? l.noTanks : l.none}
-        id="tanks"
-        label={l.label}
-        onOpen={({ vessel }) => onOpenVessel(vessel)}
-        rowKey={({ vessel }) => vessel.id}
-        rowLabel={({ vessel }) => vesselLabel(vessel)}
-        rows={rows}
-        tools={(chosen, selected) => {
-          if (!selected) return null
-          const ids = chosen.map(({ vessel }) => vessel.id)
-          // A whole rack of empty barrels can be cared for at once.
-          const emptyBarrels = chosen.length > 0 && chosen.every(({ vessel }) => isBarrel(vessel) && !vessel.batchId)
-          const allWater = emptyBarrels && chosen.every(({ storage }) => storage?.method === 'water')
-          return (
-            <>
-              {onCare && emptyBarrels && (
-                <>
-                  <Button icon="sulfur" onClick={() => onCare(ids, 'sulfured')} size="small">
-                    {strings.barrels.action.sulfured}
-                  </Button>
-                  <Button icon="water" onClick={() => onCare(ids, 'holding-water')} size="small">
-                    {strings.barrels.action['holding-water']}
-                  </Button>
-                  {allWater && (
-                    <Button icon="water" onClick={() => onCare(ids, 'topped-up')} size="small">
-                      {strings.barrels.action['topped-up']}
-                    </Button>
-                  )}
-                </>
+              {can.manage && (
+                <Button
+                  aria-label={l.edit(vessel.name)}
+                  icon="pencil"
+                  onClick={() => onEditVessel(vessel.id)}
+                  size="small"
+                  title={l.edit(vessel.name)}
+                  variant="ghost"
+                />
               )}
-              {onNewWorkOrders && (
-                <Button icon="plus" onClick={() => onNewWorkOrders(ids)} size="small">
-                  {l.newOrders(chosen.length)}
-                </Button>
-              )}
+              <Button
+                aria-label={l.open(vessel.name)}
+                icon="chevron-right"
+                onClick={() => onOpenVessel(vessel)}
+                size="small"
+                title={l.open(vessel.name)}
+                variant="ghost"
+              />
             </>
-          )
-        }}
-      />
+          )}
+          columns={columns}
+          empty={vessels.length === 0 ? l.noTanks : l.none}
+          id="tanks"
+          label={l.label}
+          onOpen={({ vessel }) => onOpenVessel(vessel)}
+          rowKey={({ vessel }) => vessel.id}
+          rowLabel={({ vessel }) => vesselLabel(vessel)}
+          rows={rows}
+          tools={(chosen, selected) => {
+            if (!selected) return null
+            const ids = chosen.map(({ vessel }) => vessel.id)
+            // A whole rack of empty barrels can be cared for at once.
+            const emptyBarrels = chosen.length > 0 && chosen.every(({ vessel }) => isBarrel(vessel) && !vessel.batchId)
+            const allWater = emptyBarrels && chosen.every(({ storage }) => storage?.method === 'water')
+            return (
+              <>
+                {onCare && emptyBarrels && (
+                  <>
+                    <Button icon="sulfur" onClick={() => onCare(ids, 'sulfured')} size="small">
+                      {strings.barrels.action.sulfured}
+                    </Button>
+                    <Button icon="water" onClick={() => onCare(ids, 'holding-water')} size="small">
+                      {strings.barrels.action['holding-water']}
+                    </Button>
+                    {allWater && (
+                      <Button icon="water" onClick={() => onCare(ids, 'topped-up')} size="small">
+                        {strings.barrels.action['topped-up']}
+                      </Button>
+                    )}
+                  </>
+                )}
+                {onNewWorkOrders && (
+                  <Button icon="plus" onClick={() => onNewWorkOrders(ids)} size="small">
+                    {l.newOrders(chosen.length)}
+                  </Button>
+                )}
+              </>
+            )
+          }}
+        />
+      </section>
+      {archived.length > 0 && (
+        <Panel description={r.description} eyebrow={r.eyebrow} title={r.title(archived.length)}>
+          <List label={r.title(archived.length)}>
+            {archived.map((vessel) => (
+              <ListItem
+                actions={
+                  <>
+                    <Button
+                      aria-label={strings.tanks.historyItem(vessel.name)}
+                      icon="clock"
+                      onClick={() => setHistoryVessel(vessel)}
+                      size="small"
+                      title={strings.tanks.history}
+                      variant="ghost"
+                    />
+                    {onRestore && (
+                      <Button aria-label={r.restore(vesselLabel(vessel))} onClick={() => onRestore(vessel.id)} size="small">
+                        {strings.tanks.remove.restore}
+                      </Button>
+                    )}
+                  </>
+                }
+                key={vessel.id}
+                meta={r.meta(
+                  formatDate(vessel.archivedAt ?? ''),
+                  cellars.find((cellar) => cellar.id === vessel.cellarId)?.name,
+                )}
+                title={vesselLabel(vessel)}
+              />
+            ))}
+          </List>
+        </Panel>
+      )}
       {historyVessel && (
         <TankHistoryDialog
           onClose={() => setHistoryVessel(null)}
@@ -238,6 +283,6 @@ export function VesselsView({
           vessel={historyVessel}
         />
       )}
-    </section>
+    </>
   )
 }

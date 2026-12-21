@@ -23,6 +23,7 @@ export function BatchesView({
   onOpenBatch: (id: string) => void
   /** Puts a batch that isn't in a tank into one; left out for people who can't move wine. */
   onPutIn?: (batchId: string) => void
+  /** Every tank, archived ones too, for the tank each finished batch was last in. */
   vessels: Vessel[]
 }) {
   const [status, setStatus] = useState<'active' | 'finished'>('active')

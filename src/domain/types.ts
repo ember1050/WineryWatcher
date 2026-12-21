@@ -49,6 +49,11 @@ export interface Vessel {
   cardLabel?: 'number' | 'designation'
   /** Documents about the tank, such as its calibration chart. */
   links?: WebLink[]
+  /**
+   * ISO time it was archived: put away for good or for part of a season.
+   * Until restored it's off the map, lists, and choices, but kept for its history.
+   */
+  archivedAt?: string
 }
 
 /** What keeps an empty barrel sound: sulfur burned in it, or holding water filled or topped up. */

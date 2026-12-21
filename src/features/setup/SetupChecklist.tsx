@@ -1,4 +1,5 @@
 import type { SetupStep, SetupStepId } from '../../domain/setup'
+import { inUse } from '../../domain/removal'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
@@ -105,7 +106,7 @@ export function SetupChecklist({
                   <Button
                     onClick={run[step.id]}
                     size="small"
-                    unavailable={step.id === 'batch' && vessels.length === 0 ? g.needsTank : undefined}
+                    unavailable={step.id === 'batch' && !vessels.some(inUse) ? g.needsTank : undefined}
                     variant={index === nextIndex ? 'primary' : 'secondary'}
                   >
                     {g.steps[step.id].action}

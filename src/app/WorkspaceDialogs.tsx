@@ -17,6 +17,7 @@ import { isBarrel, type BarrelStorage } from '../domain/barrels'
 import { storageStatus } from '../features/barrels/storageText'
 import { emptyTankState, fillOrder } from '../features/tanks/fillCheck'
 import { lastVesselId } from '../domain/packaging'
+import { inUse } from '../domain/removal'
 import './WorkspaceDialogs.css'
 
 interface SearchResult {
@@ -47,6 +48,7 @@ export function SearchDialog({
   onOpenLot: (lotId: string) => void
   onOpenVessel: (vessel: Vessel) => void
   onOpenWorkOrder: (orderId: string) => void
+  /** Every tank, archived ones too: a finished batch is found by the tank it was last in. */
   vessels: Vessel[]
   workOrders: WorkOrder[]
 }) {
@@ -74,6 +76,7 @@ export function SearchDialog({
             label: 'Tanks',
             results: vessels
               .filter((vessel) => {
+                if (!inUse(vessel)) return false
                 const batch = batches.find((item) => item.id === vessel.batchId)
                 return matches(vessel.name, sections.get(vessel.id)?.name, vessel.description, batch?.number, batch?.variety)
               })

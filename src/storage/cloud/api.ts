@@ -64,8 +64,11 @@ export class CloudError extends Error {
  * Which version of the app's saves these are (#7). Raise it in a change that alters what saved
  * values mean, as #6 did for densities. Once that change is live, raise the server's minimum to
  * match (docs/architecture.md), so tabs still running older code can't save.
+ *
+ * 2: tanks can be archived. Older code would show archived tanks as empty ones, put wine in them,
+ * and delete tanks that held wine.
  */
-export const CLIENT_VERSION = 1
+export const CLIENT_VERSION = 2
 
 interface ApiError {
   message?: string

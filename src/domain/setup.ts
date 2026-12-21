@@ -1,3 +1,6 @@
+import { inUse } from './removal'
+import type { Vessel } from './types'
+
 export type SetupStepId = 'tanks' | 'settings' | 'team' | 'batch' | 'work' | 'stock'
 
 export interface SetupStep {
@@ -11,11 +14,11 @@ export interface SetupStep {
  * a Cellar setup section of Settings has been opened.
  */
 export function setupSteps(
-  records: { vessels: unknown[]; batches: unknown[]; workOrders: unknown[]; inventoryLots: unknown[] },
+  records: { vessels: Pick<Vessel, 'archivedAt'>[]; batches: unknown[]; workOrders: unknown[]; inventoryLots: unknown[] },
   { memberCount, settingsSeen, shared }: { memberCount: number; settingsSeen: boolean; shared: boolean },
 ): SetupStep[] {
   return [
-    { id: 'tanks', done: records.vessels.length > 0 },
+    { id: 'tanks', done: records.vessels.some(inUse) },
     { id: 'settings', done: settingsSeen },
     ...(shared ? [{ id: 'team' as const, done: memberCount > 1 }] : []),
     { id: 'batch', done: records.batches.length > 0 },

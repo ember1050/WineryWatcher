@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import { roomSize, sectionAt, tileZoom, zoomStepsFor } from '../../domain/layout'
+import { inUse } from '../../domain/removal'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -112,7 +113,7 @@ function TankPickerDialog({
   const [chosenIds, setChosenIds] = useState(selectedIds.filter((id) => allowedIds.has(id)))
   const first = allowed.find((vessel) => vessel.id === chosenIds[0])
   const [cellarId, setCellarId] = useState((first ?? allowed[0])?.cellarId ?? cellars[0]?.id ?? '')
-  const shown = vessels.filter((vessel) => vessel.cellarId === cellarId)
+  const shown = vessels.filter((vessel) => vessel.cellarId === cellarId && inUse(vessel))
   const cellar = cellars.find((item) => item.id === cellarId)
   // Like the cellar map, it opens showing the whole room, and zooms in from there.
   const scrollRef = useRef<HTMLDivElement>(null)

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useMemo, useState, type ReactNode, type SetStateAction } from 'react'
 import {
   applyTreatment,
   blendBatches,
@@ -107,6 +107,7 @@ import {
 import { TargetDialog } from '../features/batches/TargetDialog'
 import { barrelStorage, isBarrel } from '../domain/barrels'
 import { lastVesselId } from '../domain/packaging'
+import { inUse } from '../domain/removal'
 import { BarrelCareDialog } from '../features/barrels/BarrelCareDialog'
 
 
@@ -244,6 +245,10 @@ export function Workspace({
     vessels,
     workOrders,
   } = state
+  // Archived tanks stay in `vessels` for history and for commands, which write the whole list back.
+  // The map, lists, counts, and choices show only `tanks`, those in use.
+  const tanks = useMemo(() => vessels.filter(inUse), [vessels])
+  const archivedTanks = useMemo(() => vessels.filter((vessel) => !inUse(vessel)), [vessels])
   const {
     batches: setBatches,
     cellarLayout: setCellarLayout,
@@ -388,7 +393,7 @@ export function Workspace({
   const tankPlaces = tankSections(state)
   const notifications = deriveNotifications({
     batches,
-    vessels,
+    vessels: tanks,
     workOrders,
     plans: fermentationPlans,
     lots: inventoryLots,
@@ -1089,7 +1094,7 @@ export function Workspace({
       downloadWorkbook(
         'winerywatcher-tanks.xlsx',
         e.sheets.tanks,
-        vessels.map((vessel) => {
+        tanks.map((vessel) => {
           const batch = batches.find((item) => item.id === vessel.batchId)
           return {
             Tank: vesselLabel(vessel),
@@ -1452,7 +1457,7 @@ export function Workspace({
                   onSelectCellar={selectCellar}
                   plans={fermentationPlans}
                   selectedCellarId={selectedCellarId}
-                  vessels={vessels}
+                  vessels={tanks}
                 />
               )}
               {activeView === 'vessels' && (
@@ -1465,7 +1470,7 @@ export function Workspace({
                       type="button"
                     >
                       Tank register
-                      <span>{vessels.length}</span>
+                      <span>{tanks.length}</span>
                     </button>
                     <button
                       aria-pressed={tanksMode === 'stock'}
@@ -1506,14 +1511,16 @@ export function Workspace({
                       }
                       onOpenBatch={openBatch}
                       onOpenVessel={openVessel}
-                      vessels={vessels}
+                      onRestore={can.manage ? (vesselId) => setVesselEditor({ mode: 'edit', vesselId }) : undefined}
+                      archived={archivedTanks}
+                      vessels={tanks}
                     />
                   ) : (
                     <StockReport
                       batches={batches}
                       cellars={cellars}
                       onOpenVessel={openVessel}
-                      vessels={vessels}
+                      vessels={tanks}
                     />
                   )}
                 </div>
@@ -1664,7 +1671,7 @@ export function Workspace({
           onClose={closeBatchDialog}
           onPlan={(input) => planOperation({ kind: 'rack', input })}
           onRack={handleRack}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {dialogBatch && batchDialog?.type === 'split' && (
@@ -1675,7 +1682,7 @@ export function Workspace({
           onPlan={(input) => planOperation({ kind: 'split', input })}
           onSplit={handleSplit}
           settings={settings}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {dialogBatch && batchDialog?.type === 'blend' && (
@@ -1687,7 +1694,7 @@ export function Workspace({
           onPlan={(input) => planOperation({ kind: 'blend', input })}
           qualityGrades={qualityGrades}
           settings={settings}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {dialogBatch && batchDialog?.type === 'volume' && (
@@ -1696,7 +1703,7 @@ export function Workspace({
           onClose={closeBatchDialog}
           onPlan={(input) => planOperation({ kind: 'volume', input })}
           onVolumeChange={handleVolumeChange}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {dialogBatch && batchDialog?.type === 'treatment' && (
@@ -1710,7 +1717,7 @@ export function Workspace({
         />
       )}
       {dialogBatch && batchDialog?.type === 'finish' && (
-        <FinishBatchDialog batch={dialogBatch} onClose={closeBatchDialog} onFinish={handleFinishBatch} vessels={vessels} />
+        <FinishBatchDialog batch={dialogBatch} onClose={closeBatchDialog} onFinish={handleFinishBatch} vessels={tanks} />
       )}
       {dialogBatch && batchDialog?.type === 'work-order' && (
         <WorkOrderModal
@@ -1720,7 +1727,7 @@ export function Workspace({
           onClose={closeBatchDialog}
           onSubmit={handleCreateWorkOrders}
           orders={workOrders}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {plannedOrder && (
@@ -1732,7 +1739,7 @@ export function Workspace({
           onSubmit={handleCreateWorkOrders}
           orders={workOrders}
           plan={plannedOrder.operation}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {finalizingOrder?.operation && finalizingBatch && (
@@ -1816,7 +1823,7 @@ export function Workspace({
           onSubmit={handleCreateWorkOrders}
           orders={workOrders}
           tanks={orderTanks}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {applyPlanBatch && (
@@ -1899,7 +1906,7 @@ export function Workspace({
             setChoosingTank(false)
             setStarting({ vesselId: null })
           }}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {emptyTank && (
@@ -1942,7 +1949,7 @@ export function Workspace({
           onClose={() => setPuttingIn(null)}
           onRack={putInEmpty}
           settings={settings}
-          vessels={vessels}
+          vessels={tanks}
         />
       )}
       {searchOpen && (

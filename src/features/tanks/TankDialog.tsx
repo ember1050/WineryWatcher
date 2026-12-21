@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { localDateTimeValue, vesselLabel } from '../../domain/domain'
 import { sectionChoice } from '../../domain/layout'
+import { inUse, tankRemoval } from '../../domain/removal'
 import type { Vessel } from '../../domain/types'
 import { strings } from '../../strings'
-import { deleteTank, saveTank, tankTypes } from '../../systems/tanks'
+import { archiveTank, deleteTank, removalProblem, saveTank, tankTypes } from '../../systems/tanks'
 import { useCommand, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Dialog, DialogFooter } from '../../ui/Dialog'
@@ -18,7 +19,10 @@ import styles from './TankDialog.module.css'
 
 const t = strings.tanks
 
-/** Adds a tank to a cellar, or edits the one given. */
+/**
+ * Adds a tank to a cellar, or edits the one given: archiving it, or deleting
+ * it if no wine has been in it. An archived tank opens to be restored.
+ */
 export function TankDialog({
   cellarId,
   onClose,
@@ -31,11 +35,16 @@ export function TankDialog({
   onSaved: (cellarId: string) => void
   vessel?: Vessel
 }) {
-  const { cellars, cellarSections } = useWinery().data.state
+  const { state } = useWinery().data
+  const { cellars, cellarSections } = state
   const save = useCommand(saveTank)
   const remove = useCommand(deleteTank)
+  const archive = useCommand(archiveTank)
+  const restoring = vessel !== undefined && !inUse(vessel)
+  // An archived tank whose cellar has since been deleted comes back into the one on screen.
+  const homeCellarId = vessel && cellars.some((cellar) => cellar.id === vessel.cellarId) ? vessel.cellarId : cellarId
   const [draft, bind] = useDraft({
-    cellarId: vessel?.cellarId ?? cellarId,
+    cellarId: homeCellarId,
     prefix: vessel?.prefix ?? '',
     name: vessel?.name ?? '',
     description: vessel?.description ?? '',
@@ -49,11 +58,14 @@ export function TankDialog({
   // Only a new tank is placed by section; an existing one moves on the map.
   const [sectionId, setSectionId] = useState('')
   const preview = vesselLabel({ prefix: draft.prefix.trimStart(), name: draft.name.trim().toUpperCase() })
+  const removal = vessel ? tankRemoval(vessel, state) : null
+  const problem = removal ? (removalProblem(removal) ?? undefined) : undefined
+  const error = save.error ?? remove.error ?? archive.error
   return (
     <Dialog
       eyebrow={vessel ? vesselLabel(vessel) : t.configEyebrow}
       onClose={onClose}
-      title={vessel ? t.editTitle : t.addTitle}
+      title={restoring ? t.remove.restoreTitle : vessel ? t.editTitle : t.addTitle}
       size="wide"
     >
       <form
@@ -61,7 +73,7 @@ export function TankDialog({
           event.preventDefault()
           const placed = vessel ? undefined : sectionChoice(cellarSections, draft.cellarId, sectionId).sectionId
           const lastSanitizedAt = new Date(draft.lastSanitizedAt).toISOString()
-          if (save.run({ ...draft, id: vessel?.id, lastSanitizedAt, links, sectionId: placed })) {
+          if (save.run({ ...draft, id: vessel?.id, lastSanitizedAt, links, sectionId: placed, restore: restoring })) {
             onSaved(draft.cellarId)
           }
         }}
@@ -121,21 +133,37 @@ export function TankDialog({
           </Field>
         </FormGrid>
         <LinkEditor links={links} onChange={setLinks} />
-        {(save.error ?? remove.error) && <FormError>{save.error ?? remove.error}</FormError>}
+        {error && <FormError>{error}</FormError>}
         <DialogFooter>
-          {vessel && (
-            <Button
-              className={styles.delete}
-              onClick={() => window.confirm(t.confirmDelete(vesselLabel(vessel))) && remove.run(vessel.id) && onClose()}
-              variant="danger"
-            >
-              {t.delete}
-            </Button>
+          {vessel && removal && (removal.deletable || !restoring) && (
+            <span className={styles.remove}>
+              {removal.deletable && (
+                <Button
+                  onClick={() =>
+                    window.confirm(t.confirmDelete(vesselLabel(vessel), removal.cleanings)) && remove.run(vessel.id) && onClose()
+                  }
+                  unavailable={problem}
+                  variant="danger"
+                >
+                  {t.delete}
+                </Button>
+              )}
+              {!restoring && (
+                <Button
+                  onClick={() => window.confirm(t.remove.confirmArchive(vesselLabel(vessel))) && archive.run(vessel.id) && onClose()}
+                  unavailable={problem}
+                >
+                  {t.remove.archive}
+                </Button>
+              )}
+            </span>
           )}
-          <Button onClick={onClose}>{strings.common.cancel}</Button>
-          <Button icon="check" type="submit" variant="primary">
-            {vessel ? t.save : t.addTitle}
-          </Button>
+          <span className={styles.submit}>
+            <Button onClick={onClose}>{strings.common.cancel}</Button>
+            <Button icon="check" type="submit" variant="primary">
+              {restoring ? t.remove.restore : vessel ? t.save : t.addTitle}
+            </Button>
+          </span>
         </DialogFooter>
       </form>
     </Dialog>

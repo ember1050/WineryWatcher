@@ -1,3 +1,12 @@
-.delete {
+/* Delete and Archive sit at the start; Cancel and Save stay together, wrapping below them on a phone. */
+.remove {
+  display: flex;
+  gap: var(--space-4);
   margin-right: auto;
+}
+
+.submit {
+  display: flex;
+  gap: var(--space-4);
+  margin-left: auto;
 }

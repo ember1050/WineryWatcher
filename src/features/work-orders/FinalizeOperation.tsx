@@ -1,4 +1,5 @@
 import { winerySettings } from '../../domain/domain'
+import { inUse } from '../../domain/removal'
 import type {
   Batch,
   BlendBatchesInput,
@@ -37,6 +38,8 @@ export function FinalizeOperation({
 }) {
   const { state } = useWinery().data
   const settings = winerySettings(state.settings)
+  // The operation's choices are the tanks in use, as in the batch's own dialogs.
+  const tanks = state.vessels.filter(inUse)
   const through =
     <Input,>(handler: (input: Input) => string | null) =>
     (input: Input) =>
@@ -44,7 +47,7 @@ export function FinalizeOperation({
   const common = { batch, onClose, submitLabel: label }
   switch (operation.kind) {
     case 'rack':
-      return <RackDialog {...common} initial={operation.input} onRack={through(handlers.handleRack)} vessels={state.vessels} />
+      return <RackDialog {...common} initial={operation.input} onRack={through(handlers.handleRack)} vessels={tanks} />
     case 'split':
       return (
         <SplitDialog
@@ -53,7 +56,7 @@ export function FinalizeOperation({
           initial={operation.input}
           onSplit={through(handlers.handleSplit)}
           settings={settings}
-          vessels={state.vessels}
+          vessels={tanks}
         />
       )
     case 'blend':
@@ -65,7 +68,7 @@ export function FinalizeOperation({
           onBlend={through(handlers.handleBlend)}
           qualityGrades={state.qualityGrades}
           settings={settings}
-          vessels={state.vessels}
+          vessels={tanks}
         />
       )
     case 'volume':
@@ -74,7 +77,7 @@ export function FinalizeOperation({
           {...common}
           initial={operation.input}
           onVolumeChange={through(handlers.handleVolumeChange)}
-          vessels={state.vessels}
+          vessels={tanks}
         />
       )
     case 'treatment':

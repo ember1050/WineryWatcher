@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { cardBatchLabel } from '../domain/domain'
+import { blendBatches, cardBatchLabel, rackBatch, startBatch } from '../domain/domain'
+import type { RackBatchInput, Vessel, WorkOrder } from '../domain/types'
 import { sampleWineryState } from '../storage/wineryData'
 import { nextTankName, tankRun } from '../domain/domain'
 import { sectionAt } from '../domain/layout'
-import { addTanks, copyTank, deleteTank, saveTank, type TankInput, type TanksInput } from './tanks'
+import { addTanks, copyTank, deleteTank, archiveTank, saveTank, type TankInput, type TanksInput } from './tanks'
 import type { CommandContext } from './winery'
 
 const state = sampleWineryState()
@@ -105,13 +106,133 @@ describe('tank commands', () => {
     expect(saved?.find((vessel) => vessel.id === occupied.id)?.batchId).toBe(occupied.batchId)
   })
 
-  it('deletes only empty tanks, with their map place', () => {
-    const occupied = state.vessels.find((vessel) => vessel.batchId)!
-    const empty = state.vessels.find((vessel) => !vessel.batchId)!
-    expect(() => deleteTank(state, occupied.id, context)).toThrow('Occupied')
-    const { changes } = deleteTank(state, empty.id, context)
-    expect(changes.vessels?.some((vessel) => vessel.id === empty.id)).toBe(false)
-    expect(changes.cellarLayout?.[empty.id]).toBeUndefined()
+  it('deletes a tank no wine has been in, with its map place and cleanings', () => {
+    const fresh = state.vessels.find((vessel) => vessel.name === 'A04')!
+    const cleanings = state.sanitationRecords.filter((record) => record.vesselId === fresh.id).length
+    expect(cleanings).toBeGreaterThan(0)
+    const { changes, notice } = deleteTank(state, fresh.id, context)
+    expect(changes.vessels).toHaveLength(state.vessels.length - 1)
+    expect(changes.vessels?.some((vessel) => vessel.id === fresh.id)).toBe(false)
+    expect(changes.cellarLayout?.[fresh.id]).toBeUndefined()
+    expect(changes.sanitationRecords).toHaveLength(state.sanitationRecords.length - cleanings)
+    expect(changes.sanitationRecords?.some((record) => record.vesselId === fresh.id)).toBe(false)
+    expect(notice).toBe('A04 deleted.')
+  })
+
+  describe('removing tanks', () => {
+    const full = state.vessels.find((vessel) => vessel.name === 'C01')!
+    const free = state.vessels.find((vessel) => vessel.name === 'A04')!
+    const wine = state.batches.find((batch) => batch.id === full.batchId)!
+    // Racking C01's wine into A04 leaves C01 empty, with wine in its history.
+    const racked = rackBatch(state.vessels, state.batches, {
+      batchId: wine.id,
+      destinationVesselId: free.id,
+      lossVolumeL: 0,
+      comment: '',
+      occurredAt: context.at,
+      confirmClean: true,
+    })
+    const emptied = { ...state, vessels: racked.vessels, batches: racked.batches }
+    const order: WorkOrder = { ...state.workOrders[0], id: 'wo-test', code: 'WO-9001', status: 'open', vesselId: free.id, operation: undefined }
+    const archived = { ...emptied, vessels: archiveTank(emptied, full.id, context).changes.vessels! }
+    const asInput = (vessel: Vessel): TankInput => ({
+      ...tank,
+      id: vessel.id,
+      cellarId: vessel.cellarId,
+      prefix: vessel.prefix ?? '',
+      name: vessel.name,
+      capacityL: String(vessel.capacityL),
+    })
+
+    it('refuses while the tank holds wine or has work still to do', () => {
+      expect(() => deleteTank(state, full.id, context)).toThrow(`Empty it first: it holds ${wine.number}.`)
+      expect(() => archiveTank(state, full.id, context)).toThrow(`Empty it first: it holds ${wine.number}.`)
+      const ordered = { ...state, workOrders: [order, ...state.workOrders] }
+      expect(() => deleteTank(ordered, free.id, context)).toThrow('Finish or cancel WO-9001 first.')
+      expect(() => archiveTank(ordered, free.id, context)).toThrow('Finish or cancel WO-9001 first.')
+      const rackInto: WorkOrder = {
+        ...order,
+        vesselId: undefined,
+        operation: { kind: 'rack', input: { batchId: wine.id, destinationVesselId: free.id, lossVolumeL: 0, comment: '', occurredAt: context.at, confirmClean: false } },
+      }
+      expect(() => deleteTank({ ...state, workOrders: [rackInto] }, free.id, context)).toThrow('Finish or cancel WO-9001 first.')
+      for (const status of ['done', 'cancelled'] as const) {
+        expect(() => deleteTank({ ...state, workOrders: [{ ...order, status }] }, free.id, context)).not.toThrow()
+      }
+    })
+
+    it('archives a tank wine has been in, keeping it and its place for history, but never deletes it', () => {
+      expect(() => deleteTank(emptied, full.id, context)).toThrow('Wine has been in C01, so it can be archived but not deleted.')
+      const { changes, notice } = archiveTank(emptied, full.id, context)
+      expect(changes.vessels).toHaveLength(emptied.vessels.length)
+      expect(changes.vessels?.find((vessel) => vessel.id === full.id)?.archivedAt).toBe(context.at)
+      expect(changes.cellarLayout).toBeUndefined()
+      expect(changes.sanitationRecords).toBeUndefined()
+      expect(notice).toBe('C01 archived. Restore it from the Tanks page.')
+    })
+
+    it('archives a tank no wine has been in too, such as one put away for the season', () => {
+      const seasonal = state.vessels.find((vessel) => vessel.name === 'C04')!
+      expect(archiveTank(state, seasonal.id, context).changes.vessels?.find((vessel) => vessel.id === seasonal.id)?.archivedAt).toBe(context.at)
+    })
+
+    it("lets an archived tank's name be used again", () => {
+      const added = saveTank(archived, { ...tank, name: 'c01' }, context).changes.vessels!
+      expect(added.filter((vessel) => vessel.name === 'C01')).toHaveLength(2)
+      expect(addTanks(archived, { cellarId: full.cellarId, first: 'C01', count: '1', capacityL: '100', tankType: 'standard' }, context).changes.vessels).toHaveLength(archived.vessels.length + 1)
+      expect(() => saveTank(emptied, { ...tank, name: 'c01' }, context)).toThrow('Another tank already has that name.')
+    })
+
+    it('restores an archived tank, under another name if its own was taken', () => {
+      const restored = saveTank(archived, { ...asInput(full), restore: true }, context)
+      expect(restored.changes.vessels?.find((vessel) => vessel.id === full.id)?.archivedAt).toBeUndefined()
+      expect(restored.notice).toBe('C01 restored to the cellar map.')
+      const reused = { ...archived, vessels: saveTank(archived, { ...tank, name: 'C01' }, context).changes.vessels! }
+      expect(() => saveTank(reused, { ...asInput(full), restore: true }, context)).toThrow('Another tank already has that name.')
+      const renamed = saveTank(reused, { ...asInput(full), name: 'A09', restore: true }, context).changes.vessels
+      expect(renamed?.find((vessel) => vessel.id === full.id)).toMatchObject({ name: 'A09', archivedAt: undefined })
+    })
+
+    it('puts no wine in an archived tank', () => {
+      const into = (input: Partial<RackBatchInput>) =>
+        rackBatch(archived.vessels, archived.batches, {
+          batchId: wine.id,
+          destinationVesselId: full.id,
+          lossVolumeL: 0,
+          comment: '',
+          occurredAt: context.at,
+          confirmClean: true,
+          ...input,
+        })
+      expect(() => into({})).toThrow('C01 is archived. Restore it on the Tanks page to use it again.')
+      expect(() =>
+        startBatch(
+          archived.vessels,
+          archived.batches,
+          {
+            vesselId: full.id,
+            category: 'White',
+            variety: 'Riesling',
+            batchNumber: '2026-RI-099',
+            startingVolumeL: 100,
+            qualityGrade: 'Estate',
+            startingSugarBrix: null,
+            startedAt: context.at,
+            confirmClean: true,
+          },
+          archived.analysisDefinitions,
+        ),
+      ).toThrow('C01 is archived.')
+      expect(() =>
+        blendBatches(archived.vessels, archived.batches, archived.lineage, {
+          targetVesselId: full.id,
+          contributions: [{ batchId: wine.id, volumeL: 100 }],
+          newBatchNumber: '2026-BL-099',
+          comment: '',
+          occurredAt: context.at,
+        }),
+      ).toThrow('C01 is archived.')
+    })
   })
 
   it('shows the designation on a card set to it, unless the batch has none', () => {

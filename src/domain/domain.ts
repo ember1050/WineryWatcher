@@ -29,6 +29,7 @@ import { fixed, readingUnit, shownReading } from './density'
 import { dosageUnitsFor, doseText, measuresIngredient } from './dosage'
 import { formatNumber, formatVolume } from './format'
 import { describeOutput, isContainer, outputProblem, packagedVolume } from './packaging'
+import { inUse } from './removal'
 
 export { formatDate, formatDateTime, formatMoney, formatNumber, formatVolume } from './format'
 export { convertDosage, dosageFromQuantity, dosageUnitsFor, doseText, measuresIngredient, quantityFromDosage } from './dosage'
@@ -519,6 +520,11 @@ const fillCheckMissing = (vessel: Vessel) =>
     ? `Confirm ${vessel.name} was drained and rinsed.`
     : `Confirm sanitation for ${vessel.name}.`
 
+/** Wine goes only into tanks in use; an archived one is restored first. */
+function refuseArchived(vessel: Vessel) {
+  if (!inUse(vessel)) throw new Error(`${vessel.name} is archived. Restore it on the Tanks page to use it again.`)
+}
+
 function availableDestination(
   vessels: Vessel[],
   vesselId: string,
@@ -528,6 +534,7 @@ function availableDestination(
   if (!vessel) {
     throw new Error('The selected destination tank no longer exists.')
   }
+  refuseArchived(vessel)
   if (vessel.batchId) {
     throw new Error(`${vessel.name} is already occupied.`)
   }
@@ -563,6 +570,7 @@ export function startBatch(
   if (vessel === undefined) {
     throw new Error('The selected tank no longer exists.')
   }
+  if (vessel) refuseArchived(vessel)
   if (vessel?.batchId) {
     throw new Error('This tank is already occupied.')
   }
@@ -997,6 +1005,7 @@ export function blendBatches(
   if (!destination) {
     throw new Error('The selected destination tank no longer exists.')
   }
+  refuseArchived(destination)
   const occupant = destination.batchId
     ? activeBatch(batches, destination.batchId)
     : null
