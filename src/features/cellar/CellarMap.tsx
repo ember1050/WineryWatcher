@@ -266,16 +266,20 @@ export function SectionHandle({
 
 /** The room's far corner while the layout is edited; dragging it, or the arrow keys, move the far walls. */
 export function RoomHandle({
+  inside = false,
   label,
   mapZoom,
   onKeyDown,
   onPointerDown,
 }: {
+  /** For a room without a size, which fills the map: the room's margin in from its corner, clear of the map's controls. */
+  inside?: boolean
   label: string
   mapZoom?: number
   onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
   onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
 }) {
+  const corner = inside ? 'calc(100% - var(--room-margin))' : '100%'
   return (
     <button
       aria-label={label}
@@ -283,7 +287,7 @@ export function RoomHandle({
       data-room-handle
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
-      style={{ ...keepSize(mapZoom), left: '100%', top: '100%' }}
+      style={{ ...keepSize(mapZoom), left: corner, top: corner }}
       type="button"
     />
   )

@@ -1171,7 +1171,8 @@ export const en = {
       dragHint: "Or drag the room's far corner on the map; arrow keys move it one at a time, or five with Shift.",
       /** The handle on the room's far corner. */
       resize: (size: string) => `Resize the room, now ${size}`,
-      unsized: "Enter the room's width and length to draw the map to scale. Then you can turn it.",
+      sizeByDragging: 'Size the room by dragging its corner',
+      unsized: "Enter the room's width and length, or drag its far corner on the map, to draw it to scale. Then you can turn it.",
       width: (unit: string) => `Width (${unit})`,
       length: (unit: string) => `Length (${unit})`,
       setSize: 'Set size',

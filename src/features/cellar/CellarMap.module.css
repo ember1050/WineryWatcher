@@ -112,9 +112,13 @@
   top: var(--space-2);
 }
 
+/* The space around a room's walls, clear of the map's controls. */
+.canvas {
+  --room-margin: 56px;
+}
+
 /* A room of known size is drawn to scale, with space around its walls for the tanks beside them. */
 .canvas.sized {
-  --room-margin: 56px;
   background: var(--color-map-outside);
   margin: 0 auto;
   min-height: 0;

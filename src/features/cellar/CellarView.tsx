@@ -18,6 +18,7 @@ import {
   moveTanks,
   fromMeters,
   lengthIn,
+  pixelsPerMeter,
   resizeRoom,
   resizeSection,
   resizeTanks,
@@ -490,8 +491,8 @@ export function CellarView({
     )
 
   /** Gives the room a new size, keeping everything where it stands, or says what would end up outside. */
-  const resizeRoomTo = (next: RoomSize) => {
-    const resized = resizeRoom(size, next, cellarPositions(), sections)
+  const resizeRoomTo = (next: RoomSize, from = size) => {
+    const resized = resizeRoom(from, next, cellarPositions(), sections)
     if (resized.outside.length > 0) return roomOutside(resized.outside)
     setWallError(null)
     setDraftLayout((current) => ({ ...current, ...resized.positions }))
@@ -509,16 +510,30 @@ export function CellarView({
   }
 
   /**
+   * The size a room without one is drawn at, in whole feet or meters, for its
+   * corner to start from: dragging it then sizes the room without moving the tanks.
+   */
+  const drawnSize = (): RoomSize | undefined => {
+    const box = roomRef.current?.getBoundingClientRect()
+    if (!box || box.width <= 0 || box.height <= 0) return undefined
+    const { min, max } = roomLimits[unit]
+    const side = (pixels: number) =>
+      toMeters(Math.min(max, Math.max(min, Math.round(fromMeters(pixels / zoom / pixelsPerMeter, unit)))), unit)
+    return { widthM: side(box.width), lengthM: side(box.height) }
+  }
+
+  /**
    * Moves the room's far walls with the pointer, in whole feet or meters. Each
    * step starts from where everything stood when the drag began, so nothing
    * drifts; the walls stop before leaving a tank or section outside.
    */
   const startRoomDrag = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!size || !roomRef.current) return
+    const from = size ?? drawnSize()
+    if (!from || !roomRef.current) return
     event.preventDefault()
     event.currentTarget.focus({ preventScroll: true })
-    const start = { size, positions: cellarPositions(), sections, x: event.clientX, y: event.clientY }
-    const unitsPerPixel = fromMeters(size.widthM, unit) / roomRef.current.getBoundingClientRect().width
+    const start = { size: from, positions: cellarPositions(), sections, x: event.clientX, y: event.clientY }
+    const unitsPerPixel = fromMeters(from.widthM, unit) / roomRef.current.getBoundingClientRect().width
     setDraggingRoom(true)
     const follow = (move: PointerEvent) => {
       const next = {
@@ -547,10 +562,13 @@ export function CellarView({
   /** Arrow keys on the room's corner move its far walls one foot or meter, or five with Shift. */
   const resizeRoomFromKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>) => {
     const direction = { ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1] }[event.key]
-    if (!direction || !size) return
+    const from = direction && (size ?? drawnSize())
+    if (!direction || !from) return
     event.preventDefault()
     const step = event.shiftKey ? 5 : 1
-    setWallError(resizeRoomTo({ widthM: sideBy(size.widthM, direction[0] * step), lengthM: sideBy(size.lengthM, direction[1] * step) }))
+    setWallError(
+      resizeRoomTo({ widthM: sideBy(from.widthM, direction[0] * step), lengthM: sideBy(from.lengthM, direction[1] * step) }, from),
+    )
   }
 
   const turnRoom = () => {
@@ -965,11 +983,16 @@ export function CellarView({
                     vessel={vessel}
                   />
                 ))}
-                {isEditingLayout && size && (
+                {isEditingLayout && (
                   <RoomHandle
-                    label={strings.map.room.resize(
-                      strings.map.room.size(lengthIn(size.widthM, unit), lengthIn(size.lengthM, unit), strings.units[unit].short),
-                    )}
+                    inside={!size}
+                    label={
+                      size
+                        ? strings.map.room.resize(
+                            strings.map.room.size(lengthIn(size.widthM, unit), lengthIn(size.lengthM, unit), strings.units[unit].short),
+                          )
+                        : strings.map.room.sizeByDragging
+                    }
                     mapZoom={zoom}
                     onKeyDown={resizeRoomFromKeyboard}
                     onPointerDown={startRoomDrag}
