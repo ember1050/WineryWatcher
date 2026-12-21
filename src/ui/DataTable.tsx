@@ -8,6 +8,7 @@ import { strings } from '../strings'
 import { Button } from './Button'
 import { cx } from './cx'
 import styles from './DataTable.module.css'
+import { matchesFilter } from './tableFilter'
 
 const t = strings.table
 
@@ -85,7 +86,9 @@ export function DataTable<Row>({
   const filtered = rows.filter((row) =>
     visible.every((column) => {
       const filter = filters[column.id]?.trim().toLowerCase()
-      return !filter || asText(column.value(row)).toLowerCase().includes(filter)
+      if (!filter) return true
+      const value = column.value(row)
+      return matchesFilter(value, asText(value), filter)
     }),
   )
   const sortColumn = visible.find((column) => column.id === sort?.id)
