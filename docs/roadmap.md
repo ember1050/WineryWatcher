@@ -88,3 +88,6 @@ the commit that ships it, and add anything new that's found missing.
 44. [x] Removing what was set up by mistake: delete a tank no wine has been
         in, archive any empty tank (listed under Tanks, restorable), **Edit
         tank** from the map, and delete cellars and setup items nothing uses.
+45. [x] Reading sets (#8): measurements recorded together, such as a lab
+        panel, filled in at once. Provided sets can be changed, copied,
+        deleted, and restored, and a winery adds its own.

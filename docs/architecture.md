@@ -60,6 +60,14 @@ names it. The rules are in `src/domain/removal.ts`.
   Setup items that records use can only be hidden; templates can always be
   deleted, since what was made from them keeps its own copy.
 
+## Forms: provided until changed
+
+Reading sets (#8), the measurements recorded together, are the first
+customizable forms. `src/domain/forms.ts` provides some; the winery's settings
+record keeps only its changes: `forms`, its own sets and its copies of
+provided ones under the same id, and `removedForms`, the provided ones it
+deleted. A winery stores nothing until an owner changes a set.
+
 ## Addresses and Back
 
 Every screen has an address after the `#`, such as `#/demo/batches/<id>` or

@@ -40,7 +40,8 @@ Thanks for testing WineryWatcher. It runs in the browser at
   archive it. Archived tanks are listed under **Tanks**, where **Restore tank**
   brings one back.
 - Start a batch, record readings, and watch the chart and fermentation plan.
-  Density's unit is set under **Settings → Analyses**.
+  Density's unit is set under **Settings → Analyses**; reading sets, for
+  several readings at once, under **Settings → Reading sets**.
 - Rack, split, or blend, choosing tanks on the map, or choose **Plan as work
   order** and record it later with **Finalize…**.
 - Apply a treatment from a stock lot, then trace the lot under
