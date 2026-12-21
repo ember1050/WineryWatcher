@@ -1,5 +1,7 @@
 import type {
   Batch,
+  Cellar,
+  CellarSection,
   PlannedOperation,
   SanitationRecord,
   Vessel,
@@ -69,5 +71,26 @@ export function tankRemoval(
     holding: vessel.batchId ? (records.batches.find((batch) => batch.id === vessel.batchId)?.number ?? '') : undefined,
     openOrders: openOrdersFor(vessel.id, records.workOrders),
     cleanings: records.sanitationRecords.filter((record) => record.vesselId === vessel.id).length,
+  }
+}
+
+export interface CellarRemoval {
+  /** A winery keeps at least one cellar; its last is renamed instead. */
+  last: boolean
+  /** Tanks in use in it; they must be moved, deleted, or archived first. */
+  tanks: number
+  /** Sections drawn on its map, deleted with it. */
+  sections: number
+}
+
+/** What stands in the way of deleting a cellar. Archived tanks in it don't count; restored, they go to another cellar. */
+export function cellarRemoval(
+  cellarId: string,
+  records: { cellars: Cellar[]; vessels: Vessel[]; cellarSections: CellarSection[] },
+): CellarRemoval {
+  return {
+    last: records.cellars.every((cellar) => cellar.id === cellarId),
+    tanks: records.vessels.filter((vessel) => vessel.cellarId === cellarId && inUse(vessel)).length,
+    sections: records.cellarSections.filter((section) => section.cellarId === cellarId).length,
   }
 }

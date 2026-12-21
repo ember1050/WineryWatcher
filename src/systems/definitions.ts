@@ -1,6 +1,7 @@
 import { isBatchNumberFormat, isCurrencyCode, winerySettings } from '../domain/domain'
 import { dosageUnitsOf, measuresIngredient, restateDose } from '../domain/dosage'
 import { fromMeters, roomLimits, sideInRange } from '../domain/layout'
+import { cellarRemoval, type CellarRemoval } from '../domain/removal'
 import type {
   AnalysisDefinition,
   CategoryDefinition,
@@ -110,6 +111,32 @@ export const saveCellar: Command<{ id?: string; name: string; description: strin
   const existing = state.cellars.find((cellar) => cellar.id === input.id)
   const cellar: Cellar = { ...existing, id: input.id ?? newId(name), name, description: input.description.trim() }
   return { changes: { cellars: upsert(state.cellars, cellar) }, notice: savedNotice(input.id, name) }
+}
+
+/** Why a cellar can't be deleted yet, or null when it can. */
+export function cellarProblem(removal: CellarRemoval) {
+  if (removal.last) return s.cellars.lastOne
+  if (removal.tanks > 0) return s.cellars.hasTanks(removal.tanks)
+  return null
+}
+
+/**
+ * Deletes a cellar no tank in use stands in, with the sections drawn on its
+ * map. Archived tanks that stood there keep their history.
+ */
+export const deleteCellar: Command<string> = (state, id) => {
+  const cellar = state.cellars.find((item) => item.id === id)
+  if (!cellar) throw new CommandError(s.cellars.missing)
+  const removal = cellarRemoval(id, state)
+  const problem = cellarProblem(removal)
+  if (problem) throw new CommandError(problem)
+  return {
+    changes: {
+      cellars: state.cellars.filter((item) => item.id !== id),
+      ...(removal.sections > 0 ? { cellarSections: state.cellarSections.filter((section) => section.cellarId !== id) } : {}),
+    },
+    notice: s.cellars.deleted(cellar.name),
+  }
 }
 
 /** Saves a cellar's room from the layout editor: its size in meters, both sides or neither, and its north side. */

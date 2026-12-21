@@ -4,6 +4,7 @@ import type { PlannedAddition, TreatmentProduct } from '../domain/types'
 import { sampleWineryState } from '../storage/wineryData'
 import {
   deleteAnalysisDefinition,
+  deleteCellar,
   saveAnalysisDefinition,
   saveBarrelCare,
   saveCellar,
@@ -311,5 +312,28 @@ describe('work-order templates', () => {
     expect(save({ id: first.id, name: first.name }, off).changes.workOrderTemplates![0].active).toBe(false)
     expect(() => save({ estimate: '12.5' })).toThrow(CommandError)
     expect(() => save({ name: first.name.toUpperCase() })).toThrow('That template name already exists.')
+  })
+})
+
+describe('deleting cellars', () => {
+  const north = state.cellars.find((cellar) => cellar.name === 'North Hall')!
+  const barrelRoom = state.cellars.find((cellar) => cellar.name === 'Barrel room')!
+
+  it('deletes a cellar once no tank in use stands in it, with the sections drawn on its map', () => {
+    const inNorth = state.vessels.filter((vessel) => vessel.cellarId === north.id).length
+    expect(() => deleteCellar(state, north.id, context)).toThrow(`Move or remove the ${inNorth} tanks in it first.`)
+    // Its barrels archived, the barrel room can go; the barrels stay, for their history.
+    const archived = {
+      ...state,
+      vessels: state.vessels.map((vessel) => (vessel.cellarId === barrelRoom.id ? { ...vessel, archivedAt: context.at } : vessel)),
+    }
+    const { changes, notice } = deleteCellar(archived, barrelRoom.id, context)
+    expect(changes.cellars).toEqual([north])
+    expect(changes.cellarSections).toEqual(state.cellarSections.filter((section) => section.cellarId !== barrelRoom.id))
+    expect(changes.vessels).toBeUndefined()
+    expect(notice).toBe('Barrel room deleted.')
+    expect(() => deleteCellar({ ...state, cellars: [north], vessels: [] }, north.id, context)).toThrow(
+      'A winery needs a cellar. Rename this one instead.',
+    )
   })
 })

@@ -17,6 +17,7 @@ export function EditableList<T extends { id: string; name: string; active?: bool
   items,
   label,
   meta,
+  scroll,
 }: {
   /** Buttons after the pencil, such as the eye that takes an item out of use. */
   actions?: (item: T) => ReactNode
@@ -28,12 +29,14 @@ export function EditableList<T extends { id: string; name: string; active?: bool
   items: T[]
   label: string
   meta?: (item: T) => ReactNode
+  /** False lets a short list grow rather than scroll, so a button's note above it isn't cut off. */
+  scroll?: boolean
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [added, setAdded] = useState(0)
   return (
     <>
-      <List label={label}>
+      <List label={label} scroll={scroll}>
         {(editable ? items : items.filter((item) => item.active !== false)).map((item) =>
           item.id === editingId ? (
             <ListItem key={item.id}>{form(item, () => setEditingId(null))}</ListItem>

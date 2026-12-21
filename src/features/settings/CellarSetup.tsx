@@ -13,10 +13,13 @@ import type {
 import { densityDecimals, densityLabels, densityUnitOf, densityUnits, fixed, fromSg, readingUnit, toSg, type DensityUnit } from '../../domain/density'
 import { workOrderTypes } from '../../domain/domain'
 import { standardDoseText } from '../../domain/dosage'
+import { cellarRemoval } from '../../domain/removal'
 import { strings } from '../../strings'
 import {
   canDeleteAnalysis,
+  cellarProblem,
   deleteAnalysisDefinition,
+  deleteCellar,
   saveAnalysisDefinition,
   saveCategory,
   saveCellar,
@@ -29,7 +32,7 @@ import {
 import { useCommand, useWinery } from '../../systems/winery'
 import { ActiveToggle, Button, EditButton } from '../../ui/Button'
 import { EditableList } from '../../ui/EditableList'
-import { Field } from '../../ui/Field'
+import { Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
 import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
@@ -102,16 +105,34 @@ export function CellarSetupSection({
 
 function CellarsSection() {
   const { can, data } = useWinery()
-  const { cellars } = data.state
+  const { state } = data
+  const remove = useCommand(deleteCellar)
   return (
     <Panel description={s.cellars.description} eyebrow={s.eyebrow} title={s.cellars.title}>
       <EditableList
+        actions={(cellar) => {
+          // Deleting needs its tanks gone first, so the button says why it can't yet.
+          const removal = cellarRemoval(cellar.id, state)
+          return (
+            <Button
+              aria-label={c.deleteItem(cellar.name)}
+              onClick={() => window.confirm(s.cellars.confirmDelete(cellar.name, removal.sections)) && remove.run(cellar.id)}
+              size="small"
+              unavailable={cellarProblem(removal) ?? undefined}
+              variant="danger"
+            >
+              {c.delete}
+            </Button>
+          )
+        }}
         editable={can.manage}
         form={(item, done) => <CellarForm item={item} onDone={done} />}
-        items={cellars}
+        items={state.cellars}
         label={s.cellars.title}
         meta={(cellar) => cellar.description || s.cellars.locationMissing}
+        scroll={false}
       />
+      {remove.error && <FormError>{remove.error}</FormError>}
     </Panel>
   )
 }

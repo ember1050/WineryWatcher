@@ -148,6 +148,16 @@ export const en = {
       location: 'Location',
       locationMissing: 'Location not specified',
       add: 'Add cellar',
+      missing: 'This cellar no longer exists.',
+      lastOne: 'A winery needs a cellar. Rename this one instead.',
+      hasTanks: (count: number) =>
+        count === 1 ? 'Move or remove the tank in it first.' : `Move or remove the ${count} tanks in it first.`,
+      /** Its drawn sections go with it. */
+      confirmDelete: (name: string, sections: number) =>
+        sections === 0
+          ? `Delete ${name}?`
+          : `Delete ${name} and the ${sections === 1 ? 'section' : `${sections} sections`} drawn on its map?`,
+      deleted: (name: string) => `${name} deleted.`,
     },
 
     wine: {
