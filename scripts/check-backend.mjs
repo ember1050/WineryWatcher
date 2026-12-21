@@ -139,6 +139,20 @@ try {
   // Database-enforced rules
   const duplicateTank = await save(owner, [upsert('vessels', 't3', { name: ' t1 ', capacityL: 10 })])
   check('tank names are unique regardless of case', duplicateTank.json?.code === '23P01', describe(duplicateTank))
+  // An archived tank keeps its name in its history, but a tank in use may take it.
+  const archivedTank = await save(owner, [
+    upsert('vessels', 't4', { name: 'T4', capacityL: 10, cleanliness: 'clean', archivedAt: '2026-12-20T00:00:00.000Z' }),
+  ])
+  const reusedName = await save(owner, [upsert('vessels', 't5', { name: ' t4 ', capacityL: 10, cleanliness: 'clean' })])
+  check("an archived tank's name can be used again", ok(archivedTank) && ok(reusedName), `${describe(archivedTank)}; ${describe(reusedName)}`)
+  const restoredOnto = await save(owner, [upsert('vessels', 't4', { name: 'T4', capacityL: 10, cleanliness: 'clean' })])
+  check("an archived tank isn't restored onto a name in use", restoredOnto.json?.code === '23P01', describe(restoredOnto))
+  // Deleted again, so the checks below find the records they expect.
+  const tidied = await save(
+    owner,
+    ['t4', 't5'].map((id) => ({ collection: 'vessels', id, op: 'delete', baseVersion: versions.get(`vessels/${id}`) })),
+  )
+  check('owners delete tanks', ok(tidied), describe(tidied))
   const secondBatch = await save(owner, [
     upsert('batches', 'b2', { number: 'B-2', status: 'active', vesselId: 't1', currentVolumeL: 10 }),
   ])
