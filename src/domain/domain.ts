@@ -7,6 +7,7 @@ import type {
   CellarLayoutPosition,
   InventoryLot,
   InventoryMovement,
+  MetricId,
   PackagedOutput,
   RackBatchInput,
   SanitationRecord,
@@ -663,6 +664,15 @@ export function startBatch(
   }
 }
 
+/** When a measurement was last taken on a batch, by its readings and the latest value shown; -Infinity if never. */
+function lastTakenAt(batch: Batch, metricId: MetricId) {
+  const times = [
+    batch.analyses.find((analysis) => analysis.id === metricId)?.observedAt,
+    ...batch.observations.filter((observation) => observation.metricId === metricId).map((observation) => observation.observedAt),
+  ].map((at) => (at ? Date.parse(at) : Number.NaN))
+  return Math.max(Number.NEGATIVE_INFINITY, ...times.filter(Number.isFinite))
+}
+
 export function recordObservation(
   batches: Batch[],
   batchId: string,
@@ -681,6 +691,8 @@ export function recordObservation(
     if (batch.id !== batchId) return batch
 
     const updatedAt = new Date().toISOString()
+    // The latest value is the reading taken last, so one entered late doesn't replace a newer one (#20).
+    const newest = !(Date.parse(observedAt) < lastTakenAt(batch, definition.id))
     const existingSnapshot = batch.analyses.some(
       (analysis) => analysis.id === definition.id,
     )
@@ -695,8 +707,7 @@ export function recordObservation(
                     label: definition.name,
                     abbreviation: definition.abbreviation,
                     unit: definition.unit,
-                    value,
-                    observedAt,
+                    ...(newest ? { value, observedAt } : {}),
                   }
                 : analysis,
             )
@@ -726,7 +737,7 @@ export function recordObservation(
         ...batch.observations,
       ],
       currentTemperatureC:
-        definition.id === 'temperature' ? value : batch.currentTemperatureC,
+        definition.id === 'temperature' && newest ? value : batch.currentTemperatureC,
       updatedAt,
       events: [
         {

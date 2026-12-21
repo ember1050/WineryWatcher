@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  demoTime,
   initialAnalysisDefinitions,
   initialBatches,
   initialInventoryLots,
@@ -208,12 +209,14 @@ describe('startBatch', () => {
 })
 
 describe('recordObservation', () => {
+  // After the sample batch's last reading, which is at 09:15 that day.
+  const observedAt = demoTime('2026-10-28T13:34:00-07:00')
+
   it('records a timestamped density reading, snapshot, and timeline event', () => {
     const batch = initialBatches[0]
     const definition = initialAnalysisDefinitions.find(
       (item) => item.id === 'density',
     )!
-    const observedAt = '2026-10-28T13:34:00.000Z'
     const updated = recordObservation(
       initialBatches,
       batch.id,
@@ -252,7 +255,7 @@ describe('recordObservation', () => {
       batch.id,
       definition,
       19.2,
-      '2026-10-28T13:34:00.000Z',
+      observedAt,
     ).find((item) => item.id === batch.id)!
 
     expect(updated.currentTemperatureC).toBe(19.2)
@@ -261,6 +264,27 @@ describe('recordObservation', () => {
       value: 19.2,
     })
     expect(updated.analyses).toEqual(batch.analyses)
+  })
+
+  it('keeps the latest value when a reading taken earlier is entered later (#20)', () => {
+    const batch = initialBatches[0]
+    const density = initialAnalysisDefinitions.find((item) => item.id === 'density')!
+    const temperature = initialAnalysisDefinitions.find((item) => item.id === 'temperature')!
+    const earlier = demoTime('2026-10-27T13:34:00-07:00')
+    let batches = recordObservation(initialBatches, batch.id, density, 1.012, observedAt)
+    batches = recordObservation(batches, batch.id, temperature, 14.1, observedAt)
+    batches = recordObservation(batches, batch.id, density, 1.03, earlier)
+    batches = recordObservation(batches, batch.id, temperature, 16, earlier)
+    const updated = batches.find((item) => item.id === batch.id)!
+
+    expect(updated.analyses.find((analysis) => analysis.id === 'density')).toMatchObject({ value: 1.012, observedAt })
+    expect(updated.currentTemperatureC).toBe(14.1)
+    expect(updated.observations.slice(0, 4).map((observation) => [observation.value, observation.observedAt])).toEqual([
+      [16, earlier],
+      [1.03, earlier],
+      [14.1, observedAt],
+      [1.012, observedAt],
+    ])
   })
 
   it('rejects observations for a missing batch', () => {
