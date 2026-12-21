@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent } from 'react'
 import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch } from '../../domain/domain'
 import { densityScale, fixed, keptReading, readingUnit, shownReading, sugarToBrix, sugarUnit } from '../../domain/density'
+import { setMeasurements } from '../../domain/forms'
 import { downloadWorkbook } from '../../lib/download'
 import type {
   AnalysisDefinition,
   Batch,
   CategoryDefinition,
+  FormTemplate,
   MetricId,
   Observation,
   QualityGradeDefinition,
@@ -283,93 +285,116 @@ export function ObservationModal({
   definitions,
   onClose,
   onSubmit,
+  sets,
   submitLabel,
 }: {
   batch: Batch
   definitions: AnalysisDefinition[]
   onClose: () => void
-  onSubmit: (metricId: MetricId, value: number, observedAt: string) => string | null
+  onSubmit: (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string) => string | null
+  /** The winery's reading sets, offered before single measurements (#8). */
+  sets: FormTemplate[]
   /** Replaces "Save reading", for example when finalizing a work order. */
   submitLabel?: string
 }) {
+  const r = strings.readings
   const visibleDefinitions = definitions.filter((item) => !item.hidden)
+  const offeredSets = sets.filter((set) => setMeasurements(set, definitions).length > 0)
   const initialDefinition =
     visibleDefinitions.find((item) => item.id === 'density') ??
     visibleDefinitions[0]
-  const [metricId, setMetricId] = useState<MetricId>(
-    initialDefinition?.id ?? '',
-  )
-  const [value, setValue] = useState(
-    initialDefinition?.defaultValue?.toString() ?? '',
-  )
-  // The unit the value is typed in, kept from when the measurement was chosen: a unit changed
+  // A measurement's id, or "set:" and a reading set's.
+  const [choice, setChoice] = useState(initialDefinition?.id ?? '')
+  const rowsFor = (next: string) => {
+    const set = offeredSets.find((item) => `set:${item.id}` === next)
+    return set ? setMeasurements(set, definitions) : visibleDefinitions.filter((item) => item.id === next)
+  }
+  // One measurement starts at its default; a set's rows start empty, so nothing untaken is saved.
+  const startValues = (next: string) =>
+    Object.fromEntries(rowsFor(next).map((item) => [item.id, item.id === next ? (item.defaultValue?.toString() ?? '') : '']))
+  // The unit each value is typed in, kept from when it was chosen: a unit changed
   // meanwhile on another device can't change what the typed number means (#6).
-  const [entryUnit, setEntryUnit] = useState(initialDefinition?.unit ?? '')
+  const startUnits = (next: string) => Object.fromEntries(rowsFor(next).map((item) => [item.id, item.unit]))
+  const [values, setValues] = useState<Record<MetricId, string>>(() => startValues(choice))
+  const [entryUnits, setEntryUnits] = useState<Record<MetricId, string>>(() => startUnits(choice))
   const [observedAt, setObservedAt] = useState(localDateTimeValue())
   const [error, setError] = useState<string | null>(null)
-  const selectedMetric = visibleDefinitions.find(
-    (metric) => metric.id === metricId,
-  )
-  const entry = { id: metricId, unit: entryUnit }
+  const rows = rowsFor(choice)
+  const single = !choice.startsWith('set:')
 
-  const selectMetric = (nextMetricId: MetricId) => {
-    setMetricId(nextMetricId)
-    const metric = visibleDefinitions.find((item) => item.id === nextMetricId)
-    setValue(metric?.defaultValue?.toString() ?? '')
-    setEntryUnit(metric?.unit ?? '')
+  const choose = (next: string) => {
+    setChoice(next)
+    setValues(startValues(next))
+    setEntryUnits(startUnits(next))
   }
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
+    const filled = rows.filter((item) => (values[item.id] ?? '').trim() !== '')
+    if (filled.length === 0) {
+      setError(r.noneEntered)
+      return
+    }
     // A density is kept as SG whatever unit it's read in.
     const result = onSubmit(
-      metricId,
-      keptReading(entry, Number(value)),
+      filled.map((item) => ({
+        metricId: item.id,
+        value: keptReading({ id: item.id, unit: entryUnits[item.id] ?? item.unit }, Number(values[item.id])),
+      })),
       new Date(observedAt).toISOString(),
     )
     setError(result)
   }
 
   return (
-    <ModalFrame eyebrow={batch.number} onClose={onClose} title="Record a reading">
+    <ModalFrame eyebrow={batch.number} onClose={onClose} title={r.title}>
       <form onSubmit={handleSubmit}>
         <div className="form-stack">
           <label>
             <span>Measurement</span>
-            <select
-              onChange={(event) =>
-                selectMetric(event.target.value as MetricId)
-              }
-              value={metricId}
-            >
-              {visibleDefinitions.map((metric) => (
-                <option key={metric.id} value={metric.id}>
-                  {metric.name}
-                </option>
-              ))}
+            <select onChange={(event) => choose(event.target.value)} value={choice}>
+              {offeredSets.length > 0 && (
+                <optgroup label={r.sets}>
+                  {offeredSets.map((set) => (
+                    <option key={set.id} value={`set:${set.id}`}>
+                      {set.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <optgroup label={r.one}>
+                {visibleDefinitions.map((metric) => (
+                  <option key={metric.id} value={metric.id}>
+                    {metric.name}
+                  </option>
+                ))}
+              </optgroup>
             </select>
           </label>
-          <label>
-            <span>Value</span>
-            <div className="input-suffix">
-              <input
-                onChange={(event) => setValue(event.target.value)}
-                required
-                step="any"
-                type="number"
-                value={value}
-              />
-              <b>{readingUnit(entry)}</b>
-            </div>
-          </label>
-          {selectedMetric?.unit === entryUnit && value !== '' && isOutsideRange(Number(value), selectedMetric) && (
-            <Note>
-              {strings.readings.outsideRange(
-                selectedMetric.name,
-                strings.readings.range(selectedMetric.min, selectedMetric.max, readingUnit(selectedMetric)),
-              )}
-            </Note>
-          )}
+          {rows.map((item) => {
+            const entry = { id: item.id, unit: entryUnits[item.id] ?? item.unit }
+            const value = values[item.id] ?? ''
+            return (
+              <Fragment key={item.id}>
+                <label>
+                  <span>{single ? 'Value' : item.name}</span>
+                  <div className="input-suffix">
+                    <input
+                      onChange={(event) => setValues((current) => ({ ...current, [item.id]: event.target.value }))}
+                      required={single}
+                      step="any"
+                      type="number"
+                      value={value}
+                    />
+                    <b>{readingUnit(entry)}</b>
+                  </div>
+                </label>
+                {item.unit === entry.unit && value !== '' && isOutsideRange(Number(value), item) && (
+                  <Note>{r.outsideRange(item.name, r.range(item.min, item.max, readingUnit(item)))}</Note>
+                )}
+              </Fragment>
+            )
+          })}
           <label>
             <span>Observed at</span>
             <input
@@ -387,7 +412,7 @@ export function ObservationModal({
           </button>
           <button className="primary-button" type="submit">
             <Icon name="check" size={17} />
-            {submitLabel ?? 'Save reading'}
+            {submitLabel ?? (rows.length === 1 ? r.saveOne : r.saveSeveral)}
           </button>
         </div>
       </form>

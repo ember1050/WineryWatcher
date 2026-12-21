@@ -1334,6 +1334,13 @@ export const en = {
       `Changed from ${from} to ${to}${unit ? ` ${unit}` : ''}: ${reason}`,
     corrected: (name: string) => `${name} reading corrected.`,
     wasValue: (value: string, original: string) => `${value} (corrected from ${original})`,
+    /** Recording readings: one measurement, or a reading set's at once (#8). */
+    title: 'Record readings',
+    sets: 'Reading sets',
+    one: 'One measurement',
+    noneEntered: 'Enter at least one reading.',
+    saveOne: 'Save reading',
+    saveSeveral: 'Save readings',
   },
 
   stock: {

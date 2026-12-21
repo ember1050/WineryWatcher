@@ -680,7 +680,23 @@ export function recordObservation(
   value: number,
   observedAt: string,
 ) {
-  if (!Number.isFinite(value)) {
+  return recordReadings(batches, batchId, [{ definition, value }], observedAt)
+}
+
+/**
+ * Records readings taken at one time on a batch (#8), with one entry in its
+ * timeline: "Density recorded" for one, "Readings recorded" for several.
+ */
+export function recordReadings(
+  batches: Batch[],
+  batchId: string,
+  readings: Array<{ definition: AnalysisDefinition; value: number }>,
+  observedAt: string,
+) {
+  if (readings.length === 0) {
+    throw new Error('Enter at least one reading.')
+  }
+  if (readings.some(({ value }) => !Number.isFinite(value))) {
     throw new Error('Enter a valid numeric result.')
   }
   if (!batches.some((batch) => batch.id === batchId)) {
@@ -689,65 +705,16 @@ export function recordObservation(
 
   return batches.map((batch) => {
     if (batch.id !== batchId) return batch
-
-    const updatedAt = new Date().toISOString()
-    // The latest value is the reading taken last, so one entered late doesn't replace a newer one (#20).
-    const newest = !(Date.parse(observedAt) < lastTakenAt(batch, definition.id))
-    const existingSnapshot = batch.analyses.some(
-      (analysis) => analysis.id === definition.id,
-    )
-    const nextAnalyses =
-      definition.id === 'temperature'
-        ? batch.analyses
-        : existingSnapshot
-          ? batch.analyses.map((analysis) =>
-              analysis.id === definition.id
-                ? {
-                    ...analysis,
-                    label: definition.name,
-                    abbreviation: definition.abbreviation,
-                    unit: definition.unit,
-                    ...(newest ? { value, observedAt } : {}),
-                  }
-                : analysis,
-            )
-          : [
-              ...batch.analyses,
-              {
-                id: definition.id,
-                label: definition.name,
-                abbreviation: definition.abbreviation,
-                unit: definition.unit,
-                value,
-                observedAt,
-              },
-            ]
-
+    const read = readings.reduce((current, { definition, value }) => withReading(current, definition, value, observedAt), batch)
     return {
-      ...batch,
-      analyses: nextAnalyses,
-      observations: [
-        {
-          id: crypto.randomUUID(),
-          metricId: definition.id,
-          value,
-          observedAt,
-          actor: ACTOR,
-        },
-        ...batch.observations,
-      ],
-      currentTemperatureC:
-        definition.id === 'temperature' && newest ? value : batch.currentTemperatureC,
-      updatedAt,
+      ...read,
+      updatedAt: new Date().toISOString(),
       events: [
         {
           id: crypto.randomUUID(),
           kind: 'analysis' as const,
-          title: `${definition.name} recorded`,
-          // A density as read, in its unit at the time; it's kept as SG (#6).
-          detail: `${definition.name} measured at ${
-            definition.id === 'density' ? fixed(shownReading(definition, value), definition.decimals) : value
-          } ${readingUnit(definition)}.`,
+          title: readings.length === 1 ? `${readings[0].definition.name} recorded` : 'Readings recorded',
+          detail: readings.map(({ definition, value }) => measuredText(definition, value)).join(' '),
           occurredAt: observedAt,
           actor: ACTOR,
         },
@@ -755,6 +722,64 @@ export function recordObservation(
       ],
     }
   })
+}
+
+/** A density as read, in its unit at the time; it's kept as SG (#6). */
+const measuredText = (definition: AnalysisDefinition, value: number) =>
+  `${definition.name} measured at ${
+    definition.id === 'density' ? fixed(shownReading(definition, value), definition.decimals) : value
+  } ${readingUnit(definition)}.`
+
+/** A batch with one more reading in its history, and as its latest value when none was taken later. */
+function withReading(batch: Batch, definition: AnalysisDefinition, value: number, observedAt: string): Batch {
+  // The latest value is the reading taken last, so one entered late doesn't replace a newer one (#20).
+  const newest = !(Date.parse(observedAt) < lastTakenAt(batch, definition.id))
+  const existingSnapshot = batch.analyses.some(
+    (analysis) => analysis.id === definition.id,
+  )
+  const nextAnalyses =
+    definition.id === 'temperature'
+      ? batch.analyses
+      : existingSnapshot
+        ? batch.analyses.map((analysis) =>
+            analysis.id === definition.id
+              ? {
+                  ...analysis,
+                  label: definition.name,
+                  abbreviation: definition.abbreviation,
+                  unit: definition.unit,
+                  ...(newest ? { value, observedAt } : {}),
+                }
+              : analysis,
+          )
+        : [
+            ...batch.analyses,
+            {
+              id: definition.id,
+              label: definition.name,
+              abbreviation: definition.abbreviation,
+              unit: definition.unit,
+              value,
+              observedAt,
+            },
+          ]
+
+  return {
+    ...batch,
+    analyses: nextAnalyses,
+    observations: [
+      {
+        id: crypto.randomUUID(),
+        metricId: definition.id,
+        value,
+        observedAt,
+        actor: ACTOR,
+      },
+      ...batch.observations,
+    ],
+    currentTemperatureC:
+      definition.id === 'temperature' && newest ? value : batch.currentTemperatureC,
+  }
 }
 
 /**

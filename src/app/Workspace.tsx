@@ -15,7 +15,7 @@ import {
   markVesselClean,
   nextWorkOrderCode,
   rackBatch,
-  recordObservation,
+  recordReadings,
   splitBatch,
   startBatch,
   workOrderActionLabel,
@@ -40,6 +40,7 @@ import {
   planProgress,
 } from '../domain/fermentation'
 import { densityScale, wineryDensityUnit } from '../domain/density'
+import { wineryForms } from '../domain/forms'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { deriveNotifications, type AppNotification } from '../domain/notifications'
 import { StockReport } from '../features/tanks/StockReport'
@@ -470,11 +471,11 @@ export function Workspace({
     setFinalizingOrderId(order.id)
     if (!order.operation && order.batchId) setObservationBatchId(order.batchId)
   }
-  /** Records a reading; when finalizing an analysis order, the order is done too. */
-  const submitObservation = (metricId: MetricId, value: number, observedAt: string) =>
+  /** Records readings; when finalizing an analysis order, the order is done too. */
+  const submitObservation = (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string) =>
     finalizingOrder && !finalizingOrder.operation
-      ? finalizeOrder(finalizingOrder, () => handleObservation(metricId, value, observedAt))
-      : handleObservation(metricId, value, observedAt)
+      ? finalizeOrder(finalizingOrder, () => handleReadings(readings, observedAt))
+      : handleReadings(readings, observedAt)
   /** Carries out an order's operation with the reviewed values, then marks the order done. */
   const finalizeOrder = (order: WorkOrder, run: () => string | null) => {
     if (order.status === 'done' || order.status === 'cancelled') return strings.workOrders.alreadyFinished
@@ -544,9 +545,8 @@ export function Workspace({
     }
   }
 
-  const handleObservation = (
-    metricId: MetricId,
-    value: number,
+  const handleReadings = (
+    readings: Array<{ metricId: MetricId; value: number }>,
     observedAt: string,
   ): string | null => {
     if (!observationBatch) {
@@ -554,23 +554,27 @@ export function Workspace({
     }
 
     try {
-      const definition = analysisDefinitions.find(
-        (item) => item.id === metricId,
-      )
-      if (!definition) return 'That measurement definition no longer exists.'
-      let nextBatches = recordObservation(
+      const entries = readings.map(({ metricId, value }) => ({
+        definition: analysisDefinitions.find((item) => item.id === metricId),
+        value,
+      }))
+      if (entries.some((entry) => !entry.definition)) return 'That measurement definition no longer exists.'
+      let nextBatches = recordReadings(
         batches,
         observationBatch.id,
-        definition,
-        value,
+        entries.map(({ definition, value }) => ({ definition: definition!, value })),
         observedAt,
       )
-      let message = 'Reading recorded in the batch timeline.'
+      let message =
+        readings.length === 1
+          ? 'Reading recorded in the batch timeline.'
+          : `${readings.length} readings recorded in the batch timeline.`
       const plan = fermentationPlans.find(
         (item) =>
           item.batchId === observationBatch.id && item.status === 'active',
       )
-      if (plan && metricId === 'density') {
+      const density = readings.find((reading) => reading.metricId === 'density')
+      if (plan && density) {
         const recorded = nextBatches.find(
           (batch) => batch.id === observationBatch.id,
         )!
@@ -578,7 +582,7 @@ export function Workspace({
           plan,
           batch: recorded,
           vessel: vessels.find((vessel) => vessel.id === recorded.vesselId),
-          reading: { value, observedAt },
+          reading: { value: density.value, observedAt },
           products: treatmentProducts,
           lots: inventoryLots,
           workOrders,
@@ -1651,6 +1655,7 @@ export function Workspace({
             setFinalizingOrderId(null)
           }}
           onSubmit={submitObservation}
+          sets={wineryForms(settings, 'reading')}
           submitLabel={finalizingOrder && !finalizingOrder.operation ? strings.workOrders.finalize(finalizingOrder.code) : undefined}
         />
       )}

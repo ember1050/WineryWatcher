@@ -35,6 +35,7 @@ import {
   quantityFromDosage,
   rackBatch,
   recordObservation,
+  recordReadings,
   splitBatch,
   startBatch,
   vesselSince,
@@ -285,6 +286,30 @@ describe('recordObservation', () => {
       [14.1, observedAt],
       [1.012, observedAt],
     ])
+  })
+
+  it('records several readings taken at one time, with one entry in the timeline (#8)', () => {
+    const batch = initialBatches[0]
+    const density = initialAnalysisDefinitions.find((item) => item.id === 'density')!
+    const ph = initialAnalysisDefinitions.find((item) => item.id === 'ph')!
+    const updated = recordReadings(
+      initialBatches,
+      batch.id,
+      [
+        { definition: density, value: 1.012 },
+        { definition: ph, value: 3.4 },
+      ],
+      observedAt,
+    ).find((item) => item.id === batch.id)!
+
+    expect(updated.observations.slice(0, 2).map((observation) => [observation.metricId, observation.value, observation.observedAt])).toEqual([
+      ['ph', 3.4, observedAt],
+      ['density', 1.012, observedAt],
+    ])
+    expect(updated.analyses.find((analysis) => analysis.id === 'ph')).toMatchObject({ value: 3.4, observedAt })
+    expect(updated.events).toHaveLength(batch.events.length + 1)
+    expect(updated.events[0]).toMatchObject({ title: 'Readings recorded', occurredAt: observedAt })
+    expect(updated.events[0].detail).toMatch(/^Density measured at 1\.012 .+\. pH measured at 3\.4 .+\.$/)
   })
 
   it('rejects observations for a missing batch', () => {
