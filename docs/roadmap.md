@@ -95,3 +95,6 @@ the commit that ships it, and add anything new that's found missing.
         own fields (text, number, choice, date, yes or no) with lists of
         options, and renames the app's. The batch page and Edit details show
         the values; cellar workers add options when an owner allows.
+47. [x] Readings (#8): the reading dialog adds any other measurement on the
+        spot, and reading sets hold the winery's own fields, such as where
+        the sample was taken, kept on the reading's timeline entry.

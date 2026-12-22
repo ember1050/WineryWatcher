@@ -77,6 +77,10 @@ off. Owners' own lists of options (`lists`) are in the settings record, and
 their options are `list-items` records, a record kind of their own so cellar
 workers can add options when an owner allows.
 
+Reading sets can also hold the winery's reading fields (text, a choice, or yes
+or no) between their measurements. Their values are kept on the timeline entry
+of the readings they were given with (`fields` on the entry).
+
 ## Addresses and Back
 
 Every screen has an address after the `#`, such as `#/demo/batches/<id>` or
