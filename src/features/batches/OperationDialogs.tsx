@@ -10,6 +10,7 @@ import {
   fillInOrder,
   proposeSplitVolumes,
   quantityFromDosage,
+  winerySettings,
 } from '../../domain/domain'
 import {
   amountText,
@@ -24,6 +25,7 @@ import type {
   Batch,
   BlendBatchesInput,
   DosageUnit,
+  FieldValue,
   InventoryLot,
   PackagedOutput,
   PackageKind,
@@ -37,10 +39,13 @@ import type {
   WebLink,
   WinerySettings,
 } from '../../domain/types'
+import { choiceOptions, draftFromValue, formValues, wineryFields, type FieldDraft } from '../../domain/fields'
 import { isLotUsable } from '../../domain/inventory'
 import { containerSizes, formatSize, isContainer, packageKinds, packagedVolume } from '../../domain/packaging'
 import { emptyTankState, fillCheck } from '../tanks/fillCheck'
 import { strings } from '../../strings'
+import { batchLabel } from '../../systems/fields'
+import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import footerStyles from './OperationFooter.module.css'
 import { LinkEditor } from '../../ui/LinkEditor'
@@ -48,6 +53,8 @@ import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { ChooseOnMap, ChooseSeveralOnMap } from '../cellar/TankPicker'
+import { FieldInput } from './FieldInput'
+import { useOptionAdder } from './useOptionAdder'
 
 /** How an operation dialog is used: done now, planned as a work order, or finishing an order's plan. */
 type PlanProps<Input> = {
@@ -136,10 +143,16 @@ export function GradeOptions({ current, grades }: { current?: string; grades: Qu
   const names = grades.filter((grade) => grade.active).map((grade) => grade.name)
   if (current && !names.includes(current)) names.push(current)
   if (names.length === 0) return <option value="">No grades set up</option>
-  return names.map((name) => <option key={name}>{name}</option>)
+  // A batch started with a form that doesn't ask for a grade has none until one is chosen.
+  const none = current === '' && (
+    <option key="none" value="">
+      {strings.batches.start.noChoice}
+    </option>
+  )
+  return [none, ...names.map((name) => <option key={name}>{name}</option>)]
 }
 
-/** Edits a batch's designation and quality grade. */
+/** Edits a batch's designation, quality grade, links, and the winery's own fields (#9). */
 export function BatchDetailsDialog({
   batch,
   onClose,
@@ -148,12 +161,26 @@ export function BatchDetailsDialog({
 }: {
   batch: Batch
   onClose: () => void
-  onUpdateDetails: (batchId: string, designation: string, qualityGrade: string, links: WebLink[]) => string | null
+  onUpdateDetails: (
+    batchId: string,
+    designation: string,
+    qualityGrade: string,
+    links: WebLink[],
+    fields: Record<string, FieldValue>,
+  ) => string | null
   qualityGrades: QualityGradeDefinition[]
 }) {
+  const { state } = useWinery().data
+  const settings = winerySettings(state.settings)
+  // The fields in use; values of those turned off stay as they are.
+  const fields = wineryFields(settings, 'batch').filter((field) => field.active)
   const [designation, setDesignation] = useState(batch.designation)
   const [qualityGrade, setQualityGrade] = useState(batch.qualityGrade)
   const [links, setLinks] = useState(batch.links ?? [])
+  const [drafts, setDrafts] = useState<Record<string, FieldDraft>>(() =>
+    Object.fromEntries(fields.map((field) => [field.id, draftFromValue(field, batch.fields?.[field.id])])),
+  )
+  const addOption = useOptionAdder()
   const [error, setError] = useState<string | null>(null)
 
   return (
@@ -165,19 +192,26 @@ export function BatchDetailsDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
+          const { values, invalid } = formValues(fields.map((field) => ({ field, required: false })), drafts)
+          if (invalid) {
+            setError(strings.batches.start.numberInvalid(invalid))
+            return
+          }
+          const kept = Object.entries(batch.fields ?? {}).filter(([id]) => !fields.some((field) => field.id === id))
           setError(
             onUpdateDetails(
               batch.id,
               designation,
               qualityGrade,
               links,
+              { ...Object.fromEntries(kept), ...values },
             ),
           )
         }}
       >
         <div className="form-stack">
           <label>
-            <span>Designation</span>
+            <span>{batchLabel(settings, 'designation')}</span>
             <input
               onChange={(event) => setDesignation(event.target.value)}
               required
@@ -185,7 +219,7 @@ export function BatchDetailsDialog({
             />
           </label>
           <label>
-            <span>Quality grade</span>
+            <span>{batchLabel(settings, 'grade')}</span>
             <select
               onChange={(event) => setQualityGrade(event.target.value)}
               value={qualityGrade}
@@ -193,6 +227,18 @@ export function BatchDetailsDialog({
               <GradeOptions current={qualityGrade} grades={qualityGrades} />
             </select>
           </label>
+          {fields.map((field) => (
+            <FieldInput
+              addError={addOption.error}
+              draft={drafts[field.id]}
+              field={field}
+              key={field.id}
+              onAddOption={addOption.adder(field)}
+              onChange={(next) => setDrafts((current) => ({ ...current, [field.id]: next }))}
+              options={choiceOptions(field.source, state)}
+              required={false}
+            />
+          ))}
           <LinkEditor links={links} onChange={setLinks} />
         </div>
         {error && <p className="form-error">{error}</p>}

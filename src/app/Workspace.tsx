@@ -50,6 +50,7 @@ import type {
   PackagedOutput,
   BlendBatchesInput,
   FermentationPlanTemplate,
+  FieldValue,
   MetricId,
   PlannedOperation,
   RackBatchInput,
@@ -900,6 +901,7 @@ export function Workspace({
     designation: string,
     qualityGrade: string,
     links: WebLink[],
+    fields: Record<string, FieldValue>,
   ): string | null => {
     if (!designation.trim()) return 'Enter a designation.'
     let cleaned: WebLink[]
@@ -916,13 +918,14 @@ export function Workspace({
               designation: designation.trim(),
               qualityGrade,
               links: cleaned.length > 0 ? cleaned : undefined,
+              fields: Object.keys(fields).length > 0 ? fields : undefined,
               updatedAt: new Date().toISOString(),
               events: [
                 {
                   id: crypto.randomUUID(),
                   kind: 'operation' as const,
                   title: 'Batch details updated',
-                  detail: `${designation.trim()} · ${qualityGrade}.`,
+                  detail: `${[designation.trim(), qualityGrade].filter(Boolean).join(' · ')}.`,
                   occurredAt: new Date().toISOString(),
                   actor: currentActor(),
                 },

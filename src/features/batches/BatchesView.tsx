@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { formatVolume, vesselLabel, vesselSince } from '../../domain/domain'
+import { formatVolume, vesselLabel, vesselSince, winerySettings } from '../../domain/domain'
 import { describePackaging, finishedAt, lastVesselId } from '../../domain/packaging'
 import type { Batch, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
+import { batchLabel } from '../../systems/fields'
+import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
 import { WaitingBatches } from './WaitingBatches'
@@ -27,6 +29,8 @@ export function BatchesView({
   vessels: Vessel[]
 }) {
   const [status, setStatus] = useState<'active' | 'finished'>('active')
+  // Columns of the app's batch fields go by the winery's names for them (#9).
+  const settings = winerySettings(useWinery().data.state.settings)
   const active = status === 'active'
   const filtered = batches.filter((batch) => batch.status === status)
   const vesselOf = (batch: Batch) => vessels.find((item) => item.id === batch.vesselId)
@@ -71,7 +75,7 @@ export function BatchesView({
         </button>
       ),
     },
-    { id: 'designation', label: c.designation, value: (batch) => batch.designation, hidden: true },
+    { id: 'designation', label: batchLabel(settings, 'designation'), value: (batch) => batch.designation, hidden: true },
     { id: 'prefix', label: c.prefix, value: (batch) => vesselOf(batch)?.prefix, hidden: true },
     tankColumn,
     // A year reads 2026, not 2,026, and filters as typed.
@@ -82,8 +86,8 @@ export function BatchesView({
       value: (batch) => batch.currentVolumeL,
       render: (batch) => formatVolume(batch.currentVolumeL),
     },
-    { id: 'category', label: c.category, value: (batch) => batch.category },
-    { id: 'variety', label: c.variety, value: (batch) => batch.variety },
+    { id: 'category', label: batchLabel(settings, 'category'), value: (batch) => batch.category },
+    { id: 'variety', label: batchLabel(settings, 'variety'), value: (batch) => batch.variety },
     {
       id: 'since',
       label: active ? c.inTankSince : c.started,

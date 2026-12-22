@@ -3,6 +3,7 @@ import { barrelStorage, isBarrel, type BarrelStorage } from '../../domain/barrel
 import { formatDate, formatVolume, getVesselState, vesselLabel, winerySettings } from '../../domain/domain'
 import type { BarrelCare, Batch, Vessel, VesselState } from '../../domain/types'
 import { strings } from '../../strings'
+import { batchLabel } from '../../systems/fields'
 import { useTankSections, useWinery, type Permissions } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
@@ -97,8 +98,8 @@ export function VesselsView({
       ),
     },
     { id: 'batch', label: c.batch, value: ({ batch }) => batch?.number },
-    { id: 'category', label: c.category, value: ({ batch }) => batch?.category },
-    { id: 'variety', label: c.variety, value: ({ batch }) => batch?.variety },
+    { id: 'category', label: batchLabel(care, 'category'), value: ({ batch }) => batch?.category },
+    { id: 'variety', label: batchLabel(care, 'variety'), value: ({ batch }) => batch?.variety },
     {
       id: 'volume',
       label: c.volume,

@@ -1,0 +1,79 @@
+/* Laid out by the form grid the field is in, like the form's other fields. */
+
+/* A long text, and choices where several can be picked, take the whole row. */
+.wide,
+.choices {
+  grid-column: 1 / -1;
+}
+
+/* A choice with a way to add an option under it. */
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.choices {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+/* As the dialog writes its labels. */
+.choices legend {
+  color: var(--border);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  margin-bottom: var(--space-2);
+  padding: 0;
+}
+
+.choices .options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-8);
+}
+
+/* Beats the form grid's rules for labels and inputs. */
+.choices .option {
+  align-items: center;
+  flex-direction: row;
+  font-size: var(--text-sm);
+  gap: var(--space-3);
+}
+
+.choices .option input {
+  min-height: 0;
+  width: auto;
+}
+
+.add {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/* As the dialog's own secondary buttons. */
+.add button {
+  background: var(--ink-750);
+  border-color: var(--ink-650);
+  color: var(--border-soft);
+}
+
+.choices .add {
+  margin-top: var(--space-4);
+}
+
+.add .name {
+  flex: 1 1 140px;
+  width: auto;
+}
+
+/* The dialog's error, under the option typed. */
+.add .error {
+  flex-basis: 100%;
+  margin: 0;
+}

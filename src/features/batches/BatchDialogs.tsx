@@ -1,11 +1,13 @@
-import { Fragment, useState, type FormEvent } from 'react'
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
 import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch } from '../../domain/domain'
 import { densityScale, fixed, keptReading, readingUnit, shownReading, sugarToBrix, sugarUnit } from '../../domain/density'
-import { setMeasurements } from '../../domain/forms'
+import { choiceOptions, formValues, valueFromDraft, type FieldDraft } from '../../domain/fields'
+import { batchFormRows, batchForms, setMeasurements } from '../../domain/forms'
 import { downloadWorkbook } from '../../lib/download'
 import type {
   AnalysisDefinition,
   Batch,
+  BatchBuiltIn,
   CategoryDefinition,
   MetricId,
   Observation,
@@ -19,11 +21,17 @@ import type { BarrelStorage } from '../../domain/barrels'
 import { storageText } from '../barrels/storageText'
 import { GradeOptions } from './OperationDialogs'
 import { strings } from '../../strings'
+import { batchLabel } from '../../systems/fields'
 import { useDensityScale, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Note } from '../../ui/Note'
 import { CorrectReading } from './CorrectReading'
+import { FieldInput } from './FieldInput'
+import { useOptionAdder } from './useOptionAdder'
 import { Icon, ModalFrame } from '../../ui/ui'
+
+/** Later than now, allowing a minute for a clock that runs ahead. */
+const isFuture = (ms: number) => ms > Date.now() + 60_000
 
 export function StartBatchModal({
   batches,
@@ -89,6 +97,18 @@ export function StartBatchModal({
   const [densityUnit] = useState(live.unit)
   const sugar = densityScale(sugarUnit(densityUnit))
   const [error, setError] = useState<string | null>(null)
+  const { data } = useWinery()
+  // What the chosen batch form asks for (#9), in its order.
+  const forms = batchForms(settings)
+  const [formId, setFormId] = useState(forms[0].id)
+  const form = forms.find((item) => item.id === formId) ?? forms[0]
+  const rows = batchFormRows(form, settings.fields ?? [])
+  const label = (key: BatchBuiltIn) => batchLabel(settings, key)
+  const asks = (key: BatchBuiltIn) => rows.find((row) => 'builtIn' in row && row.builtIn === key)
+  const [designation, setDesignation] = useState('')
+  // The winery's fields as typed, by field id; kept while another form is tried.
+  const [drafts, setDrafts] = useState<Record<string, FieldDraft>>({})
+  const addOption = useOptionAdder()
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -97,8 +117,22 @@ export function StartBatchModal({
       setError('Enter when the batch started.')
       return
     }
-    if (startedMs > Date.now() + 60_000) {
+    if (isFuture(startedMs)) {
       setError("The start can't be in the future.")
+      return
+    }
+    const fieldRows = rows.flatMap((row) => ('field' in row ? [row] : []))
+    const { values, invalid } = formValues(fieldRows, drafts)
+    if (invalid) {
+      setError(strings.batches.start.numberInvalid(invalid))
+      return
+    }
+    const empty = { designation: designation.trim() === '', sugar: startingSugar.trim() === '' } as Partial<Record<BatchBuiltIn, boolean>>
+    const missing = rows
+      .filter((row) => row.required && ('field' in row ? valueFromDraft(row.field, drafts[row.field.id]) === undefined : empty[row.builtIn]))
+      .map((row) => ('field' in row ? row.field.label : label(row.builtIn)))
+    if (missing.length > 0) {
+      setError(strings.batches.start.required(missing))
       return
     }
     const result = onSubmit({
@@ -107,13 +141,130 @@ export function StartBatchModal({
       variety,
       batchNumber: batchNumber.trim(),
       startingVolumeL: Number(startingVolume),
-      qualityGrade,
-      startingSugarBrix: startingSugar.trim() === '' ? null : sugarToBrix(Number(startingSugar), densityUnit),
+      // A form without a grade starts the batch without one.
+      qualityGrade: asks('grade') ? qualityGrade : '',
+      startingSugarBrix: !asks('sugar') || startingSugar.trim() === '' ? null : sugarToBrix(Number(startingSugar), densityUnit),
       startedAt: new Date(startedMs).toISOString(),
       confirmClean: false,
       uncleanReason: vessel && vessel.cleanliness !== 'clean' && startUnclean ? uncleanReason : undefined,
+      designation: asks('designation') ? designation : undefined,
+      fields: Object.keys(values).length > 0 ? values : undefined,
     })
     setError(result)
+  }
+
+  // The app's fields, as the form names them.
+  const builtIns: Record<BatchBuiltIn, (required: boolean) => ReactNode> = {
+    category: () => (
+      <label>
+        <span>{label('category')}</span>
+        <select
+          onChange={(event) => {
+            setCategory(event.target.value)
+            const options = varietiesFor(event.target.value)
+            if (!options.some((option) => option.name === variety)) {
+              setVariety(options[0]?.name ?? '')
+            }
+          }}
+          value={category}
+        >
+          {activeCategories.map((option) => (
+            <option key={option.id}>{option.name}</option>
+          ))}
+        </select>
+      </label>
+    ),
+    variety: () => (
+      <label>
+        <span>{label('variety')}</span>
+        <select
+          onChange={(event) => setVariety(event.target.value)}
+          value={variety}
+        >
+          {varietyOptions.map((option) => (
+            <option key={option.id}>{option.name}</option>
+          ))}
+        </select>
+      </label>
+    ),
+    started: () => (
+      <label>
+        <span>{label('started')}</span>
+        <input
+          onChange={(event) => setStartedAt(event.target.value)}
+          required
+          type="datetime-local"
+          value={startedAt}
+        />
+      </label>
+    ),
+    number: () => (
+      <label>
+        <span>{label('number')}</span>
+        <input
+          onChange={(event) => setBatchNumber(event.target.value)}
+          required
+          value={batchNumber}
+        />
+        <small>
+          {settings.autoBatchNumbers
+            ? 'Generated automatically; you can override it.'
+            : 'Enter this batch’s number.'}
+        </small>
+      </label>
+    ),
+    volume: () => (
+      <label>
+        <span>{label('volume')}</span>
+        <div className="input-suffix">
+          <input
+            max={vessel?.capacityL}
+            min="1"
+            onChange={(event) => setStartingVolume(event.target.value)}
+            required
+            type="number"
+            value={startingVolume}
+          />
+          <b>L</b>
+        </div>
+        {vessel && <small>{strings.batches.tankCapacity(formatVolume(vessel.capacityL))}</small>}
+      </label>
+    ),
+    grade: () => (
+      <label>
+        <span>{label('grade')}</span>
+        <select
+          onChange={(event) => setQualityGrade(event.target.value)}
+          value={qualityGrade}
+        >
+          <GradeOptions current={qualityGrade} grades={qualityGrades} />
+        </select>
+      </label>
+    ),
+    sugar: (required) => (
+      <label>
+        <span>{label('sugar')}</span>
+        <div className="input-suffix">
+          <input
+            min="0"
+            onChange={(event) => setStartingSugar(event.target.value)}
+            placeholder={required ? undefined : strings.common.optional}
+            required={required}
+            step={sugar.step}
+            type="number"
+            value={startingSugar}
+          />
+          <b>{sugar.label}</b>
+        </div>
+      </label>
+    ),
+    designation: (required) => (
+      <label>
+        <span>{label('designation')}</span>
+        <input onChange={(event) => setDesignation(event.target.value)} required={required} value={designation} />
+        {!required && <small>{strings.batches.start.designationHint}</small>}
+      </label>
+    ),
   }
 
   return (
@@ -170,94 +321,34 @@ export function StartBatchModal({
         )}
 
         <div className="form-grid">
-          <label>
-            <span>Category</span>
-            <select
-              onChange={(event) => {
-                setCategory(event.target.value)
-                const options = varietiesFor(event.target.value)
-                if (!options.some((option) => option.name === variety)) {
-                  setVariety(options[0]?.name ?? '')
-                }
-              }}
-              value={category}
-            >
-              {activeCategories.map((option) => (
-                <option key={option.id}>{option.name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Variety</span>
-            <select
-              onChange={(event) => setVariety(event.target.value)}
-              value={variety}
-            >
-              {varietyOptions.map((option) => (
-                <option key={option.id}>{option.name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>Started</span>
-            <input
-              onChange={(event) => setStartedAt(event.target.value)}
-              required
-              type="datetime-local"
-              value={startedAt}
-            />
-          </label>
-          <label>
-            <span>Batch number</span>
-            <input
-              onChange={(event) => setBatchNumber(event.target.value)}
-              required
-              value={batchNumber}
-            />
-            <small>
-              {settings.autoBatchNumbers
-                ? 'Generated automatically; you can override it.'
-                : 'Enter this batch’s number.'}
-            </small>
-          </label>
-          <label>
-            <span>Starting volume</span>
-            <div className="input-suffix">
-              <input
-                max={vessel?.capacityL}
-                min="1"
-                onChange={(event) => setStartingVolume(event.target.value)}
-                required
-                type="number"
-                value={startingVolume}
+          {forms.length > 1 && (
+            <label>
+              <span>{strings.batches.start.form}</span>
+              <select onChange={(event) => setFormId(event.target.value)} value={form.id}>
+                {forms.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {rows.map((row) =>
+            'field' in row ? (
+              <FieldInput
+                addError={addOption.error}
+                draft={drafts[row.field.id] ?? (row.field.type === 'choice' && row.field.multiple ? [] : '')}
+                field={row.field}
+                key={row.field.id}
+                onAddOption={addOption.adder(row.field)}
+                onChange={(next) => setDrafts((current) => ({ ...current, [row.field.id]: next }))}
+                options={choiceOptions(row.field.source, data.state)}
+                required={row.required}
               />
-              <b>L</b>
-            </div>
-            {vessel && <small>{strings.batches.tankCapacity(formatVolume(vessel.capacityL))}</small>}
-          </label>
-          <label>
-            <span>Quality grade</span>
-            <select
-              onChange={(event) => setQualityGrade(event.target.value)}
-              value={qualityGrade}
-            >
-              <GradeOptions current={qualityGrade} grades={qualityGrades} />
-            </select>
-          </label>
-          <label>
-            <span>Starting sugar</span>
-            <div className="input-suffix">
-              <input
-                min="0"
-                onChange={(event) => setStartingSugar(event.target.value)}
-                placeholder={strings.common.optional}
-                step={sugar.step}
-                type="number"
-                value={startingSugar}
-              />
-              <b>{sugar.label}</b>
-            </div>
-          </label>
+            ) : (
+              <Fragment key={row.builtIn}>{builtIns[row.builtIn](row.required)}</Fragment>
+            ),
+          )}
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="modal-footer">

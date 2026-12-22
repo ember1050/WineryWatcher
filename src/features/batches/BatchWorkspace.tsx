@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { mentionParts } from '../../domain/activity'
 import { fixed, readingUnit, shownReading, startingSugarText } from '../../domain/density'
 import { describePackaging, finishedAt, lastVesselId } from '../../domain/packaging'
+import { wineryFields } from '../../domain/fields'
 import {
   formatDate,
   formatDateTime,
   formatVolume,
   isWaiting,
   vesselSince,
+  winerySettings,
   workOrderStatus,
   workOrderStatusLabel,
 } from '../../domain/domain'
@@ -16,6 +18,7 @@ import { MeasurementChart } from '../measurements/MeasurementChart'
 import type {
   AnalysisDefinition,
   Batch,
+  BatchBuiltIn,
   BatchLineage,
   EventMention,
   FermentationPlan,
@@ -28,6 +31,7 @@ import type {
 import { LinkList } from '../../ui/LinkList'
 import { Icon } from '../../ui/ui'
 import type { BatchDialogType } from '../../app/Workspace'
+import { batchLabel, fieldValueText } from '../../systems/fields'
 import { useDensityScale, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { TankHistoryDialog } from '../tanks/TankHistoryDialog'
@@ -81,7 +85,15 @@ export function BatchWorkspace({
   vessel?: Vessel
   workOrders: WorkOrder[]
 }) {
-  const { vessels } = useWinery().data.state
+  const { state } = useWinery().data
+  const { vessels } = state
+  const settings = winerySettings(state.settings)
+  const label = (key: BatchBuiltIn) => batchLabel(settings, key)
+  // The winery's fields this batch has values for, even those now off (#9).
+  const values = wineryFields(settings, 'batch').flatMap((field) => {
+    const value = batch.fields?.[field.id]
+    return value === undefined ? [] : [{ field, text: fieldValueText(field, value, state) }]
+  })
   // Densities are kept as SG and read in the winery's unit (#6).
   const density = useDensityScale()
   const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
@@ -471,19 +483,25 @@ export function BatchWorkspace({
             </div>
             <dl>
               <div>
-                <dt>Category</dt>
+                <dt>{label('category')}</dt>
                 <dd>{batch.category}</dd>
               </div>
               <div>
-                <dt>Quality grade</dt>
-                <dd>{batch.qualityGrade}</dd>
+                <dt>{label('grade')}</dt>
+                <dd>{batch.qualityGrade || '—'}</dd>
               </div>
               <div>
-                <dt>Starting sugar</dt>
+                <dt>{label('sugar')}</dt>
                 <dd>{batch.startingSugarBrix === null ? '—' : startingSugarText(batch.startingSugarBrix, density.unit)}</dd>
               </div>
+              {values.map(({ field, text }) => (
+                <div key={field.id}>
+                  <dt>{field.label}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
               <div>
-                <dt>Starting volume</dt>
+                <dt>{label('volume')}</dt>
                 <dd>{formatVolume(batch.initialVolumeL)}</dd>
               </div>
               <div>

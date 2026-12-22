@@ -2054,8 +2054,10 @@ button {
 
 .form-grid input,
 .form-grid select,
+.form-grid textarea,
 .form-stack input,
-.form-stack select {
+.form-stack select,
+.form-stack textarea {
   background: var(--canvas);
   border: 1px solid var(--border);
   border-radius: 9px;
@@ -2068,8 +2070,10 @@ button {
 
 .form-grid input:focus,
 .form-grid select:focus,
+.form-grid textarea:focus,
 .form-stack input:focus,
-.form-stack select:focus {
+.form-stack select:focus,
+.form-stack textarea:focus {
   border-color: var(--forest-400);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--green-500) 10%, transparent);
 }
@@ -3820,8 +3824,10 @@ button {
 
 .form-grid input,
 .form-grid select,
+.form-grid textarea,
 .form-stack input,
-.form-stack select {
+.form-stack select,
+.form-stack textarea {
   background: var(--ink-900);
   border-color: var(--ink-650);
   border-radius: 2px;
@@ -3833,8 +3839,10 @@ button {
 
 .form-grid input:focus,
 .form-grid select:focus,
+.form-grid textarea:focus,
 .form-stack input:focus,
-.form-stack select:focus {
+.form-stack select:focus,
+.form-stack textarea:focus {
   border-color: var(--gold-400);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold-400) 14%, transparent);
 }
@@ -3846,6 +3854,14 @@ button {
 
 .input-suffix b {
   color: var(--ink-350);
+}
+
+/* A long text: the inputs' look, a few lines tall. */
+.form-grid textarea,
+.form-stack textarea {
+  font-family: inherit;
+  padding-block: 8px;
+  resize: vertical;
 }
 
 /* A dose's unit is a menu at the right of its number. */
