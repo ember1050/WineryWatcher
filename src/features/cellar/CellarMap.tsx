@@ -254,13 +254,16 @@ export function SectionHandle({
       className={styles.handle}
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
+      title={m.sections.resize(section.name)}
       style={{
         ...keepSize(mapZoom),
         left: `${section.xPercent + section.widthPercent}%`,
         top: `${section.yPercent + section.heightPercent}%`,
       }}
       type="button"
-    />
+    >
+      <Icon name="resize" size={20} strokeWidth={2.2} />
+    </button>
   )
 }
 
@@ -288,8 +291,11 @@ export function RoomHandle({
       onKeyDown={onKeyDown}
       onPointerDown={onPointerDown}
       style={{ ...keepSize(mapZoom), left: corner, top: corner }}
+      title={label}
       type="button"
-    />
+    >
+      <Icon name="resize" size={20} strokeWidth={2.2} />
+    </button>
   )
 }
 

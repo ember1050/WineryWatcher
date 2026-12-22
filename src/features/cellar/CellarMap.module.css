@@ -80,25 +80,30 @@
 
 /* Over the tanks, centred on the section's bottom right corner. */
 /* A 24 px target, with the 14 px square drawn in its middle. */
+/* A corner to drag, as a window has: diagonal lines just inside the corner. */
 .handle {
+  align-items: end;
   background: none;
   border: 0;
+  color: var(--color-map-wall);
   cursor: nwse-resize;
-  height: 24px;
-  padding: 0;
+  display: grid;
+  height: 28px;
+  justify-items: end;
+  padding: var(--space-1);
   position: absolute;
-  transform: translate(-50%, -50%);
-  width: 24px;
+  transform: translate(-100%, -100%);
+  width: 28px;
   z-index: 5;
 }
 
-.handle::before {
-  background: var(--color-panel);
-  border: 2px solid var(--color-focus);
-  box-sizing: border-box;
-  content: '';
-  inset: 5px;
-  position: absolute;
+.handle:hover,
+.handle:focus-visible {
+  color: var(--color-focus);
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--color-focus);
 }
 
 .selected {
