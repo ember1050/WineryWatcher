@@ -5,6 +5,7 @@ import type {
   ChoiceSource,
   FieldDefinition,
   FieldTarget,
+  FieldType,
   FieldValue,
   ListItem,
   QualityGradeDefinition,
@@ -56,19 +57,26 @@ export function choiceOptions(source: ChoiceSource | undefined, lists: ChoiceLis
   return listId ? listed(lists.listItems.filter((item) => item.listId === listId)) : []
 }
 
-/** True once a batch has a value for the field: it can then only be hidden, and its type can't change. */
-export const fieldInUse = (fieldId: string, batches: Batch[]) => batches.some((batch) => batch.fields?.[fieldId] !== undefined)
+/** The kinds of field each record kind can have: readings' numbers are their measurements. */
+export const fieldTypesFor = (target: FieldTarget): FieldType[] =>
+  target === 'reading' ? ['text', 'choice', 'yes-no'] : ['text', 'number', 'choice', 'date', 'yes-no']
+
+/** Every set of field values the batches keep: each batch's own, and those given with its readings (#8). */
+const valuesIn = (batches: Batch[]) => batches.flatMap((batch) => [batch.fields, ...batch.events.map((event) => event.fields)])
+
+/** True once a record has a value for the field: it can then only be turned off, and its type can't change. */
+export const fieldInUse = (fieldId: string, batches: Batch[]) => valuesIn(batches).some((values) => values?.[fieldId] !== undefined)
 
 /** The fields that take their options from an owner's list. */
 export const fieldsUsingList = (settings: Pick<WinerySettings, 'fields'>, listId: string): FieldDefinition[] =>
   (settings.fields ?? []).filter((field) => sourceList(field.source) === listId)
 
-/** True once a batch has chosen the option in a field that draws on its list. */
+/** True once a record has chosen the option in a field that draws on its list. */
 export function listItemInUse(item: Pick<ListItem, 'id' | 'listId'>, settings: Pick<WinerySettings, 'fields'>, batches: Batch[]) {
   const fieldIds = fieldsUsingList(settings, item.listId).map((field) => field.id)
-  return batches.some((batch) =>
+  return valuesIn(batches).some((values) =>
     fieldIds.some((id) => {
-      const value = batch.fields?.[id]
+      const value = values?.[id]
       return value === item.id || (Array.isArray(value) && value.includes(item.id))
     }),
   )

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { winerySettings } from '../../domain/domain'
-import { builtInSources, fieldInUse, fieldsUsingList, listSource, wineryFields } from '../../domain/fields'
+import { builtInSources, fieldInUse, fieldsUsingList, fieldTypesFor, listSource, wineryFields } from '../../domain/fields'
 import {
   alwaysOnBatchForm,
   batchBuiltIns,
@@ -8,11 +8,22 @@ import {
   batchFormRows,
   batchItemKey,
   blankableBuiltIns,
+  readingSetRows,
   removedProvidedForms,
-  setMeasurements,
   wineryForms,
 } from '../../domain/forms'
-import type { BatchBuiltIn, BatchForm, BatchFormItem, FieldDefinition, FieldType, ListItem, OptionList, ReadingSet } from '../../domain/types'
+import type {
+  BatchBuiltIn,
+  BatchForm,
+  BatchFormItem,
+  FieldDefinition,
+  FieldTarget,
+  FieldType,
+  FormItem,
+  ListItem,
+  OptionList,
+  ReadingSet,
+} from '../../domain/types'
 import { strings } from '../../strings'
 import {
   deleteBatchForm,
@@ -50,15 +61,14 @@ const c = strings.common
 /** An item's form: empty to add one, filled in to edit it. */
 type FormProps<T> = { item?: T; onDone: () => void }
 
-const fieldTypes: FieldType[] = ['text', 'number', 'choice', 'date', 'yes-no']
-
 /** Settings › Forms: what New batch asks for, reading sets, and the fields and lists forms are made of. */
 export function FormsSection() {
   return (
     <>
       <BatchFormsSection />
+      <FieldsSection target="batch" />
       <ReadingSetsSection />
-      <BatchFieldsSection />
+      <FieldsSection target="reading" />
       <ListsSection />
     </>
   )
@@ -178,12 +188,12 @@ function BatchFormForm({ item, onDone }: { item: BatchForm; onDone: () => void }
               <span className={styles.formRow}>
                 <span className={styles.formRowName}>{row.name}</span>
                 {alwaysOn && <small className={styles.formRowNote}>{s.batchForms.alwaysAsked}</small>}
-                {fieldOf(entry)?.active === false && <small className={styles.formRowNote}>{s.batchForms.off}</small>}
+                {fieldOf(entry)?.active === false && <small className={styles.formRowNote}>{s.forms.off}</small>}
                 {requirable && (
                   <CheckboxField
-                    aria-label={s.batchForms.requiredItem(row.name)}
+                    aria-label={s.forms.requiredItem(row.name)}
                     checked={entry.required === true}
-                    label={s.batchForms.required}
+                    label={s.forms.required}
                     onChange={(event) => change(row.id, (current) => [{ ...current, required: event.target.checked }])}
                   />
                 )}
@@ -192,7 +202,7 @@ function BatchFormForm({ item, onDone }: { item: BatchForm; onDone: () => void }
           }}
         />
         {offered.length > 0 && (
-          <Field label={s.batchForms.addField}>
+          <Field label={s.forms.addField}>
             <Select
               onChange={(event) => {
                 const entry = offered.find((option) => batchItemKey(option) === event.target.value)
@@ -200,7 +210,7 @@ function BatchFormForm({ item, onDone }: { item: BatchForm; onDone: () => void }
               }}
               value=""
             >
-              <option value="">{s.batchForms.choose}</option>
+              <option value="">{s.forms.chooseField}</option>
               {offered.map((entry) => (
                 <option key={batchItemKey(entry)} value={batchItemKey(entry)}>
                   {nameOf(entry)}
@@ -214,23 +224,24 @@ function BatchFormForm({ item, onDone }: { item: BatchForm; onDone: () => void }
   )
 }
 
-/** A row of Batch fields: one of the app's, which can be renamed, or one of the winery's. */
+/** A row of a fields panel: one of the app's batch fields, which can be renamed, or one of the winery's. */
 type FieldRow = { id: string; name: string; active?: boolean; builtIn?: BatchBuiltIn; field?: FieldDefinition }
 
-/** Batch fields (#9): the app's, renamed for the winery, and the winery's own. */
-function BatchFieldsSection() {
+/** Batch fields (#9), the app's renamed for the winery and its own, or reading fields (#8), its own only. */
+function FieldsSection({ target }: { target: FieldTarget }) {
   const { can, data } = useWinery()
   const { state } = data
   const settings = winerySettings(state.settings)
   const lists = settings.lists ?? []
   const toggle = useCommand(toggleField)
   const remove = useCommand(deleteField)
+  const text = target === 'batch' ? s.fields : s.readingFields
   const rows: FieldRow[] = [
-    ...batchBuiltIns.map((builtIn) => ({ id: `builtIn:${builtIn}`, name: batchLabel(settings, builtIn), builtIn })),
-    ...wineryFields(settings, 'batch').map((field) => ({ id: field.id, name: field.label, active: field.active, field })),
+    ...(target === 'batch' ? batchBuiltIns.map((builtIn) => ({ id: `builtIn:${builtIn}`, name: batchLabel(settings, builtIn), builtIn })) : []),
+    ...wineryFields(settings, target).map((field) => ({ id: field.id, name: field.label, active: field.active, field })),
   ]
   return (
-    <Panel description={s.fields.description} eyebrow={s.eyebrow} title={s.fields.title}>
+    <Panel description={text.description} eyebrow={s.eyebrow} title={text.title}>
       <EditableList
         actions={({ field }) =>
           field && (
@@ -251,10 +262,10 @@ function BatchFieldsSection() {
         }
         editable={can.manage}
         form={(row, done) =>
-          row?.builtIn ? <LabelForm builtIn={row.builtIn} onDone={done} /> : <FieldForm item={row?.field} onDone={done} />
+          row?.builtIn ? <LabelForm builtIn={row.builtIn} onDone={done} /> : <FieldForm item={row?.field} onDone={done} target={target} />
         }
         items={rows}
-        label={s.fields.title}
+        label={text.title}
         meta={({ builtIn, field }) =>
           builtIn
             ? settings.batchLabels?.[builtIn]
@@ -288,11 +299,11 @@ function LabelForm({ builtIn, onDone }: { builtIn: BatchBuiltIn; onDone: () => v
   )
 }
 
-function FieldForm({ item, onDone }: FormProps<FieldDefinition>) {
+function FieldForm({ item, onDone, target }: FormProps<FieldDefinition> & { target: FieldTarget }) {
   const { state } = useWinery().data
   const lists = winerySettings(state.settings).lists ?? []
   const save = useCommand(saveField)
-  // Batches with values keep a field's type and options.
+  // Records with values keep a field's type and options.
   const locked = item !== undefined && fieldInUse(item.id, state.batches)
   const [draft, bind] = useDraft({
     label: item?.label ?? '',
@@ -307,7 +318,7 @@ function FieldForm({ item, onDone }: FormProps<FieldDefinition>) {
   const input: FieldInput = {
     ...draft,
     id: item?.id,
-    target: 'batch',
+    target,
     type: draft.type as FieldType,
     source: draft.source as FieldInput['source'],
     long,
@@ -325,7 +336,7 @@ function FieldForm({ item, onDone }: FormProps<FieldDefinition>) {
       </Field>
       <Field hint={locked ? s.fields.lockedHint : undefined} label={s.fields.type}>
         <Select disabled={locked} {...bind('type')}>
-          {fieldTypes.map((type) => (
+          {fieldTypesFor(target).map((type) => (
             <option key={type} value={type}>
               {s.fields.types[type]}
             </option>
@@ -487,7 +498,7 @@ function OptionForm({ item, listId, onDone }: FormProps<ListItem> & { listId: st
   )
 }
 
-/** Reading sets (#8): measurements recorded together. Provided ones can be changed, copied, deleted, and restored. */
+/** Reading sets (#8): measurements and fields recorded together. Provided ones can be changed, copied, deleted, and restored. */
 function ReadingSetsSection() {
   const { can, data } = useWinery()
   const { state } = data
@@ -504,7 +515,7 @@ function ReadingSetsSection() {
           <>
             <Button
               aria-label={s.forms.copyItem(set.name)}
-              onClick={() => copy.run({ name: s.forms.copyName(set.name), metricIds: set.items.map((item) => item.metricId) })}
+              onClick={() => copy.run({ name: s.forms.copyName(set.name), items: set.items })}
               size="small"
             >
               {s.forms.copy}
@@ -524,8 +535,8 @@ function ReadingSetsSection() {
         items={wineryForms(settings, 'reading')}
         label={s.forms.title}
         meta={(set) =>
-          setMeasurements(set, state.analysisDefinitions)
-            .map((definition) => definition.name)
+          readingSetRows(set, state.analysisDefinitions, settings.fields ?? [])
+            .map((row) => ('definition' in row ? row.definition.name : row.field.label))
             .join(', ') || s.forms.none
         }
         scroll={false}
@@ -542,21 +553,38 @@ function ReadingSetsSection() {
   )
 }
 
+/** Identifies a reading set row, whichever it holds. */
+const readingItemKey = (item: FormItem) => ('metricId' in item ? `metric:${item.metricId}` : `field:${item.fieldId}`)
+
 function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
   const { data } = useWinery()
   const definitions = data.state.analysisDefinitions
+  const fields = wineryFields(winerySettings(data.state.settings), 'reading')
   const save = useCommand(saveReadingSet)
   const [name, setName] = useState(item?.name ?? '')
-  const [metricIds, setMetricIds] = useState(
-    (item?.items ?? []).map((entry) => entry.metricId).filter((id) => definitions.some((definition) => definition.id === id)),
+  // The measurements and fields the winery still has, in the set's order.
+  const [items, setItems] = useState<FormItem[]>(() =>
+    (item?.items ?? []).filter((entry) =>
+      'metricId' in entry
+        ? definitions.some((definition) => definition.id === entry.metricId)
+        : fields.some((field) => field.id === entry.fieldId),
+    ),
   )
-  const chosen = metricIds.flatMap((id) => definitions.filter((definition) => definition.id === id))
-  const addable = definitions.filter((definition) => !definition.hidden && !metricIds.includes(definition.id))
+  const fieldOf = (entry: FormItem) => ('fieldId' in entry ? fields.find((field) => field.id === entry.fieldId) : undefined)
+  const nameOf = (entry: FormItem) =>
+    ('metricId' in entry ? definitions.find((definition) => definition.id === entry.metricId)?.name : fieldOf(entry)?.label) ?? ''
+  const rows = items.map((entry) => ({ id: readingItemKey(entry), entry, name: nameOf(entry) }))
+  const measurements = definitions.filter(
+    (definition) => !definition.hidden && !items.some((entry) => 'metricId' in entry && entry.metricId === definition.id),
+  )
+  const offeredFields = fields.filter((field) => field.active && !items.some((entry) => 'fieldId' in entry && entry.fieldId === field.id))
+  const change = (id: string, next: (entry: FormItem) => FormItem[]) =>
+    setItems((current) => current.flatMap((entry) => (readingItemKey(entry) === id ? next(entry) : [entry])))
   return (
     <InlineForm
       error={save.error}
       onCancel={item ? onDone : undefined}
-      onSubmit={() => save.run({ id: item?.id, name, metricIds }) && onDone()}
+      onSubmit={() => save.run({ id: item?.id, name, items }) && onDone()}
       submitLabel={item ? c.save : s.forms.add}
     >
       <Field label={s.name}>
@@ -564,36 +592,68 @@ function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
       </Field>
       <fieldset className={styles.measurements} data-wide>
         <legend className={styles.legend}>{s.forms.measurements}</legend>
-        {chosen.length > 0 && (
+        {rows.length > 0 && (
           <SortableList
-            actions={(definition) => (
+            actions={(row) => (
               <Button
-                aria-label={s.forms.remove(definition.name)}
+                aria-label={s.forms.remove(row.name)}
                 icon="close"
-                onClick={() => setMetricIds((ids) => ids.filter((id) => id !== definition.id))}
+                onClick={() => change(row.id, () => [])}
                 size="small"
-                title={s.forms.remove(definition.name)}
+                title={s.forms.remove(row.name)}
                 variant="ghost"
               />
             )}
-            handleLabel={(definition) => s.forms.drag(definition.name)}
-            items={chosen}
+            handleLabel={(row) => s.forms.drag(row.name)}
+            items={rows}
             label={s.forms.measurements}
-            moved={(definition, position, count) => s.forms.moved(definition.name, position, count)}
-            onMove={setMetricIds}
-            render={(definition) => definition.name}
+            moved={(row, position, count) => s.forms.moved(row.name, position, count)}
+            onMove={(ids) => setItems((current) => ids.flatMap((id) => current.filter((entry) => readingItemKey(entry) === id)))}
+            render={(row) => {
+              const { entry } = row
+              if ('metricId' in entry) return row.name
+              return (
+                <span className={styles.formRow}>
+                  <span className={styles.formRowName}>{row.name}</span>
+                  {fieldOf(entry)?.active === false && <small className={styles.formRowNote}>{s.forms.off}</small>}
+                  <CheckboxField
+                    aria-label={s.forms.requiredItem(row.name)}
+                    checked={entry.required === true}
+                    label={s.forms.required}
+                    onChange={(event) =>
+                      change(row.id, (current) => ('fieldId' in current ? [{ ...current, required: event.target.checked }] : [current]))
+                    }
+                  />
+                </span>
+              )
+            }}
           />
         )}
-        {addable.length > 0 && (
+        {measurements.length > 0 && (
           <Field label={s.forms.addMeasurement}>
             <Select
-              onChange={(event) => event.target.value && setMetricIds((ids) => [...ids, event.target.value])}
+              onChange={(event) => event.target.value && setItems((current) => [...current, { metricId: event.target.value }])}
               value=""
             >
               <option value="">{s.forms.choose}</option>
-              {addable.map((definition) => (
+              {measurements.map((definition) => (
                 <option key={definition.id} value={definition.id}>
                   {definition.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+        {offeredFields.length > 0 && (
+          <Field label={s.forms.addField}>
+            <Select
+              onChange={(event) => event.target.value && setItems((current) => [...current, { fieldId: event.target.value }])}
+              value=""
+            >
+              <option value="">{s.forms.chooseField}</option>
+              {offeredFields.map((field) => (
+                <option key={field.id} value={field.id}>
+                  {field.label}
                 </option>
               ))}
             </Select>

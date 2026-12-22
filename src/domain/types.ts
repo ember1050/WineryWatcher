@@ -182,12 +182,10 @@ export interface ListItem {
 /** What a form is for: a reading set records measurements together (#8); a batch form is what New batch asks for (#9). */
 export type FormKind = 'reading' | 'batch'
 
-/** One row of a reading set: a measurement, recorded as a reading. */
-export interface FormItem {
-  metricId: MetricId
-}
+/** One row of a reading set: a measurement, recorded as a reading, or one of the winery's reading fields (#8). */
+export type FormItem = { metricId: MetricId } | { fieldId: string; required?: boolean }
 
-/** Measurements recorded together, such as a lab panel. */
+/** Measurements recorded together, such as a lab panel, with fields such as where the sample was taken. */
 export interface ReadingSet {
   id: string
   kind: 'reading'
@@ -278,6 +276,8 @@ export interface TimelineEvent {
   actor: string
   /** The batches, tanks, and lots the detail names, so it can link to them. Older entries lack it. */
   mentions?: EventMention[]
+  /** Values of the winery's reading fields given with these readings, by field id (#8). Older entries lack it. */
+  fields?: Record<string, FieldValue>
 }
 
 /** Something an activity entry names: a batch by number, a tank by name, or a lot by number. */

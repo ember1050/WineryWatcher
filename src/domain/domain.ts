@@ -5,6 +5,7 @@ import type {
   BatchLocation,
   BlendBatchesInput,
   CellarLayoutPosition,
+  FieldValue,
   InventoryLot,
   InventoryMovement,
   MetricId,
@@ -686,13 +687,15 @@ export function recordObservation(
 
 /**
  * Records readings taken at one time on a batch (#8), with one entry in its
- * timeline: "Density recorded" for one, "Readings recorded" for several.
+ * timeline: "Density recorded" for one, "Readings recorded" for several. The
+ * entry keeps the values of the winery's reading fields given with them.
  */
 export function recordReadings(
   batches: Batch[],
   batchId: string,
   readings: Array<{ definition: AnalysisDefinition; value: number }>,
   observedAt: string,
+  fields?: Record<string, FieldValue>,
 ) {
   if (readings.length === 0) {
     throw new Error('Enter at least one reading.')
@@ -718,6 +721,7 @@ export function recordReadings(
           detail: readings.map(({ definition, value }) => measuredText(definition, value)).join(' '),
           occurredAt: observedAt,
           actor: ACTOR,
+          ...(fields && Object.keys(fields).length > 0 ? { fields } : {}),
         },
         ...batch.events,
       ],

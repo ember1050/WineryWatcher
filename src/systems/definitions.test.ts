@@ -340,12 +340,12 @@ describe('reading sets (#8)', () => {
   const sets = (from = state) => wineryForms(winerySettings(from.settings), 'reading')
   const names = (from = state) => sets(from).map((set) => set.name)
   const save = (input: Partial<ReadingSetInput>, from = state) =>
-    apply(saveReadingSet(from, { name: 'Malo check', metricIds: ['ph', 'ta'], ...input }, context).changes, from)
+    apply(saveReadingSet(from, { name: 'Malo check', items: [{ metricId: 'ph' }, { metricId: 'ta' }], ...input }, context).changes, from)
 
   it('offers the provided sets until an owner changes one, which keeps its place as the winery\'s copy', () => {
     expect(names()).toEqual(['Fermentation check', 'Lab panel'])
-    const edited = save({ id: 'reading-lab-panel', name: 'Lab', metricIds: ['ph', 'missing', 'ph'] })
-    expect(sets(edited).map((set) => [set.name, set.items.map((item) => item.metricId)])).toEqual([
+    const edited = save({ id: 'reading-lab-panel', name: 'Lab', items: [{ metricId: 'ph' }, { metricId: 'missing' }, { metricId: 'ph' }] })
+    expect(sets(edited).map((set) => [set.name, set.items.map((item) => ('metricId' in item ? item.metricId : item.fieldId))])).toEqual([
       ['Fermentation check', ['density', 'temperature']],
       ['Lab', ['ph']],
     ])
@@ -354,7 +354,40 @@ describe('reading sets (#8)', () => {
   it("adds the winery's own after them, refusing a name in use or no measurements", () => {
     expect(sets(save({})).at(-1)).toMatchObject({ name: 'Malo check', items: [{ metricId: 'ph' }, { metricId: 'ta' }] })
     expect(() => save({ name: 'lab panel' })).toThrow('That reading set name already exists.')
-    expect(() => save({ metricIds: ['missing'] })).toThrow('Choose at least one measurement.')
+    expect(() => save({ items: [{ metricId: 'missing' }] })).toThrow('Choose at least one measurement.')
+  })
+
+  // A reading field, Sample from, with its own options (#8).
+  const field = (input: Partial<FieldInput>, from = state) =>
+    apply(
+      saveField(
+        from,
+        { target: 'reading', label: 'Sample from', type: 'choice', long: false, unit: '', decimals: '', source: 'new', options: 'Top\nBottom', multiple: false, ...input },
+        context,
+      ).changes,
+      from,
+    )
+  const withField = field({})
+  const sampleFrom = winerySettings(withField.settings).fields![0]
+
+  it("keeps reading fields in the set's order, required only where ticked, and still needs a measurement", () => {
+    const saved = save({ items: [{ fieldId: sampleFrom.id, required: true }, { metricId: 'ph' }, { fieldId: 'missing' }, { fieldId: sampleFrom.id }] }, withField)
+    expect(sets(saved).at(-1)!.items).toEqual([{ fieldId: sampleFrom.id, required: true }, { metricId: 'ph' }])
+    expect(() => save({ items: [{ fieldId: sampleFrom.id }] }, withField)).toThrow('Choose at least one measurement.')
+    // A reading field holds text, a choice, or yes or no, and never takes a measurement's name.
+    expect(() => field({ label: 'Lab', type: 'number' })).toThrow('A reading field holds text, a choice, or yes or no. Numbers are measurements, under Analyses.')
+    expect(() => field({ label: 'PH', type: 'text' })).toThrow('That field name already exists.')
+  })
+
+  it('counts values given with readings as in use, and deletes an unused field from the sets that ask for it', () => {
+    const inSet = save({ items: [{ metricId: 'ph' }, { fieldId: sampleFrom.id }] }, withField)
+    const [top, bottom] = inSet.listItems
+    const [first, ...rest] = inSet.batches
+    const recorded = { ...inSet, batches: [{ ...first, events: [{ ...first.events[0], fields: { [sampleFrom.id]: top.id } }, ...first.events.slice(1)] }, ...rest] }
+    expect(() => deleteField(recorded, sampleFrom.id, context)).toThrow('Batches have values for Sample from, so it can only be turned off.')
+    expect([canDeleteItem(recorded, 'listItems', top.id), canDeleteItem(recorded, 'listItems', bottom.id)]).toEqual([false, true])
+    const deleted = apply(deleteField(inSet, sampleFrom.id, context).changes, inSet)
+    expect(sets(deleted).at(-1)!.items).toEqual([{ metricId: 'ph' }])
   })
 
   it("deletes a provided set until it's restored, and the winery's own for good", () => {

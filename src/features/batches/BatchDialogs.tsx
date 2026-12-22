@@ -1,14 +1,15 @@
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
-import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch } from '../../domain/domain'
+import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch, winerySettings } from '../../domain/domain'
 import { densityScale, fixed, keptReading, readingUnit, shownReading, sugarToBrix, sugarUnit } from '../../domain/density'
 import { choiceOptions, formValues, valueFromDraft, type FieldDraft } from '../../domain/fields'
-import { batchFormRows, batchForms, setMeasurements } from '../../domain/forms'
+import { batchFormRows, batchForms, readingSetRows, setMeasurements, type ReadingRow } from '../../domain/forms'
 import { downloadWorkbook } from '../../lib/download'
 import type {
   AnalysisDefinition,
   Batch,
   BatchBuiltIn,
   CategoryDefinition,
+  FieldValue,
   MetricId,
   Observation,
   QualityGradeDefinition,
@@ -382,13 +383,16 @@ export function ObservationModal({
   batch: Batch
   definitions: AnalysisDefinition[]
   onClose: () => void
-  onSubmit: (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string) => string | null
+  /** The readings, when they were taken, and the values of the set's fields given with them (#8). */
+  onSubmit: (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string, fields?: Record<string, FieldValue>) => string | null
   /** The winery's reading sets, offered before single measurements (#8). */
   sets: ReadingSet[]
   /** Replaces "Save reading", for example when finalizing a work order. */
   submitLabel?: string
 }) {
   const r = strings.readings
+  const { data } = useWinery()
+  const fields = winerySettings(data.state.settings).fields ?? []
   const visibleDefinitions = definitions.filter((item) => !item.hidden)
   const offeredSets = sets.filter((set) => setMeasurements(set, definitions).length > 0)
   const initialDefinition =
@@ -420,6 +424,16 @@ export function ObservationModal({
   ]
   const single = !choice.startsWith('set:') && rows.length === 1
   const addable = visibleDefinitions.filter((item) => !rows.includes(item))
+  // What the dialog asks, in order: a set's measurements and fields, then the measurements added.
+  const chosenSet = offeredSets.find((item) => `set:${item.id}` === choice)
+  const shown: ReadingRow[] = [
+    ...(chosenSet ? readingSetRows(chosenSet, definitions, fields) : chosen.map((definition) => ({ definition }))),
+    ...rows.filter((item) => !chosen.includes(item)).map((definition) => ({ definition })),
+  ]
+  const fieldRows = shown.flatMap((row) => ('field' in row ? [row] : []))
+  // The set's fields as typed, by field id; kept while another set is tried.
+  const [drafts, setDrafts] = useState<Record<string, FieldDraft>>({})
+  const addOption = useOptionAdder()
 
   const choose = (next: string) => {
     setChoice(next)
@@ -449,6 +463,11 @@ export function ObservationModal({
       setError(r.noneEntered)
       return
     }
+    const answers = formValues(fieldRows, drafts)
+    if (answers.missing.length > 0) {
+      setError(strings.batches.start.required(answers.missing))
+      return
+    }
     // A density is kept as SG whatever unit it's read in.
     const result = onSubmit(
       filled.map((item) => ({
@@ -456,6 +475,7 @@ export function ObservationModal({
         value: keptReading({ id: item.id, unit: entryUnits[item.id] ?? item.unit }, Number(values[item.id])),
       })),
       new Date(observedAt).toISOString(),
+      Object.keys(answers.values).length > 0 ? answers.values : undefined,
     )
     setError(result)
   }
@@ -485,7 +505,22 @@ export function ObservationModal({
               </optgroup>
             </select>
           </label>
-          {rows.map((item) => {
+          {shown.map((row) => {
+            if ('field' in row) {
+              return (
+                <FieldInput
+                  addError={addOption.error}
+                  draft={drafts[row.field.id] ?? (row.field.type === 'choice' && row.field.multiple ? [] : '')}
+                  field={row.field}
+                  key={row.field.id}
+                  onAddOption={addOption.adder(row.field)}
+                  onChange={(next) => setDrafts((current) => ({ ...current, [row.field.id]: next }))}
+                  options={choiceOptions(row.field.source, data.state)}
+                  required={row.required}
+                />
+              )
+            }
+            const item = row.definition
             const entry = { id: item.id, unit: entryUnits[item.id] ?? item.unit }
             const value = values[item.id] ?? ''
             return (

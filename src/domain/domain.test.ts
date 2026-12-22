@@ -327,6 +327,15 @@ describe('recordObservation', () => {
     expect(updated.events[0].detail).toMatch(/^Density measured at 1\.012 .+\. pH measured at 3\.4 .+\.$/)
   })
 
+  it("keeps reading fields' values on the timeline entry of the readings they were given with (#8)", () => {
+    const batch = initialBatches[0]
+    const ph = initialAnalysisDefinitions.find((item) => item.id === 'ph')!
+    const entry = (fields?: Record<string, string>) =>
+      recordReadings(initialBatches, batch.id, [{ definition: ph, value: 3.3 }], observedAt, fields).find((item) => item.id === batch.id)!.events[0]
+    expect(entry({ 'sample-from': 'top' }).fields).toEqual({ 'sample-from': 'top' })
+    expect('fields' in entry({})).toBe(false)
+  })
+
   it('rejects observations for a missing batch', () => {
     const definition = initialAnalysisDefinitions[0]
     expect(() =>

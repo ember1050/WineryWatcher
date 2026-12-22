@@ -23,6 +23,7 @@ import type {
   EventMention,
   FermentationPlan,
   InventoryLot,
+  TimelineEvent,
   TreatmentApplication,
   TreatmentProduct,
   Vessel,
@@ -90,6 +91,12 @@ export function BatchWorkspace({
   const settings = winerySettings(state.settings)
   const label = (key: BatchBuiltIn) => batchLabel(settings, key)
   // The winery's fields this batch has values for, even those now off (#9).
+  // Values of the winery's reading fields given with readings (#8), under the names they have now.
+  const eventAnswers = (event: TimelineEvent) =>
+    (settings.fields ?? []).flatMap((field) => {
+      const value = event.fields?.[field.id]
+      return value === undefined ? [] : [strings.readings.fieldValue(field.label, fieldValueText(field, value, state))]
+    })
   const values = wineryFields(settings, 'batch').flatMap((field) => {
     const value = batch.fields?.[field.id]
     return value === undefined ? [] : [{ field, text: fieldValueText(field, value, state) }]
@@ -372,47 +379,51 @@ export function BatchWorkspace({
               <span className="record-count">{recentEvents.length} events</span>
             </div>
             <div className="timeline">
-              {recentEvents.map((event) => (
-                <article key={event.id}>
-                  <span className={`timeline-icon ${event.kind}`}>
-                    <Icon
-                      name={
-                        event.kind === 'analysis'
-                          ? 'flask'
-                          : event.kind === 'treatment'
-                            ? 'treatment'
-                            : event.kind === 'alert'
-                              ? 'alert'
-                              : 'activity'
-                      }
-                      size={17}
-                    />
-                  </span>
-                  <div>
-                    <strong>{event.title}</strong>
-                    <p>
-                      {mentionParts(event.detail, event.mentions).map((part, index) =>
-                        typeof part === 'string' || !mentioned(part) ? (
-                          typeof part === 'string' ? part : part.label
-                        ) : (
-                          <button
-                            aria-label={mentionLabel(part)}
-                            className={styles.mention}
-                            key={index}
-                            onClick={() => openMention(part)}
-                            type="button"
-                          >
-                            {part.label}
-                          </button>
-                        ),
-                      )}
-                    </p>
-                    <small>
-                      {formatDateTime(event.occurredAt)} · {event.actor}
-                    </small>
-                  </div>
-                </article>
-              ))}
+              {recentEvents.map((event) => {
+                const answers = eventAnswers(event)
+                return (
+                  <article key={event.id}>
+                    <span className={`timeline-icon ${event.kind}`}>
+                      <Icon
+                        name={
+                          event.kind === 'analysis'
+                            ? 'flask'
+                            : event.kind === 'treatment'
+                              ? 'treatment'
+                              : event.kind === 'alert'
+                                ? 'alert'
+                                : 'activity'
+                        }
+                        size={17}
+                      />
+                    </span>
+                    <div>
+                      <strong>{event.title}</strong>
+                      <p>
+                        {mentionParts(event.detail, event.mentions).map((part, index) =>
+                          typeof part === 'string' || !mentioned(part) ? (
+                            typeof part === 'string' ? part : part.label
+                          ) : (
+                            <button
+                              aria-label={mentionLabel(part)}
+                              className={styles.mention}
+                              key={index}
+                              onClick={() => openMention(part)}
+                              type="button"
+                            >
+                              {part.label}
+                            </button>
+                          ),
+                        )}
+                      </p>
+                      {answers.length > 0 && <p>{answers.join(' · ')}</p>}
+                      <small>
+                        {formatDateTime(event.occurredAt)} · {event.actor}
+                      </small>
+                    </div>
+                  </article>
+                )
+              })}
             </div>
           </section>
         </div>

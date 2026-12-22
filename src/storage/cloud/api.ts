@@ -69,8 +69,10 @@ export class CloudError extends Error {
  * and delete tanks that held wine.
  * 3: saves leave records of collections the app doesn't know alone. Older code deleted them, so
  * records of a collection added later would be lost to it.
+ * 4: reading sets hold fields as well as measurements (#8). Older code dropped the fields from a
+ * set it edited or copied.
  */
-export const CLIENT_VERSION = 3
+export const CLIENT_VERSION = 4
 
 interface ApiError {
   message?: string

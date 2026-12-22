@@ -297,12 +297,19 @@ export const en = {
     forms: {
       title: 'Reading sets',
       description:
-        'Measurements recorded together, such as a lab panel. When recording readings, a set lists each of its measurements to fill in at once.',
+        'Measurements recorded together, such as a lab panel, and fields such as where the sample was taken. When recording readings, a set lists each to fill in at once.',
       set: 'reading set name',
       add: 'Add reading set',
-      measurements: 'Measurements',
+      measurements: 'Measurements and fields',
       addMeasurement: 'Add a measurement',
       choose: 'Choose a measurement',
+      /** Rows of a reading set or batch form that are the winery's own fields. */
+      addField: 'Add a field',
+      chooseField: 'Choose a field',
+      /** Ticked: the field can't be left empty. */
+      required: 'Required',
+      requiredItem: (name: string) => `${name} required`,
+      off: 'Off: not asked until turned back on',
       measurementsRequired: 'Choose at least one measurement.',
       none: 'None of its measurements are shown.',
       copy: 'Copy',
@@ -324,13 +331,7 @@ export const en = {
       description: 'What New batch asks for, in order. Copy a form to make another; New batch then asks which one to use.',
       form: 'batch form name',
       fields: 'Fields',
-      addField: 'Add a field',
-      choose: 'Choose a field',
-      /** Ticked: the field can't be left empty. */
-      required: 'Required',
-      requiredItem: (name: string) => `${name} required`,
       alwaysAsked: 'Always asked',
-      off: 'Off: not asked until turned back on',
       confirmDelete: (name: string) => `Delete the batch form ${name}? Batches started with it stay as they are.`,
       lastOne: 'New batch needs a form. Change this one instead.',
       missing: 'That batch form no longer exists.',
@@ -372,6 +373,13 @@ export const en = {
       inUse: (name: string) => `Batches have values for ${name}, so it can only be turned off.`,
       confirmDelete: (name: string) => `Delete the field ${name}? No batch has a value for it.`,
       missing: 'That field no longer exists.',
+    },
+
+    /** Reading fields (#8): what readings record besides measurements. */
+    readingFields: {
+      title: 'Reading fields',
+      description: 'What readings record besides measurements, such as where the sample was taken. Add them to a reading set to fill in with its readings.',
+      typeInvalid: 'A reading field holds text, a choice, or yes or no. Numbers are measurements, under Analyses.',
     },
 
     /** Owners' own lists of options for choice fields. */
@@ -1434,6 +1442,8 @@ export const en = {
     /** Adds another measurement to those chosen, such as a lab value the set doesn't have. */
     addMeasurement: 'Add a measurement',
     chooseMeasurement: 'Choose a measurement',
+    /** A reading field's value on the timeline entry of the readings it was given with. */
+    fieldValue: (label: string, value: string) => `${label}: ${value}`,
   },
 
   stock: {
