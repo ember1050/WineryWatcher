@@ -396,27 +396,50 @@ export function ObservationModal({
     visibleDefinitions[0]
   // A measurement's id, or "set:" and a reading set's.
   const [choice, setChoice] = useState(initialDefinition?.id ?? '')
+  // Measurements added to those chosen, as for a lab report with more values than a set (#8).
+  const [added, setAdded] = useState<MetricId[]>([])
   const rowsFor = (next: string) => {
     const set = offeredSets.find((item) => `set:${item.id}` === next)
     return set ? setMeasurements(set, definitions) : visibleDefinitions.filter((item) => item.id === next)
   }
-  // One measurement starts at its default; a set's rows start empty, so nothing untaken is saved.
-  const startValues = (next: string) =>
-    Object.fromEntries(rowsFor(next).map((item) => [item.id, item.id === next ? (item.defaultValue?.toString() ?? '') : '']))
+  const defaultText = (item: AnalysisDefinition) => item.defaultValue?.toString() ?? ''
+  // One measurement starts at its default; several start empty, so nothing untaken is saved.
+  const startValues = (next: string, several: boolean) =>
+    Object.fromEntries(rowsFor(next).map((item) => [item.id, item.id === next && !several ? defaultText(item) : '']))
   // The unit each value is typed in, kept from when it was chosen: a unit changed
   // meanwhile on another device can't change what the typed number means (#6).
   const startUnits = (next: string) => Object.fromEntries(rowsFor(next).map((item) => [item.id, item.unit]))
-  const [values, setValues] = useState<Record<MetricId, string>>(() => startValues(choice))
+  const [values, setValues] = useState<Record<MetricId, string>>(() => startValues(choice, false))
   const [entryUnits, setEntryUnits] = useState<Record<MetricId, string>>(() => startUnits(choice))
   const [observedAt, setObservedAt] = useState(localDateTimeValue())
   const [error, setError] = useState<string | null>(null)
-  const rows = rowsFor(choice)
-  const single = !choice.startsWith('set:')
+  const chosen = rowsFor(choice)
+  const rows = [
+    ...chosen,
+    ...added.flatMap((id) => visibleDefinitions.filter((item) => item.id === id && !chosen.includes(item))),
+  ]
+  const single = !choice.startsWith('set:') && rows.length === 1
+  const addable = visibleDefinitions.filter((item) => !rows.includes(item))
 
   const choose = (next: string) => {
     setChoice(next)
-    setValues(startValues(next))
-    setEntryUnits(startUnits(next))
+    // Measurements added stay, with what was typed for them and its unit.
+    const kept = <T,>(current: Record<MetricId, T>) => Object.fromEntries(added.flatMap((id) => (id in current ? [[id, current[id]]] : [])))
+    setValues((current) => ({ ...startValues(next, added.some((id) => id !== next)), ...kept(current) }))
+    setEntryUnits((current) => ({ ...startUnits(next), ...kept(current) }))
+  }
+
+  const add = (id: MetricId) => {
+    const definition = visibleDefinitions.find((item) => item.id === id)
+    if (!definition) return
+    setAdded((current) => [...current, id])
+    setValues((current) => {
+      // A lone measurement still at its default empties: with several, only what's typed is saved.
+      const lone = single ? rows[0] : undefined
+      const emptied = lone && current[lone.id] === defaultText(lone) ? { [lone.id]: '' } : {}
+      return { ...current, ...emptied, [id]: '' }
+    })
+    setEntryUnits((current) => ({ ...current, [id]: definition.unit }))
   }
 
   const handleSubmit = (event: FormEvent) => {
@@ -486,6 +509,19 @@ export function ObservationModal({
               </Fragment>
             )
           })}
+          {addable.length > 0 && (
+            <label>
+              <span>{r.addMeasurement}</span>
+              <select onChange={(event) => event.target.value && add(event.target.value)} value="">
+                <option value="">{r.chooseMeasurement}</option>
+                {addable.map((metric) => (
+                  <option key={metric.id} value={metric.id}>
+                    {metric.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label>
             <span>Observed at</span>
             <input

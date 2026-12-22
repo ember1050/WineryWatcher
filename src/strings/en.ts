@@ -1431,6 +1431,9 @@ export const en = {
     noneEntered: 'Enter at least one reading.',
     saveOne: 'Save reading',
     saveSeveral: 'Save readings',
+    /** Adds another measurement to those chosen, such as a lab value the set doesn't have. */
+    addMeasurement: 'Add a measurement',
+    chooseMeasurement: 'Choose a measurement',
   },
 
   stock: {
