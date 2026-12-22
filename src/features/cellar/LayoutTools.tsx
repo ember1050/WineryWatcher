@@ -3,7 +3,7 @@ import { vesselLabel } from '../../domain/domain'
 import { lengthIn, roomLimits, sideInRange, toMeters, type RoomSize } from '../../domain/layout'
 import type { CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
-import { Button } from '../../ui/Button'
+import { Button, IconButton } from '../../ui/Button'
 import { Field, FormError } from '../../ui/Field'
 import { Input, Select } from '../../ui/Input'
 import { Note } from '../../ui/Note'
@@ -111,14 +111,10 @@ export function LayoutTools({
           </>
         ) : (
           selected.length > 0 && (
-            <>
-              <Button onClick={() => onResize(false)} size="small">
-                {t.smaller}
-              </Button>
-              <Button onClick={() => onResize(true)} size="small">
-                {t.larger}
-              </Button>
-            </>
+            <span aria-label={t.size} className={styles.size} role="group">
+              <IconButton icon="minus" label={t.smaller} onClick={() => onResize(false)} />
+              <IconButton icon="plus" label={t.larger} onClick={() => onResize(true)} />
+            </span>
           )
         )}
         {selected.length > 1 && (

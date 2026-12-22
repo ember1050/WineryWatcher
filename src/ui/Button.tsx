@@ -96,6 +96,13 @@ function UnavailableButton({ reason, ...props }: ButtonHTMLAttributes<HTMLButton
   )
 }
 
+/** A button that is just an icon, named on hover and to screen readers. */
+export function IconButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+  return (
+    <Button aria-label={label} className={styles.iconOnly} icon={icon} onClick={onClick} size="small" title={label} variant="ghost" />
+  )
+}
+
 /** Opens an item's form: a pencil, named on hover and to screen readers. */
 export function EditButton({ name, onClick }: { name: string; onClick: () => void }) {
   const label = strings.common.editItem(name)
