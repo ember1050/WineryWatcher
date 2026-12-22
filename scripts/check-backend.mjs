@@ -313,6 +313,18 @@ try {
   check("cellar workers can't change items in an opened list", denied(workerEdit), describe(workerEdit))
   const stillClosed = await save(worker, [upsert('varieties', 'v-new', { name: 'Gamay' })])
   check('other lists stay closed to cellar workers', denied(stillClosed), describe(stillClosed))
+  // Options in owners' own lists (#9), one record each.
+  const option = { listId: 'growers', name: 'Müller', active: true }
+  const closedOption = await save(worker, [upsert('list-items', 'o1', option)])
+  check("cellar workers can't add options until an owner allows it", denied(closedOption), describe(closedOption))
+  const optionsOpened = await save(owner, [upsert('settings', 'winery', { currency: 'USD', workerAdds: ['treatmentProducts', 'listItems'] })])
+  check('owners open their lists of options to cellar workers', ok(optionsOpened), describe(optionsOpened))
+  const workerOption = await save(worker, [upsert('list-items', 'o1', option)])
+  check('cellar workers add options to them', ok(workerOption), describe(workerOption))
+  const workerRename = await save(worker, [upsert('list-items', 'o1', { ...option, name: 'Mueller' })])
+  check("cellar workers can't change options", denied(workerRename), describe(workerRename))
+  const ownerRename = await save(owner, [upsert('list-items', 'o1', { ...option, name: 'Mueller' })])
+  check('owners change options', ok(ownerRename), describe(ownerRename))
   const viewerAdd = await save(viewer, [upsert('treatment-products', 'p-viewer', { name: 'Tannin V' })])
   check("viewers can't add to an opened list", denied(viewerAdd), describe(viewerAdd))
 
