@@ -49,3 +49,54 @@
   margin-bottom: var(--space-2);
   padding: 0;
 }
+
+/* A batch form's row: the field, notes about it, and whether it's required. */
+.formRow {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  min-width: 0;
+}
+
+.formRowName {
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+
+.formRowNote {
+  color: var(--color-hint);
+  font-size: var(--text-xs);
+}
+
+/* One of the winery's lists, with its options under it. */
+.optionList + .optionList,
+.optionListAdd {
+  border-top: 1px solid var(--color-panel-border);
+}
+
+.optionListHeading {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-5) var(--space-7);
+}
+
+.optionListTitle {
+  color: var(--color-text-strong);
+  font-size: var(--text-sm);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.optionListActions {
+  display: flex;
+  gap: var(--space-4);
+  margin-left: auto;
+}
+
+.optionListRename,
+.optionListAdd {
+  padding: var(--space-5) var(--space-7);
+}

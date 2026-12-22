@@ -182,7 +182,7 @@ function DemoAccount({ onSignIn }: { onSignIn?: () => void }) {
   )
 }
 
-const addableLists: WorkerAddable[] = ['treatmentProducts', 'varieties', 'analysisDefinitions']
+const addableLists: WorkerAddable[] = ['treatmentProducts', 'varieties', 'analysisDefinitions', 'listItems']
 
 /** Owners choose which setup lists cellar workers may add to. */
 function WorkerAddsSection() {

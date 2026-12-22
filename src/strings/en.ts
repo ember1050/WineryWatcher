@@ -72,7 +72,7 @@ export const en = {
         products: 'Products',
         plans: 'Plans',
         orders: 'Work orders',
-        forms: 'Reading sets',
+        forms: 'Forms',
       },
       /** Where something is in Settings, for directions. */
       place: (section: string) => `Settings › ${section}`,

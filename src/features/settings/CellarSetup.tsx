@@ -4,7 +4,6 @@ import type {
   CategoryDefinition,
   Cellar,
   QualityGradeDefinition,
-  ReadingSet,
   TreatmentProduct,
   VarietyDefinition,
   WorkerAddable,
@@ -12,9 +11,8 @@ import type {
   WorkOrderType,
 } from '../../domain/types'
 import { densityDecimals, densityLabels, densityUnitOf, densityUnits, fixed, fromSg, readingUnit, toSg, type DensityUnit } from '../../domain/density'
-import { winerySettings, workOrderTypes } from '../../domain/domain'
+import { workOrderTypes } from '../../domain/domain'
 import { standardDoseText } from '../../domain/dosage'
-import { removedProvidedForms, setMeasurements, wineryForms } from '../../domain/forms'
 import { cellarRemoval } from '../../domain/removal'
 import { strings } from '../../strings'
 import {
@@ -22,13 +20,10 @@ import {
   cellarProblem,
   deleteAnalysisDefinition,
   deleteCellar,
-  deleteReadingSet,
-  restoreReadingSets,
   saveAnalysisDefinition,
   saveCategory,
   saveCellar,
   saveGrade,
-  saveReadingSet,
   saveVariety,
   saveWorkOrderTemplate,
   toggleActive,
@@ -43,11 +38,11 @@ import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
-import { SortableList } from '../../ui/SortableList'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
 import styles from './CellarSetup.module.css'
 import { DeleteItem } from './DeleteItem'
+import { FormsSection } from './FormsSetup'
 import { ProductDetails, ProductDialog } from './ProductDialog'
 import type { SetupSection } from './sections'
 
@@ -61,6 +56,7 @@ type FormProps<T> = { item?: T; onDone: () => void }
 const addableOn: Partial<Record<SetupSection, WorkerAddable>> = {
   wine: 'varieties',
   analyses: 'analysisDefinitions',
+  forms: 'listItems',
   products: 'treatmentProducts',
 }
 
@@ -92,7 +88,7 @@ export function CellarSetupSection({
       {section === 'wine' && <WineSection />}
       {section === 'grades' && <GradesSection />}
       {section === 'analyses' && <AnalysesSection />}
-      {section === 'forms' && <ReadingSetsSection />}
+      {section === 'forms' && <FormsSection />}
       {section === 'products' && <ProductsSection />}
       {section === 'orders' && <OrderTemplatesSection />}
       {section === 'plans' && (
@@ -506,123 +502,6 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
       <Field label={s.analyses.max}>
         <Input step="any" type="number" {...bind('max')} />
       </Field>
-    </InlineForm>
-  )
-}
-
-/** Reading sets (#8): measurements recorded together. Provided ones can be changed, copied, deleted, and restored. */
-function ReadingSetsSection() {
-  const { can, data } = useWinery()
-  const { state } = data
-  const settings = winerySettings(state.settings)
-  const copy = useCommand(saveReadingSet)
-  const remove = useCommand(deleteReadingSet)
-  const restore = useCommand(restoreReadingSets)
-  const deleted = removedProvidedForms(settings, 'reading')
-  const error = copy.error ?? remove.error ?? restore.error
-  return (
-    <Panel description={s.forms.description} eyebrow={s.eyebrow} title={s.forms.title}>
-      <EditableList
-        actions={(set) => (
-          <>
-            <Button
-              aria-label={s.forms.copyItem(set.name)}
-              onClick={() => copy.run({ name: s.forms.copyName(set.name), metricIds: set.items.map((item) => item.metricId) })}
-              size="small"
-            >
-              {s.forms.copy}
-            </Button>
-            <Button
-              aria-label={c.deleteItem(set.name)}
-              onClick={() => window.confirm(s.forms.confirmDelete(set.name)) && remove.run(set.id)}
-              size="small"
-              variant="danger"
-            >
-              {c.delete}
-            </Button>
-          </>
-        )}
-        editable={can.manage}
-        form={(set, done) => <ReadingSetForm item={set} onDone={done} />}
-        items={wineryForms(settings, 'reading')}
-        label={s.forms.title}
-        meta={(set) =>
-          setMeasurements(set, state.analysisDefinitions)
-            .map((definition) => definition.name)
-            .join(', ') || s.forms.none
-        }
-        scroll={false}
-      />
-      {error && <FormError>{error}</FormError>}
-      {can.manage && deleted.length > 0 && (
-        <div className={styles.actions}>
-          <Button icon="undo" onClick={() => restore.run(undefined)}>
-            {s.forms.restore(deleted.length)}
-          </Button>
-        </div>
-      )}
-    </Panel>
-  )
-}
-
-function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
-  const { data } = useWinery()
-  const definitions = data.state.analysisDefinitions
-  const save = useCommand(saveReadingSet)
-  const [name, setName] = useState(item?.name ?? '')
-  const [metricIds, setMetricIds] = useState(
-    (item?.items ?? []).map((entry) => entry.metricId).filter((id) => definitions.some((definition) => definition.id === id)),
-  )
-  const chosen = metricIds.flatMap((id) => definitions.filter((definition) => definition.id === id))
-  const addable = definitions.filter((definition) => !definition.hidden && !metricIds.includes(definition.id))
-  return (
-    <InlineForm
-      error={save.error}
-      onCancel={item ? onDone : undefined}
-      onSubmit={() => save.run({ id: item?.id, name, metricIds }) && onDone()}
-      submitLabel={item ? c.save : s.forms.add}
-    >
-      <Field label={s.name}>
-        <Input onChange={(event) => setName(event.target.value)} value={name} />
-      </Field>
-      <fieldset className={styles.measurements} data-wide>
-        <legend className={styles.legend}>{s.forms.measurements}</legend>
-        {chosen.length > 0 && (
-          <SortableList
-            actions={(definition) => (
-              <Button
-                aria-label={s.forms.remove(definition.name)}
-                icon="close"
-                onClick={() => setMetricIds((ids) => ids.filter((id) => id !== definition.id))}
-                size="small"
-                title={s.forms.remove(definition.name)}
-                variant="ghost"
-              />
-            )}
-            handleLabel={(definition) => s.forms.drag(definition.name)}
-            items={chosen}
-            label={s.forms.measurements}
-            moved={(definition, position, count) => s.forms.moved(definition.name, position, count)}
-            onMove={setMetricIds}
-            render={(definition) => definition.name}
-          />
-        )}
-        {addable.length > 0 && (
-          <Field label={s.forms.addMeasurement}>
-            <Select
-              onChange={(event) => event.target.value && setMetricIds((ids) => [...ids, event.target.value])}
-              value=""
-            >
-              <option value="">{s.forms.choose}</option>
-              {addable.map((definition) => (
-                <option key={definition.id} value={definition.id}>
-                  {definition.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-      </fieldset>
     </InlineForm>
   )
 }

@@ -1,0 +1,605 @@
+import { useState } from 'react'
+import { winerySettings } from '../../domain/domain'
+import { builtInSources, fieldInUse, fieldsUsingList, listSource, wineryFields } from '../../domain/fields'
+import {
+  alwaysOnBatchForm,
+  batchBuiltIns,
+  batchFormItems,
+  batchFormRows,
+  batchItemKey,
+  blankableBuiltIns,
+  removedProvidedForms,
+  setMeasurements,
+  wineryForms,
+} from '../../domain/forms'
+import type { BatchBuiltIn, BatchForm, BatchFormItem, FieldDefinition, FieldType, ListItem, OptionList, ReadingSet } from '../../domain/types'
+import { strings } from '../../strings'
+import {
+  deleteBatchForm,
+  deleteField,
+  deleteList,
+  deleteReadingSet,
+  restoreBatchForms,
+  restoreReadingSets,
+  saveBatchForm,
+  saveBatchLabel,
+  saveField,
+  saveList,
+  saveListItem,
+  saveReadingSet,
+  toggleActive,
+  toggleField,
+  type FieldInput,
+} from '../../systems/definitions'
+import { batchLabel, fieldSummary } from '../../systems/fields'
+import { useCommand, useWinery } from '../../systems/winery'
+import { ActiveToggle, Button, EditButton } from '../../ui/Button'
+import { EditableList } from '../../ui/EditableList'
+import { CheckboxField, Field, FormError } from '../../ui/Field'
+import { InlineForm } from '../../ui/InlineForm'
+import { Input, Select, TextArea } from '../../ui/Input'
+import { Panel } from '../../ui/Panel'
+import { SortableList } from '../../ui/SortableList'
+import { useDraft } from '../../ui/useDraft'
+import styles from './CellarSetup.module.css'
+import { DeleteItem } from './DeleteItem'
+
+const s = strings.settings
+const c = strings.common
+
+/** An item's form: empty to add one, filled in to edit it. */
+type FormProps<T> = { item?: T; onDone: () => void }
+
+const fieldTypes: FieldType[] = ['text', 'number', 'choice', 'date', 'yes-no']
+
+/** Settings › Forms: what New batch asks for, reading sets, and the fields and lists forms are made of. */
+export function FormsSection() {
+  return (
+    <>
+      <BatchFormsSection />
+      <ReadingSetsSection />
+      <BatchFieldsSection />
+      <ListsSection />
+    </>
+  )
+}
+
+/** Batch forms (#9): what New batch asks for. The provided one can be changed, copied, deleted, and restored. */
+function BatchFormsSection() {
+  const { can, data } = useWinery()
+  const settings = winerySettings(data.state.settings)
+  const fields = settings.fields ?? []
+  const copy = useCommand(saveBatchForm)
+  const remove = useCommand(deleteBatchForm)
+  const restore = useCommand(restoreBatchForms)
+  const forms = wineryForms(settings, 'batch')
+  const deleted = removedProvidedForms(settings, 'batch')
+  const error = copy.error ?? remove.error ?? restore.error
+  return (
+    <Panel description={s.batchForms.description} eyebrow={s.eyebrow} title={s.batchForms.title}>
+      <EditableList
+        actions={(form) => (
+          <>
+            <Button
+              aria-label={s.forms.copyItem(form.name)}
+              onClick={() => copy.run({ name: s.forms.copyName(form.name), items: form.items })}
+              size="small"
+            >
+              {s.forms.copy}
+            </Button>
+            <Button
+              aria-label={c.deleteItem(form.name)}
+              onClick={() => window.confirm(s.batchForms.confirmDelete(form.name)) && remove.run(form.id)}
+              size="small"
+              unavailable={forms.length === 1 ? s.batchForms.lastOne : undefined}
+              variant="danger"
+            >
+              {c.delete}
+            </Button>
+          </>
+        )}
+        // Another form starts as a copy.
+        addable={false}
+        editable={can.manage}
+        form={(form, done) => form && <BatchFormForm item={form} onDone={done} />}
+        items={forms}
+        label={s.batchForms.title}
+        meta={(form) =>
+          batchFormRows(form, fields)
+            .map((row) => ('builtIn' in row ? batchLabel(settings, row.builtIn) : row.field.label))
+            .join(', ')
+        }
+        scroll={false}
+      />
+      {error && <FormError>{error}</FormError>}
+      {can.manage && deleted.length > 0 && (
+        <div className={styles.actions}>
+          <Button icon="undo" onClick={() => restore.run(undefined)}>
+            {s.batchForms.restore(deleted.length)}
+          </Button>
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function BatchFormForm({ item, onDone }: { item: BatchForm; onDone: () => void }) {
+  const settings = winerySettings(useWinery().data.state.settings)
+  const fields = wineryFields(settings, 'batch')
+  const save = useCommand(saveBatchForm)
+  const [name, setName] = useState(item.name)
+  const [items, setItems] = useState(() => batchFormItems(item, fields))
+  const fieldOf = (entry: BatchFormItem) => ('fieldId' in entry ? fields.find((field) => field.id === entry.fieldId) : undefined)
+  const nameOf = (entry: BatchFormItem) => ('builtIn' in entry ? batchLabel(settings, entry.builtIn) : (fieldOf(entry)?.label ?? ''))
+  const rows = items.map((entry) => ({ id: batchItemKey(entry), entry, name: nameOf(entry) }))
+  const offered: BatchFormItem[] = [
+    ...batchBuiltIns.filter((key) => !items.some((entry) => 'builtIn' in entry && entry.builtIn === key)).map((builtIn) => ({ builtIn })),
+    ...fields
+      .filter((field) => field.active && !items.some((entry) => 'fieldId' in entry && entry.fieldId === field.id))
+      .map((field) => ({ fieldId: field.id })),
+  ]
+  const change = (id: string, next: (entry: BatchFormItem) => BatchFormItem[]) =>
+    setItems((current) => current.flatMap((entry) => (batchItemKey(entry) === id ? next(entry) : [entry])))
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={onDone}
+      onSubmit={() => save.run({ id: item.id, name, items }) && onDone()}
+      submitLabel={c.save}
+    >
+      <Field label={s.name}>
+        <Input onChange={(event) => setName(event.target.value)} value={name} />
+      </Field>
+      <fieldset className={styles.measurements} data-wide>
+        <legend className={styles.legend}>{s.batchForms.fields}</legend>
+        <SortableList
+          actions={(row) =>
+            'builtIn' in row.entry && alwaysOnBatchForm.includes(row.entry.builtIn) ? null : (
+              <Button
+                aria-label={s.forms.remove(row.name)}
+                icon="close"
+                onClick={() => change(row.id, () => [])}
+                size="small"
+                title={s.forms.remove(row.name)}
+                variant="ghost"
+              />
+            )
+          }
+          handleLabel={(row) => s.forms.drag(row.name)}
+          items={rows}
+          label={s.batchForms.fields}
+          moved={(row, position, count) => s.forms.moved(row.name, position, count)}
+          onMove={(ids) => setItems((current) => ids.flatMap((id) => current.filter((entry) => batchItemKey(entry) === id)))}
+          render={(row) => {
+            const { entry } = row
+            const alwaysOn = 'builtIn' in entry && alwaysOnBatchForm.includes(entry.builtIn)
+            const requirable = 'builtIn' in entry ? blankableBuiltIns.includes(entry.builtIn) : true
+            return (
+              <span className={styles.formRow}>
+                <span className={styles.formRowName}>{row.name}</span>
+                {alwaysOn && <small className={styles.formRowNote}>{s.batchForms.alwaysAsked}</small>}
+                {fieldOf(entry)?.active === false && <small className={styles.formRowNote}>{s.batchForms.off}</small>}
+                {requirable && (
+                  <CheckboxField
+                    aria-label={s.batchForms.requiredItem(row.name)}
+                    checked={entry.required === true}
+                    label={s.batchForms.required}
+                    onChange={(event) => change(row.id, (current) => [{ ...current, required: event.target.checked }])}
+                  />
+                )}
+              </span>
+            )
+          }}
+        />
+        {offered.length > 0 && (
+          <Field label={s.batchForms.addField}>
+            <Select
+              onChange={(event) => {
+                const entry = offered.find((option) => batchItemKey(option) === event.target.value)
+                if (entry) setItems((current) => [...current, entry])
+              }}
+              value=""
+            >
+              <option value="">{s.batchForms.choose}</option>
+              {offered.map((entry) => (
+                <option key={batchItemKey(entry)} value={batchItemKey(entry)}>
+                  {nameOf(entry)}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+      </fieldset>
+    </InlineForm>
+  )
+}
+
+/** A row of Batch fields: one of the app's, which can be renamed, or one of the winery's. */
+type FieldRow = { id: string; name: string; active?: boolean; builtIn?: BatchBuiltIn; field?: FieldDefinition }
+
+/** Batch fields (#9): the app's, renamed for the winery, and the winery's own. */
+function BatchFieldsSection() {
+  const { can, data } = useWinery()
+  const { state } = data
+  const settings = winerySettings(state.settings)
+  const lists = settings.lists ?? []
+  const toggle = useCommand(toggleField)
+  const remove = useCommand(deleteField)
+  const rows: FieldRow[] = [
+    ...batchBuiltIns.map((builtIn) => ({ id: `builtIn:${builtIn}`, name: batchLabel(settings, builtIn), builtIn })),
+    ...wineryFields(settings, 'batch').map((field) => ({ id: field.id, name: field.label, active: field.active, field })),
+  ]
+  return (
+    <Panel description={s.fields.description} eyebrow={s.eyebrow} title={s.fields.title}>
+      <EditableList
+        actions={({ field }) =>
+          field && (
+            <>
+              <ActiveToggle active={field.active} name={field.label} onToggle={() => toggle.run(field.id)} />
+              {!fieldInUse(field.id, state.batches) && (
+                <Button
+                  aria-label={c.deleteItem(field.label)}
+                  onClick={() => window.confirm(s.fields.confirmDelete(field.label)) && remove.run(field.id)}
+                  size="small"
+                  variant="danger"
+                >
+                  {c.delete}
+                </Button>
+              )}
+            </>
+          )
+        }
+        editable={can.manage}
+        form={(row, done) =>
+          row?.builtIn ? <LabelForm builtIn={row.builtIn} onDone={done} /> : <FieldForm item={row?.field} onDone={done} />
+        }
+        items={rows}
+        label={s.fields.title}
+        meta={({ builtIn, field }) =>
+          builtIn
+            ? settings.batchLabels?.[builtIn]
+              ? s.fields.renamed(strings.batches.builtIns[builtIn])
+              : s.fields.builtIn
+            : field && fieldSummary(field, lists)
+        }
+        scroll={false}
+      />
+      {remove.error && <FormError>{remove.error}</FormError>}
+    </Panel>
+  )
+}
+
+/** Renames one of the app's batch fields for the winery. */
+function LabelForm({ builtIn, onDone }: { builtIn: BatchBuiltIn; onDone: () => void }) {
+  const settings = winerySettings(useWinery().data.state.settings)
+  const save = useCommand(saveBatchLabel)
+  const [label, setLabel] = useState(batchLabel(settings, builtIn))
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={onDone}
+      onSubmit={() => save.run({ key: builtIn, label }) && onDone()}
+      submitLabel={c.save}
+    >
+      <Field hint={s.fields.resetHint(strings.batches.builtIns[builtIn])} label={s.name}>
+        <Input onChange={(event) => setLabel(event.target.value)} value={label} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function FieldForm({ item, onDone }: FormProps<FieldDefinition>) {
+  const { state } = useWinery().data
+  const lists = winerySettings(state.settings).lists ?? []
+  const save = useCommand(saveField)
+  // Batches with values keep a field's type and options.
+  const locked = item !== undefined && fieldInUse(item.id, state.batches)
+  const [draft, bind] = useDraft({
+    label: item?.label ?? '',
+    type: item?.type ?? 'text',
+    unit: item?.unit ?? '',
+    decimals: String(item?.decimals ?? 0),
+    source: item?.source ?? 'new',
+    options: '',
+  })
+  const [long, setLong] = useState(item?.long === true)
+  const [multiple, setMultiple] = useState(item?.multiple === true)
+  const input: FieldInput = {
+    ...draft,
+    id: item?.id,
+    target: 'batch',
+    type: draft.type as FieldType,
+    source: draft.source as FieldInput['source'],
+    long,
+    multiple,
+  }
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run(input) && onDone()}
+      submitLabel={item ? c.save : s.fields.add}
+    >
+      <Field label={s.name}>
+        <Input {...bind('label')} />
+      </Field>
+      <Field hint={locked ? s.fields.lockedHint : undefined} label={s.fields.type}>
+        <Select disabled={locked} {...bind('type')}>
+          {fieldTypes.map((type) => (
+            <option key={type} value={type}>
+              {s.fields.types[type]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {input.type === 'text' && (
+        <CheckboxField checked={long} label={s.fields.long} onChange={(event) => setLong(event.target.checked)} />
+      )}
+      {input.type === 'number' && (
+        <>
+          <Field label={s.fields.unit}>
+            <Input {...bind('unit')} />
+          </Field>
+          <Field label={s.fields.decimals}>
+            <Input inputMode="numeric" max="6" min="0" step="1" type="number" {...bind('decimals')} />
+          </Field>
+        </>
+      )}
+      {input.type === 'choice' && (
+        <>
+          <Field label={s.fields.source}>
+            <Select disabled={locked} {...bind('source')}>
+              <option value="new">{s.fields.newList}</option>
+              {lists.map((list) => (
+                <option key={list.id} value={listSource(list.id)}>
+                  {list.name}
+                </option>
+              ))}
+              {builtInSources.map((source) => (
+                <option key={source} value={source}>
+                  {s.fields.sources[source]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {input.source === 'new' && (
+            <Field label={s.fields.options} wide>
+              <TextArea rows={3} {...bind('options')} />
+            </Field>
+          )}
+          <CheckboxField
+            checked={multiple}
+            disabled={locked}
+            label={s.fields.multiple}
+            onChange={(event) => setMultiple(event.target.checked)}
+          />
+        </>
+      )}
+    </InlineForm>
+  )
+}
+
+/** Owners' own lists of options, each with its options; cellar workers add options when an owner allows. */
+function ListsSection() {
+  const { can, data } = useWinery()
+  const { state } = data
+  const settings = winerySettings(state.settings)
+  const lists = settings.lists ?? []
+  const toggle = useCommand(toggleActive)
+  const remove = useCommand(deleteList)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [added, setAdded] = useState(0)
+  return (
+    <Panel description={s.lists.description} eyebrow={s.eyebrow} title={s.lists.title}>
+      {lists.map((list) => {
+        const options = state.listItems.filter((item) => item.listId === list.id)
+        const using = fieldsUsingList(settings, list.id).map((field) => field.label)
+        return (
+          <section aria-label={list.name} className={styles.optionList} key={list.id}>
+            {renaming === list.id ? (
+              <div className={styles.optionListRename}>
+                <ListForm item={list} onDone={() => setRenaming(null)} />
+              </div>
+            ) : (
+              <div className={styles.optionListHeading}>
+                <h3 className={styles.optionListTitle}>{list.name}</h3>
+                <small className={styles.formRowNote}>
+                  {[using.length > 0 ? s.lists.usedBy(using) : s.lists.unused, s.lists.options(options.length)].join(' · ')}
+                </small>
+                {can.manage && (
+                  <span className={styles.optionListActions}>
+                    <EditButton name={list.name} onClick={() => setRenaming(list.id)} />
+                    <Button
+                      aria-label={c.deleteItem(list.name)}
+                      onClick={() => window.confirm(s.lists.confirmDelete(list.name, options.length)) && remove.run(list.id)}
+                      size="small"
+                      unavailable={using.length > 0 ? s.lists.inUse(list.name, using) : undefined}
+                      variant="danger"
+                    >
+                      {c.delete}
+                    </Button>
+                  </span>
+                )}
+              </div>
+            )}
+            <EditableList
+              actions={(option) => (
+                <>
+                  <ActiveToggle
+                    active={option.active}
+                    name={option.name}
+                    onToggle={() => toggle.run({ collection: 'listItems', id: option.id })}
+                  />
+                  <DeleteItem collection="listItems" item={option} />
+                </>
+              )}
+              addable={can.add('listItems')}
+              editable={can.manage}
+              form={(option, done) => <OptionForm item={option} listId={list.id} onDone={done} />}
+              items={options}
+              label={list.name}
+              scroll={false}
+            />
+          </section>
+        )
+      })}
+      {(remove.error ?? toggle.error) && <FormError>{remove.error ?? toggle.error}</FormError>}
+      {can.manage && (
+        <div className={styles.optionListAdd}>
+          <ListForm key={added} onDone={() => setAdded((count) => count + 1)} />
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function ListForm({ item, onDone }: FormProps<OptionList>) {
+  const save = useCommand(saveList)
+  const [name, setName] = useState(item?.name ?? '')
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ id: item?.id, name }) && onDone()}
+      submitLabel={item ? c.save : s.lists.add}
+    >
+      <Field label={s.lists.name}>
+        <Input onChange={(event) => setName(event.target.value)} value={name} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function OptionForm({ item, listId, onDone }: FormProps<ListItem> & { listId: string }) {
+  const save = useCommand(saveListItem)
+  const [name, setName] = useState(item?.name ?? '')
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ id: item?.id, listId, name }) && onDone()}
+      submitLabel={item ? c.save : s.lists.addOption}
+    >
+      <Field label={s.name}>
+        <Input onChange={(event) => setName(event.target.value)} value={name} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+/** Reading sets (#8): measurements recorded together. Provided ones can be changed, copied, deleted, and restored. */
+function ReadingSetsSection() {
+  const { can, data } = useWinery()
+  const { state } = data
+  const settings = winerySettings(state.settings)
+  const copy = useCommand(saveReadingSet)
+  const remove = useCommand(deleteReadingSet)
+  const restore = useCommand(restoreReadingSets)
+  const deleted = removedProvidedForms(settings, 'reading')
+  const error = copy.error ?? remove.error ?? restore.error
+  return (
+    <Panel description={s.forms.description} eyebrow={s.eyebrow} title={s.forms.title}>
+      <EditableList
+        actions={(set) => (
+          <>
+            <Button
+              aria-label={s.forms.copyItem(set.name)}
+              onClick={() => copy.run({ name: s.forms.copyName(set.name), metricIds: set.items.map((item) => item.metricId) })}
+              size="small"
+            >
+              {s.forms.copy}
+            </Button>
+            <Button
+              aria-label={c.deleteItem(set.name)}
+              onClick={() => window.confirm(s.forms.confirmDelete(set.name)) && remove.run(set.id)}
+              size="small"
+              variant="danger"
+            >
+              {c.delete}
+            </Button>
+          </>
+        )}
+        editable={can.manage}
+        form={(set, done) => <ReadingSetForm item={set} onDone={done} />}
+        items={wineryForms(settings, 'reading')}
+        label={s.forms.title}
+        meta={(set) =>
+          setMeasurements(set, state.analysisDefinitions)
+            .map((definition) => definition.name)
+            .join(', ') || s.forms.none
+        }
+        scroll={false}
+      />
+      {error && <FormError>{error}</FormError>}
+      {can.manage && deleted.length > 0 && (
+        <div className={styles.actions}>
+          <Button icon="undo" onClick={() => restore.run(undefined)}>
+            {s.forms.restore(deleted.length)}
+          </Button>
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
+  const { data } = useWinery()
+  const definitions = data.state.analysisDefinitions
+  const save = useCommand(saveReadingSet)
+  const [name, setName] = useState(item?.name ?? '')
+  const [metricIds, setMetricIds] = useState(
+    (item?.items ?? []).map((entry) => entry.metricId).filter((id) => definitions.some((definition) => definition.id === id)),
+  )
+  const chosen = metricIds.flatMap((id) => definitions.filter((definition) => definition.id === id))
+  const addable = definitions.filter((definition) => !definition.hidden && !metricIds.includes(definition.id))
+  return (
+    <InlineForm
+      error={save.error}
+      onCancel={item ? onDone : undefined}
+      onSubmit={() => save.run({ id: item?.id, name, metricIds }) && onDone()}
+      submitLabel={item ? c.save : s.forms.add}
+    >
+      <Field label={s.name}>
+        <Input onChange={(event) => setName(event.target.value)} value={name} />
+      </Field>
+      <fieldset className={styles.measurements} data-wide>
+        <legend className={styles.legend}>{s.forms.measurements}</legend>
+        {chosen.length > 0 && (
+          <SortableList
+            actions={(definition) => (
+              <Button
+                aria-label={s.forms.remove(definition.name)}
+                icon="close"
+                onClick={() => setMetricIds((ids) => ids.filter((id) => id !== definition.id))}
+                size="small"
+                title={s.forms.remove(definition.name)}
+                variant="ghost"
+              />
+            )}
+            handleLabel={(definition) => s.forms.drag(definition.name)}
+            items={chosen}
+            label={s.forms.measurements}
+            moved={(definition, position, count) => s.forms.moved(definition.name, position, count)}
+            onMove={setMetricIds}
+            render={(definition) => definition.name}
+          />
+        )}
+        {addable.length > 0 && (
+          <Field label={s.forms.addMeasurement}>
+            <Select
+              onChange={(event) => event.target.value && setMetricIds((ids) => [...ids, event.target.value])}
+              value=""
+            >
+              <option value="">{s.forms.choose}</option>
+              {addable.map((definition) => (
+                <option key={definition.id} value={definition.id}>
+                  {definition.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
+      </fieldset>
+    </InlineForm>
+  )
+}
