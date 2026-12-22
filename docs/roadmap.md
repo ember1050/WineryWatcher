@@ -91,3 +91,7 @@ the commit that ships it, and add anything new that's found missing.
 45. [x] Reading sets (#8): measurements recorded together, such as a lab
         panel, filled in at once. Provided sets can be changed, copied,
         deleted, and restored, and a winery adds its own.
+46. [x] Batch forms (#9): a winery chooses what New batch asks for, adds its
+        own fields (text, number, choice, date, yes or no) with lists of
+        options, and renames the app's. The batch page and Edit details show
+        the values; cellar workers add options when an owner allows.

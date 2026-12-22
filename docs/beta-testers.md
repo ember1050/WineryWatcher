@@ -41,7 +41,9 @@ Thanks for testing WineryWatcher. It runs in the browser at
   brings one back.
 - Start a batch, record readings, and watch the chart and fermentation plan.
   Density's unit is set under **Settings → Analyses**; reading sets, for
-  several readings at once, under **Settings → Reading sets**.
+  several readings at once, under **Settings → Forms**.
+- Choose what **New batch** asks for under **Settings → Forms**: add your own
+  fields, such as the grower, with lists of options, and rename the app's.
 - Rack, split, or blend, choosing tanks on the map, or choose **Plan as work
   order** and record it later with **Finalize…**.
 - Apply a treatment from a stock lot, then trace the lot under

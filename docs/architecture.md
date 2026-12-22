@@ -68,6 +68,15 @@ record keeps only its changes: `forms`, its own sets and its copies of
 provided ones under the same id, and `removedForms`, the provided ones it
 deleted. A winery stores nothing until an owner changes a set.
 
+Batch forms (#9) are kept the same way, as what New batch asks for. Their rows
+are the app's batch fields, which a winery can rename (`batchLabels`), and its
+own fields (`fields`). Values live on the batch as `fields`, by field id; a
+choice stores option ids, so renaming an option renames it everywhere. Once a
+batch has a value, the field keeps its type and options and can only be turned
+off. Owners' own lists of options (`lists`) are in the settings record, and
+their options are `list-items` records, a record kind of their own so cellar
+workers can add options when an owner allows.
+
 ## Addresses and Back
 
 Every screen has an address after the `#`, such as `#/demo/batches/<id>` or
