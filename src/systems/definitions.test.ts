@@ -1,31 +1,43 @@
 import { describe, expect, it } from 'vitest'
 import { winerySettings } from '../domain/domain'
-import { wineryForms } from '../domain/forms'
+import { batchFormItems, batchFormRows, wineryForms } from '../domain/forms'
+import { formatDate } from '../domain/format'
 import { roomSize, toMeters } from '../domain/layout'
-import type { PlannedAddition, TreatmentProduct } from '../domain/types'
+import type { BatchFormItem, PlannedAddition, TreatmentProduct } from '../domain/types'
 import { sampleWineryState, type WineryState } from '../storage/wineryData'
 import {
   canDeleteItem,
   deleteAnalysisDefinition,
+  deleteBatchForm,
   deleteCellar,
+  deleteField,
+  deleteList,
   deleteReadingSet,
   deleteSetupItem,
+  restoreBatchForms,
   restoreReadingSets,
   saveAnalysisDefinition,
   saveBarrelCare,
+  saveBatchForm,
+  saveBatchLabel,
   saveCellar,
   saveCurrency,
+  saveField,
   saveLengthUnit,
+  saveListItem,
   saveNumbering,
   saveProduct,
   saveReadingSet,
   saveRoom,
   saveVariety,
   toggleActive,
+  toggleField,
+  type FieldInput,
   type ProductInput,
   type ReadingSetInput,
   saveWorkOrderTemplate,
 } from './definitions'
+import { batchLabel, fieldValueText } from './fields'
 import { CommandError, type CommandContext } from './winery'
 
 const state = sampleWineryState()
@@ -353,6 +365,148 @@ describe('reading sets (#8)', () => {
     expect(names(withoutBoth)).toEqual(['Fermentation check'])
     const restored = apply(restoreReadingSets(withoutBoth, undefined, context).changes, withoutBoth)
     expect(names(restored)).toEqual(['Fermentation check', 'Lab panel'])
+  })
+})
+
+describe('batch fields and lists (#9)', () => {
+  const apply = (changes: Partial<WineryState>, from: WineryState) => ({ ...from, ...changes })
+  const settingsOf = (from: WineryState) => winerySettings(from.settings)
+  const field = (input: Partial<FieldInput>, from = state) =>
+    apply(
+      saveField(
+        from,
+        { target: 'batch', label: 'Grower', type: 'choice', long: false, unit: '', decimals: '', source: 'new', options: '', multiple: false, ...input },
+        context,
+      ).changes,
+      from,
+    )
+  const withGrower = field({ options: 'Müller\nSchmidt\n müller \n' })
+  const grower = settingsOf(withGrower).fields![0]
+  const [muller, schmidt] = withGrower.listItems
+
+  it('adds a choice field with a list of its own options, named after it and each option once', () => {
+    const [list] = settingsOf(withGrower).lists!
+    expect(list.name).toBe('Grower')
+    expect(grower).toMatchObject({ label: 'Grower', type: 'choice', source: `list:${list.id}`, multiple: false, active: true })
+    expect(withGrower.listItems.map((item) => [item.name, item.listId])).toEqual([
+      ['Müller', list.id],
+      ['Schmidt', list.id],
+    ])
+    expect(() => field({ options: ' \n ' })).toThrow('Enter at least one option.')
+    expect(() => field({ source: '' })).toThrow('Choose where its options come from.')
+    expect(() => field({ type: 'number', decimals: '1.5' })).toThrow('Decimals must be a whole number from 0 to 6.')
+    // A field's name is never another's, built in or not.
+    expect(() => field({ label: 'grower' }, withGrower)).toThrow('That field name already exists.')
+    expect(() => field({ label: 'Designation', type: 'text' })).toThrow('That field name already exists.')
+  })
+
+  it("renames the app's fields for the winery, and an empty name gives back the app's", () => {
+    const save = (label: string, from = state) => apply(saveBatchLabel(from, { key: 'designation', label }, context).changes, from)
+    const renamed = save(' Weinname ')
+    expect(batchLabel(settingsOf(renamed), 'designation')).toBe('Weinname')
+    expect(() => field({ label: 'weinname', type: 'text' }, renamed)).toThrow('That field name already exists.')
+    expect(() => save('Variety')).toThrow('That field name already exists.')
+    expect(settingsOf(save('', renamed)).batchLabels).toEqual({})
+  })
+
+  it("keeps a field's type and options once a batch has a value, and then only turns it off", () => {
+    const [first, ...rest] = withGrower.batches
+    const valued = { ...withGrower, batches: [{ ...first, fields: { [grower.id]: muller.id } }, ...rest] }
+    expect(() => field({ id: grower.id, type: 'text' }, valued)).toThrow("Batches have values for Grower, so its type and options can't change.")
+    expect(() => field({ id: grower.id, source: grower.source, multiple: true }, valued)).toThrow(CommandError)
+    expect(settingsOf(field({ id: grower.id, label: 'Winzer', source: grower.source }, valued)).fields![0].label).toBe('Winzer')
+    expect(() => deleteField(valued, grower.id, context)).toThrow('Batches have values for Grower, so it can only be turned off.')
+    expect(settingsOf(apply(toggleField(valued, grower.id, context).changes, valued)).fields![0].active).toBe(false)
+    // The option chosen stays; the other can go.
+    expect(canDeleteItem(valued, 'listItems', muller.id)).toBe(false)
+    expect(canDeleteItem(valued, 'listItems', schmidt.id)).toBe(true)
+    const listId = settingsOf(valued).lists![0].id
+    expect(() => deleteList(valued, listId, context)).toThrow("Grower takes options from Grower, so it can't be deleted.")
+  })
+
+  it('deletes a field no batch has a value for, taking it off the forms that ask for it', () => {
+    const form = apply(saveBatchForm(withGrower, { name: 'Harvest intake', items: [{ fieldId: grower.id }] }, context).changes, withGrower)
+    const deleted = apply(deleteField(form, grower.id, context).changes, form)
+    expect(settingsOf(deleted).fields).toEqual([])
+    expect(wineryForms(settingsOf(deleted), 'batch')[1].items.some((item) => 'fieldId' in item)).toBe(false)
+    // Its list stays, until deleted with its options.
+    const listId = settingsOf(deleted).lists![0].id
+    const withoutList = apply(deleteList(deleted, listId, context).changes, deleted)
+    expect([settingsOf(withoutList).lists, withoutList.listItems]).toEqual([[], []])
+  })
+
+  it('adds options to a list once each, with the id a form asks for', () => {
+    const listId = settingsOf(withGrower).lists![0].id
+    const added = apply(saveListItem(withGrower, { listId, name: ' Weber ', newId: 'option-weber' }, context).changes, withGrower)
+    expect(added.listItems.at(-1)).toEqual({ id: 'option-weber', listId, name: 'Weber', active: true })
+    expect(() => saveListItem(added, { listId, name: 'SCHMIDT' }, context)).toThrow('That option already exists.')
+    expect(() => saveListItem(added, { listId: 'missing', name: 'Neu' }, context)).toThrow('That list no longer exists.')
+  })
+
+  it('shows a value as the winery reads it: options by name, a date on its own day, a number with its unit', () => {
+    expect(fieldValueText(grower, [muller.id, schmidt.id], withGrower)).toBe('Müller, Schmidt')
+    const date = { ...grower, type: 'date' as const }
+    expect(fieldValueText(date, '2026-09-14', withGrower)).toBe(formatDate(new Date(2026, 8, 14)))
+    const weight = { ...grower, type: 'number' as const, unit: 'kg', decimals: 1 }
+    expect(fieldValueText(weight, 1820.25, withGrower)).toBe('1,820.3 kg')
+    expect(fieldValueText({ ...grower, type: 'yes-no' }, true, withGrower)).toBe('Yes')
+  })
+})
+
+describe('batch forms (#9)', () => {
+  const apply = (changes: Partial<WineryState>, from: WineryState) => ({ ...from, ...changes })
+  const forms = (from = state) => wineryForms(winerySettings(from.settings), 'batch')
+
+  it("offers the provided Standard form, asking what New batch always has", () => {
+    const [standard] = forms()
+    expect(forms()).toHaveLength(1)
+    expect(batchFormRows(standard, []).map((row) => ('builtIn' in row ? [row.builtIn, row.required] : []))).toEqual([
+      ['category', true],
+      ['variety', true],
+      ['started', true],
+      ['number', true],
+      ['volume', true],
+      ['grade', false],
+      ['sugar', false],
+    ])
+  })
+
+  it('saves each row once, without unknown fields, requiring only what can be empty, with every field a batch needs', () => {
+    const items: BatchFormItem[] = [
+      { builtIn: 'designation', required: true },
+      { fieldId: 'missing' },
+      { builtIn: 'grade', required: true },
+      { builtIn: 'designation' },
+      { builtIn: 'volume' },
+    ]
+    const saved = apply(saveBatchForm(state, { name: 'Harvest intake', items }, context).changes, state)
+    expect(forms(saved)[1].items).toEqual([
+      { builtIn: 'designation', required: true },
+      { builtIn: 'grade' },
+      { builtIn: 'volume' },
+      { builtIn: 'category' },
+      { builtIn: 'variety' },
+      { builtIn: 'started' },
+      { builtIn: 'number' },
+    ])
+    expect(() => saveBatchForm(saved, { name: 'standard', items }, context)).toThrow('That batch form name already exists.')
+  })
+
+  it("leaves fields that are off off New batch, and keeps them on the form", () => {
+    const grower = { id: 'grower', target: 'batch' as const, label: 'Grower', type: 'text' as const, active: false }
+    const form = { id: 'own', kind: 'batch' as const, name: 'Own', items: [{ fieldId: 'grower', required: true }] }
+    expect(batchFormItems(form, [grower])[0]).toEqual({ fieldId: 'grower', required: true })
+    expect(batchFormRows(form, [grower]).some((row) => 'field' in row)).toBe(false)
+    expect(batchFormRows(form, [{ ...grower, active: true }])[0]).toEqual({ field: { ...grower, active: true }, required: true })
+  })
+
+  it('keeps one batch form, and brings back the provided one once deleted', () => {
+    expect(() => deleteBatchForm(state, 'batch-standard', context)).toThrow('New batch needs a form. Change this one instead.')
+    const own = apply(saveBatchForm(state, { name: 'Bought-in wine', items: [] }, context).changes, state)
+    const deleted = apply(deleteBatchForm(own, 'batch-standard', context).changes, own)
+    expect(forms(deleted).map((form) => form.name)).toEqual(['Bought-in wine'])
+    const restored = apply(restoreBatchForms(deleted, undefined, context).changes, deleted)
+    expect(forms(restored).map((form) => form.name)).toEqual(['Standard', 'Bought-in wine'])
   })
 })
 

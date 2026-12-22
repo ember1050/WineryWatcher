@@ -3,8 +3,8 @@ import type {
   AnalysisDefinition,
   CategoryDefinition,
   Cellar,
-  FormTemplate,
   QualityGradeDefinition,
+  ReadingSet,
   TreatmentProduct,
   VarietyDefinition,
   WorkerAddable,
@@ -565,7 +565,7 @@ function ReadingSetsSection() {
   )
 }
 
-function ReadingSetForm({ item, onDone }: FormProps<FormTemplate>) {
+function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
   const { data } = useWinery()
   const definitions = data.state.analysisDefinitions
   const save = useCommand(saveReadingSet)

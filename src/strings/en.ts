@@ -38,6 +38,8 @@ export const en = {
     comment: 'Comment',
     /** Shown in a field that can be left empty. */
     optional: 'Optional',
+    yes: 'Yes',
+    no: 'No',
     /** Heads an operation's preview of what it will do. */
     result: 'Result',
   },
@@ -85,8 +87,8 @@ export const en = {
       title: 'What cellar workers can add',
       description:
         'Cellar workers record cellar work. They can also add to the lists ticked here, such as a product that has just arrived. Changing or removing items stays with owners.',
-      lists: { treatmentProducts: 'Treatment products', varieties: 'Varieties', analysisDefinitions: 'Analyses' },
-      things: { treatmentProducts: 'treatment products', varieties: 'varieties', analysisDefinitions: 'analyses' },
+      lists: { treatmentProducts: 'Treatment products', varieties: 'Varieties', analysisDefinitions: 'Analyses', listItems: 'Options in your own lists' },
+      things: { treatmentProducts: 'treatment products', varieties: 'varieties', analysisDefinitions: 'analyses', listItems: 'options to your lists' },
       saved: 'Saved what cellar workers can add.',
     },
     nameRequired: (thing: string) => `Enter a ${thing}.`,
@@ -314,6 +316,81 @@ export const en = {
       missing: 'That reading set no longer exists.',
       restore: (count: number) => (count === 1 ? 'Restore the deleted provided set' : `Restore ${count} deleted provided sets`),
       restored: (names: string) => `${names} restored.`,
+    },
+
+    /** Batch forms (#9): what New batch asks for. Copying, moving, and removing rows read as for reading sets. */
+    batchForms: {
+      title: 'Batch forms',
+      description: 'What New batch asks for, in order. Copy a form to make another; New batch then asks which one to use.',
+      form: 'batch form name',
+      fields: 'Fields',
+      addField: 'Add a field',
+      choose: 'Choose a field',
+      /** Ticked: the field can't be left empty. */
+      required: 'Required',
+      requiredItem: (name: string) => `${name} required`,
+      alwaysAsked: 'Always asked',
+      off: 'Off: not asked until turned back on',
+      confirmDelete: (name: string) => `Delete the batch form ${name}? Batches started with it stay as they are.`,
+      lastOne: 'New batch needs a form. Change this one instead.',
+      missing: 'That batch form no longer exists.',
+      restore: (count: number) => (count === 1 ? 'Restore the deleted provided form' : `Restore ${count} deleted provided forms`),
+    },
+
+    /** Batch fields (#9): the app's own, which can be renamed, and the winery's. */
+    fields: {
+      title: 'Batch fields',
+      description: "What batches record. Rename the app's fields, or add your own, such as the grower, then add them to a batch form.",
+      thing: 'field name',
+      builtIn: 'Built in',
+      renamed: (name: string) => `Built in: ${name}`,
+      /** Under a built-in field's name while it's renamed. */
+      resetHint: (name: string) => `Leave empty to call it ${name} again.`,
+      add: 'Add field',
+      type: 'Type',
+      types: { text: 'Text', number: 'Number', choice: 'Choice', date: 'Date', 'yes-no': 'Yes or no' },
+      long: 'Several lines',
+      unit: 'Unit',
+      decimals: 'Decimals',
+      source: 'Options from',
+      sources: { categories: 'Categories', varieties: 'Varieties', grades: 'Grades', cellars: 'Cellars', products: 'Products' },
+      newList: 'A new list',
+      options: 'Options, one per line',
+      multiple: 'Several can be chosen',
+      lockedHint: 'Batches have values for it, so its type and options stay as they are.',
+      summary: {
+        text: (long: boolean) => (long ? 'Text, several lines' : 'Text'),
+        number: (unit: string, decimals: number) => [`Number`, unit, `${decimals} ${decimals === 1 ? 'decimal' : 'decimals'}`].filter(Boolean).join(' · '),
+        choice: (source: string, multiple: boolean) => `${multiple ? 'Choices' : 'Choice'} from ${source}`,
+        date: 'Date',
+        'yes-no': 'Yes or no',
+      },
+      optionsRequired: 'Enter at least one option.',
+      sourceMissing: 'Choose where its options come from.',
+      decimalsInvalid: 'Decimals must be a whole number from 0 to 6.',
+      locked: (name: string) => `Batches have values for ${name}, so its type and options can't change.`,
+      inUse: (name: string) => `Batches have values for ${name}, so it can only be turned off.`,
+      confirmDelete: (name: string) => `Delete the field ${name}? No batch has a value for it.`,
+      missing: 'That field no longer exists.',
+    },
+
+    /** Owners' own lists of options for choice fields. */
+    lists: {
+      title: 'Lists',
+      description: 'Your own lists of options for choice fields, such as growers or parcels. Turning an option off stops it being offered.',
+      thing: 'list name',
+      name: 'List name',
+      add: 'Add list',
+      option: 'option',
+      addOption: 'Add option',
+      options: (count: number) => (count === 1 ? '1 option' : `${count} options`),
+      usedBy: (labels: string[]) => `Used by ${listOf(labels)}`,
+      unused: 'Not used by a field',
+      empty: 'No options yet.',
+      confirmDelete: (name: string, count: number) =>
+        `Delete the list ${name}${count > 0 ? ` and its ${count === 1 ? 'option' : `${count} options`}` : ''}? No field uses it.`,
+      inUse: (name: string, labels: string[]) => `${listOf(labels)} ${labels.length === 1 ? 'takes' : 'take'} options from ${name}, so it can't be deleted.`,
+      missing: 'That list no longer exists.',
     },
 
     data: {
@@ -830,6 +907,17 @@ export const en = {
     newOrder: 'New work order for this batch',
     /** Under the starting volume when a batch starts in a tank. */
     tankCapacity: (capacity: string) => `${capacity} tank capacity`,
+    /** The app's batch fields, as New batch and the batch page name them until a winery renames them. */
+    builtIns: {
+      category: 'Category',
+      variety: 'Variety',
+      started: 'Started',
+      number: 'Batch number',
+      volume: 'Starting volume',
+      grade: 'Quality grade',
+      sugar: 'Starting sugar',
+      designation: 'Designation',
+    },
     list: {
       active: 'Active',
       finished: 'Finished',
@@ -1271,6 +1359,7 @@ export const en = {
       settings: ['winery setting', 'winery settings'],
       'quality-grades': ['quality grade', 'quality grades'],
       'sanitation-records': ['cleaning record', 'cleaning records'],
+      'list-items': ['list option', 'list options'],
     } as Record<string, [string, string]>,
   },
 

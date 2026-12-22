@@ -31,6 +31,7 @@ import type {
   FermentationPlanTemplate,
   InventoryLot,
   InventoryMovement,
+  ListItem,
   QualityGradeDefinition,
   SanitationRecord,
   TreatmentApplication,
@@ -65,6 +66,7 @@ export interface WineryState {
   qualityGrades: QualityGradeDefinition[]
   sanitationRecords: SanitationRecord[]
   workOrderTemplates: WorkOrderTemplate[]
+  listItems: ListItem[]
 }
 
 export type WineryKey = keyof WineryState
@@ -145,6 +147,7 @@ export const collections: CollectionSpec[] = [
   { key: 'qualityGrades', storage: 'quality-grades', kind: 'list', order: 'append' },
   { key: 'sanitationRecords', storage: 'sanitation-records', kind: 'list', order: 'prepend' },
   { key: 'workOrderTemplates', storage: 'work-order-templates', kind: 'list', order: 'append' },
+  { key: 'listItems', storage: 'list-items', kind: 'list', order: 'append' },
 ]
 
 export function emptyWineryState(): WineryState {
@@ -169,6 +172,7 @@ export function emptyWineryState(): WineryState {
     qualityGrades: [],
     sanitationRecords: [],
     workOrderTemplates: [],
+    listItems: [],
   }
 }
 
@@ -195,6 +199,7 @@ export function sampleWineryState(): WineryState {
     qualityGrades: initialQualityGrades,
     sanitationRecords: initialSanitationRecords,
     workOrderTemplates: initialWorkOrderTemplates,
+    listItems: [],
   })
 }
 

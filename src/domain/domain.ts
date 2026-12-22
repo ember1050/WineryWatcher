@@ -608,7 +608,7 @@ export function startBatch(
     number: batchNumber,
     category: input.category,
     variety: input.variety,
-    designation: 'New lot',
+    designation: input.designation?.trim() || 'New lot',
     productionYear: new Date(input.startedAt).getFullYear(),
     qualityGrade: input.qualityGrade,
     startingSugarBrix: input.startingSugarBrix,
@@ -642,6 +642,7 @@ export function startBatch(
         mentions: vessel ? [tankMention(vessel)] : [],
       },
     ],
+    ...(input.fields && Object.keys(input.fields).length > 0 ? { fields: input.fields } : {}),
   }
 
   return {

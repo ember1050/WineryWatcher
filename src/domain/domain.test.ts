@@ -41,7 +41,8 @@ import {
   vesselSince,
   workOrderStatus,
 } from './domain'
-import type { StartBatchInput, WorkOrder } from './types'
+import { draftFromValue, formValues, valueFromDraft } from './fields'
+import type { FieldDefinition, StartBatchInput, WorkOrder } from './types'
 
 const emptyCleanVessel = initialVessels.find(
   (vessel) => vessel.name === 'A04',
@@ -175,6 +176,20 @@ describe('startBatch', () => {
       occurredAt: '2026-10-29T12:00:00.000Z',
     })
     expect(blend.batches.find((item) => item.id === blend.targetBatchId)?.startingSugarBrix).toBeNull()
+  })
+
+  it("keeps the designation and the winery's field values a form asked for (#9)", () => {
+    const start = (input: Partial<StartBatchInput>) => {
+      const result = startBatch(initialVessels, initialBatches, validInput(input), initialAnalysisDefinitions)
+      return result.batches.find((item) => item.id === result.batchId)!
+    }
+    expect(start({ designation: ' Famose Schose ', fields: { grower: 'grower-muller', weight: 820 } })).toMatchObject({
+      designation: 'Famose Schose',
+      fields: { grower: 'grower-muller', weight: 820 },
+    })
+    const plain = start({ designation: ' ', fields: {} })
+    expect(plain.designation).toBe('New lot')
+    expect('fields' in plain).toBe(false)
   })
 
   it('creates a clean occupied vessel without fabricating temperature', () => {
@@ -857,5 +872,40 @@ describe('batch numbers', () => {
     expect(isBatchNumberFormat('{YYYY}-WW')).toBe(false)
     expect(isBatchNumberFormat('{NN}-{NNN}')).toBe(false)
     expect(isBatchNumberFormat('{YYYY}-{NNN}')).toBe(true)
+  })
+})
+
+describe('field values (#9)', () => {
+  const field = (input: Partial<FieldDefinition>): FieldDefinition => ({ id: 'f', target: 'batch', label: 'Field', type: 'text', active: true, ...input })
+
+  it('reads each kind of input as its value, leaving empty ones out', () => {
+    expect(valueFromDraft(field({ type: 'text' }), '  Famose Schose ')).toBe('Famose Schose')
+    expect(valueFromDraft(field({ type: 'text' }), '  ')).toBeUndefined()
+    expect(valueFromDraft(field({ type: 'number' }), '820.5')).toBe(820.5)
+    expect(valueFromDraft(field({ type: 'number' }), '8,20')).toBeNull()
+    expect(valueFromDraft(field({ type: 'yes-no' }), 'no')).toBe(false)
+    expect(valueFromDraft(field({ type: 'choice', multiple: true }), [])).toBeUndefined()
+    expect(valueFromDraft(field({ type: 'choice', multiple: true }), 'a')).toEqual(['a'])
+  })
+
+  it('shows a value in its input as saved, even after a choice comes to allow several', () => {
+    expect(draftFromValue(field({ type: 'yes-no' }), false)).toBe('no')
+    expect(draftFromValue(field({ type: 'number' }), 820)).toBe('820')
+    expect(draftFromValue(field({ type: 'choice', multiple: true }), 'a')).toEqual(['a'])
+    expect(draftFromValue(field({ type: 'choice', multiple: true }), undefined)).toEqual([])
+  })
+
+  it('names the required fields left empty, and the first number that is not one', () => {
+    const rows = [
+      { field: field({ id: 'grower', label: 'Grower', type: 'choice' }), required: true },
+      { field: field({ id: 'weight', label: 'Weight', type: 'number' }), required: false },
+      { field: field({ id: 'notes', label: 'Notes' }), required: true },
+    ]
+    expect(formValues(rows, { grower: 'g1', weight: '12', notes: 'ok' })).toEqual({
+      values: { grower: 'g1', weight: 12, notes: 'ok' },
+      missing: [],
+      invalid: undefined,
+    })
+    expect(formValues(rows, { weight: 'x' })).toEqual({ values: {}, missing: ['Grower', 'Notes'], invalid: 'Weight' })
   })
 })

@@ -7,10 +7,10 @@ import type {
   AnalysisDefinition,
   Batch,
   CategoryDefinition,
-  FormTemplate,
   MetricId,
   Observation,
   QualityGradeDefinition,
+  ReadingSet,
   VarietyDefinition,
   Vessel,
   WinerySettings,
@@ -293,7 +293,7 @@ export function ObservationModal({
   onClose: () => void
   onSubmit: (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string) => string | null
   /** The winery's reading sets, offered before single measurements (#8). */
-  sets: FormTemplate[]
+  sets: ReadingSet[]
   /** Replaces "Save reading", for example when finalizing a work order. */
   submitLabel?: string
 }) {

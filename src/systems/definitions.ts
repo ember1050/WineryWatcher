@@ -1,31 +1,43 @@
 import { isBatchNumberFormat, isCurrencyCode, winerySettings } from '../domain/domain'
 import { dosageUnitsOf, measuresIngredient, restateDose } from '../domain/dosage'
-import { isProvidedForm, removedProvidedForms, wineryForms } from '../domain/forms'
+import { builtInSources, fieldInUse, fieldsUsingList, listItemInUse, listSource, wineryFields } from '../domain/fields'
+import { batchBuiltIns, batchFormItems, blankableBuiltIns, isProvidedForm, removedProvidedForms, wineryForms } from '../domain/forms'
 import { fromMeters, roomLimits, sideInRange } from '../domain/layout'
 import { categoryInUse, cellarRemoval, gradeInUse, productInUse, varietyInUse, type CellarRemoval } from '../domain/removal'
 import type {
   AnalysisDefinition,
+  BatchBuiltIn,
+  BatchForm,
+  BatchFormItem,
   CategoryDefinition,
   Cellar,
+  ChoiceSource,
   DateStyle,
   DosageUnit,
   FermentationStageTemplate,
-  FormTemplate,
+  FieldDefinition,
+  FieldTarget,
+  FieldType,
+  FormKind,
   LengthUnit,
+  ListItem,
   MapSide,
   MetricId,
-  WebLink,
-  WorkerAddable,
+  OptionList,
   QualityGradeDefinition,
+  ReadingSet,
   TreatmentApplicationInput,
   TreatmentProduct,
   VarietyDefinition,
+  WebLink,
   WinerySettings,
+  WorkerAddable,
   WorkOrderTemplate,
   WorkOrderType,
 } from '../domain/types'
 import { strings } from '../strings'
 import type { WineryState } from '../storage/wineryData'
+import { batchLabel } from './fields'
 import { cleanLinks } from './links'
 import { CommandError, type Command } from './winery'
 
@@ -231,6 +243,7 @@ export type Switchable =
   | 'treatmentProducts'
   | 'planTemplates'
   | 'workOrderTemplates'
+  | 'listItems'
 
 export const toggleActive: Command<{ collection: Switchable; id: string }> = (state, { collection, id }) => {
   const items = state[collection] as Array<{ id: string; active: boolean }>
@@ -261,6 +274,10 @@ export function canDeleteItem(state: WineryState, collection: Switchable, id: st
     case 'planTemplates':
     case 'workOrderTemplates':
       return true
+    case 'listItems': {
+      const item = state.listItems.find((entry) => entry.id === id)
+      return !item || !listItemInUse(item, winerySettings(state.settings), state.batches)
+    }
   }
 }
 
@@ -379,33 +396,257 @@ export const saveReadingSet: Command<ReadingSetInput> = (state, input) => {
   const name = uniqueName(input.name, sets, input.id, s.forms.set)
   const metricIds = [...new Set(input.metricIds)].filter((id) => state.analysisDefinitions.some((definition) => definition.id === id))
   if (metricIds.length === 0) throw new CommandError(s.forms.measurementsRequired)
-  const set: FormTemplate = { id: input.id ?? newId(name), kind: 'reading', name, items: metricIds.map((metricId) => ({ metricId })) }
+  const set: ReadingSet = { id: input.id ?? newId(name), kind: 'reading', name, items: metricIds.map((metricId) => ({ metricId })) }
   return {
     changes: { settings: [{ ...settings, forms: upsert(settings.forms ?? [], set) }] },
     notice: savedNotice(input.id, name),
   }
 }
 
-/** Deletes a reading set. A provided one stays deleted until restored; readings recorded with it stay. */
-export const deleteReadingSet: Command<string> = (state, id) => {
+/** Deletes a form. A provided one stays deleted until restored; records made with it stay. */
+function deleteForm(state: WineryState, kind: FormKind, id: string, missing: string) {
   const settings = winerySettings(state.settings)
-  const set = wineryForms(settings, 'reading').find((item) => item.id === id)
-  if (!set) throw new CommandError(s.forms.missing)
+  const form = wineryForms(settings, kind).find((item) => item.id === id)
+  if (!form) throw new CommandError(missing)
   const forms = (settings.forms ?? []).filter((item) => item.id !== id)
   const removedForms = isProvidedForm(id) ? [...(settings.removedForms ?? []), id] : settings.removedForms
-  return { changes: { settings: [{ ...settings, forms, removedForms }] }, notice: s.forms.deleted(set.name) }
+  return { changes: { settings: [{ ...settings, forms, removedForms }] }, notice: s.forms.deleted(form.name) }
 }
 
-/** Brings back the provided reading sets an owner deleted, as provided. */
-export const restoreReadingSets: Command<void> = (state) => {
+/** Brings back the provided forms of a kind an owner deleted, as provided. */
+function restoreForms(state: WineryState, kind: FormKind, missing: string) {
   const settings = winerySettings(state.settings)
-  const restored = removedProvidedForms(settings, 'reading')
-  if (restored.length === 0) throw new CommandError(s.forms.missing)
-  const ids = restored.map((set) => set.id)
+  const restored = removedProvidedForms(settings, kind)
+  if (restored.length === 0) throw new CommandError(missing)
+  const ids = restored.map((form) => form.id)
   return {
     changes: { settings: [{ ...settings, removedForms: (settings.removedForms ?? []).filter((id) => !ids.includes(id)) }] },
-    notice: s.forms.restored(restored.map((set) => set.name).join(', ')),
+    notice: s.forms.restored(restored.map((form) => form.name).join(', ')),
   }
+}
+
+/** Deletes a reading set. A provided one stays deleted until restored; readings recorded with it stay. */
+export const deleteReadingSet: Command<string> = (state, id) => deleteForm(state, 'reading', id, s.forms.missing)
+
+/** Brings back the provided reading sets an owner deleted, as provided. */
+export const restoreReadingSets: Command<void> = (state) => restoreForms(state, 'reading', s.forms.missing)
+
+export interface BatchFormInput {
+  /** None to add a form. */
+  id?: string
+  name: string
+  /** In the order New batch asks for them. */
+  items: BatchFormItem[]
+}
+
+/** Only the winery's fields and the app's that can be left empty can be required. */
+function keptItem(item: BatchFormItem): BatchFormItem {
+  const required = item.required === true && (!('builtIn' in item) || blankableBuiltIns.includes(item.builtIn))
+  const row = 'builtIn' in item ? { builtIn: item.builtIn } : { fieldId: item.fieldId }
+  return required ? { ...row, required } : row
+}
+
+/**
+ * Saves a batch form (#9), each row once and with every field starting a
+ * batch needs. A provided one becomes the winery's own copy under the same id.
+ */
+export const saveBatchForm: Command<BatchFormInput> = (state, input) => {
+  const settings = winerySettings(state.settings)
+  const forms = wineryForms(settings, 'batch')
+  if (input.id && !forms.some((form) => form.id === input.id)) throw new CommandError(s.batchForms.missing)
+  const name = uniqueName(input.name, forms, input.id, s.batchForms.form)
+  const draft: BatchForm = { id: input.id ?? newId(name), kind: 'batch', name, items: input.items }
+  const form: BatchForm = { ...draft, items: batchFormItems(draft, settings.fields ?? []).map(keptItem) }
+  return {
+    changes: { settings: [{ ...settings, forms: upsert(settings.forms ?? [], form) }] },
+    notice: savedNotice(input.id, name),
+  }
+}
+
+/** Deletes a batch form; New batch keeps at least one. */
+export const deleteBatchForm: Command<string> = (state, id) => {
+  const forms = wineryForms(winerySettings(state.settings), 'batch')
+  if (forms.length === 1 && forms[0].id === id) throw new CommandError(s.batchForms.lastOne)
+  return deleteForm(state, 'batch', id, s.batchForms.missing)
+}
+
+export const restoreBatchForms: Command<void> = (state) => restoreForms(state, 'batch', s.batchForms.missing)
+
+/** Every name a record kind's fields go by, so a field never takes another's, built in or not. */
+function fieldNames(settings: WinerySettings, target: FieldTarget) {
+  const builtIns = target === 'batch' ? batchBuiltIns.map((key) => ({ id: key, name: batchLabel(settings, key) })) : []
+  return [...builtIns, ...wineryFields(settings, target).map((field) => ({ id: field.id, name: field.label }))]
+}
+
+/** Renames one of the app's batch fields for the winery; an empty name gives it back the app's. */
+export const saveBatchLabel: Command<{ key: BatchBuiltIn; label: string }> = (state, { key, label }) => {
+  const settings = winerySettings(state.settings)
+  const name = uniqueName(label.trim() || strings.batches.builtIns[key], fieldNames(settings, 'batch'), key, s.fields.thing)
+  const batchLabels = { ...settings.batchLabels }
+  if (name === strings.batches.builtIns[key]) delete batchLabels[key]
+  else batchLabels[key] = name
+  return { changes: { settings: [{ ...settings, batchLabels }] }, notice: strings.common.saved(name) }
+}
+
+export interface FieldInput {
+  /** None to add a field. */
+  id?: string
+  target: FieldTarget
+  label: string
+  type: FieldType
+  /** Text: several lines. */
+  long: boolean
+  /** Number: its unit, and decimals as typed. */
+  unit: string
+  decimals: string
+  /** Choice: where its options come from; "new" makes a list for it, named after it, from `options`. */
+  source: ChoiceSource | 'new' | ''
+  /** A new list's options, one per line. */
+  options: string
+  multiple: boolean
+}
+
+/** Typed options, each once, in the order typed. */
+function typedOptions(text: string) {
+  const seen = new Set<string>()
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => {
+      const key = line.toLocaleLowerCase()
+      if (!line || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+}
+
+/**
+ * Adds a field (#9) or edits one. Once batches have values for a field, its
+ * type and where its options come from stay, so the values keep their meaning.
+ */
+export const saveField: Command<FieldInput> = (state, input) => {
+  const settings = winerySettings(state.settings)
+  const fields = settings.fields ?? []
+  const existing = fields.find((field) => field.id === input.id)
+  if (input.id && !existing) throw new CommandError(s.fields.missing)
+  const target = existing?.target ?? input.target
+  const label = uniqueName(input.label, fieldNames(settings, target), input.id, s.fields.thing)
+  if (
+    existing &&
+    fieldInUse(existing.id, state.batches) &&
+    (input.type !== existing.type ||
+      (existing.type === 'choice' && (input.source !== existing.source || input.multiple !== (existing.multiple === true))))
+  ) {
+    throw new CommandError(s.fields.locked(existing.label))
+  }
+  const base: FieldDefinition = { id: existing?.id ?? newId(label), target, label, type: input.type, active: existing?.active ?? true }
+  let lists: OptionList[] = settings.lists ?? []
+  let listItems: ListItem[] | undefined
+  let field = base
+  if (input.type === 'text') field = { ...base, long: input.long }
+  if (input.type === 'number') {
+    const decimals = input.decimals.trim() === '' ? 0 : Number(input.decimals)
+    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 6) throw new CommandError(s.fields.decimalsInvalid)
+    field = { ...base, unit: input.unit.trim(), decimals }
+  }
+  if (input.type === 'choice') {
+    let source: ChoiceSource
+    if (input.source === 'new') {
+      const options = typedOptions(input.options)
+      if (options.length === 0) throw new CommandError(s.fields.optionsRequired)
+      const listName = uniqueName(label, lists, undefined, s.lists.thing)
+      const list: OptionList = { id: newId(listName), name: listName }
+      lists = [...lists, list]
+      listItems = [...state.listItems, ...options.map((name) => ({ id: newId(name), listId: list.id, name, active: true }))]
+      source = listSource(list.id)
+    } else if (
+      (builtInSources as string[]).includes(input.source) ||
+      lists.some((list) => listSource(list.id) === input.source)
+    ) {
+      source = input.source as ChoiceSource
+    } else {
+      throw new CommandError(s.fields.sourceMissing)
+    }
+    field = { ...base, source, multiple: input.multiple }
+  }
+  return {
+    changes: {
+      settings: [{ ...settings, fields: upsert(fields, field), ...(listItems ? { lists } : {}) }],
+      ...(listItems ? { listItems } : {}),
+    },
+    notice: savedNotice(input.id, label),
+  }
+}
+
+/** Takes a field off the forms, or puts it back; its values stay either way. */
+export const toggleField: Command<string> = (state, id) => {
+  const settings = winerySettings(state.settings)
+  const fields = settings.fields ?? []
+  if (!fields.some((field) => field.id === id)) throw new CommandError(s.fields.missing)
+  return { changes: { settings: [{ ...settings, fields: fields.map((field) => (field.id === id ? { ...field, active: !field.active } : field)) }] } }
+}
+
+/** Deletes a field no batch has a value for, taking it off the forms that ask for it. */
+export const deleteField: Command<string> = (state, id) => {
+  const settings = winerySettings(state.settings)
+  const field = settings.fields?.find((item) => item.id === id)
+  if (!field) throw new CommandError(s.fields.missing)
+  if (fieldInUse(id, state.batches)) throw new CommandError(s.fields.inUse(field.label))
+  const forms = settings.forms?.map((form) =>
+    form.kind === 'batch' ? { ...form, items: form.items.filter((item) => !('fieldId' in item) || item.fieldId !== id) } : form,
+  )
+  return {
+    changes: { settings: [{ ...settings, fields: settings.fields?.filter((item) => item.id !== id), forms }] },
+    notice: s.items.deleted(field.label),
+  }
+}
+
+export const saveList: Command<{ id?: string; name: string }> = (state, input) => {
+  const settings = winerySettings(state.settings)
+  const lists = settings.lists ?? []
+  if (input.id && !lists.some((list) => list.id === input.id)) throw new CommandError(s.lists.missing)
+  const name = uniqueName(input.name, lists, input.id, s.lists.thing)
+  return {
+    changes: { settings: [{ ...settings, lists: upsert(lists, { id: input.id ?? newId(name), name }) }] },
+    notice: savedNotice(input.id, name),
+  }
+}
+
+/** Deletes a list no field takes its options from, with its options. */
+export const deleteList: Command<string> = (state, id) => {
+  const settings = winerySettings(state.settings)
+  const list = settings.lists?.find((item) => item.id === id)
+  if (!list) throw new CommandError(s.lists.missing)
+  const using = fieldsUsingList(settings, id)
+  if (using.length > 0) throw new CommandError(s.lists.inUse(list.name, using.map((field) => field.label)))
+  return {
+    changes: {
+      settings: [{ ...settings, lists: settings.lists?.filter((item) => item.id !== id) }],
+      listItems: state.listItems.filter((item) => item.listId !== id),
+    },
+    notice: s.items.deleted(list.name),
+  }
+}
+
+export interface ListItemInput {
+  /** None to add an option. */
+  id?: string
+  listId: string
+  name: string
+  /** The id a new option gets, so a form can choose it as soon as it's added. */
+  newId?: string
+}
+
+/** Adds an option to a list, as cellar workers may when an owner allows, or renames one. */
+export const saveListItem: Command<ListItemInput> = (state, input) => {
+  const list = winerySettings(state.settings).lists?.find((item) => item.id === input.listId)
+  if (!list) throw new CommandError(s.lists.missing)
+  const existing = state.listItems.find((item) => item.id === input.id)
+  if (input.id && !existing) throw new CommandError(s.items.missing)
+  const siblings = state.listItems.filter((item) => item.listId === list.id)
+  const name = uniqueName(input.name, siblings, input.id, s.lists.option)
+  const item: ListItem = { id: existing?.id ?? input.newId ?? newId(name), listId: list.id, name, active: existing?.active ?? true }
+  return { changes: { listItems: upsert(state.listItems, item) }, notice: savedNotice(input.id, name) }
 }
 
 export interface ProductInput {

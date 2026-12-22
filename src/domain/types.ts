@@ -101,7 +101,7 @@ export interface CategoryDefinition {
 }
 
 /** Setup lists an owner can let cellar workers add to. */
-export type WorkerAddable = 'treatmentProducts' | 'varieties' | 'analysisDefinitions'
+export type WorkerAddable = 'treatmentProducts' | 'varieties' | 'analysisDefinitions' | 'listItems'
 
 /** Winery-wide preferences, kept as one record. */
 export interface WinerySettings {
@@ -126,26 +126,94 @@ export interface WinerySettings {
   forms?: FormTemplate[]
   /** Provided forms an owner deleted, until restored. */
   removedForms?: string[]
+  /** Fields owners add to the winery's forms. Older records lack it. */
+  fields?: FieldDefinition[]
+  /** What the winery calls the app's batch fields, where an owner renamed them. Older records lack it. */
+  batchLabels?: Partial<Record<BatchBuiltIn, string>>
+  /** Owners' own lists of options, such as Growers; their options are list items. Older records lack it. */
+  lists?: OptionList[]
 }
 
-/** What a form is for: a reading set records measurements together (#8). */
-export type FormKind = 'reading'
+/** What a custom field holds, chosen by the owner who adds it. */
+export type FieldType = 'text' | 'number' | 'choice' | 'date' | 'yes-no'
 
-/** One row of a form: a measurement, recorded as a reading. */
+/** The lists in Settings a choice field can take its options from, or an owner's own list ("list:" and its id). */
+export type ChoiceSource = 'categories' | 'varieties' | 'grades' | 'cellars' | 'products' | `list:${string}`
+
+/** The records a field is on. */
+export type FieldTarget = 'batch' | 'reading'
+
+/**
+ * A field an owner adds to the winery's forms. Its id never changes, so values
+ * stay its own when it's renamed; one with values is hidden, not deleted.
+ */
+export interface FieldDefinition {
+  id: string
+  target: FieldTarget
+  label: string
+  type: FieldType
+  /** Text: several lines. */
+  long?: boolean
+  /** Number: its unit, and the decimals it's shown with. */
+  unit?: string
+  decimals?: number
+  /** Choice: where its options come from, and whether several can be picked. */
+  source?: ChoiceSource
+  multiple?: boolean
+  /** Off takes it off the forms; its values stay. */
+  active: boolean
+}
+
+/** An owner's own list of options, such as Growers. */
+export interface OptionList {
+  id: string
+  name: string
+}
+
+/** One option in an owner's list; cellar workers may add them if an owner allows. */
+export interface ListItem {
+  id: string
+  listId: string
+  name: string
+  /** Off stops it being offered; values that name it stay. */
+  active: boolean
+}
+
+/** What a form is for: a reading set records measurements together (#8); a batch form is what New batch asks for (#9). */
+export type FormKind = 'reading' | 'batch'
+
+/** One row of a reading set: a measurement, recorded as a reading. */
 export interface FormItem {
   metricId: MetricId
 }
 
-/**
- * A form a winery fills in, such as a reading set. The app provides some; a
- * winery keeps its own copy of one only once an owner changes it.
- */
-export interface FormTemplate {
+/** Measurements recorded together, such as a lab panel. */
+export interface ReadingSet {
   id: string
-  kind: FormKind
+  kind: 'reading'
   name: string
   items: FormItem[]
 }
+
+/** The app's own batch fields. Category, variety, start, number, and volume are on every batch form. */
+export type BatchBuiltIn = 'category' | 'variety' | 'started' | 'number' | 'volume' | 'grade' | 'sugar' | 'designation'
+
+/** One row of a batch form: one of the app's fields or one of the winery's, which may have to be filled in. */
+export type BatchFormItem = ({ builtIn: BatchBuiltIn } | { fieldId: string }) & { required?: boolean }
+
+/** What New batch asks for, in order. */
+export interface BatchForm {
+  id: string
+  kind: 'batch'
+  name: string
+  items: BatchFormItem[]
+}
+
+/**
+ * A form a winery fills in. The app provides some; a winery keeps its own
+ * copy of one only once an owner changes it.
+ */
+export type FormTemplate = ReadingSet | BatchForm
 
 export interface QualityGradeDefinition {
   id: string
@@ -252,7 +320,12 @@ export interface Batch {
   links?: WebLink[]
   /** Where its wine went when it was finished. Older records lack it. */
   finish?: BatchFinish
+  /** Values of the winery's own fields, by field id. Older records lack it. */
+  fields?: Record<string, FieldValue>
 }
+
+/** A custom field's value: text, a number, yes or no, a date as YYYY-MM-DD, or the ids of chosen options. */
+export type FieldValue = string | number | boolean | string[]
 
 /** What a finished batch's wine went into. */
 export type PackageKind = 'bottles' | 'kegs' | 'bag-in-box' | 'bulk' | 'other'
@@ -527,6 +600,10 @@ export interface StartBatchInput {
   confirmClean: boolean
   /** Starts in a tank that wasn't cleaned; the reason is recorded. */
   uncleanReason?: string
+  /** From a batch form that asks for it; otherwise the batch is a New lot until renamed. */
+  designation?: string
+  /** Values of the winery's own fields, by field id; empty ones left out. */
+  fields?: Record<string, FieldValue>
 }
 
 export interface RackBatchInput {
