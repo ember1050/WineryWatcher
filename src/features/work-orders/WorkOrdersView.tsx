@@ -89,6 +89,7 @@ export function WorkOrdersView({
           )}
         </div>
       ),
+      filter: 'choice',
     },
     { id: 'code', label: c.code, value: (order) => order.code },
     {
@@ -104,9 +105,9 @@ export function WorkOrdersView({
         </div>
       ),
     },
-    { id: 'type', label: c.type, value: (order) => order.type },
+    { id: 'type', label: c.type, value: (order) => order.type, filter: 'choice' },
     { id: 'target', label: c.target, value: (order) => order.target },
-    { id: 'assignee', label: c.assignee, value: (order) => order.assignee },
+    { id: 'assignee', label: c.assignee, value: (order) => order.assignee, filter: 'choice' },
     {
       id: 'scheduled',
       label: c.scheduled,

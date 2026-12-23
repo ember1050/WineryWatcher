@@ -1,4 +1,4 @@
-import { formatNumber } from '../domain/format'
+import { formatNumber, localDay } from '../domain/format'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatDate } from '../domain/domain'
 import { downloadWorkbook } from '../lib/download'
@@ -8,7 +8,9 @@ import { strings } from '../strings'
 import { Button } from './Button'
 import { cx } from './cx'
 import styles from './DataTable.module.css'
-import { matchesFilter } from './tableFilter'
+import { Popup } from './Menu'
+import { narrows, passes, type Filter, type FilterKind } from './tableFilter'
+import { Icon } from './ui'
 
 const t = strings.table
 
@@ -21,7 +23,14 @@ export interface Column<Row> {
   render?: (row: Row) => ReactNode
   /** Starts hidden; people can show it from Columns. */
   hidden?: boolean
+  /** How it's filtered (#13). Numbers and dates take a range unless it says otherwise; anything else is searched as text. */
+  filter?: FilterKind
+  /** A choice column's values for a row that can hold several, such as a field allowing several options. */
+  choices?: (row: Row) => string[]
 }
+
+/** Which columns someone hid, and every column there was when they chose, so columns added since start as they're meant to. */
+type ColumnChoice = { hidden: string[]; known: string[] }
 
 /** A value as people read it, in cells and filters. */
 const asText = (value: Cell) =>
@@ -39,6 +48,76 @@ function compare(left: Cell, right: Cell) {
   if (left instanceof Date && right instanceof Date) return left.getTime() - right.getTime()
   if (typeof left === 'number' && typeof right === 'number') return left - right
   return String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: 'base' })
+}
+
+/** A filter's button in a column's filter cell: what it's set to, opening where it's changed. */
+function FilterButton({ children, label, on, summary }: { children: ReactNode; label: string; on: boolean; summary: string }) {
+  return (
+    <Popup
+      kind="dialog"
+      label={label}
+      trigger={(props) => (
+        <button {...props} aria-label={label} className={cx(styles.filterButton, on && styles.on)} type="button">
+          <span>{summary}</span>
+          <Icon name="chevron-down" size={10} />
+        </button>
+      )}
+    >
+      {() => <fieldset className={styles.filterPanel}>{children}</fieldset>}
+    </Popup>
+  )
+}
+
+/** Ticks among the values a column's rows have; none ticked shows every row. */
+function ChoiceFilter({ label, onChange, options, values }: { label: string; onChange: (values: string[]) => void; options: string[]; values: string[] }) {
+  const named = (option: string) => (option === '' ? t.none : option)
+  return (
+    <FilterButton label={t.filter(label)} on={values.length > 0} summary={values.length === 0 ? t.all : values.length === 1 ? named(values[0]) : t.chosen(values.length)}>
+      <legend>{label}</legend>
+      <div className={styles.choices}>
+        {options.map((option) => (
+          <label key={option}>
+            <input
+              checked={values.includes(option)}
+              onChange={() => onChange(values.includes(option) ? values.filter((value) => value !== option) : [...values, option])}
+              type="checkbox"
+            />
+            {named(option)}
+          </label>
+        ))}
+      </div>
+      <Button disabled={values.length === 0} onClick={() => onChange([])} size="small" variant="ghost">
+        {t.clear}
+      </Button>
+    </FilterButton>
+  )
+}
+
+/** A from and a to for numbers or days, both included; either can be left open. */
+function RangeFilter({ dates, from, label, onChange, to }: { dates: boolean; from: string; label: string; onChange: (from: string, to: string) => void; to: string }) {
+  const shown = (typed: string) => {
+    const day = dates ? localDay(typed) : null
+    return day ? formatDate(day.toISOString()) : typed
+  }
+  const summary = from && to ? t.between(shown(from), shown(to)) : from ? t.atLeast(shown(from)) : to ? t.atMost(shown(to)) : t.any
+  const end = (text: string, value: string, change: (value: string) => void) => (
+    <label>
+      <span>{text}</span>
+      <input onChange={(event) => change(event.target.value)} step="any" type={dates ? 'date' : 'number'} value={value} />
+    </label>
+  )
+  return (
+    <FilterButton label={t.filter(label)} on={from !== '' || to !== ''} summary={summary}>
+      <legend>{label}</legend>
+      <div className={styles.range}>
+        {end(t.from, from, (value) => onChange(value, to))}
+        {end(t.to, to, (value) => onChange(from, value))}
+      </div>
+      <Button disabled={from === '' && to === ''} onClick={() => onChange('', '')} size="small" variant="ghost">
+        {t.clear}
+      </Button>
+    </FilterButton>
+  )
 }
 
 /**
@@ -73,22 +152,52 @@ export function DataTable<Row>({
   /** Buttons beside Export, for the selected rows or, when none are, every row shown. */
   tools?: (rows: Row[], selected: boolean) => ReactNode
 }) {
-  const [hiddenIds, setHiddenIds] = usePersistentState(
-    `winerywatcher.columns.${id}`,
-    columns.filter((column) => column.hidden).map((column) => column.id),
-  )
+  const [choice, setChoice] = usePersistentState<ColumnChoice>(`winerywatcher.table.${id}`, () => {
+    // A choice saved before new columns were told apart lists the hidden columns of its day. Columns hidden
+    // by default but missing from it may be new, so they start hidden as they're meant to.
+    try {
+      const before = window.localStorage.getItem(`winerywatcher.columns.${id}`)
+      if (before) {
+        const hidden = JSON.parse(before) as string[]
+        return { hidden, known: [...hidden, ...columns.filter((column) => !column.hidden).map((column) => column.id)] }
+      }
+    } catch {
+      // Unreadable: start afresh.
+    }
+    return { hidden: [], known: [] }
+  })
+  const hiddenIds = columns
+    .filter((column) => (choice.known.includes(column.id) ? choice.hidden.includes(column.id) : column.hidden))
+    .map((column) => column.id)
   const [sort, setSort] = useState<{ id: string; descending: boolean } | null>(null)
-  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, Filter>>({})
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])
   const allBox = useRef<HTMLInputElement>(null)
 
   const visible = columns.filter((column) => !hiddenIds.includes(column.id))
+  const firstValue = (column: Column<Row>) => rows.map(column.value).find((value) => !isEmpty(value))
+  const kindOf = (column: Column<Row>): FilterKind => {
+    if (column.filter) return column.filter
+    const first = firstValue(column)
+    return first instanceof Date || typeof first === 'number' ? 'range' : 'text'
+  }
+  // The values a row can be ticked by, '' standing for none.
+  const choicesOf = (column: Column<Row>, row: Row) => {
+    const values = column.choices ? column.choices(row) : [asText(column.value(row))]
+    return values.length > 0 ? values : ['']
+  }
+  /** A column's filter, if it's of the kind the column now takes. */
+  const filterOf = (column: Column<Row>) => {
+    const filter = filters[column.id]
+    return filter?.kind === kindOf(column) ? filter : undefined
+  }
+  const setFilter = (columnId: string, filter: Filter) => setFilters((current) => ({ ...current, [columnId]: filter }))
   const filtered = rows.filter((row) =>
     visible.every((column) => {
-      const filter = filters[column.id]?.trim().toLowerCase()
-      if (!filter) return true
+      const filter = filterOf(column)
+      if (!narrows(filter)) return true
       const value = column.value(row)
-      return matchesFilter(value, asText(value), filter)
+      return passes(filter, value, asText(value), filter.kind === 'choice' ? choicesOf(column, row) : [])
     }),
   )
   const sortColumn = visible.find((column) => column.id === sort?.id)
@@ -103,7 +212,7 @@ export function DataTable<Row>({
     : filtered
   const selected = shown.filter((row) => selectedKeys.includes(rowKey(row)))
   const allSelected = shown.length > 0 && selected.length === shown.length
-  const filtering = visible.some((column) => filters[column.id]?.trim())
+  const filtering = visible.some((column) => narrows(filterOf(column)))
   const span = visible.length + (actions ? 2 : 1)
 
   useEffect(() => {
@@ -117,9 +226,14 @@ export function DataTable<Row>({
   const toggleRow = (key: string) =>
     setSelectedKeys((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]))
   const toggleColumn = (columnId: string) =>
-    setHiddenIds((current) =>
-      current.includes(columnId) ? current.filter((item) => item !== columnId) : [...current, columnId],
-    )
+    setChoice((current) => ({
+      hidden: [
+        // Columns not here now, such as finished batches' while active ones show, keep their choice.
+        ...current.hidden.filter((item) => !columns.some((column) => column.id === item)),
+        ...(hiddenIds.includes(columnId) ? hiddenIds.filter((item) => item !== columnId) : [...hiddenIds, columnId]),
+      ],
+      known: [...new Set([...current.known, ...columns.map((column) => column.id)])],
+    }))
   const exportRows = () =>
     downloadWorkbook(
       `winerywatcher-${id}.xlsx`,
@@ -209,17 +323,41 @@ export function DataTable<Row>({
             </tr>
             <tr className={styles.filters}>
               <td />
-              {visible.map((column) => (
-                <td key={column.id}>
-                  <input
-                    aria-label={t.filter(column.label)}
-                    onChange={(event) => setFilters((current) => ({ ...current, [column.id]: event.target.value }))}
-                    placeholder={t.filterPlaceholder}
-                    type="search"
-                    value={filters[column.id] ?? ''}
-                  />
-                </td>
-              ))}
+              {visible.map((column) => {
+                const kind = kindOf(column)
+                const filter = filterOf(column)
+                return (
+                  <td key={column.id}>
+                    {kind === 'choice' ? (
+                      <ChoiceFilter
+                        label={column.label}
+                        onChange={(values) => setFilter(column.id, { kind: 'choice', values })}
+                        options={[...new Set(rows.flatMap((row) => choicesOf(column, row)))].sort((left, right) =>
+                          // None comes last.
+                          left === '' || right === '' ? Number(left === '') - Number(right === '') : compare(left, right),
+                        )}
+                        values={filter?.kind === 'choice' ? filter.values : []}
+                      />
+                    ) : kind === 'range' ? (
+                      <RangeFilter
+                        dates={firstValue(column) instanceof Date}
+                        from={filter?.kind === 'range' ? filter.from : ''}
+                        label={column.label}
+                        onChange={(from, to) => setFilter(column.id, { kind: 'range', from, to })}
+                        to={filter?.kind === 'range' ? filter.to : ''}
+                      />
+                    ) : (
+                      <input
+                        aria-label={t.filter(column.label)}
+                        onChange={(event) => setFilter(column.id, { kind: 'text', text: event.target.value })}
+                        placeholder={t.filterPlaceholder}
+                        type="search"
+                        value={filter?.kind === 'text' ? filter.text : ''}
+                      />
+                    )}
+                  </td>
+                )
+              })}
               {actions && <td />}
             </tr>
           </thead>

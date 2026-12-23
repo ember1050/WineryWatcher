@@ -58,7 +58,9 @@ export function Popup({
       node.style.left = `${Math.max(margin, Math.min(box.left, width - margin - own.width))}px`
     }
     place()
+    // A menu starts on its first item; a popup with fields, such as a filter, on its first field.
     if (kind === 'menu') node.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
+    else node.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true })
     window.addEventListener('scroll', place, true)
     window.addEventListener('resize', place)
     return () => {

@@ -96,10 +96,11 @@ export function VesselsView({
           {strings.map.states[state]}
         </span>
       ),
+      filter: 'choice',
     },
     { id: 'batch', label: c.batch, value: ({ batch }) => batch?.number },
-    { id: 'category', label: batchLabel(care, 'category'), value: ({ batch }) => batch?.category },
-    { id: 'variety', label: batchLabel(care, 'variety'), value: ({ batch }) => batch?.variety },
+    { id: 'category', label: batchLabel(care, 'category'), value: ({ batch }) => batch?.category, filter: 'choice' },
+    { id: 'variety', label: batchLabel(care, 'variety'), value: ({ batch }) => batch?.variety, filter: 'choice' },
     {
       id: 'volume',
       label: c.volume,
@@ -114,13 +115,15 @@ export function VesselsView({
       label: c.cellar,
       value: ({ vessel }) => cellars.find((cellar) => cellar.id === vessel.cellarId)?.name,
       hidden: true,
+      filter: 'choice',
     },
-    { id: 'section', label: c.section, value: ({ vessel }) => sections.get(vessel.id)?.name, hidden: true },
+    { id: 'section', label: c.section, value: ({ vessel }) => sections.get(vessel.id)?.name, hidden: true, filter: 'choice' },
     {
       id: 'sanitation',
       label: c.sanitation,
       value: ({ vessel }) => strings.tanks.cleanlinessOptions[vessel.cleanliness],
       hidden: true,
+      filter: 'choice',
     },
     { id: 'sanitized', label: c.lastSanitized, value: ({ vessel }) => new Date(vessel.lastSanitizedAt) },
     // Only with barrels, so it shows once the first one is added, even where Tanks was opened before.

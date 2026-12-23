@@ -53,8 +53,9 @@ export function LotsTable({
       id: 'type',
       label: c.type,
       value: (lot) => treatmentProducts.find((product) => product.id === lot.productId)?.type,
+      filter: 'choice',
     },
-    { id: 'producer', label: c.producer, value: (lot) => lot.producer },
+    { id: 'producer', label: c.producer, value: (lot) => lot.producer, filter: 'choice' },
     { id: 'lot', label: c.lot, value: (lot) => lot.lotNumber },
     {
       id: 'stock',
@@ -71,7 +72,7 @@ export function LotsTable({
         </div>
       ),
     },
-    { id: 'unit', label: c.unit, value: (lot) => lot.unit, hidden: true },
+    { id: 'unit', label: c.unit, value: (lot) => lot.unit, hidden: true, filter: 'choice' },
     { id: 'received', label: c.received, value: (lot) => new Date(lot.receivedAt) },
     { id: 'closed', label: c.closed, value: (lot) => (lot.closedAt ? new Date(lot.closedAt) : undefined), hidden: true },
     { id: 'expires', label: c.expires, value: (lot) => new Date(lot.expiresAt) },
@@ -92,6 +93,7 @@ export function LotsTable({
           {statusText(lot)}
         </span>
       ),
+      filter: 'choice',
     },
   ]
 

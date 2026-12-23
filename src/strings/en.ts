@@ -1193,6 +1193,18 @@ export const en = {
     columnsOf: (table: string) => `Columns shown in ${table}`,
     filter: (column: string) => `Filter ${column}`,
     filterPlaceholder: 'Filter',
+    /** A filter's button, by what it's set to (#13). */
+    all: 'All',
+    any: 'Any',
+    chosen: (count: number) => `${count} chosen`,
+    between: (from: string, to: string) => `${from} – ${to}`,
+    atLeast: (from: string) => `≥ ${from}`,
+    atMost: (to: string) => `≤ ${to}`,
+    /** The value to tick for rows that have none. */
+    none: 'None',
+    from: 'From',
+    to: 'To',
+    clear: 'Clear',
     clearFilters: 'Clear filters',
     showing: (shown: number, total: number) => `Showing ${shown} of ${total}`,
     selectAll: 'Select every row shown',

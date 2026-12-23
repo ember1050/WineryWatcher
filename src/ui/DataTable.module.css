@@ -130,7 +130,9 @@
   padding: var(--space-2) var(--space-6) var(--space-3);
 }
 
-.filters input {
+/* Only the text filter itself: the inputs in a filter's popup are styled there. */
+.filters td > input,
+.filterButton {
   background: var(--color-control);
   border: 1px solid var(--color-control-border);
   border-radius: var(--radius-sm);
@@ -143,14 +145,91 @@
   width: 100%;
 }
 
+/* A choice or range filter: what it's set to, opening where it's changed. */
+.filterButton {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: var(--text-2xs);
+  gap: var(--space-2);
+  justify-content: space-between;
+  text-align: left;
+}
+
+.filterButton span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filterButton.on {
+  border-color: var(--color-focus);
+  font-weight: var(--weight-bold);
+}
+
+.filterPanel {
+  border: 0;
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  min-width: 180px;
+  padding: var(--space-2);
+}
+
+.filterPanel legend {
+  color: var(--color-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-heavy);
+  margin-bottom: var(--space-2);
+  text-transform: uppercase;
+}
+
+/* A long list scrolls rather than running off the screen. */
+.choices {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.choices label {
+  align-items: center;
+  display: flex;
+  gap: var(--space-3);
+}
+
+.range {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: 1fr 1fr;
+}
+
+.range label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.range input {
+  background: var(--color-control);
+  border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-sm);
+  box-sizing: border-box;
+  color: var(--color-control-text);
+  font: inherit;
+  min-height: 28px;
+  min-width: 0;
+  padding: var(--space-1) var(--space-3);
+  width: 100%;
+}
+
 .table .check {
   width: 34px;
 }
 
 /* Row checkboxes large enough to tap on a phone. */
 @media (max-width: 760px) {
-  .table .check input,
-  .table thead input {
+  .table .check input {
     height: 22px;
     width: 22px;
   }

@@ -78,16 +78,16 @@ export function BatchesView({
     { id: 'designation', label: batchLabel(settings, 'designation'), value: (batch) => batch.designation, hidden: true },
     { id: 'prefix', label: c.prefix, value: (batch) => vesselOf(batch)?.prefix, hidden: true },
     tankColumn,
-    // A year reads 2026, not 2,026, and filters as typed.
-    { id: 'year', label: c.year, value: (batch) => String(batch.productionYear) },
+    // A year reads 2026, not 2,026, and is ticked among the years there are.
+    { id: 'year', label: c.year, value: (batch) => String(batch.productionYear), filter: 'choice' },
     {
       id: 'volume',
       label: c.volume,
       value: (batch) => batch.currentVolumeL,
       render: (batch) => formatVolume(batch.currentVolumeL),
     },
-    { id: 'category', label: batchLabel(settings, 'category'), value: (batch) => batch.category },
-    { id: 'variety', label: batchLabel(settings, 'variety'), value: (batch) => batch.variety },
+    { id: 'category', label: batchLabel(settings, 'category'), value: (batch) => batch.category, filter: 'choice' },
+    { id: 'variety', label: batchLabel(settings, 'variety'), value: (batch) => batch.variety, filter: 'choice' },
     {
       id: 'since',
       label: active ? c.inTankSince : c.started,
