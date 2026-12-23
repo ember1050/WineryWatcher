@@ -1092,7 +1092,7 @@ export const en = {
     section: 'Section',
     sectionHint: 'The tank goes inside this section of the map. Drag it there to place it exactly.',
     noSections:
-      'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Edit layout, then Add › Add section.',
+      'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Edit layout, then Add › Section.',
     capacity: 'Capacity (L)',
     type: 'Tank type',
     types: {
@@ -1259,7 +1259,6 @@ export const en = {
     fullScreen: 'Full screen',
     leaveFullScreen: 'Leave full screen',
     sections: {
-      add: 'Add section',
       newName: (number: number) => `Section ${number}`,
       name: 'Section name',
       nameRequired: 'Give every section a name.',
@@ -1272,8 +1271,14 @@ export const en = {
       remove: 'Delete section',
       zoomTo: (section: string) => `Zoom to ${section}`,
     },
-    /** The top bar's menu of things to add to the cellar. */
-    add: 'Add',
+    /** The top bar's menu of things to add to the cellar; each item goes without "Add", which the menu says. */
+    add: {
+      label: 'Add',
+      tank: 'Tank',
+      several: 'Several tanks',
+      section: 'Section',
+      copy: (tank: string) => `Copy of ${tank}`,
+    },
     layout: {
       /** The tools over the chosen tanks, named for screen readers. */
       one: (tank: string) => `Selected ${tank}`,
@@ -1292,7 +1297,6 @@ export const en = {
       editTank: 'Edit tank',
       copy: 'Copy',
       copied: (tank: string) => `${tank} copied. Paste it from Add.`,
-      paste: (tank: string) => `Paste a copy of ${tank}`,
       snap: 'Snap',
       snapHint: 'Snap: line dragged tanks up with other tanks, and sections with other sections and the walls.',
       tips: 'Tips',

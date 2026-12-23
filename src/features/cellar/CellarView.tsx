@@ -866,16 +866,16 @@ export function CellarView({
               <div className="cellar-layout-actions">
                 <Menu
                   items={[
-                    { label: strings.tanks.addTitle, onSelect: () => onAddVessel(selectedCellarId) },
-                    { label: strings.tanks.bulk.open, onSelect: () => onAddVessels(selectedCellarId) },
-                    ...(isEditingLayout ? [{ label: strings.map.sections.add, onSelect: addSection }] : []),
-                    ...(isEditingLayout && copiedTank ? [{ label: strings.map.layout.paste(vesselLabel(copiedTank)), onSelect: pasteTank }] : []),
+                    { label: strings.map.add.tank, onSelect: () => onAddVessel(selectedCellarId) },
+                    { label: strings.map.add.several, onSelect: () => onAddVessels(selectedCellarId) },
+                    ...(isEditingLayout ? [{ label: strings.map.add.section, onSelect: addSection }] : []),
+                    ...(isEditingLayout && copiedTank ? [{ label: strings.map.add.copy(vesselLabel(copiedTank)), onSelect: pasteTank }] : []),
                   ]}
-                  label={strings.map.add}
+                  label={strings.map.add.label}
                   trigger={(props) => (
                     <button {...props} className="layout-reset-button" type="button">
                       <Icon name="plus" size={14} />
-                      {strings.map.add}
+                      {strings.map.add.label}
                       <Icon name="chevron-down" size={12} />
                     </button>
                   )}
