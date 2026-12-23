@@ -78,9 +78,7 @@
   position: absolute;
 }
 
-/* Over the tanks, centred on the section's bottom right corner. */
-/* A 24 px target, with the 14 px square drawn in its middle. */
-/* A corner to drag, as a window has: diagonal lines just inside the corner. */
+/* A corner to drag, as a window has: diagonal lines just inside the corner. A finger drags it rather than scrolling the map. */
 .handle {
   align-items: end;
   background: none;
@@ -92,6 +90,7 @@
   justify-items: end;
   padding: var(--space-1);
   position: absolute;
+  touch-action: none;
   transform: translate(-100%, -100%);
   width: 28px;
   z-index: 5;
