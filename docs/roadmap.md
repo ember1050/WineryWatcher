@@ -102,3 +102,9 @@ the commit that ships it, and add anything new that's found missing.
         give a from and a to for numbers and dates (such as density in the
         winery's unit), or search. The batch list shows grade, density, and
         the winery's own fields; on Tanks they can be chosen.
+49. [x] Racking or blending into several tanks (#10, #17): the batch number
+        becomes the name of the whole wine, and each tank holds a numbered
+        part of it (2026-PN-006-1, -2…), measured and treated on its own.
+        Blending all the parts back into one tank makes it one batch again.
+        A rack or blend can record a filtration with the winery's own
+        fields (#16).

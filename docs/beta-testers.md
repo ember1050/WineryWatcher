@@ -47,6 +47,10 @@ Thanks for testing WineryWatcher. It runs in the browser at
   fields, such as the grower, with lists of options, and rename the app's.
 - Rack, split, or blend, choosing tanks on the map, or choose **Plan as work
   order** and record it later with **Finalize…**.
+- Rack or blend into several tanks: each tank gets a numbered part of the
+  wine, such as 2026-PN-006-1, and the wine's page lists them. Tick
+  **Filtered** to record a filtration, with the details your winery asks for
+  under **Settings → Forms**.
 - Apply a treatment from a stock lot, then trace the lot under
   **Treatments**.
 - For empty barrels, **Burn sulfur** or **Fill with holding water**; their
