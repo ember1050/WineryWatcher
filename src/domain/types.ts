@@ -322,6 +322,10 @@ export interface Batch {
   finish?: BatchFinish
   /** Values of the winery's own fields, by field id. Older records lack it. */
   fields?: Record<string, FieldValue>
+  /** On a wine in several tanks: it has no tank or wine of its own, and each tank holds one of its parts. */
+  inParts?: true
+  /** On a part of a wine in several tanks: the wine's id. */
+  partOf?: string
 }
 
 /** A custom field's value: text, a number, yes or no, a date as YYYY-MM-DD, or the ids of chosen options. */
@@ -608,10 +612,23 @@ export interface StartBatchInput {
 
 export interface RackBatchInput {
   batchId: string
+  /** The tank all of it goes into; with `destinations`, the first of them. */
   destinationVesselId: string
   lossVolumeL: number
   comment: string
   occurredAt: string
+  confirmClean: boolean
+  /**
+   * The tanks it goes into and how much each takes; what's left stays in its
+   * tank. Wine left in more than one tank becomes parts of one wine. Older
+   * plans lack it.
+   */
+  destinations?: RackDestinationInput[]
+}
+
+export interface RackDestinationInput {
+  vesselId: string
+  volumeL: number
   confirmClean: boolean
 }
 

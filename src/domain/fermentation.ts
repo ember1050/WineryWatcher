@@ -1,6 +1,6 @@
 import { gravityFromBrix, sgWords, type DensityWords } from './density'
 import { formatNumber } from './format'
-import { formatVolume, initialsFor, nextWorkOrderCode } from './domain'
+import { formatVolume, inPartsReason, initialsFor, isWorkable, nextWorkOrderCode } from './domain'
 import { additionUnit, amountText, doseText, doseTotal, dosageUnitsFor, gramsText, measuresIngredient, quantityFromDosage } from './dosage'
 import { isLotUsable } from './inventory'
 import type {
@@ -437,6 +437,9 @@ export function applyFermentationPlan(input: ApplyPlanInput) {
   if (batch.status !== 'active') {
     throw new Error('Plans can only be applied to an active batch.')
   }
+  if (batch.inParts) {
+    throw new Error(inPartsReason(batch))
+  }
   if (
     input.plans.some(
       (plan) => plan.batchId === batch.id && plan.status === 'active',
@@ -696,7 +699,7 @@ export function cancelFermentationPlan(
 
 /**
  * Stops active plans whose batch is no longer active, for example after it
- * was finished or fully used in a split or blend.
+ * was finished or fully used in a split or blend, or went into several tanks.
  */
 export function closePlansForInactiveBatches(
   plans: FermentationPlan[],
@@ -709,13 +712,13 @@ export function closePlansForInactiveBatches(
   const nextPlans = plans.map((plan) => {
     if (plan.status !== 'active') return plan
     const batch = nextBatches.find((item) => item.id === plan.batchId)
-    if (!batch || batch.status === 'active') return plan
+    if (!batch || isWorkable(batch)) return plan
     const result = cancelFermentationPlan(
       plan,
       batch,
       occurredAt,
       actor,
-      'stopped when the batch closed',
+      batch.inParts ? 'stopped when the wine went into several tanks' : 'stopped when the batch closed',
     )
     nextBatches = nextBatches.map((item) =>
       item.id === batch.id

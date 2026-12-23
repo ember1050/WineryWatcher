@@ -37,7 +37,7 @@ export function heldWine(vesselId: string, batches: Batch[]) {
 function destinations(operation: PlannedOperation | undefined): Array<string | undefined> {
   switch (operation?.kind) {
     case 'rack':
-      return [operation.input.destinationVesselId]
+      return operation.input.destinations?.map((part) => part.vesselId) ?? [operation.input.destinationVesselId]
     case 'split':
       return operation.input.destinations.map((part) => part.vesselId)
     case 'blend':

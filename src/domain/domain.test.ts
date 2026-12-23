@@ -22,9 +22,11 @@ import {
   isBatchNumberFormat,
   markVesselClean,
   nextBatchNumbers,
+  nextPartNumbers,
   placeBatch,
   cleaningsBetween,
   fillInOrder,
+  proposeRackVolumes,
   proposeSplitVolumes,
   tankHistory,
   dosageFromQuantity,
@@ -42,7 +44,7 @@ import {
   workOrderStatus,
 } from './domain'
 import { draftFromValue, formValues, valueFromDraft } from './fields'
-import type { FieldDefinition, StartBatchInput, WorkOrder } from './types'
+import type { Batch, FieldDefinition, StartBatchInput, Vessel, WorkOrder } from './types'
 
 const emptyCleanVessel = initialVessels.find(
   (vessel) => vessel.name === 'A04',
@@ -717,6 +719,155 @@ describe('batches not in a tank', () => {
   })
 })
 
+describe('a wine in several tanks (#10)', () => {
+  const at = '2026-10-29T10:00:00.000Z'
+  const pinot = initialBatches.find((batch) => batch.id === 'batch-pinot-alert')!
+  const start = { vessels: initialVessels, batches: initialBatches }
+  const rack = (
+    state: { vessels: Vessel[]; batches: Batch[] },
+    batchId: string,
+    destinations: Array<[string, number]>,
+    lossVolumeL = 0,
+  ) =>
+    rackBatch(state.vessels, state.batches, {
+      batchId,
+      destinationVesselId: destinations[0][0],
+      destinations: destinations.map(([vesselId, volumeL]) => ({ vesselId, volumeL, confirmClean: true })),
+      lossVolumeL,
+      comment: '',
+      occurredAt: at,
+      confirmClean: true,
+    })
+  const find = (batches: Batch[], id: string) => batches.find((batch) => batch.id === id)!
+  const holder = (vessels: Vessel[], id: string) => vessels.find((vessel) => vessel.id === id)!.batchId
+
+  it('makes the wine a heading with a part in every tank, what stays behind included', () => {
+    const result = rack(start, pinot.id, [['v-c04', 2_500], ['v-r1-8', 225]], 25)
+    const wine = find(result.batches, pinot.id)
+    expect(wine).toMatchObject({ inParts: true, vesselId: null, currentVolumeL: 0, lossVolumeL: pinot.lossVolumeL + 25, status: 'active' })
+    expect(result.parts.map((part) => [part.number, part.vesselId, part.currentVolumeL, part.partOf])).toEqual([
+      ['2026-PN-006-1', 'v-c04', 2_500, pinot.id],
+      ['2026-PN-006-2', 'v-r1-8', 225, pinot.id],
+      ['2026-PN-006-3', 'v-a03', 1_950, pinot.id],
+    ])
+    expect(['v-c04', 'v-r1-8', 'v-a03'].map((id) => holder(result.vessels, id))).toEqual(result.parts.map((part) => part.id))
+    expect(isWaiting(wine)).toBe(false)
+    expect(() => rack(result, pinot.id, [['v-a04', 100]])).toThrow('2026-PN-006 is in several tanks. Choose one of its parts.')
+    expect(() => recordReadings(result.batches, pinot.id, [{ definition: initialAnalysisDefinitions[0], value: 1 }], at)).toThrow(
+      'is in several tanks',
+    )
+    // All of it into one tank is a plain rack; more than there is, none.
+    expect(rack(start, pinot.id, [['v-a04', 4_700]]).parts).toEqual([])
+    expect(() => rack(start, pinot.id, [['v-a04', 4_000], ['v-b04', 800]])).toThrow('more than the')
+  })
+
+  it('numbers a part racked again on from the wine’s highest, noting it on the wine', () => {
+    const first = rack(start, pinot.id, [['v-c04', 2_500], ['v-a04', 2_200]])
+    const part = first.parts[0]
+    const again = rack(first, part.id, [['v-b04', 1_500], ['v-r1-8', 225]])
+    expect(again.parts.map((item) => item.number)).toEqual(['2026-PN-006-3', '2026-PN-006-4'])
+    expect(find(again.batches, part.id)).toMatchObject({ currentVolumeL: 775, vesselId: 'v-c04', status: 'active' })
+    expect(find(again.batches, pinot.id).events[0].title).toBe('Racked into parts')
+    expect(find(again.batches, pinot.id).events[0].detail).toMatch(/^2026-PN-006-1 into 2026-PN-006-3 in B04/)
+
+    const emptied = rack(first, part.id, [['v-b04', 2_000], ['v-r1-8', 225]], 275)
+    expect(find(emptied.batches, part.id)).toMatchObject({ status: 'finished', vesselId: null, currentVolumeL: 0 })
+    expect(emptied.vessels.find((vessel) => vessel.id === 'v-c04')).toMatchObject({ batchId: undefined, cleanliness: 'needs-cleaning' })
+  })
+
+  it('leaves a last part as it is, and finishes the wine with it', () => {
+    const racked = rack(start, pinot.id, [['v-c04', 2_500], ['v-a04', 2_200]])
+    const [first, second] = racked.parts
+    const one = finishBatch(racked.vessels, racked.batches, first.id, at, '')
+    expect(find(one.batches, pinot.id)).toMatchObject({ inParts: true, status: 'active' })
+    expect(find(one.batches, pinot.id).events[0]).toMatchObject({ title: 'Part finished', detail: '2026-PN-006-1 in C04 is finished.' })
+    expect(find(one.batches, second.id)).toMatchObject({ status: 'active', vesselId: 'v-a04' })
+    expect(holder(one.vessels, 'v-a04')).toBe(second.id)
+
+    const both = finishBatch(one.vessels, one.batches, second.id, at, '')
+    expect(find(both.batches, pinot.id).status).toBe('finished')
+    expect(find(both.batches, pinot.id).events[0].detail).toContain("That was its last part, so it's finished.")
+  })
+
+  it('is whole again when a blend brings all its parts into one tank', () => {
+    const racked = rack(start, pinot.id, [['v-c04', 2_500], ['v-a04', 2_200]])
+    const blended = blendBatches(racked.vessels, racked.batches, initialLineage, {
+      targetVesselId: 'v-b03',
+      contributions: racked.parts.map((part) => ({ batchId: part.id, volumeL: part.currentVolumeL })),
+      comment: '',
+      occurredAt: at,
+      confirmTargetClean: true,
+    })
+    expect(blended.targetBatchId).toBe(pinot.id)
+    expect(find(blended.batches, pinot.id)).toMatchObject({ vesselId: 'v-b03', currentVolumeL: 4_700, status: 'active' })
+    expect(find(blended.batches, pinot.id).inParts).toBeUndefined()
+    expect(holder(blended.vessels, 'v-b03')).toBe(pinot.id)
+    expect(racked.parts.map((part) => find(blended.batches, part.id).status)).toEqual(['finished', 'finished'])
+    expect(blended.batches.filter((batch) => batch.number === pinot.number)).toHaveLength(1)
+  })
+
+  it('is whole again in a part’s tank when its other parts are blended into it', () => {
+    const racked = rack(start, pinot.id, [['v-b04', 2_500], ['v-a04', 2_200]])
+    const [kept, other] = racked.parts
+    const blended = blendBatches(racked.vessels, racked.batches, initialLineage, {
+      targetVesselId: 'v-b04',
+      targetBatchId: kept.id,
+      contributions: [{ batchId: other.id, volumeL: other.currentVolumeL }],
+      comment: '',
+      occurredAt: at,
+    })
+    expect(find(blended.batches, pinot.id)).toMatchObject({ vesselId: 'v-b04', currentVolumeL: 4_700 })
+    expect(find(blended.batches, kept.id)).toMatchObject({ status: 'finished', vesselId: null })
+    expect(find(blended.batches, kept.id).events[0].title).toBe('Back into 2026-PN-006')
+    expect(holder(blended.vessels, 'v-b04')).toBe(pinot.id)
+  })
+
+  it('makes a new part, not a new wine, from some of its parts', () => {
+    const racked = rack(start, pinot.id, [['v-b04', 2_000], ['v-a04', 2_000], ['v-c04', 700]])
+    const blended = blendBatches(racked.vessels, racked.batches, initialLineage, {
+      targetVesselId: 'v-b03',
+      contributions: racked.parts.slice(1).map((part) => ({ batchId: part.id, volumeL: part.currentVolumeL })),
+      newBatch: { batchNumber: 'unused', category: 'X', variety: 'X', designation: 'X', productionYear: 2026, qualityGrade: 'X' },
+      comment: '',
+      occurredAt: at,
+      confirmTargetClean: true,
+    })
+    expect(find(blended.batches, blended.targetBatchId)).toMatchObject({
+      number: '2026-PN-006-4',
+      partOf: pinot.id,
+      designation: pinot.designation,
+      currentVolumeL: 2_700,
+    })
+    expect(find(blended.batches, pinot.id)).toMatchObject({ inParts: true })
+    expect(find(blended.batches, pinot.id).events[0].title).toBe('Parts combined')
+  })
+
+  it('gives wines split or blended from a part their own identity', () => {
+    const racked = rack(start, pinot.id, [['v-b04', 2_500], ['v-a04', 2_200]])
+    const [part] = racked.parts
+    const split = splitBatch(racked.vessels, racked.batches, initialLineage, {
+      batchId: part.id,
+      destinations: [{ vesselId: 'v-c04', volumeL: 500, batchNumber: '2026-PN-099', confirmClean: false }],
+      comment: '',
+      occurredAt: at,
+    })
+    expect(split.batches.find((batch) => batch.number === '2026-PN-099')!.partOf).toBeUndefined()
+    const other = initialBatches.find((batch) => batch.vesselId === 'v-c01')!
+    const blended = blendBatches(racked.vessels, racked.batches, initialLineage, {
+      targetVesselId: 'v-b03',
+      contributions: [
+        { batchId: part.id, volumeL: 100 },
+        { batchId: other.id, volumeL: 100 },
+      ],
+      newBatch: { batchNumber: '2026-BL-001', category: 'Red', variety: 'Blend', designation: 'Blend', productionYear: 2026, qualityGrade: pinot.qualityGrade },
+      comment: '',
+      occurredAt: at,
+      confirmTargetClean: true,
+    })
+    expect(find(blended.batches, blended.targetBatchId).partOf).toBeUndefined()
+  })
+})
+
 describe('treatments', () => {
   it('converts dosage and quantity in both directions', () => {
     const quantity = quantityFromDosage(8_450, 25, 'g/hL', { inventoryUnit: 'kg' })
@@ -831,6 +982,18 @@ describe('proposeSplitVolumes', () => {
   })
 })
 
+describe('proposeRackVolumes', () => {
+  it('fills tanks in order, the last one reached taking exactly what is left', () => {
+    expect(proposeRackVolumes(1_000.4, [225, 225, 225, 225, 225])).toEqual([225, 225, 225, 225, 100.4])
+    expect(proposeRackVolumes(300, [225, 225, 225])).toEqual([225, 75, 0])
+  })
+
+  it('leaves what the tanks cannot hold', () => {
+    expect(proposeRackVolumes(1_000, [800])).toEqual([800])
+    expect(proposeRackVolumes(-5, [800])).toEqual([0])
+  })
+})
+
 describe('markVesselClean', () => {
   it('records cleaning for an empty tank and refuses an occupied one', () => {
     const cleaned = markVesselClean(initialVessels, emptyDirtyVessel.id, '2026-10-30T07:30:00.000Z')
@@ -881,6 +1044,16 @@ describe('batch numbers', () => {
     expect(isBatchNumberFormat('{YYYY}-WW')).toBe(false)
     expect(isBatchNumberFormat('{NN}-{NNN}')).toBe(false)
     expect(isBatchNumberFormat('{YYYY}-{NNN}')).toBe(true)
+  })
+
+  it('numbers a wine’s parts on from its highest, skipping numbers in use', () => {
+    const wine = { ...initialBatches[0], id: 'wine', number: '2026-WW-007' }
+    const part = (number: string, partOf = 'wine') => ({ ...initialBatches[0], id: number, number, partOf })
+    expect(nextPartNumbers(wine, [wine], 2)).toEqual(['2026-WW-007-1', '2026-WW-007-2'])
+    const batches = [wine, part('2026-WW-007-1'), part('2026-WW-007-10'), part('2026-ww-007-12', 'other')]
+    expect(nextPartNumbers(wine, batches, 2)).toEqual(['2026-WW-007-11', '2026-WW-007-13'])
+    // Running numbers carry on past parts.
+    expect(nextBatchNumbers(batches, undefined, 1, now)).toEqual(['2026-WW-008'])
   })
 })
 

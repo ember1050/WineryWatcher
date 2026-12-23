@@ -717,6 +717,11 @@ export const en = {
       `${volume} fills the first tanks chosen, so ${count === 1 ? 'the last one was' : `the last ${count} were`} left out.`,
   },
 
+  rack: {
+    /** After racking into several tanks, or into one with some left behind. */
+    intoParts: (parts: string) => `Racked into ${parts}.`,
+  },
+
   workOrders: {
     list: {
       all: 'All',

@@ -5,15 +5,18 @@ import type {
   BatchLocation,
   BlendBatchesInput,
   CellarLayoutPosition,
+  EventMention,
   FieldValue,
   InventoryLot,
   InventoryMovement,
   MetricId,
   PackagedOutput,
   RackBatchInput,
+  RackDestinationInput,
   SanitationRecord,
   SplitBatchInput,
   StartBatchInput,
+  TimelineEvent,
   TreatmentApplication,
   TreatmentApplicationInput,
   TreatmentProduct,
@@ -224,6 +227,23 @@ export function nextBatchNumber(batches: Batch[], format?: string) {
   return nextBatchNumbers(batches, format)[0]
 }
 
+/**
+ * Numbers for a wine's next parts: its number with -1, -2, and so on,
+ * counting on from its highest part so far and skipping numbers in use.
+ */
+export function nextPartNumbers(wine: Pick<Batch, 'id' | 'number'>, batches: Batch[], count: number) {
+  const taken = new Set(batches.map((batch) => batch.number.trim().toLocaleLowerCase()))
+  let index = batches.reduce((highest, batch) => {
+    const found = batch.partOf === wine.id ? /-(\d+)$/.exec(batch.number) : null
+    return found ? Math.max(highest, Number(found[1])) : highest
+  }, 0)
+  return Array.from({ length: count }, () => {
+    index += 1
+    while (taken.has(`${wine.number}-${index}`.toLocaleLowerCase())) index += 1
+    return `${wine.number}-${index}`
+  })
+}
+
 /** The work-order type for each kind of planned operation. */
 export const plannedOrderTypes: Record<PlannedOperation['kind'], WorkOrderType> = {
   rack: 'Racking',
@@ -400,6 +420,20 @@ export function proposeSplitVolumes(sourceVolumeL: number, capacitiesL: number[]
   return capacitiesL.map((capacity) => Math.min(capacity, share))
 }
 
+/**
+ * Proposes how much wine each tank of a rack takes: they fill in order up to
+ * their capacity, and the last one reached takes exactly what's left, so no
+ * sliver stays behind. Wine the tanks can't hold stays in the source.
+ */
+export function proposeRackVolumes(volumeL: number, capacitiesL: number[]): number[] {
+  let remaining = Math.max(0, volumeL)
+  return capacitiesL.map((capacity) => {
+    const volume = Math.round(Math.min(capacity, remaining) * 1000) / 1000
+    remaining -= volume
+    return volume
+  })
+}
+
 /** Where a tank sits on its cellar map; tanks not yet placed start in the middle. */
 export const mapPosition = (layout: Record<string, CellarLayoutPosition>, vesselId: string) =>
   layout[vesselId] ?? { xPercent: 50, yPercent: 50 }
@@ -502,8 +536,19 @@ function ensureBatchNumberAvailable(
   }
 }
 
-/** An active batch that isn't in a tank yet, such as fruit waiting to be crushed. */
-export const isWaiting = (batch: Pick<Batch, 'status' | 'vesselId'>) => batch.status === 'active' && !batch.vesselId
+/**
+ * An active batch that isn't in a tank yet, such as fruit waiting to be
+ * crushed. A wine in several tanks isn't waiting: its parts are in tanks.
+ */
+export const isWaiting = (batch: Pick<Batch, 'status' | 'vesselId' | 'inParts'>) =>
+  batch.status === 'active' && !batch.vesselId && !batch.inParts
+
+/** An active batch work can be done on. A wine in several tanks isn't one: work is done on its parts. */
+export const isWorkable = (batch: Pick<Batch, 'status' | 'inParts'>) => batch.status === 'active' && !batch.inParts
+
+/** Why nothing can be done on a wine in several tanks itself. */
+export const inPartsReason = (batch: Pick<Batch, 'number'>) =>
+  `${batch.number} is in several tanks. Choose one of its parts.`
 
 function activeBatch(batches: Batch[], batchId: string) {
   const batch = batches.find((item) => item.id === batchId)
@@ -512,6 +557,9 @@ function activeBatch(batches: Batch[], batchId: string) {
   }
   if (batch.status !== 'active') {
     throw new Error('This operation requires an active batch.')
+  }
+  if (batch.inParts) {
+    throw new Error(inPartsReason(batch))
   }
   return batch
 }
@@ -703,8 +751,12 @@ export function recordReadings(
   if (readings.some(({ value }) => !Number.isFinite(value))) {
     throw new Error('Enter a valid numeric result.')
   }
-  if (!batches.some((batch) => batch.id === batchId)) {
+  const target = batches.find((batch) => batch.id === batchId)
+  if (!target) {
     throw new Error('The selected batch no longer exists.')
+  }
+  if (target.inParts) {
+    throw new Error(inPartsReason(target))
   }
 
   return batches.map((batch) => {
@@ -787,9 +839,19 @@ function withReading(batch: Batch, definition: AnalysisDefinition, value: number
   }
 }
 
+/** A tank wine goes into: it holds the batch, and is cleaned now if it wasn't clean. */
+const filled = (vessel: Vessel, batchId: string, at: string): Vessel => ({
+  ...vessel,
+  batchId,
+  cleanliness: 'clean',
+  lastSanitizedAt: vessel.cleanliness === 'clean' ? vessel.lastSanitizedAt : at,
+})
+
 /**
- * Moves a batch into an empty tank. A batch that isn't in a tank yet is put
- * in one; otherwise its tank empties and needs cleaning.
+ * Moves a batch into empty tanks. Into one tank, all of it: the batch moves,
+ * and its tank empties and needs cleaning; a batch that isn't in a tank yet is
+ * put in one. Wine left in more than one tank, counting what stays behind,
+ * becomes parts of one wine.
  */
 export function rackBatch(
   vessels: Vessel[],
@@ -801,14 +863,22 @@ export function rackBatch(
   if (source === undefined) {
     throw new Error('The source tank no longer exists.')
   }
-  const destination = availableDestination(
-    vessels,
-    input.destinationVesselId,
-    input.confirmClean,
-  )
-  if (destination.id === source?.id) {
-    throw new Error('Choose a different destination tank.')
+  const planned: Array<Pick<RackDestinationInput, 'vesselId' | 'confirmClean'>> = input.destinations ?? [
+    { vesselId: input.destinationVesselId, confirmClean: input.confirmClean },
+  ]
+  if (planned.length === 0) {
+    throw new Error('Choose at least one destination tank.')
   }
+  const tanks = planned.map((item, index) => {
+    if (planned.findIndex((other) => other.vesselId === item.vesselId) !== index) {
+      throw new Error('Each destination tank can be selected only once.')
+    }
+    const vessel = availableDestination(vessels, item.vesselId, item.confirmClean)
+    if (vessel.id === source?.id) {
+      throw new Error('Choose a different destination tank.')
+    }
+    return vessel
+  })
   if (!Number.isFinite(input.lossVolumeL) || input.lossVolumeL < 0) {
     throw new Error('Loss must be zero or greater.')
   }
@@ -816,11 +886,29 @@ export function rackBatch(
   if (remainingVolume <= 0) {
     throw new Error(`${source ? 'Racking' : 'The'} loss must leave a positive remaining volume.`)
   }
-  if (remainingVolume > destination.capacityL) {
-    throw new Error(
-      `${destination.name} can hold only ${formatVolume(destination.capacityL)}.`,
-    )
+  // Without volumes, all of it goes into the one tank.
+  const destinations = tanks.map((vessel, index) => {
+    const volumeL = input.destinations ? input.destinations[index].volumeL : remainingVolume
+    if (!Number.isFinite(volumeL) || volumeL <= 0) {
+      throw new Error(`Enter a positive volume for ${vessel.name}.`)
+    }
+    if (volumeL > vessel.capacityL) {
+      throw new Error(`${vessel.name} can hold only ${formatVolume(vessel.capacityL)}.`)
+    }
+    return { vessel, volumeL }
+  })
+  const moved = destinations.reduce((sum, item) => sum + item.volumeL, 0)
+  const rest = Math.round((remainingVolume - moved) * 1000) / 1000
+  if (rest < 0) {
+    throw new Error(`That's ${formatVolume(moved)}, more than the ${formatVolume(remainingVolume)} there is to rack.`)
   }
+  if (rest > 0 && !source) {
+    throw new Error(`Put all ${formatVolume(remainingVolume)} in tanks.`)
+  }
+  if (destinations.length > 1 || rest > 0) {
+    return rackIntoParts(vessels, batches, { batch, source, destinations, rest, input })
+  }
+  const destination = destinations[0].vessel
 
   const updatedBatch: Batch = {
     ...batch,
@@ -869,6 +957,216 @@ export function rackBatch(
       }
       return vessel
     }),
+    parts: [] as Batch[],
+  }
+}
+
+/**
+ * Racks into several tanks, or into one with some left behind. A whole wine
+ * becomes the heading for its parts: one in each tank it goes into, and one
+ * for what stays in its own tank. A part's wine goes into new parts of its
+ * wine; the part keeps what stays, or finishes when nothing does.
+ */
+function rackIntoParts(
+  vessels: Vessel[],
+  batches: Batch[],
+  {
+    batch,
+    source,
+    destinations,
+    rest,
+    input,
+  }: {
+    batch: Batch
+    source: Vessel | null
+    destinations: Array<{ vessel: Vessel; volumeL: number }>
+    rest: number
+    input: RackBatchInput
+  },
+) {
+  const at = input.occurredAt
+  const note = input.comment ? ` ${input.comment}` : ''
+  const wine = batch.partOf ? batches.find((item) => item.id === batch.partOf) : batch
+  if (!wine) {
+    throw new Error(`The wine ${batch.number} is part of no longer exists.`)
+  }
+  // A whole wine keeps no tank, so what stays in its own is a part too.
+  const stays = source && rest > 0 && !batch.partOf ? [{ vessel: source, volumeL: rest }] : []
+  const holders = [...destinations, ...stays]
+  const numbers = nextPartNumbers(wine, batches, holders.length)
+  const parts = holders.map(
+    ({ vessel, volumeL }, index): Batch => ({
+      ...batch,
+      id: crypto.randomUUID(),
+      number: numbers[index],
+      partOf: wine.id,
+      initialVolumeL: volumeL,
+      currentVolumeL: volumeL,
+      lossVolumeL: 0,
+      ...placeBatch(null, vessel.id, at),
+      status: 'active',
+      startedAt: at,
+      updatedAt: at,
+      analyses: batch.analyses.map((analysis) => ({ ...analysis })),
+      observations: [],
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'lineage',
+          title: 'Part created',
+          detail: `${formatVolume(volumeL)} of ${wine.number} ${
+            vessel.id === source?.id
+              ? `stayed in ${vessel.name}`
+              : source
+                ? `racked from ${source.name}${batch.partOf ? ` (${batch.number})` : ''}`
+                : `put in ${vessel.name}`
+          }.${note}`,
+          occurredAt: at,
+          actor: ACTOR,
+          mentions: [batchMention(wine), ...(batch.partOf ? [batchMention(batch)] : []), tankMention(source ?? vessel)],
+        },
+      ],
+    }),
+  )
+  const went = [
+    ...destinations.map(({ vessel }, index) => `${parts[index].number} in ${vessel.name}, ${formatVolume(parts[index].currentVolumeL)}`),
+    ...(source && rest > 0
+      ? [`${formatVolume(rest)} stays in ${source.name}${stays.length > 0 ? ` as ${parts[parts.length - 1].number}` : ''}`]
+      : []),
+  ].join('; ')
+  const mentions = [
+    ...parts.map(batchMention),
+    ...destinations.map(({ vessel }) => tankMention(vessel)),
+    ...(source ? [tankMention(source)] : []),
+  ]
+  const racked: TimelineEvent = {
+    id: crypto.randomUUID(),
+    kind: 'operation',
+    title: source ? 'Racked into parts' : 'Put in tanks',
+    detail: `${went}; ${formatVolume(input.lossVolumeL)} loss.${note}`,
+    occurredAt: at,
+    actor: ACTOR,
+    mentions,
+  }
+  const after: Batch = batch.partOf
+    ? {
+        ...batch,
+        currentVolumeL: rest,
+        lossVolumeL: batch.lossVolumeL + input.lossVolumeL,
+        ...(rest > 0 ? {} : { status: 'finished' as const, ...placeBatch(batch, null, at) }),
+        updatedAt: at,
+        events: [racked, ...batch.events],
+      }
+    : {
+        ...batch,
+        inParts: true,
+        currentVolumeL: 0,
+        lossVolumeL: batch.lossVolumeL + input.lossVolumeL,
+        ...placeBatch(batch, null, at),
+        updatedAt: at,
+        events: [racked, ...batch.events],
+      }
+  const partIn = new Map(holders.map(({ vessel }, index) => [vessel.id, parts[index].id]))
+  return {
+    batches: [
+      ...parts,
+      ...batches.map((item) => {
+        if (item.id === batch.id) return after
+        // The wine's own history notes its new parts (see partsChanged).
+        if (item.id === wine.id) {
+          return noted(item, {
+            kind: 'lineage',
+            title: 'Racked into parts',
+            detail: `${batch.number} into ${went}.`,
+            occurredAt: at,
+            mentions: [batchMention(batch), ...mentions],
+          })
+        }
+        return item
+      }),
+    ],
+    vessels: vessels.map((vessel) => {
+      const partId = partIn.get(vessel.id)
+      if (vessel.id === source?.id) {
+        if (partId) return { ...vessel, batchId: partId }
+        return rest > 0 ? vessel : { ...vessel, batchId: undefined, cleanliness: 'needs-cleaning' as const }
+      }
+      return partId ? filled(vessel, partId, at) : vessel
+    }),
+    parts,
+  }
+}
+
+/** The batch with a new entry at the top of its history. */
+function noted(batch: Batch, event: Omit<TimelineEvent, 'id' | 'actor'>): Batch {
+  return {
+    ...batch,
+    updatedAt: event.occurredAt,
+    events: [{ id: crypto.randomUUID(), actor: ACTOR, ...event }, ...batch.events],
+  }
+}
+
+/**
+ * Notes a change to a wine's parts on the wine itself, so two people
+ * changing its parts at once can't both save, and settles it: with no parts
+ * left the wine is finished. When `whole`, a part, holds the only wine left
+ * after a blend brought it together, the wine is whole again in its tank.
+ */
+function partsChanged(
+  vessels: Vessel[],
+  batches: Batch[],
+  wineId: string,
+  change: Pick<TimelineEvent, 'title' | 'detail' | 'occurredAt'> & { mentions: EventMention[] },
+  whole?: string,
+): { vessels: Vessel[]; batches: Batch[] } {
+  const wine = batches.find((batch) => batch.id === wineId)
+  if (!wine?.inParts || wine.status !== 'active') return { vessels, batches }
+  const at = change.occurredAt
+  const left = batches.filter((batch) => batch.partOf === wineId && batch.status === 'active')
+  const part = left.length === 1 && left[0].id === whole ? left[0] : null
+  if (!part) {
+    const settled = noted(
+      left.length === 0 ? { ...wine, status: 'finished' } : wine,
+      {
+        kind: 'lineage',
+        ...change,
+        detail: left.length === 0 ? `${change.detail} That was its last part, so it's finished.` : change.detail,
+      },
+    )
+    return { vessels, batches: batches.map((batch) => (batch.id === wineId ? settled : batch)) }
+  }
+  const tank = vessels.find((vessel) => vessel.id === part.vesselId)
+  const where = tank ? ` in ${tank.name}` : ''
+  const reunited = noted(
+    {
+      ...wine,
+      inParts: undefined,
+      currentVolumeL: part.currentVolumeL,
+      analyses: part.analyses,
+      currentTemperatureC: part.currentTemperatureC,
+      ...placeBatch(wine, part.vesselId, at),
+    },
+    {
+      kind: 'lineage',
+      ...change,
+      title: 'In one tank again',
+      detail: `${change.detail} All of it is${where} now, so it's ${wine.number} again.`,
+      mentions: [...change.mentions, ...(tank ? [tankMention(tank)] : [])],
+    },
+  )
+  const retired = noted(
+    { ...part, status: 'finished', currentVolumeL: 0, ...placeBatch(part, null, at) },
+    {
+      kind: 'lineage',
+      title: `Back into ${wine.number}`,
+      detail: `${formatVolume(part.currentVolumeL)}${where} is ${wine.number} again.`,
+      occurredAt: at,
+      mentions: [batchMention(wine), ...(tank ? [tankMention(tank)] : [])],
+    },
+  )
+  return {
+    vessels: vessels.map((vessel) => (vessel.id === part.vesselId ? { ...vessel, batchId: wine.id } : vessel)),
+    batches: batches.map((batch) => (batch.id === wine.id ? reunited : batch.id === part.id ? retired : batch)),
   }
 }
 
@@ -929,6 +1227,8 @@ export function splitBatch(
     const child: Batch = {
       ...sourceBatch,
       id: childId,
+      // A wine of its own, even when split from a part of another.
+      partOf: undefined,
       number: destination.batchNumber,
       designation:
         destination.designation?.trim() ||
@@ -983,24 +1283,12 @@ export function splitBatch(
     ],
   }
 
-  return {
-    childBatchIds: childBatches.map((batch) => batch.id),
+  const split = {
     batches: [
       ...childBatches,
       ...batches.map((batch) =>
         batch.id === sourceBatch.id ? sourceUpdate : batch,
       ),
-    ],
-    lineage: [
-      ...childBatches.map((child, index) => ({
-        id: crypto.randomUUID(),
-        kind: 'split' as const,
-        sourceBatchId: sourceBatch.id,
-        targetBatchId: child.id,
-        volumeL: destinations[index].volumeL,
-        occurredAt: input.occurredAt,
-      })),
-      ...lineage,
     ],
     vessels: vessels.map((vessel) => {
       const destinationIndex = destinations.findIndex(
@@ -1026,6 +1314,33 @@ export function splitBatch(
       }
       return vessel
     }),
+  }
+  // A part the split empties is no longer one of its wine's parts.
+  const settled =
+    sourceBatch.partOf && remainder === 0
+      ? partsChanged(split.vessels, split.batches, sourceBatch.partOf, {
+          title: 'Part finished',
+          detail: `${sourceBatch.number} was split into ${childBatches.map((batch) => batch.number).join(', ')}.`,
+          occurredAt: input.occurredAt,
+          mentions: [batchMention(sourceBatch), ...childBatches.map(batchMention)],
+        })
+      : split
+
+  return {
+    childBatchIds: childBatches.map((batch) => batch.id),
+    batches: settled.batches,
+    lineage: [
+      ...childBatches.map((child, index) => ({
+        id: crypto.randomUUID(),
+        kind: 'split' as const,
+        sourceBatchId: sourceBatch.id,
+        targetBatchId: child.id,
+        volumeL: destinations[index].volumeL,
+        occurredAt: input.occurredAt,
+      })),
+      ...lineage,
+    ],
+    vessels: settled.vessels,
   }
 }
 
@@ -1100,6 +1415,25 @@ export function blendBatches(
     )
   }
 
+  const contributed = `${contributions
+    .map((contribution) => `${formatVolume(contribution.volumeL)} from ${contribution.batch.number}`)
+    .join('; ')}.${input.comment ? ` ${input.comment}` : ''}`
+  const contributedMentions = contributions.map((contribution) => batchMention(contribution.batch))
+  // Parts of one wine put together stay that wine: the wine itself when all
+  // of it comes together, or else a new part of it.
+  const [onlyWine, ...otherWines] = new Set(contributions.map((contribution) => contribution.batch.partOf))
+  const wine = onlyWine && otherWines.length === 0 ? batches.find((batch) => batch.id === onlyWine) : undefined
+  const reunites =
+    !targetBatch &&
+    wine !== undefined &&
+    batches
+      .filter((batch) => batch.partOf === wine.id && batch.status === 'active')
+      .every((part) =>
+        contributions.some(
+          (contribution) => contribution.batch.id === part.id && contribution.volumeL === part.currentVolumeL,
+        ),
+      )
+
   let targetId = targetBatch?.id
   let nextTarget: Batch
   if (targetBatch) {
@@ -1112,26 +1446,43 @@ export function blendBatches(
           id: crypto.randomUUID(),
           kind: 'lineage',
           title: 'Blend received',
-          detail: `${contributions
-            .map(
-              (contribution) =>
-                `${formatVolume(contribution.volumeL)} from ${
-                  contribution.batch.number
-                }`,
-            )
-            .join('; ')}.${input.comment ? ` ${input.comment}` : ''}`,
+          detail: contributed,
           occurredAt: input.occurredAt,
           actor: ACTOR,
-          mentions: contributions.map((contribution) => batchMention(contribution.batch)),
+          mentions: contributedMentions,
         },
         ...targetBatch.events,
       ],
     }
+  } else if (wine && reunites) {
+    targetId = wine.id
+    nextTarget = {
+      ...wine,
+      inParts: undefined,
+      currentVolumeL: totalVolume,
+      ...placeBatch(wine, destination.id, input.occurredAt),
+      updatedAt: input.occurredAt,
+      // Results belong to the batch they were measured on.
+      analyses: wine.analyses.map((analysis) => ({ ...analysis, value: null, observedAt: null })),
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'lineage',
+          title: 'In one tank again',
+          detail: contributed,
+          occurredAt: input.occurredAt,
+          actor: ACTOR,
+          mentions: contributedMentions,
+        },
+        ...wine.events,
+      ],
+    }
   } else {
-    const number =
-      input.newBatch?.batchNumber.trim() ??
-      input.newBatchNumber?.trim() ??
-      ''
+    // A wine's own parts keep its identity; a new wine takes the one given.
+    const identity = wine ? undefined : input.newBatch
+    const number = wine
+      ? nextPartNumbers(wine, batches, 1)[0]
+      : (input.newBatch?.batchNumber.trim() ?? input.newBatchNumber?.trim() ?? '')
     ensureBatchNumberAvailable(batches, number)
     targetId = crypto.randomUUID()
     const primary = contributions[0].batch
@@ -1151,22 +1502,25 @@ export function blendBatches(
     nextTarget = {
       ...primary,
       id: targetId,
+      partOf: wine?.id,
       number,
       category:
-        input.newBatch?.category ??
+        identity?.category ??
         (categories.size === 1 ? primary.category : 'Blend'),
       variety:
-        input.newBatch?.variety ??
+        identity?.variety ??
         (varieties.size === 1 ? primary.variety : 'Blend'),
       designation:
-        input.newBatch?.designation ??
-        `Blend of ${contributions
-          .map((contribution) => contribution.batch.number)
-          .join(', ')}`,
+        identity?.designation ??
+        (wine
+          ? primary.designation
+          : `Blend of ${contributions
+              .map((contribution) => contribution.batch.number)
+              .join(', ')}`),
       productionYear:
-        input.newBatch?.productionYear ?? primary.productionYear,
+        identity?.productionYear ?? primary.productionYear,
       qualityGrade:
-        input.newBatch?.qualityGrade ?? primary.qualityGrade,
+        identity?.qualityGrade ?? primary.qualityGrade,
       startingSugarBrix: weightedSugar === null ? null : Number(weightedSugar.toFixed(2)),
       initialVolumeL: totalVolume,
       currentVolumeL: totalVolume,
@@ -1182,18 +1536,11 @@ export function blendBatches(
         {
           id: crypto.randomUUID(),
           kind: 'lineage',
-          title: 'Blend created',
-          detail: `${contributions
-            .map(
-              (contribution) =>
-                `${formatVolume(contribution.volumeL)} from ${
-                  contribution.batch.number
-                }`,
-            )
-            .join('; ')}.${input.comment ? ` ${input.comment}` : ''}`,
+          title: wine ? 'Parts combined' : 'Blend created',
+          detail: contributed,
           occurredAt: input.occurredAt,
           actor: ACTOR,
-          mentions: contributions.map((contribution) => batchMention(contribution.batch)),
+          mentions: contributedMentions,
         },
       ],
     }
@@ -1226,23 +1573,11 @@ export function blendBatches(
   })
 
   const updatedBatches = batches
-    .filter((batch) => batch.id !== targetBatch?.id)
+    .filter((batch) => batch.id !== targetId)
     .map((batch) => sourceUpdates.get(batch.id) ?? batch)
 
-  return {
-    targetBatchId: targetId!,
+  let settled = {
     batches: [nextTarget, ...updatedBatches],
-    lineage: [
-      ...contributions.map((contribution) => ({
-        id: crypto.randomUUID(),
-        kind: 'blend' as const,
-        sourceBatchId: contribution.batch.id,
-        targetBatchId: targetId!,
-        volumeL: contribution.volumeL,
-        occurredAt: input.occurredAt,
-      })),
-      ...lineage,
-    ],
     vessels: vessels.map((vessel) => {
       if (vessel.id === destination.id) {
         return {
@@ -1270,6 +1605,46 @@ export function blendBatches(
       }
       return vessel
     }),
+  }
+  // Parts the blend empties are no longer their wines' parts. A wine whose
+  // other parts all went into its part in the target tank is whole again.
+  const emptied = new Map<string, Batch[]>()
+  contributions.forEach(({ batch, volumeL }) => {
+    if (batch.partOf && batch.partOf !== targetId && volumeL === batch.currentVolumeL) {
+      emptied.set(batch.partOf, [...(emptied.get(batch.partOf) ?? []), batch])
+    }
+  })
+  emptied.forEach((parts, wineId) => {
+    const together = nextTarget.partOf === wineId
+    settled = partsChanged(
+      settled.vessels,
+      settled.batches,
+      wineId,
+      {
+        title: together ? 'Parts combined' : 'Part finished',
+        detail: `${parts.map((part) => part.number).join(', ')} went into ${nextTarget.number}.`,
+        occurredAt: input.occurredAt,
+        mentions: [...parts.map(batchMention), batchMention(nextTarget)],
+      },
+      together ? targetId : undefined,
+    )
+  })
+
+  return {
+    targetBatchId: targetId!,
+    batches: settled.batches,
+    lineage: [
+      ...contributions.map((contribution) => ({
+        id: crypto.randomUUID(),
+        kind: 'blend' as const,
+        sourceBatchId: contribution.batch.id,
+        targetBatchId: targetId!,
+        volumeL: contribution.volumeL,
+        occurredAt: input.occurredAt,
+      })),
+      ...lineage,
+    ],
+    vessels: settled.vessels,
   }
 }
 
@@ -1362,7 +1737,7 @@ export function finishBatch(
     outputs.length === 0
       ? ', none of it packaged'
       : `: ${outputs.map(describeOutput).join(', ')}${lossL > 0 ? `; ${formatVolume(lossL)} lost` : ''}`
-  return {
+  const finished = {
     batches: batches.map((item) =>
       item.id === batch.id
         ? {
@@ -1397,6 +1772,14 @@ export function finishBatch(
         : vessel,
     ),
   }
+  if (!batch.partOf) return finished
+  const tank = vessels.find((vessel) => vessel.id === vesselId)
+  return partsChanged(finished.vessels, finished.batches, batch.partOf, {
+    title: 'Part finished',
+    detail: `${batch.number}${tank ? ` in ${tank.name}` : ''} is finished.`,
+    occurredAt,
+    mentions: [batchMention(batch), ...(tank ? [tankMention(tank)] : [])],
+  })
 }
 
 export function applyTreatment(

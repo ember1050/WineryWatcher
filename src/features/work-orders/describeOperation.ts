@@ -15,7 +15,12 @@ export function describeOperation(operation: PlannedOperation, state: WineryStat
   const batchNumber = (id: string) => state.batches.find((item) => item.id === id)?.number ?? w.unknown
   switch (operation.kind) {
     case 'rack':
-      return w.describe.rack(tank(operation.input.destinationVesselId), operation.input.lossVolumeL)
+      return w.describe.rack(
+        operation.input.destinations
+          ?.map((part) => w.part(tank(part.vesselId), formatVolume(part.volumeL)))
+          .join(', ') ?? tank(operation.input.destinationVesselId),
+        operation.input.lossVolumeL,
+      )
     case 'split':
       return w.describe.split(
         operation.input.destinations.map((part) => w.part(tank(part.vesselId), formatVolume(part.volumeL))).join(', '),

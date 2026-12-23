@@ -756,9 +756,14 @@ export function Workspace({
     try {
       const result = rackBatch(vessels, batches, input)
       setVessels(result.vessels)
-      setBatches(result.batches)
+      // A wine going into several tanks stops its plan, as does a part the rack empties.
+      setBatches(settlePlans(result.batches, input.occurredAt))
       setBatchDialog(null)
-      showNotice('Batch racked with its complete history retained.')
+      showNotice(
+        result.parts.length > 0
+          ? strings.rack.intoParts(result.parts.map((part) => part.number).join(', '))
+          : 'Batch racked with its complete history retained.',
+      )
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to rack batch.'

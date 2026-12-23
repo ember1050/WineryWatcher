@@ -324,6 +324,14 @@ describe('closePlansForInactiveBatches', () => {
     expect(result.plans[0]).toMatchObject({ status: 'cancelled', completedAt: at(5) })
     expect(result.batches[0].events[0].title).toBe('Fermentation plan stopped')
   })
+
+  it('stops the plan of a wine that went into several tanks', () => {
+    const { plan, batch: planned } = startPlan()
+    const inParts = { ...planned, inParts: true as const, vesselId: null }
+    const result = closePlansForInactiveBatches([plan], [inParts], at(5), 'Emma Pinnell')
+    expect(result.plans[0]).toMatchObject({ status: 'cancelled' })
+    expect(result.batches[0].events[0].detail).toContain('stopped when the wine went into several tanks')
+  })
 })
 
 describe('planProgress', () => {

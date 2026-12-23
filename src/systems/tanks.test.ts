@@ -156,6 +156,27 @@ describe('tank commands', () => {
         operation: { kind: 'rack', input: { batchId: wine.id, destinationVesselId: free.id, lossVolumeL: 0, comment: '', occurredAt: context.at, confirmClean: false } },
       }
       expect(() => deleteTank({ ...state, workOrders: [rackInto] }, free.id, context)).toThrow('Finish or cancel WO-9001 first.')
+      // A rack into several tanks names each of them.
+      const rackIntoTwo: WorkOrder = {
+        ...order,
+        vesselId: undefined,
+        operation: {
+          kind: 'rack',
+          input: {
+            batchId: wine.id,
+            destinationVesselId: 'v-b04',
+            destinations: [
+              { vesselId: 'v-b04', volumeL: 100, confirmClean: false },
+              { vesselId: free.id, volumeL: 100, confirmClean: false },
+            ],
+            lossVolumeL: 0,
+            comment: '',
+            occurredAt: context.at,
+            confirmClean: false,
+          },
+        },
+      }
+      expect(() => deleteTank({ ...state, workOrders: [rackIntoTwo] }, free.id, context)).toThrow('Finish or cancel WO-9001 first.')
       for (const status of ['done', 'cancelled'] as const) {
         expect(() => deleteTank({ ...state, workOrders: [{ ...order, status }] }, free.id, context)).not.toThrow()
       }
