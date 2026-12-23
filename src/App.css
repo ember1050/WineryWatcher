@@ -4396,37 +4396,6 @@ button {
   width: 20px;
 }
 
-.layout-editor-footer {
-  align-items: center;
-  background: var(--forest-850);
-  border-top: 1px solid var(--ink-650);
-  color: var(--border-soft);
-  display: flex;
-  justify-content: space-between;
-  min-height: 48px;
-  padding: 8px 11px;
-}
-
-.layout-editor-footer > div {
-  display: flex;
-  flex-direction: column;
-}
-
-.layout-editor-footer strong {
-  color: var(--gold-300);
-  font-size: var(--text-xs);
-}
-
-.layout-editor-footer span,
-.layout-editor-footer p {
-  color: var(--ink-350);
-  font-size: var(--text-2xs);
-}
-
-.layout-editor-footer p {
-  margin: 0;
-}
-
 @media (max-width: 1000px) {
   .vessel-grid {
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
@@ -4602,12 +4571,6 @@ button {
   .cellar-map-canvas {
     min-height: 500px;
     min-width: 760px;
-  }
-
-  .layout-editor-footer {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 5px;
   }
 
   .filter-row {
