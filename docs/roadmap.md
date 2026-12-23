@@ -98,3 +98,7 @@ the commit that ships it, and add anything new that's found missing.
 47. [x] Readings (#8): the reading dialog adds any other measurement on the
         spot, and reading sets hold the winery's own fields, such as where
         the sample was taken, kept on the reading's timeline entry.
+48. [x] Filters by column kind (#13): tick among the values a column has,
+        give a from and a to for numbers and dates (such as density in the
+        winery's unit), or search. The batch list shows grade, density, and
+        the winery's own fields; on Tanks they can be chosen.

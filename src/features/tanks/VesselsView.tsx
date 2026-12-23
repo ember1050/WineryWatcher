@@ -4,13 +4,14 @@ import { formatDate, formatVolume, getVesselState, vesselLabel, winerySettings }
 import type { BarrelCare, Batch, Vessel, VesselState } from '../../domain/types'
 import { strings } from '../../strings'
 import { batchLabel } from '../../systems/fields'
-import { useTankSections, useWinery, type Permissions } from '../../systems/winery'
+import { useDensityScale, useTankSections, useWinery, type Permissions } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
 import { List, ListItem } from '../../ui/List'
 import { Panel } from '../../ui/Panel'
 import { Icon } from '../../ui/ui'
 import { storageText } from '../barrels/storageText'
+import { batchColumns } from '../batches/batchColumns'
 import { TankHistoryDialog } from './TankHistoryDialog'
 
 const l = strings.tanks.list
@@ -53,8 +54,10 @@ export function VesselsView({
   onRestore?: (vesselId: string) => void
   vessels: Vessel[]
 }) {
-  const { cellars, sanitationRecords, settings } = useWinery().data.state
+  const winery = useWinery().data.state
+  const { cellars, sanitationRecords, settings } = winery
   const care = winerySettings(settings)
+  const density = useDensityScale()
   const sections = useTankSections()
   const [query, setQuery] = useState('')
   const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
@@ -101,6 +104,8 @@ export function VesselsView({
     { id: 'batch', label: c.batch, value: ({ batch }) => batch?.number },
     { id: 'category', label: batchLabel(care, 'category'), value: ({ batch }) => batch?.category, filter: 'choice' },
     { id: 'variety', label: batchLabel(care, 'variety'), value: ({ batch }) => batch?.variety, filter: 'choice' },
+    // The batch's grade, density, and the winery's own fields, there to choose (#13).
+    ...batchColumns(({ batch }: TankRow) => batch, { density, hidden: true, lists: winery, settings: care }),
     {
       id: 'volume',
       label: c.volume,

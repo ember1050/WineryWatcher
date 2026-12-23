@@ -971,6 +971,10 @@ export const en = {
       lastTank: 'Last tank',
       packaged: 'Packaged',
       lot: 'Bottling lot',
+      /** The latest density, in the winery's unit (#13). */
+      density: (unit: string) => `Density (${unit})`,
+      /** A winery's number field, with its unit. */
+      withUnit: (label: string, unit: string) => `${label} (${unit})`,
     },
     /** Finishing a batch: where its wine went, all at once. */
     finish: {

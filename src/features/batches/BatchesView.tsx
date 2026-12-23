@@ -4,9 +4,10 @@ import { describePackaging, finishedAt, lastVesselId } from '../../domain/packag
 import type { Batch, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { batchLabel } from '../../systems/fields'
-import { useWinery } from '../../systems/winery'
+import { useDensityScale, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
+import { batchColumns } from './batchColumns'
 import { WaitingBatches } from './WaitingBatches'
 
 const l = strings.batches.list
@@ -30,7 +31,9 @@ export function BatchesView({
 }) {
   const [status, setStatus] = useState<'active' | 'finished'>('active')
   // Columns of the app's batch fields go by the winery's names for them (#9).
-  const settings = winerySettings(useWinery().data.state.settings)
+  const { state } = useWinery().data
+  const settings = winerySettings(state.settings)
+  const density = useDensityScale()
   const active = status === 'active'
   const filtered = batches.filter((batch) => batch.status === status)
   const vesselOf = (batch: Batch) => vessels.find((item) => item.id === batch.vesselId)
@@ -88,6 +91,7 @@ export function BatchesView({
     },
     { id: 'category', label: batchLabel(settings, 'category'), value: (batch) => batch.category, filter: 'choice' },
     { id: 'variety', label: batchLabel(settings, 'variety'), value: (batch) => batch.variety, filter: 'choice' },
+    ...batchColumns((batch: Batch) => batch, { density, lists: state, settings }),
     {
       id: 'since',
       label: active ? c.inTankSince : c.started,
