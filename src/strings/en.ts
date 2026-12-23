@@ -1217,6 +1217,37 @@ export const en = {
     },
   },
 
+  /** The header's + menu: everything someone can start, the screen's likeliest first. */
+  create: {
+    label: 'Create',
+    suggested: 'Suggested',
+    forBatch: 'For a batch',
+    forThisBatch: (batch: string) => `For ${batch}`,
+    fresh: 'New',
+    actions: {
+      start: 'Start a batch',
+      reading: 'Reading',
+      treatment: 'Treatment',
+      rack: 'Rack',
+      'put-in': 'Put in a tank',
+      split: 'Split',
+      blend: 'Blend',
+      volume: 'Change volume',
+      finish: 'Finish',
+      'work-order': 'Work order',
+      'receive-stock': 'Receive stock',
+      tank: 'Tank',
+    },
+    /** Asked when a batch action is started away from a batch's page. */
+    chooseBatch: {
+      title: 'Which batch?',
+      search: 'Search batches',
+      none: 'No active batch matches.',
+      noBatches: 'No batch is active yet. Start one first.',
+      notInTank: 'Not in a tank',
+    },
+  },
+
   map: {
     emptyMap: {
       noTanks: 'This cellar has no tanks yet.',

@@ -2727,7 +2727,9 @@ button {
   margin-left: auto;
 }
 
-.context-tools button {
+/* The header's own buttons; the + is last, in the wrapper that holds its menu. */
+.context-tools > button,
+.context-tools .context-create {
   align-items: center;
   background: var(--forest-800);
   border: 0;
@@ -2740,16 +2742,21 @@ button {
   width: 34px;
 }
 
-.context-tools button:last-child {
+.context-tools > button:last-child {
   border-right: 0;
 }
 
+/* The + opens a menu, so a small arrow follows it. */
 .context-tools .context-create {
   background: var(--gold-400);
+  border-right: 0;
   color: var(--olive-900);
+  gap: 1px;
+  padding: 0 var(--space-3);
+  width: auto;
 }
 
-.context-tools button:hover {
+.context-tools > button:hover {
   background: var(--ink-700);
   color: var(--white);
 }
@@ -4507,7 +4514,7 @@ button {
   }
 
   /* Phones navigate with the bottom tabs; export and + stay in the header. */
-  .context-tools button:not(.context-create):not(.context-export) {
+  .context-tools > button:not(.context-export) {
     display: none;
   }
 

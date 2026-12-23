@@ -201,6 +201,90 @@ export function SearchDialog({
   )
 }
 
+/**
+ * Picks an active batch for something started from the + menu away from a
+ * batch's page: grouped by cellar and sorted by tank, then those not in a tank.
+ * Typing narrows the list, by number, variety, designation, or tank; Enter picks the first.
+ */
+export function ChooseBatchDialog({
+  action,
+  batches,
+  cellars,
+  onChoose,
+  onClose,
+  vessels,
+}: {
+  /** What the batch is for, such as Reading. */
+  action: string
+  batches: Batch[]
+  cellars: Cellar[]
+  onChoose: (batch: Batch) => void
+  onClose: () => void
+  vessels: Vessel[]
+}) {
+  const c = strings.create.chooseBatch
+  const [query, setQuery] = useState('')
+  const tankOf = (batch: Batch) => vessels.find((vessel) => vessel.id === batch.vesselId)
+  const active = batches.filter((batch) => batch.status === 'active')
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+  const shown = active.filter((batch) => {
+    const text = [batch.number, batch.variety, batch.designation, tankOf(batch)?.name].filter(Boolean).join(' ').toLocaleLowerCase()
+    return words.every((word) => text.includes(word))
+  })
+  const byTank = (left: Batch, right: Batch) =>
+    (tankOf(left)?.name ?? '').localeCompare(tankOf(right)?.name ?? '', undefined, { numeric: true }) ||
+    left.number.localeCompare(right.number, undefined, { numeric: true })
+  const groups = [
+    ...cellars.map((cellar) => ({ key: cellar.id, title: cellar.name, batches: shown.filter((batch) => tankOf(batch)?.cellarId === cellar.id) })),
+    { key: 'not-in-tank', title: c.notInTank, batches: shown.filter((batch) => !tankOf(batch)) },
+  ]
+    .filter((group) => group.batches.length > 0)
+    .map((group) => ({ ...group, batches: [...group.batches].sort(byTank) }))
+  const first = groups[0]?.batches[0]
+
+  return (
+    <ModalFrame eyebrow={action.toLocaleUpperCase()} onClose={onClose} title={c.title}>
+      <form
+        className="tank-chooser"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault()
+          if (first) onChoose(first)
+        }}
+      >
+        {active.length > 0 && (
+          <label className="search-input">
+            <Icon name="search" size={16} />
+            <input aria-label={c.search} onChange={(event) => setQuery(event.target.value)} placeholder={c.search} value={query} />
+          </label>
+        )}
+        {active.length === 0 ? (
+          <p className="search-empty">{c.noBatches}</p>
+        ) : (
+          groups.length === 0 && <p className="search-empty">{c.none}</p>
+        )}
+        {groups.map((group) => (
+          <section className="search-group" key={group.key}>
+            <h3>{group.title}</h3>
+            <ul>
+              {group.batches.map((batch) => (
+                <li key={batch.id}>
+                  <button onClick={() => onChoose(batch)} type="button">
+                    <Icon name="batches" size={15} />
+                    <span>
+                      <strong>{batch.number}</strong>
+                      <small>{[tankOf(batch)?.name, batch.variety, formatVolume(batch.currentVolumeL)].filter(Boolean).join(' · ')}</small>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </form>
+    </ModalFrame>
+  )
+}
+
 /** Picks an empty tank to start a batch in, or starts it without one. */
 export function ChooseTankDialog({
   cellars,

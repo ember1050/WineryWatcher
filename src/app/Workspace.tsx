@@ -66,7 +66,8 @@ import type { Member, WineryRole } from '../storage/cloud/api'
 import { strings } from '../strings'
 import type { SyncStatus } from '../storage/cloud/useCloudWinery'
 import type { Screen, Screens, ViewId } from './places'
-import { AccountMenu, ChooseTankDialog, EmptyTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
+import { createActions, type CreateAction } from './createMenu'
+import { AccountMenu, ChooseBatchDialog, ChooseTankDialog, EmptyTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
 import {
   BatchDetailsDialog,
@@ -99,6 +100,7 @@ import { AddTanksDialog } from '../features/tanks/AddTanksDialog'
 import { DismissedSetup, SetupChecklist } from '../features/setup/SetupChecklist'
 import { setupSteps } from '../domain/setup'
 import { Button } from '../ui/Button'
+import { Menu, type MenuItem } from '../ui/Menu'
 import { cleanLinks } from '../systems/links'
 import { WineryContext, type Permissions } from '../systems/winery'
 import {
@@ -300,6 +302,8 @@ export function Workspace({
   const [finalizingOrderId, setFinalizingOrderId] = useState<string | null>(null)
   const [printingOrderIds, setPrintingOrderIds] = useState<string[] | null>(null)
   const [choosingTank, setChoosingTank] = useState(false)
+  // A batch action from the + menu, started away from a batch's page, waits for its batch.
+  const [choosingBatchFor, setChoosingBatchFor] = useState<CreateAction | null>(null)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
   const [feedbackOpen, setFeedbackOpen] = useState(false)
   const [now, setNow] = useState(() => Date.now())
@@ -1165,6 +1169,39 @@ export function Workspace({
                 : headings[activeView].copy,
         }
 
+  /** Starts a batch action from the + menu on a chosen batch; racking a batch that isn't in a tank puts it in one. */
+  const runForBatch = (action: CreateAction, batch: Batch) => {
+    if (action === 'reading') setObservationBatchId(batch.id)
+    else if (action === 'put-in' || (action === 'rack' && !batch.vesselId)) setPuttingIn({ batchId: batch.id })
+    else if (action === 'treatment' || action === 'rack' || action === 'split' || action === 'blend' || action === 'volume' || action === 'finish' || action === 'work-order')
+      setBatchDialog({ type: action, batchId: batch.id })
+  }
+  /** Starts something from the + menu: on the open batch, or after asking which batch. */
+  const runCreate = (action: CreateAction) => {
+    if (action === 'start') setChoosingTank(true)
+    else if (action === 'receive-stock') setReceiveLotOpen(true)
+    else if (action === 'tank') setVesselEditor({ mode: 'create', cellarId: selectedCellarId })
+    else if (action === 'work-order' && !selectedBatch) setNewWorkOrderBatchId(null)
+    else if (selectedBatch) runForBatch(action, selectedBatch)
+    else setChoosingBatchFor(action)
+  }
+  const { suggested, forBatch, fresh } = createActions({
+    view: activeView,
+    batch: selectedBatch && { active: selectedBatch.status === 'active', inTank: Boolean(selectedBatch.vesselId) },
+    canManage: can.manage,
+    cellarHasTanks: tanks.some((vessel) => vessel.cellarId === selectedCellarId),
+  })
+  const c = strings.create
+  const createItems: MenuItem[] = [
+    ...(suggested ? [{ label: c.actions[suggested], note: c.suggested, onSelect: () => runCreate(suggested), suggested: true }] : []),
+    ...forBatch.map((action) => ({
+      group: selectedBatch ? c.forThisBatch(selectedBatch.number) : c.forBatch,
+      label: c.actions[action],
+      onSelect: () => runCreate(action),
+    })),
+    ...fresh.map((action) => ({ group: c.fresh, label: c.actions[action], onSelect: () => runCreate(action) })),
+  ]
+
   return (
     <WineryContext.Provider value={{ can, data, mode, notify: showNotice, user: currentUser }}>
     <div className="app-shell">
@@ -1272,41 +1309,17 @@ export function Workspace({
             >
               <Icon name="download" size={16} />
             </button>
-            {can.edit && (selectedBatch || activeView !== 'settings') && (
-            <button
-              aria-label="Create a new record"
-              className="context-create"
-              onClick={() => {
-                if (selectedBatch) {
-                  setBatchDialog({
-                    type: 'work-order',
-                    batchId: selectedBatch.id,
-                  })
-                } else if (activeView === 'treatments') {
-                  setReceiveLotOpen(true)
-                } else if (activeView === 'work-orders') {
-                  setNewWorkOrderBatchId(null)
-                } else if (
-                  activeView === 'cellar' ||
-                  activeView === 'vessels'
-                ) {
-                  if (can.manage) {
-                    setVesselEditor({
-                      mode: 'create',
-                      cellarId: selectedCellarId,
-                    })
-                  } else {
-                    setChoosingTank(true)
-                  }
-                } else {
-                  setChoosingTank(true)
-                }
-              }}
-              title="Create"
-              type="button"
-            >
-              <Icon name="plus" size={16} />
-            </button>
+            {can.edit && (
+              <Menu
+                items={createItems}
+                label={strings.create.label}
+                trigger={(props) => (
+                  <button {...props} aria-label="Create a new record" className="context-create" title={strings.create.label} type="button">
+                    <Icon name="plus" size={16} />
+                    <Icon name="chevron-down" size={10} />
+                  </button>
+                )}
+              />
             )}
           </div>
           <div className="header-actions">
@@ -1902,6 +1915,19 @@ export function Workspace({
           onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
           order={openOrder}
           vessel={vessels.find((item) => item.id === openOrder.vesselId)}
+        />
+      )}
+      {choosingBatchFor && (
+        <ChooseBatchDialog
+          action={strings.create.actions[choosingBatchFor]}
+          batches={batches}
+          cellars={cellars}
+          onChoose={(batch) => {
+            setChoosingBatchFor(null)
+            runForBatch(choosingBatchFor, batch)
+          }}
+          onClose={() => setChoosingBatchFor(null)}
+          vessels={vessels}
         />
       )}
       {choosingTank && (
