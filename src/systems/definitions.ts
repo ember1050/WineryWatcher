@@ -487,12 +487,16 @@ export const restoreBatchForms: Command<void> = (state) => restoreForms(state, '
 
 /**
  * Every name a record kind's fields go by, so a field never takes another's:
- * a batch's built in or not, and a reading's measurements and fields.
+ * a batch's built in or not, a reading's measurements and fields, and a
+ * filtration's fields.
  */
 function fieldNames(state: WineryState, settings: WinerySettings, target: FieldTarget) {
-  const own = target === 'batch'
-    ? batchBuiltIns.map((key) => ({ id: key, name: batchLabel(settings, key) }))
-    : state.analysisDefinitions.map((definition) => ({ id: `metric:${definition.id}`, name: definition.name }))
+  const own =
+    target === 'batch'
+      ? batchBuiltIns.map((key) => ({ id: key, name: batchLabel(settings, key) }))
+      : target === 'reading'
+        ? state.analysisDefinitions.map((definition) => ({ id: `metric:${definition.id}`, name: definition.name }))
+        : []
   return [...own, ...wineryFields(settings, target).map((field) => ({ id: field.id, name: field.label }))]
 }
 

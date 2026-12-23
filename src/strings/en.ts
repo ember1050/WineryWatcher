@@ -381,6 +381,10 @@ export const en = {
       description: 'What readings record besides measurements, such as where the sample was taken. Add them to a reading set to fill in with its readings.',
       typeInvalid: 'A reading field holds text, a choice, or yes or no. Numbers are measurements, under Analyses.',
     },
+    filtrationFields: {
+      title: 'Filtration fields',
+      description: 'What a rack or blend records when the wine is filtered on the way, such as the filter grade and the sheets used. They show when Filtered is ticked.',
+    },
 
     /** Owners' own lists of options for choice fields. */
     lists: {
@@ -745,6 +749,12 @@ export const en = {
     partEnds: (part: string, tank: string) => `${part} is then finished, and ${tank} needs cleaning.`,
     /** After racking into several tanks, or into one with some left behind. */
     intoParts: (parts: string) => `Racked into ${parts}.`,
+  },
+
+  /** Wine filtered on its way into a tank (#16). */
+  filtration: {
+    filtered: 'Filtered',
+    noFields: 'To record the filter grade or sheets used, add filtration fields in Settings › Forms.',
   },
 
   /** A wine in several tanks, and its parts: one in each tank. */

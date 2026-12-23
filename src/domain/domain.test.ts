@@ -942,6 +942,32 @@ describe('a wine in several tanks (#10)', () => {
     expect(made).toMatchObject({ currentVolumeL: 950, initialVolumeL: 950, lossVolumeL: 50 })
     expect(made.events[0].detail).toBe(`${formatVolume(1_000)} from ${riesling.number}; ${formatVolume(50)} lost.`)
   })
+
+  it('notes wine filtered on the way, with the winery’s filtration fields (#16)', () => {
+    const filtration = { fields: { 'field-grade': 'K100' } }
+    const racked = rackBatch(initialVessels, initialBatches, {
+      batchId: pinot.id,
+      destinationVesselId: 'v-a04',
+      lossVolumeL: 20,
+      comment: '',
+      occurredAt: at,
+      confirmClean: false,
+      filtration,
+    })
+    expect(find(racked.batches, pinot.id).events[0]).toMatchObject({ detail: `A03 to A04; ${formatVolume(20)} loss. Filtered.`, fields: filtration.fields })
+    const riesling = initialBatches.find((batch) => batch.vesselId === 'v-a01')!
+    const blended = blendBatches(initialVessels, initialBatches, initialLineage, {
+      targetVesselId: 'v-c04',
+      contributions: [{ batchId: riesling.id, volumeL: 1_000 }],
+      newBatch: { batchNumber: '2026-RI-099', category: 'White', variety: 'Riesling', designation: 'Filtered', productionYear: 2026, qualityGrade: 'Estate' },
+      comment: '',
+      occurredAt: at,
+      filtration: { fields: {} },
+    })
+    const event = find(blended.batches, blended.targetBatchId).events[0]
+    expect(event.detail).toBe(`${formatVolume(1_000)} from ${riesling.number}. Filtered.`)
+    expect(event.fields).toBeUndefined()
+  })
 })
 
 describe('treatments', () => {

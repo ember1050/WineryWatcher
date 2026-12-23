@@ -141,7 +141,7 @@ export type FieldType = 'text' | 'number' | 'choice' | 'date' | 'yes-no'
 export type ChoiceSource = 'categories' | 'varieties' | 'grades' | 'cellars' | 'products' | `list:${string}`
 
 /** The records a field is on. */
-export type FieldTarget = 'batch' | 'reading'
+export type FieldTarget = 'batch' | 'reading' | 'filtration'
 
 /**
  * A field an owner adds to the winery's forms. Its id never changes, so values
@@ -624,6 +624,13 @@ export interface RackBatchInput {
    * plans lack it.
    */
   destinations?: DestinationInput[]
+  /** When the wine was filtered on the way. Older plans lack it. */
+  filtration?: Filtration
+}
+
+/** A filtration on the way to a tank (#16): values of the winery's filtration fields, by field id. */
+export interface Filtration {
+  fields: Record<string, FieldValue>
 }
 
 /** A tank wine goes into, and how much it takes. */
@@ -681,6 +688,8 @@ export interface BlendBatchesInput {
   targets?: DestinationInput[]
   /** Wine lost on the way, such as to a filter. Older plans lack it. */
   lossVolumeL?: number
+  /** When the blend was filtered on the way. Older plans lack it. */
+  filtration?: Filtration
 }
 
 export type VolumeChangeReason =

@@ -56,8 +56,10 @@ import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { ChooseOnMap, ChooseSeveralOnMap } from '../cellar/TankPicker'
 import { FieldInput } from './FieldInput'
+import { FiltrationFields } from './FiltrationFields'
 import { TankRows } from './TankRows'
 import { proposeRows, reachedRows, rowsVolume, tankRow, type TankRow } from './tankRowVolumes'
+import { useFiltration } from './useFiltration'
 import { useOptionAdder } from './useOptionAdder'
 
 /** How an operation dialog is used: done now, planned as a work order, or finishing an order's plan. */
@@ -291,6 +293,7 @@ export function RackDialog({
   const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
   const [loss, setLoss] = useState(String(initial?.lossVolumeL ?? 0))
+  const filtration = useFiltration(initial?.filtration)
   const [rows, setRows] = useState<TankRow[]>(() => {
     // A plan for several tanks keeps its volumes; one for a single tank takes all of it.
     if (initial?.destinations) {
@@ -360,6 +363,11 @@ export function RackDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
+          const { filtration: filtered, problem } = filtration.read()
+          if (problem) {
+            setError(problem)
+            return
+          }
           const input: RackBatchInput = {
             batchId: batch.id,
             destinationVesselId: rows[0]?.vesselId ?? '',
@@ -377,6 +385,7 @@ export function RackDialog({
                   })),
                 }
               : {}),
+            ...(filtered ? { filtration: filtered } : {}),
           }
           if (isPlanSubmit(event)) onPlan?.(input)
           else setError(onRack(input))
@@ -432,6 +441,7 @@ export function RackDialog({
                 />
               </label>
             </div>
+            <FiltrationFields filtration={filtration} />
             <label>
               <span>Comment</span>
               <textarea
@@ -1061,6 +1071,7 @@ export function BlendDialog({
         ],
   )
   const [loss, setLoss] = useState(String(initial?.lossVolumeL ?? 0))
+  const filtration = useFiltration(initial?.filtration)
   // Tanks chosen together that the blend doesn't reach are left out.
   const [leftOut, setLeftOut] = useState(0)
   const blendTargetVesselId = targets[0]?.vesselId ?? ''
@@ -1180,6 +1191,11 @@ export function BlendDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
+          const { filtration: filtered, problem } = filtration.read()
+          if (problem) {
+            setError(problem)
+            return
+          }
           const input: BlendBatchesInput = {
             targetVesselId: blendTargetVesselId,
             targetBatchId: targetBatch?.id,
@@ -1212,6 +1228,7 @@ export function BlendDialog({
             actor: currentActor(),
             comment: comment.trim(),
             confirmTargetClean: blendCleanConfirmed,
+            ...(filtered ? { filtration: filtered } : {}),
           }
           if (isPlanSubmit(event)) onPlan?.(input)
           else setError(onBlend(input))
@@ -1432,6 +1449,7 @@ export function BlendDialog({
           </label>
         </div>
         <div className="form-stack operation-meta-grid">
+          <FiltrationFields filtration={filtration} />
           <label>
             <span>Comment</span>
             <input

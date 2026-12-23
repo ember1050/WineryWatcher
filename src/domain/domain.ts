@@ -9,6 +9,7 @@ import type {
   DestinationInput,
   EventMention,
   FieldValue,
+  Filtration,
   InventoryLot,
   InventoryMovement,
   MetricId,
@@ -948,6 +949,7 @@ export function rackBatch(
     return rackIntoParts(vessels, batches, { batch, source, destinations, rest, input })
   }
   const destination = destinations[0].vessel
+  const filtered = filteredOn(input.filtration)
 
   const updatedBatch: Batch = {
     ...batch,
@@ -962,10 +964,11 @@ export function rackBatch(
         title: source ? 'Batch racked' : 'Put in a tank',
         detail: `${source ? `${source.name} to ${destination.name}` : destination.name}; ${formatVolume(
           input.lossVolumeL,
-        )} loss.${input.comment ? ` ${input.comment}` : ''}`,
+        )} loss.${filtered.words}${input.comment ? ` ${input.comment}` : ''}`,
         occurredAt: input.occurredAt,
         actor: ACTOR,
         mentions: source ? [tankMention(source), tankMention(destination)] : [tankMention(destination)],
+        ...filtered.fields,
       },
       ...batch.events,
     ],
@@ -1082,10 +1085,11 @@ function rackIntoParts(
     id: crypto.randomUUID(),
     kind: 'operation',
     title: source ? 'Racked into parts' : 'Put in tanks',
-    detail: `${went}; ${formatVolume(input.lossVolumeL)} loss.${note}`,
+    detail: `${went}; ${formatVolume(input.lossVolumeL)} loss.${filteredOn(input.filtration).words}${note}`,
     occurredAt: at,
     actor: ACTOR,
     mentions,
+    ...filteredOn(input.filtration).fields,
   }
   const after: Batch = batch.partOf
     ? {
@@ -1432,11 +1436,19 @@ function blendVolumes(sources: BlendSource[], lossVolumeL: number) {
   return { total, out }
 }
 
-/** A blend's sources in words, with its loss and comment. */
-const blendDetail = (sources: BlendSource[], lossVolumeL: number, comment: string) =>
+/** A blend's sources in words, with its loss, whether it was filtered, and its comment. */
+const blendDetail = (sources: BlendSource[], lossVolumeL: number, comment: string, filtration?: Filtration) =>
   `${sources.map((source) => `${formatVolume(source.volumeL)} from ${source.batch.number}`).join('; ')}${
     lossVolumeL > 0 ? `; ${formatVolume(lossVolumeL)} lost` : ''
-  }.${comment ? ` ${comment}` : ''}`
+  }.${filteredOn(filtration).words}${comment ? ` ${comment}` : ''}`
+
+/** How a transfer's entry says the wine was filtered on the way (#16), keeping the winery's filtration fields. */
+function filteredOn(filtration: Filtration | undefined): { words: string; fields: Pick<TimelineEvent, 'fields'> } {
+  return {
+    words: filtration ? ' Filtered.' : '',
+    fields: filtration && Object.keys(filtration.fields).length > 0 ? { fields: filtration.fields } : {},
+  }
+}
 
 /**
  * The record of a wine a blend makes: the category and variety its sources
@@ -1600,7 +1612,8 @@ export function blendBatches(
   }
 
   const at = input.occurredAt
-  const contributed = blendDetail(contributions, loss, input.comment)
+  const contributed = blendDetail(contributions, loss, input.comment, input.filtration)
+  const filtered = filteredOn(input.filtration).fields
   const contributedMentions = contributions.map((contribution) => batchMention(contribution.batch))
   const [onlyWine, ...otherWines] = new Set(contributions.map((contribution) => contribution.batch.partOf))
   const wine = onlyWine && otherWines.length === 0 ? batches.find((batch) => batch.id === onlyWine) : undefined
@@ -1633,6 +1646,7 @@ export function blendBatches(
           occurredAt: at,
           actor: ACTOR,
           mentions: contributedMentions,
+          ...filtered,
         },
         ...targetBatch.events,
       ],
@@ -1657,6 +1671,7 @@ export function blendBatches(
           occurredAt: at,
           actor: ACTOR,
           mentions: contributedMentions,
+          ...filtered,
         },
         ...wine.events,
       ],
@@ -1689,6 +1704,7 @@ export function blendBatches(
           occurredAt: at,
           actor: ACTOR,
           mentions: contributedMentions,
+          ...filtered,
         },
       ],
     }
@@ -1820,10 +1836,11 @@ function blendIntoParts(
         id: crypto.randomUUID(),
         kind: 'lineage',
         title: 'Blend created',
-        detail: `${blendDetail(sources, loss, '')} Into ${spread}.${input.comment ? ` ${input.comment}` : ''}`,
+        detail: `${blendDetail(sources, loss, '', input.filtration)} Into ${spread}.${input.comment ? ` ${input.comment}` : ''}`,
         occurredAt: at,
         actor: ACTOR,
         mentions: sourceMentions,
+        ...filteredOn(input.filtration).fields,
       },
     ],
   }
@@ -1854,6 +1871,7 @@ function blendIntoParts(
           occurredAt: at,
           actor: ACTOR,
           mentions: [batchMention(wine), ...sourceMentions],
+          ...filteredOn(input.filtration).fields,
         },
       ],
     }),

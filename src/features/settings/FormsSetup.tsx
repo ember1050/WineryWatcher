@@ -69,6 +69,7 @@ export function FormsSection() {
       <FieldsSection target="batch" />
       <ReadingSetsSection />
       <FieldsSection target="reading" />
+      <FieldsSection target="filtration" />
       <ListsSection />
     </>
   )
@@ -235,7 +236,7 @@ function FieldsSection({ target }: { target: FieldTarget }) {
   const lists = settings.lists ?? []
   const toggle = useCommand(toggleField)
   const remove = useCommand(deleteField)
-  const text = target === 'batch' ? s.fields : s.readingFields
+  const text = target === 'batch' ? s.fields : target === 'reading' ? s.readingFields : s.filtrationFields
   const rows: FieldRow[] = [
     ...(target === 'batch' ? batchBuiltIns.map((builtIn) => ({ id: `builtIn:${builtIn}`, name: batchLabel(settings, builtIn), builtIn })) : []),
     ...wineryFields(settings, target).map((field) => ({ id: field.id, name: field.label, active: field.active, field })),
