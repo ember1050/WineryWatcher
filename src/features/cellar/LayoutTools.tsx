@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { vesselLabel } from '../../domain/domain'
 import type { CellarSection, LengthUnit, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
@@ -85,21 +86,34 @@ export function TankTools({
 
 /**
  * A chosen section's name, to change in place, and a menu to layer or delete
- * it. It stands on the section's top edge, over its name tab.
+ * it. It stands on the section's top edge, over its name tab. A section just
+ * added has its name ready to type over.
  */
 export function SectionTools({
   mapZoom,
+  naming = false,
   onDelete,
   onLayer,
+  onNamed,
   onRename,
   section,
 }: {
   mapZoom?: number
+  naming?: boolean
   onDelete: () => void
   onLayer: (front: boolean) => void
+  /** Once the new name is ready to type over. */
+  onNamed?: () => void
   onRename: (name: string) => void
   section: CellarSection
 }) {
+  const nameField = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (!naming || !nameField.current) return
+    nameField.current.focus()
+    nameField.current.select()
+    onNamed?.()
+  }, [naming, onNamed])
   return (
     <div
       aria-label={section.name}
@@ -112,6 +126,7 @@ export function SectionTools({
         aria-label={s.name}
         className={styles.name}
         onChange={(event) => onRename(event.target.value)}
+        ref={nameField}
         size={Math.max(8, section.name.length + 1)}
         value={section.name}
       />

@@ -1092,7 +1092,7 @@ export const en = {
     section: 'Section',
     sectionHint: 'The tank goes inside this section of the map. Drag it there to place it exactly.',
     noSections:
-      'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Edit layout, then Add › Section.',
+      'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Add › Section above the map.',
     capacity: 'Capacity (L)',
     type: 'Tank type',
     types: {

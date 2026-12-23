@@ -183,6 +183,8 @@ export function CellarView({
   // Whether the last press on the map was on its floor, away from tanks, sections, handles, and tools:
   // a click there lets go of what was chosen, while a press that drags something or scrolls doesn't.
   const pressedFloor = useRef(false)
+  // A section just added, whose name takes the typing.
+  const [namingSectionId, setNamingSectionId] = useState<string | null>(null)
   // Dragged tanks and sections snap into line with others, unless turned off on this device or Alt is held.
   const [snap, setSnap] = usePersistentState('winerywatcher.layout-snap', true)
   const [guides, setGuides] = useState<SnapGuides>({})
@@ -464,6 +466,12 @@ export function CellarView({
       },
     ])
     chooseSection(id)
+    setNamingSectionId(id)
+  }
+  /** Add › Section: opens the layout editor if it isn't open, then adds a section. */
+  const startSection = () => {
+    setIsEditingLayout(true)
+    addSection()
   }
 
   /** Where the pointer is, in percent of the map. */
@@ -868,7 +876,7 @@ export function CellarView({
                   items={[
                     { label: strings.map.add.tank, onSelect: () => onAddVessel(selectedCellarId) },
                     { label: strings.map.add.several, onSelect: () => onAddVessels(selectedCellarId) },
-                    ...(isEditingLayout ? [{ label: strings.map.add.section, onSelect: addSection }] : []),
+                    { label: strings.map.add.section, onSelect: startSection },
                     ...(isEditingLayout && copiedTank ? [{ label: strings.map.add.copy(vesselLabel(copiedTank)), onSelect: pasteTank }] : []),
                   ]}
                   label={strings.map.add.label}
@@ -1070,11 +1078,13 @@ export function CellarView({
                 {isEditingLayout && selectedSection && (
                   <SectionTools
                     mapZoom={zoom}
+                    naming={selectedSection.id === namingSectionId}
                     onDelete={() => {
                       changeSections((current) => current.filter((section) => section.id !== selectedSection.id))
                       chooseSection(null)
                     }}
                     onLayer={layerSection}
+                    onNamed={() => setNamingSectionId(null)}
                     onRename={(name) => changeSection(selectedSection.id, { name })}
                     section={selectedSection}
                   />
