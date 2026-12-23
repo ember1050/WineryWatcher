@@ -20,6 +20,7 @@ export type IconName =
   | 'clock'
   | 'close'
   | 'collapse'
+  | 'copy'
   | 'download'
   | 'expand'
   | 'eye'
@@ -28,11 +29,13 @@ export type IconName =
   | 'first'
   | 'flask'
   | 'grip'
+  | 'help'
   | 'last'
   | 'level'
   | 'magnet'
   | 'merge'
   | 'minus'
+  | 'more'
   | 'pencil'
   | 'plus'
   | 'print'
@@ -166,6 +169,22 @@ export function Icon({
       {name === 'grip' && <path {...common} d="M5 8h14M5 12h14M5 16h14" />}
       {name === 'plus' && <path {...common} d="M12 5v14M5 12h14" />}
       {name === 'minus' && <path {...common} d="M5 12h14" />}
+      {/* Copying: a second sheet behind the first. */}
+      {name === 'copy' && (
+        <>
+          <rect {...common} height="12" rx="2" width="12" x="9" y="9" />
+          <path {...common} d="M15 5.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h.5" />
+        </>
+      )}
+      {/* More actions: three dots in a row. */}
+      {name === 'more' && <path {...common} d="M6 12h.01M12 12h.01M18 12h.01" strokeWidth={3} />}
+      {/* Tips: a question mark in a circle. */}
+      {name === 'help' && (
+        <>
+          <circle {...common} cx="12" cy="12" r="9" />
+          <path {...common} d="M9.5 9.5a2.5 2.5 0 0 1 4.8.9c0 1.7-2.3 2.2-2.3 3.6M12 17h.01" />
+        </>
+      )}
       {name === 'resize' && <path {...common} d="M21 7 7 21M21 12l-9 9M21 17l-4 4" />}
       {/* A quarter turn clockwise: a circling arrow. */}
       {name === 'rotate' && <path {...common} d="M17.9 17.2A7.9 7.9 0 1 1 19.5 9.5M19.5 4.5v5h-5" />}

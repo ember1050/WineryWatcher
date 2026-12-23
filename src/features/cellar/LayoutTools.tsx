@@ -1,166 +1,170 @@
 import { vesselLabel } from '../../domain/domain'
-import type { CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
+import type { CellarSection, LengthUnit, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
-import { Button } from '../../ui/Button'
-import { Field, FormError } from '../../ui/Field'
-import { Input, Select } from '../../ui/Input'
-import { Note } from '../../ui/Note'
+import { Button, IconButton } from '../../ui/Button'
+import { Menu, Popup } from '../../ui/Menu'
+import { Icon } from '../../ui/ui'
+import { keepSize } from './keepSize'
 import styles from './LayoutTools.module.css'
 
 const t = strings.map.layout
 const s = strings.map.sections
 const r = strings.map.room
-const sides: MapSide[] = ['top', 'right', 'bottom', 'left']
 
-type Room = { widthM?: number; lengthM?: number; north: MapSide }
+/** Where the tools over the chosen tanks stand, in percent of the room: centred over the tank, or under it near the map's top. */
+export type ToolSpot = { side: 'above' | 'below'; x: number; y: number }
 
-/** Tools for the layout editor: for the chosen tanks or section, copies, new sections, and the room's north side. */
-export function LayoutTools({
-  copied,
-  error,
-  onAddSection,
+/**
+ * The tools over the tank chosen last while the layout is edited: − and + for
+ * the size of every chosen tank, then for one tank Copy and Edit tank, and for
+ * several an Arrange menu. A click on the floor puts them away.
+ */
+export function TankTools({
+  mapZoom,
   onCopy,
-  onDeleteSection,
-  onEditTank,
-  onLayerSection,
+  onEdit,
   onLineUp,
   onMatchSize,
-  onNorth,
-  onPaste,
-  onRenameSection,
-  onSnap,
+  onResize,
   onSpaceEvenly,
-  overlapNote,
-  room,
-  section,
   selected,
-  snap,
-  unit,
-  unsaved,
+  spot,
 }: {
-  /** The tank last copied, which Paste copies again. */
-  copied?: Vessel
-  error?: string | null
-  onAddSection: () => void
+  mapZoom?: number
   onCopy: (vesselId: string) => void
-  onDeleteSection: () => void
-  onEditTank: (vesselId: string) => void
-  onLayerSection: (front: boolean) => void
+  onEdit: (vesselId: string) => void
   onLineUp: (direction: 'row' | 'column') => void
   onMatchSize: () => void
-  onNorth: (side: MapSide) => void
-  onPaste: () => void
-  onRenameSection: (name: string) => void
-  /** Turns snapping into line on or off, on this device. */
-  onSnap: (on: boolean) => void
+  onResize: (larger: boolean) => void
   onSpaceEvenly: () => void
-  /** Which tanks are drawn over each other, when any are. */
-  overlapNote?: string | null
-  room: Room
-  /** The chosen section, when a section rather than tanks is chosen. */
-  section?: CellarSection
+  /** The chosen tanks, in the order they were chosen. */
   selected: Vessel[]
-  snap: boolean
-  unit: LengthUnit
-  unsaved: boolean
+  spot: ToolSpot
 }) {
   const [first] = selected
+  const several = selected.length > 1
   return (
-    <div className={styles.tools}>
-      <div className={styles.about}>
-        <strong>{t.title}</strong>
-        <span>{t.help}</span>
-      </div>
-      <p className={styles.status}>
-        {section
-          ? s.selected(section.name)
-          : selected.length === 0
-            ? t.none
-            : selected.length === 1
-              ? t.one(vesselLabel(first))
-              : t.many(selected.length)}
-        {unsaved && <span>{t.unsaved}</span>}
-      </p>
-      <div aria-label={t.title} className={styles.actions} role="group">
-        {section && (
-          <>
-            <Field label={s.name}>
-              <Input onChange={(event) => onRenameSection(event.target.value)} value={section.name} />
-            </Field>
-            <Button onClick={() => onLayerSection(true)} size="small">
-              {s.toFront}
+    <div
+      aria-label={several ? t.many(selected.length) : t.one(vesselLabel(first))}
+      className={styles.bar}
+      data-map-tools
+      data-side={spot.side}
+      role="group"
+      style={{ ...keepSize(mapZoom), left: `${spot.x}%`, top: `${spot.y}%` }}
+    >
+      <span aria-label={t.size} className={styles.size} role="group">
+        <IconButton icon="minus" label={t.smaller} onClick={() => onResize(false)} />
+        <IconButton icon="plus" label={t.larger} onClick={() => onResize(true)} />
+      </span>
+      <span aria-hidden="true" className={styles.divider} />
+      {several ? (
+        <Menu
+          items={[
+            { label: t.sameSize, onSelect: onMatchSize },
+            { label: t.row, onSelect: () => onLineUp('row') },
+            { label: t.column, onSelect: () => onLineUp('column') },
+            { label: t.spaceEvenly, onSelect: onSpaceEvenly, unavailable: selected.length < 3 ? t.spaceNeedsThree : undefined },
+          ]}
+          label={t.arrange}
+          trigger={(props) => (
+            <Button {...props} size="small" variant="ghost">
+              {t.arrange}
+              <Icon name="chevron-down" size={12} />
             </Button>
-            <Button onClick={() => onLayerSection(false)} size="small">
-              {s.toBack}
-            </Button>
-            <Button onClick={onDeleteSection} size="small" variant="danger">
-              {s.remove}
-            </Button>
-          </>
-        )}
-        {selected.length > 1 && (
-          <>
-            <Button onClick={onMatchSize} size="small">
-              {t.sameSize}
-            </Button>
-            <Button onClick={() => onLineUp('row')} size="small">
-              {t.row}
-            </Button>
-            <Button onClick={() => onLineUp('column')} size="small">
-              {t.column}
-            </Button>
-            <Button onClick={onSpaceEvenly} size="small" unavailable={selected.length < 3 ? t.spaceNeedsThree : undefined}>
-              {t.spaceEvenly}
-            </Button>
-          </>
-        )}
-        {selected.length === 1 && (
-          <>
-            <Button onClick={() => onCopy(first.id)} size="small">
-              {t.copy}
-            </Button>
-            <Button onClick={() => onEditTank(first.id)} size="small">
-              {t.editTank}
-            </Button>
-          </>
-        )}
-        {copied && (
-          <Button icon="plus" onClick={onPaste} size="small">
-            {t.paste(vesselLabel(copied))}
-          </Button>
-        )}
-        <Button icon="plus" onClick={onAddSection} size="small">
-          {s.add}
-        </Button>
-        <Button aria-pressed={snap} className={styles.toggle} icon="magnet" onClick={() => onSnap(!snap)} size="small" title={t.snapHint}>
-          {t.snap}
-        </Button>
-      </div>
-      {error && <FormError>{error}</FormError>}
-      {overlapNote && <Note>{overlapNote}</Note>}
-      <RoomTools onNorth={onNorth} room={room} unit={unit} />
+          )}
+        />
+      ) : (
+        <>
+          <IconButton icon="copy" label={t.copy} onClick={() => onCopy(first.id)} />
+          <IconButton icon="pencil" label={t.editTank} onClick={() => onEdit(first.id)} />
+        </>
+      )}
     </div>
   )
 }
 
-/** How to size the room, which is by its far corner on the map, and which side faces north. */
-function RoomTools({ onNorth, room, unit }: { onNorth: (side: MapSide) => void; room: Room; unit: LengthUnit }) {
-  const sized = Boolean(room.widthM && room.lengthM)
+/**
+ * A chosen section's name, to change in place, and a menu to layer or delete
+ * it. It stands on the section's top edge, over its name tab.
+ */
+export function SectionTools({
+  mapZoom,
+  onDelete,
+  onLayer,
+  onRename,
+  section,
+}: {
+  mapZoom?: number
+  onDelete: () => void
+  onLayer: (front: boolean) => void
+  onRename: (name: string) => void
+  section: CellarSection
+}) {
   return (
-    <div aria-label={r.title} className={styles.room} role="group">
-      <p className={styles.roomAbout}>
-        <strong>{r.title}</strong>
-        <span>{sized ? r.help(strings.units[unit].one) : r.unsized}</span>
-      </p>
-      <Field className={styles.side} label={r.north}>
-        <Select onChange={(event) => onNorth(event.target.value as MapSide)} value={room.north}>
-          {sides.map((item) => (
-            <option key={item} value={item}>
-              {r.sides[item]}
-            </option>
-          ))}
-        </Select>
-      </Field>
+    <div
+      aria-label={section.name}
+      className={styles.sectionBar}
+      data-map-tools
+      role="group"
+      style={{ ...keepSize(mapZoom), left: `${section.xPercent}%`, top: `${section.yPercent}%` }}
+    >
+      <input
+        aria-label={s.name}
+        className={styles.name}
+        onChange={(event) => onRename(event.target.value)}
+        size={Math.max(8, section.name.length + 1)}
+        value={section.name}
+      />
+      <Menu
+        items={[
+          { label: s.toFront, onSelect: () => onLayer(true) },
+          { label: s.toBack, onSelect: () => onLayer(false) },
+          { danger: true, label: s.remove, onSelect: onDelete },
+        ]}
+        label={s.more(section.name)}
+        trigger={(props) => <IconButton {...props} icon="more" label={s.more(section.name)} />}
+      />
     </div>
+  )
+}
+
+/** Rotate, Snap, and the tips, at the start of the map's controls while the layout is edited. */
+export function EditControls({
+  onRotate,
+  onSnap,
+  rotateUnavailable,
+  snap,
+  unit,
+}: {
+  onRotate: () => void
+  /** Turns snapping into line on or off, on this device. */
+  onSnap: (on: boolean) => void
+  /** Why the room can't be turned yet. */
+  rotateUnavailable?: string
+  snap: boolean
+  unit: LengthUnit
+}) {
+  return (
+    <>
+      <Button
+        aria-label={r.rotate}
+        icon="rotate"
+        onClick={onRotate}
+        size="small"
+        title={r.rotate}
+        unavailable={rotateUnavailable}
+        variant="ghost"
+      />
+      <IconButton aria-pressed={snap} className={styles.toggle} icon="magnet" label={t.snap} onClick={() => onSnap(!snap)} title={t.snapHint} />
+      <Popup kind="dialog" label={t.tips} trigger={(props) => <IconButton {...props} icon="help" label={t.tips} />}>
+        {() => (
+          <ul className={styles.tips}>
+            {t.tipList(strings.units[unit].one).map((tip) => (
+              <li key={tip}>{tip}</li>
+            ))}
+          </ul>
+        )}
+      </Popup>
+    </>
   )
 }

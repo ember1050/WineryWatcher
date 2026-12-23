@@ -10,60 +10,47 @@ import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../..
 import { lengthIn, metersPerFoot, nextStep, pixelsPerMeter, roomSize, type SnapGuides } from '../../domain/layout'
 import type { Batch, Cellar, CellarLayoutPosition, CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
-import { Button, IconButton } from '../../ui/Button'
+import { Button } from '../../ui/Button'
 import { cx } from '../../ui/cx'
 import { Icon } from '../../ui/ui'
 import styles from './CellarMap.module.css'
+import { keepSize } from './keepSize'
 import { TankShape } from './TankShape'
 import type { BarrelStorage } from '../../domain/barrels'
 import { storageText } from '../barrels/storageText'
 
 const m = strings.map
 
-/** Undoes the map's zoom, so a control on the map keeps its size on screen however far the map is zoomed. */
-const keepSize = (mapZoom = 1) => ({ zoom: 1 / mapZoom })
 
 /**
  * Zooms a cellar map in from the whole room, which is 100%, and back out to
- * it; given `onFullScreen`, it can also fill the screen with the map, and
- * given `onRotate`, turn the room while its layout is edited.
+ * it; given `onFullScreen`, it can also fill the screen with the map. Other
+ * tools, such as the layout editor's, can come first.
  */
 export function MapZoom({
   factor,
   fullScreen = false,
   onFullScreen,
-  onRotate,
   onZoom,
-  rotateUnavailable,
   steps,
+  tools,
 }: {
   /** The zoom, as a multiple of the zoom that shows the whole room. */
   factor: number
   fullScreen?: boolean
   onFullScreen?: () => void
-  /** Turns the room a quarter turn clockwise. */
-  onRotate?: () => void
   onZoom: (factor: number) => void
-  /** Why the room can't be turned yet. */
-  rotateUnavailable?: string
   steps: number[]
+  tools?: ReactNode
 }) {
   const out = nextStep(steps, factor, -1)
   const into = nextStep(steps, factor, 1)
   const screen = fullScreen ? m.leaveFullScreen : m.fullScreen
   return (
     <div className={styles.zoom}>
-      {onRotate && (
+      {tools && (
         <>
-          <Button
-            aria-label={m.room.rotate}
-            icon="rotate"
-            onClick={onRotate}
-            size="small"
-            title={m.room.rotate}
-            unavailable={rotateUnavailable}
-            variant="ghost"
-          />
+          {tools}
           <span aria-hidden="true" className={styles.divider} />
         </>
       )}
@@ -307,38 +294,26 @@ export function RoomHandle({
 }) {
   const corner = inside ? 'calc(100% - var(--room-margin))' : '100%'
   return (
-    <button
-      aria-label={label}
-      className={styles.handle}
-      data-room-handle
-      onKeyDown={onKeyDown}
-      onPointerDown={onPointerDown}
-      style={{ ...keepSize(mapZoom), left: corner, top: corner }}
-      title={label}
-      type="button"
-    >
-      <Icon name="resize" size={20} strokeWidth={2.2} />
-    </button>
-  )
-}
-
-/** Where a chosen tank's − and + stand, in percent of the room: centred over it, or under it near the map's top. */
-export type TankSizeSpot = { side: 'above' | 'below'; x: number; y: number }
-
-/** − and + beside the tank chosen last while the layout is edited; they change the size of every chosen tank. */
-export function TankSize({ mapZoom, onResize, spot }: { mapZoom?: number; onResize: (larger: boolean) => void; spot: TankSizeSpot }) {
-  const t = m.layout
-  return (
-    <span
-      aria-label={t.size}
-      className={styles.tankSize}
-      data-side={spot.side}
-      role="group"
-      style={{ ...keepSize(mapZoom), left: `${spot.x}%`, top: `${spot.y}%` }}
-    >
-      <IconButton icon="minus" label={t.smaller} onClick={() => onResize(false)} />
-      <IconButton icon="plus" label={t.larger} onClick={() => onResize(true)} />
-    </span>
+    <>
+      <button
+        aria-label={label}
+        className={styles.handle}
+        data-room-handle
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        style={{ ...keepSize(mapZoom), left: corner, top: corner }}
+        title={label}
+        type="button"
+      >
+        <Icon name="resize" size={20} strokeWidth={2.2} />
+      </button>
+      {/* A room without a size says how to give it one, beside its corner. */}
+      {inside && (
+        <span aria-hidden="true" className={styles.roomHint} style={{ ...keepSize(mapZoom), left: corner, top: corner }}>
+          {m.room.dragToSize}
+        </span>
+      )}
+    </>
   )
 }
 

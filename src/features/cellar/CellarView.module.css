@@ -3,7 +3,12 @@
   position: relative;
 }
 
-/* In full screen the map takes the height the panel's heading leaves, and the layout tools scroll below it. */
+/* The controls float over the map's bottom right, so the map keeps clear of them there: shown whole, a room's corner is never under them. */
+.frame :global(.cellar-map-scroll) {
+  padding-bottom: 58px;
+}
+
+/* In full screen the map takes the height the panel's heading leaves. */
 :global(.is-fullscreen) .frame {
   display: flex;
   flex: 1;
@@ -11,8 +16,33 @@
   min-height: 0;
 }
 
-:global(.is-fullscreen) .tools {
-  flex: none;
-  max-height: 40%;
-  overflow: auto;
+/* Why a layout change couldn't be made, and tanks drawn over each other: over the top of the map while the layout is edited. */
+.notices {
+  --color-panel: var(--surface);
+
+  background: var(--color-panel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  display: grid;
+  gap: var(--space-3);
+  left: var(--space-8);
+  max-width: min(560px, calc(100% - 2 * var(--space-8)));
+  padding: var(--space-3) var(--space-4);
+  position: absolute;
+  top: var(--space-8);
+  z-index: 6;
+}
+
+/* On a phone the map is short, so the controls and notices sit under it rather than over it. */
+@media (max-width: 760px) {
+  .frame :global(.cellar-map-scroll) {
+    padding-bottom: 7px;
+  }
+
+  .notices {
+    box-shadow: none;
+    margin-top: var(--space-3);
+    max-width: none;
+    position: static;
+  }
 }

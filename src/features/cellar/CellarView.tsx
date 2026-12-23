@@ -61,11 +61,13 @@ import { copyTank } from '../../systems/tanks'
 import { useCommand, useDensityScale, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
+import { FormError } from '../../ui/Field'
 import { Menu } from '../../ui/Menu'
+import { Note } from '../../ui/Note'
 import { usePersistentState } from '../../lib/usePersistentState'
-import { CareLegend, MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines, TankSize, type TankSizeSpot } from './CellarMap'
+import { CareLegend, MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines } from './CellarMap'
 import styles from './CellarView.module.css'
-import { LayoutTools } from './LayoutTools'
+import { EditControls, SectionTools, TankTools, type ToolSpot } from './LayoutTools'
 import { mapSpace, useMapFit } from './useMapFit'
 
 /** A cellar's room as the layout editor changes it: its size, once set, and its north side. */
@@ -178,7 +180,7 @@ export function CellarView({
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   // Set once a press on a tank turns into a drag.
   const dragged = useRef(false)
-  // Whether the last press on the map was on its floor, away from tanks, sections, and handles:
+  // Whether the last press on the map was on its floor, away from tanks, sections, handles, and tools:
   // a click there lets go of what was chosen, while a press that drags something or scrolls doesn't.
   const pressedFloor = useRef(false)
   // Dragged tanks and sections snap into line with others, unless turned off on this device or Alt is held.
@@ -186,6 +188,7 @@ export function CellarView({
   const [guides, setGuides] = useState<SnapGuides>({})
   const copy = useCommand(copyTank)
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const copiedTank = vessels.find((vessel) => vessel.id === copiedId)
   const cellarVessels = vessels.filter(
     (vessel) => vessel.cellarId === selectedCellarId,
   )
@@ -268,38 +271,38 @@ export function CellarView({
     observer.observe(floor)
     return () => observer.disconnect()
   }, [isEditingLayout, draftLayout, layoutPositions, room.widthM, room.lengthM, room.north, zoom, drawnIds])
-  // The − and + stand over the tank chosen last, where tanks in a row don't hide them, read from the
-  // screen as the overlaps are; they make way while tanks are dragged.
-  const sizedId = isEditingLayout && !draggingVesselId ? selectedIds.at(-1) : undefined
-  const [sizeSpot, setSizeSpot] = useState<TankSizeSpot | null>(null)
+  // The chosen tanks' tools stand over the tank chosen last, where tanks in a row don't hide them,
+  // read from the screen as the overlaps are; they make way while tanks are dragged.
+  const toolsFor = isEditingLayout && !draggingVesselId ? selectedIds.at(-1) : undefined
+  const [toolSpot, setToolSpot] = useState<ToolSpot | null>(null)
   useLayoutEffect(() => {
     const floor = roomRef.current
     const place = () => {
       const node = [...(floor?.querySelectorAll('.map-vessel[data-vessel-id]') ?? [])].find(
-        (item) => item.getAttribute('data-vessel-id') === sizedId,
+        (item) => item.getAttribute('data-vessel-id') === toolsFor,
       )
       const canvas = floor?.closest('.cellar-map-canvas')
-      if (!sizedId || !floor || !node || !canvas) {
-        setSizeSpot(null)
+      if (!toolsFor || !floor || !node || !canvas) {
+        setToolSpot(null)
         return
       }
       const room = floor.getBoundingClientRect()
       const box = node.getBoundingClientRect()
       // Near the top of the map they stand under the tank instead, so they aren't cut off.
       const side = box.top - canvas.getBoundingClientRect().top < 60 ? 'below' : 'above'
-      const next: TankSizeSpot = {
+      const next: ToolSpot = {
         side,
         x: ((box.left + box.width / 2 - room.left) / room.width) * 100,
         y: (((side === 'above' ? box.top : box.bottom) - room.top) / room.height) * 100,
       }
-      setSizeSpot((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
+      setToolSpot((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
     }
     place()
-    if (!sizedId || !floor) return
+    if (!toolsFor || !floor) return
     const observer = new ResizeObserver(place)
     observer.observe(floor)
     return () => observer.disconnect()
-  }, [sizedId, draftLayout, layoutPositions, room.widthM, room.lengthM, zoom, showDetails, drawnIds])
+  }, [toolsFor, draftLayout, layoutPositions, room.widthM, room.lengthM, zoom, showDetails, drawnIds])
   const shownOverlaps = isEditingLayout ? overlaps : []
   const overlapping = new Set(shownOverlaps.flat())
   const labelOf = (id: string) => {
@@ -395,6 +398,13 @@ export function CellarView({
     setGuides({})
   }
 
+  /** Keeps a tank to paste copies of, from the Add menu or with Ctrl or ⌘ and V. */
+  const copyTankAt = (vesselId: string) => {
+    setCopiedId(vesselId)
+    const vessel = vessels.find((item) => item.id === vesselId)
+    if (vessel) onNotice(strings.map.layout.copied(vesselLabel(vessel)))
+  }
+
   /** Adds a copy of the copied tank to the cellar on screen, chosen so it can be moved straight away. */
   const pasteTank = () => {
     if (!copiedId) return
@@ -407,7 +417,7 @@ export function CellarView({
     if (!isEditingLayout) return
     if ((event.metaKey || event.ctrlKey) && ['c', 'v'].includes(event.key.toLowerCase())) {
       event.preventDefault()
-      if (event.key.toLowerCase() === 'c') setCopiedId(vesselId)
+      if (event.key.toLowerCase() === 'c') copyTankAt(vesselId)
       else pasteTank()
       return
     }
@@ -712,6 +722,9 @@ export function CellarView({
     setSelectedIds([])
   }
 
+  // Why the last change to the layout couldn't be made, shown over the map.
+  const layoutError = wallError ?? roomSave.error ?? sectionsSave.error ?? copy.error
+
   return (
     <div className="screen-stack cellar-console">
       <section className="summary-grid" aria-label="Cellar summary">
@@ -855,6 +868,8 @@ export function CellarView({
                   items={[
                     { label: strings.tanks.addTitle, onSelect: () => onAddVessel(selectedCellarId) },
                     { label: strings.tanks.bulk.open, onSelect: () => onAddVessels(selectedCellarId) },
+                    ...(isEditingLayout ? [{ label: strings.map.sections.add, onSelect: addSection }] : []),
+                    ...(isEditingLayout && copiedTank ? [{ label: strings.map.layout.paste(vesselLabel(copiedTank)), onSelect: pasteTank }] : []),
                   ]}
                   label={strings.map.add}
                   trigger={(props) => (
@@ -946,7 +961,7 @@ export function CellarView({
                 setSelectedSectionId(null)
               }}
               onPointerDown={(event) => {
-                pressedFloor.current = !(event.target as Element).closest('button')
+                pressedFloor.current = !(event.target as Element).closest('button, input, [data-map-tools]')
               }}
               ref={scrollRef}
             >
@@ -1052,11 +1067,29 @@ export function CellarView({
                     section={selectedSection}
                   />
                 )}
-                {sizedId && sizeSpot && (
-                  <TankSize
+                {isEditingLayout && selectedSection && (
+                  <SectionTools
                     mapZoom={zoom}
+                    onDelete={() => {
+                      changeSections((current) => current.filter((section) => section.id !== selectedSection.id))
+                      chooseSection(null)
+                    }}
+                    onLayer={layerSection}
+                    onRename={(name) => changeSection(selectedSection.id, { name })}
+                    section={selectedSection}
+                  />
+                )}
+                {toolsFor && toolSpot && (
+                  <TankTools
+                    mapZoom={zoom}
+                    onCopy={copyTankAt}
+                    onEdit={onEditVessel}
+                    onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
+                    onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
                     onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
-                    spot={sizeSpot}
+                    onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
+                    selected={selectedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))}
+                    spot={toolSpot}
                   />
                 )}
               </MapRoom>
@@ -1065,47 +1098,32 @@ export function CellarView({
               factor={factor}
               fullScreen={fullScreen}
               onFullScreen={toggleFullScreen}
-              onRotate={isEditingLayout ? turnRoom : undefined}
               onZoom={setZoomFactor}
-              rotateUnavailable={size ? undefined : strings.map.room.rotateNeedsSize}
               steps={zoomSteps}
+              tools={
+                isEditingLayout && (
+                  <EditControls
+                    onRotate={turnRoom}
+                    onSnap={setSnap}
+                    rotateUnavailable={size ? undefined : strings.map.room.rotateNeedsSize}
+                    snap={snap}
+                    unit={unit}
+                  />
+                )
+              }
             />
+            {isEditingLayout && (layoutError || overlapNote) && (
+              <div className={styles.notices}>
+                {layoutError && <FormError>{layoutError}</FormError>}
+                {overlapNote && <Note>{overlapNote}</Note>}
+              </div>
+            )}
           </div>
 
           {emptyBarrels.length > 0 && (
             <CareLegend needsCleaning={emptyBarrels.some((vessel) => getVesselState(vessel, batches) === 'needs-cleaning')} />
           )}
 
-          {isEditingLayout && (
-            <div className={styles.tools}>
-              <LayoutTools
-                copied={vessels.find((vessel) => vessel.id === copiedId)}
-                error={wallError ?? roomSave.error ?? sectionsSave.error ?? copy.error}
-                onAddSection={addSection}
-                onDeleteSection={() => {
-                  changeSections((current) => current.filter((section) => section.id !== selectedSectionId))
-                  chooseSection(null)
-                }}
-                onLayerSection={layerSection}
-                onNorth={(north) => changeRoom({ ...room, north })}
-                room={room}
-                unit={unit}
-                onRenameSection={(name) => selectedSection && changeSection(selectedSection.id, { name })}
-                section={selectedSection}
-                onCopy={setCopiedId}
-                onEditTank={onEditVessel}
-                onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
-                onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
-                onPaste={pasteTank}
-                onSnap={setSnap}
-                onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
-                overlapNote={overlapNote}
-                selected={selectedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))}
-                snap={snap}
-                unsaved={hasUnsavedLayout}
-              />
-            </div>
-          )}
         </section>
       </div>
       {choosingAmong && (

@@ -1092,7 +1092,7 @@ export const en = {
     section: 'Section',
     sectionHint: 'The tank goes inside this section of the map. Drag it there to place it exactly.',
     noSections:
-      'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Edit layout, then Add section.',
+      'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Edit layout, then Add › Add section.',
     capacity: 'Capacity (L)',
     type: 'Tank type',
     types: {
@@ -1265,7 +1265,8 @@ export const en = {
       nameRequired: 'Give every section a name.',
       move: (section: string) => `Move section ${section}`,
       resize: (section: string) => `Resize section ${section}`,
-      selected: (section: string) => `Selected section ${section}`,
+      /** The menu by a chosen section's name, while the layout is edited. */
+      more: (section: string) => `More for ${section}`,
       toFront: 'Bring to front',
       toBack: 'Send to back',
       remove: 'Delete section',
@@ -1274,16 +1275,15 @@ export const en = {
     /** The top bar's menu of things to add to the cellar. */
     add: 'Add',
     layout: {
-      title: 'Layout editor',
-      help: 'Drag tanks to match the cellar floor plan. For precise placement, click a tank and use the arrow keys; hold Shift for bigger steps. Shift-click to choose several tanks; + and − change their size; Ctrl or ⌘ with C and V copy a tank. With Snap on, dragged tanks and sections line up with others; hold Alt (Option on a Mac) to place one freely.',
-      none: 'Select a tank to move it',
+      /** The tools over the chosen tanks, named for screen readers. */
       one: (tank: string) => `Selected ${tank}`,
       many: (count: number) => `${count} tanks selected`,
-      unsaved: 'Unsaved changes',
-      /** The − and + beside a chosen tank on the map, named on hover and to screen readers. */
+      /** The − and + over a chosen tank on the map, named on hover and to screen readers. */
       size: 'Size',
       smaller: 'Smaller',
       larger: 'Larger',
+      /** The menu over several chosen tanks. */
+      arrange: 'Arrange',
       sameSize: 'Same size',
       row: 'Line up in a row',
       column: 'Line up in a column',
@@ -1291,22 +1291,29 @@ export const en = {
       spaceNeedsThree: 'Select three or more tanks to space them evenly.',
       editTank: 'Edit tank',
       copy: 'Copy',
+      copied: (tank: string) => `${tank} copied. Paste it from Add.`,
       paste: (tank: string) => `Paste a copy of ${tank}`,
       snap: 'Snap',
-      snapHint: 'Line dragged tanks up with other tanks, and sections with other sections and the walls.',
+      snapHint: 'Snap: line dragged tanks up with other tanks, and sections with other sections and the walls.',
+      tips: 'Tips',
+      tipList: (unit: string) => [
+        'Drag a tank to move it, or click it and use the arrow keys; hold Shift for bigger steps.',
+        'Shift-click to choose several tanks.',
+        "+ and − change the chosen tanks' size; Ctrl or ⌘ with C and V copy a tank.",
+        'With Snap on, dragged tanks and sections line up with others; hold Alt (Option on a Mac) to place one freely.',
+        `Drag the room's far corner to resize it; arrow keys move it one ${unit} at a time, or five with Shift. One grid square is one ${unit}.`,
+        "Click the floor to let go of what's chosen.",
+      ],
     },
     room: {
-      title: 'Room',
-      help: (unit: string) =>
-        `Drag the room's far corner on the map to resize it; arrow keys move it one ${unit} at a time, or five with Shift. One grid square is one ${unit}.`,
       /** The handle on the room's far corner. */
       resize: (size: string) => `Resize the room, now ${size}`,
       sizeByDragging: 'Size the room by dragging its corner',
-      unsized: "Drag the room's far corner on the map to draw it to scale. Then you can turn it.",
-      /** By the map's zoom, while the layout is edited. */
+      /** Beside the corner of a room without a size, while the layout is edited. */
+      dragToSize: 'Drag to size the room',
+      /** By the map's zoom, while the layout is edited; it turns the north arrow too. */
       rotate: 'Rotate the room 90°',
       rotateNeedsSize: "Drag the room's far corner to give it a size first.",
-      north: 'North side',
       sides: { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' },
       northAt: (side: string) => `North is at the ${side.toLocaleLowerCase()} of the map`,
       size: (width: number, length: number, unit: string) => `${width} × ${length} ${unit}`,
