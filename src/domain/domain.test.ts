@@ -23,6 +23,7 @@ import {
   markVesselClean,
   nextBatchNumbers,
   nextPartNumbers,
+  partsOf,
   placeBatch,
   cleaningsBetween,
   fillInOrder,
@@ -867,6 +868,78 @@ describe('a wine in several tanks (#10)', () => {
       confirmTargetClean: true,
     })
     expect(find(blended.batches, blended.targetBatchId).partOf).toBeUndefined()
+  })
+
+  it('blends into several tanks as a new wine in parts, the loss on the wine', () => {
+    const riesling = initialBatches.find((batch) => batch.vesselId === 'v-a01')!
+    const chardonnay = initialBatches.find((batch) => batch.vesselId === 'v-a02')!
+    const input = {
+      targets: [
+        { vesselId: 'v-a04', volumeL: 2_000, confirmClean: false },
+        { vesselId: 'v-b04', volumeL: 1_900, confirmClean: false },
+      ],
+      contributions: [
+        { batchId: riesling.id, volumeL: 2_000 },
+        { batchId: chardonnay.id, volumeL: 2_000 },
+      ],
+      lossVolumeL: 100,
+      newBatch: { batchNumber: '2026-BL-001', category: 'White', variety: 'Blend', designation: 'House white', productionYear: 2026, qualityGrade: 'Estate' },
+      comment: '',
+      occurredAt: at,
+    }
+    const blended = blendBatches(initialVessels, initialBatches, initialLineage, input)
+    const wine = find(blended.batches, blended.targetBatchId)
+    expect(wine).toMatchObject({ number: '2026-BL-001', inParts: true, vesselId: null, currentVolumeL: 0, initialVolumeL: 3_900, lossVolumeL: 100 })
+    const parts = partsOf(wine, blended.batches)
+    expect(parts.map((part) => [part.number, part.vesselId, part.currentVolumeL, part.designation])).toEqual([
+      ['2026-BL-001-1', 'v-a04', 2_000, 'House white'],
+      ['2026-BL-001-2', 'v-b04', 1_900, 'House white'],
+    ])
+    expect(holder(blended.vessels, 'v-b04')).toBe(parts[1].id)
+    expect(find(blended.batches, riesling.id).currentVolumeL).toBe(riesling.currentVolumeL - 2_000)
+    expect(blended.lineage.filter((edge) => edge.targetBatchId === wine.id)).toHaveLength(2)
+    expect(() =>
+      blendBatches(initialVessels, initialBatches, initialLineage, { ...input, lossVolumeL: 0 }),
+    ).toThrow('The tanks take 3,900 L, but the blend makes 4,000 L.')
+  })
+
+  it('blends a wine’s parts into several tanks as new parts of it', () => {
+    const racked = rack(start, pinot.id, [['v-c04', 2_500], ['v-a04', 2_200]])
+    const blended = blendBatches(racked.vessels, racked.batches, initialLineage, {
+      targets: [
+        { vesselId: 'v-b04', volumeL: 2_350, confirmClean: false },
+        { vesselId: 'v-b03', volumeL: 2_350, confirmClean: true },
+      ],
+      contributions: racked.parts.map((part) => ({ batchId: part.id, volumeL: part.currentVolumeL })),
+      comment: '',
+      occurredAt: at,
+    })
+    const wine = find(blended.batches, pinot.id)
+    expect(blended.targetBatchId).toBe(pinot.id)
+    expect(wine).toMatchObject({ inParts: true })
+    expect(wine.events[0]).toMatchObject({ title: 'Parts combined', detail: '2026-PN-006-1, 2026-PN-006-2 went into 2026-PN-006-3, 2026-PN-006-4.' })
+    expect(partsOf(wine, blended.batches).map((part) => [part.number, part.status])).toEqual([
+      ['2026-PN-006-1', 'finished'],
+      ['2026-PN-006-2', 'finished'],
+      ['2026-PN-006-3', 'active'],
+      ['2026-PN-006-4', 'active'],
+    ])
+    expect(blended.lineage).toHaveLength(initialLineage.length)
+  })
+
+  it('takes a blend’s loss off what goes into one tank', () => {
+    const riesling = initialBatches.find((batch) => batch.vesselId === 'v-a01')!
+    const blended = blendBatches(initialVessels, initialBatches, initialLineage, {
+      targetVesselId: 'v-c04',
+      contributions: [{ batchId: riesling.id, volumeL: 1_000 }],
+      lossVolumeL: 50,
+      newBatch: { batchNumber: '2026-RI-099', category: 'White', variety: 'Riesling', designation: 'Filtered', productionYear: 2026, qualityGrade: 'Estate' },
+      comment: '',
+      occurredAt: at,
+    })
+    const made = find(blended.batches, blended.targetBatchId)
+    expect(made).toMatchObject({ currentVolumeL: 950, initialVolumeL: 950, lossVolumeL: 50 })
+    expect(made.events[0].detail).toBe(`${formatVolume(1_000)} from ${riesling.number}; ${formatVolume(50)} lost.`)
   })
 })
 

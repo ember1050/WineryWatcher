@@ -4,7 +4,9 @@ import type {
   BatchLineage,
   BatchLocation,
   BlendBatchesInput,
+  BlendContributionInput,
   CellarLayoutPosition,
+  DestinationInput,
   EventMention,
   FieldValue,
   InventoryLot,
@@ -12,7 +14,6 @@ import type {
   MetricId,
   PackagedOutput,
   RackBatchInput,
-  RackDestinationInput,
   SanitationRecord,
   SplitBatchInput,
   StartBatchInput,
@@ -877,7 +878,7 @@ export function rackBatch(
   if (source === undefined) {
     throw new Error('The source tank no longer exists.')
   }
-  const planned: Array<Pick<RackDestinationInput, 'vesselId' | 'confirmClean'>> = input.destinations ?? [
+  const planned: Array<Pick<DestinationInput, 'vesselId' | 'confirmClean'>> = input.destinations ?? [
     { vesselId: input.destinationVesselId, confirmClean: input.confirmClean },
   ]
   if (planned.length === 0) {
@@ -1358,6 +1359,173 @@ export function splitBatch(
   }
 }
 
+/** A batch giving wine to a blend, checked, with the wine it gives. */
+type BlendSource = { batchId: string; volumeL: number; batch: Batch }
+
+/** The batches a blend takes wine from, checked: each once, active, and with the wine it gives. */
+function blendSources(
+  batches: Batch[],
+  contributions: BlendContributionInput[],
+  occupant: Batch | null,
+  receiving: boolean,
+): BlendSource[] {
+  const seenSources = new Set<string>()
+  return contributions.map((contribution) => {
+    if (seenSources.has(contribution.batchId)) {
+      throw new Error('Each source batch can be selected only once.')
+    }
+    seenSources.add(contribution.batchId)
+    const batch = activeBatch(batches, contribution.batchId)
+    if (batch.id === occupant?.id) {
+      throw new Error(
+        receiving
+          ? 'The destination batch cannot also be a source.'
+          : `${batch.number} joins the new batch in full.`,
+      )
+    }
+    if (!Number.isFinite(contribution.volumeL) || contribution.volumeL <= 0) {
+      throw new Error(`Enter a positive contribution for ${batch.number}.`)
+    }
+    if (contribution.volumeL > batch.currentVolumeL) {
+      throw new Error(
+        `${batch.number} has only ${formatVolume(batch.currentVolumeL)} available.`,
+      )
+    }
+    return { ...contribution, batch }
+  })
+}
+
+/** What a blend takes in, and what's left of it after its loss, such as to a filter. */
+function blendVolumes(sources: BlendSource[], lossVolumeL: number) {
+  if (!Number.isFinite(lossVolumeL) || lossVolumeL < 0) {
+    throw new Error('Loss must be zero or greater.')
+  }
+  const total = sources.reduce((sum, source) => sum + source.volumeL, 0)
+  const out = lossVolumeL > 0 ? Math.round((total - lossVolumeL) * 1000) / 1000 : total
+  if (out <= 0) {
+    throw new Error('The loss must leave some of the blend.')
+  }
+  return { total, out }
+}
+
+/** A blend's sources in words, with its loss and comment. */
+const blendDetail = (sources: BlendSource[], lossVolumeL: number, comment: string) =>
+  `${sources.map((source) => `${formatVolume(source.volumeL)} from ${source.batch.number}`).join('; ')}${
+    lossVolumeL > 0 ? `; ${formatVolume(lossVolumeL)} lost` : ''
+  }.${comment ? ` ${comment}` : ''}`
+
+/**
+ * The record of a wine a blend makes: the category and variety its sources
+ * share, or Blend where they differ, unless given; parts of one wine keep
+ * its designation. Its results start empty.
+ */
+function blendedWine(
+  sources: BlendSource[],
+  identity: BlendBatchesInput['newBatch'],
+  total: number,
+  sameWine: boolean,
+): Batch {
+  const primary = sources[0].batch
+  const categories = new Set(sources.map((source) => source.batch.category))
+  const varieties = new Set(sources.map((source) => source.batch.variety))
+  // Known only when every part's is.
+  const weightedSugar = sources.every((source) => source.batch.startingSugarBrix !== null)
+    ? sources.reduce((sum, source) => sum + (source.batch.startingSugarBrix ?? 0) * source.volumeL, 0) / total
+    : null
+  return {
+    ...primary,
+    category: identity?.category ?? (categories.size === 1 ? primary.category : 'Blend'),
+    variety: identity?.variety ?? (varieties.size === 1 ? primary.variety : 'Blend'),
+    designation:
+      identity?.designation ??
+      (sameWine ? primary.designation : `Blend of ${sources.map((source) => source.batch.number).join(', ')}`),
+    productionYear: identity?.productionYear ?? primary.productionYear,
+    qualityGrade: identity?.qualityGrade ?? primary.qualityGrade,
+    startingSugarBrix: weightedSugar === null ? null : Number(weightedSugar.toFixed(2)),
+    // Results belong to the batch they were measured on.
+    analyses: primary.analyses.map((analysis) => ({ ...analysis, value: null, observedAt: null })),
+    observations: [],
+  }
+}
+
+/** A source after giving wine to a blend: what's left stays in its tank, and with nothing left it's finished. */
+function gaveTo(source: BlendSource, target: Pick<Batch, 'id' | 'number'>, at: string, comment: string): Batch {
+  const remaining = source.batch.currentVolumeL - source.volumeL
+  return {
+    ...source.batch,
+    currentVolumeL: remaining,
+    ...placeBatch(source.batch, remaining > 0 ? source.batch.vesselId : null, at),
+    status: remaining > 0 ? 'active' : 'finished',
+    updatedAt: at,
+    events: [
+      {
+        id: crypto.randomUUID(),
+        kind: 'lineage',
+        title: 'Wine contributed to blend',
+        detail: `${formatVolume(source.volumeL)} moved to ${target.number}.${comment ? ` ${comment}` : ''}`,
+        occurredAt: at,
+        actor: ACTOR,
+        mentions: [batchMention(target)],
+      },
+      ...source.batch.events,
+    ],
+  }
+}
+
+/**
+ * Notes a blend on each wine whose parts it emptied or added to (`made`, when
+ * `into` is new), and settles it (see partsChanged). A wine whose only part
+ * left is `whole`, the blend's own part of it, is whole again there. `written`,
+ * a wine whose own record the blend already wrote, is left out.
+ */
+function settleBlend(
+  state: { vessels: Vessel[]; batches: Batch[] },
+  sources: BlendSource[],
+  into: Batch[],
+  at: string,
+  { made = false, whole, written }: { made?: boolean; whole?: string; written?: string } = {},
+) {
+  const wines = new Map<string, Batch[]>()
+  sources.forEach(({ batch, volumeL }) => {
+    if (batch.partOf && batch.partOf !== written && volumeL === batch.currentVolumeL) {
+      wines.set(batch.partOf, [...(wines.get(batch.partOf) ?? []), batch])
+    }
+  })
+  // A wine given a new part changes too, even when none of its parts were emptied.
+  if (made) {
+    into.forEach((batch) => {
+      if (batch.partOf && batch.partOf !== written && !wines.has(batch.partOf)) wines.set(batch.partOf, [])
+    })
+  }
+  let settled = state
+  wines.forEach((emptied, wineId) => {
+    const together = into.some((batch) => batch.partOf === wineId)
+    const names = into.map((batch) => batch.number).join(', ')
+    settled = partsChanged(
+      settled.vessels,
+      settled.batches,
+      wineId,
+      {
+        title: together ? 'Parts combined' : 'Part finished',
+        detail:
+          emptied.length > 0
+            ? `${emptied.map((part) => part.number).join(', ')} went into ${names}.`
+            : `${names} made from ${sources.map((source) => source.batch.number).join(', ')}.`,
+        occurredAt: at,
+        mentions: [...emptied.map(batchMention), ...into.map(batchMention), ...sources.map((source) => batchMention(source.batch))],
+      },
+      together ? whole : undefined,
+    )
+  })
+  return settled
+}
+
+/**
+ * Blends batches into a tank: into an empty one as a new batch, or into one
+ * holding a batch, which receives them. Parts of one wine put together stay
+ * that wine: the wine itself when all of it comes together, or else a new
+ * part of it. With several `targets`, see blendIntoParts.
+ */
 export function blendBatches(
   vessels: Vessel[],
   batches: Batch[],
@@ -1366,6 +1534,9 @@ export function blendBatches(
 ) {
   if (input.contributions.length === 0) {
     throw new Error('Choose at least one source batch.')
+  }
+  if (input.targets && input.targets.length > 1) {
+    return blendIntoParts(vessels, batches, lineage, input, input.targets)
   }
   const destinationVesselId =
     input.destinationVesselId ?? input.targetVesselId ?? ''
@@ -1390,51 +1561,23 @@ export function blendBatches(
     throw new Error(fillCheckMissing(destination))
   }
 
-  const seenSources = new Set<string>()
-  const listed = input.contributions.map((contribution) => {
-    if (seenSources.has(contribution.batchId)) {
-      throw new Error('Each source batch can be selected only once.')
-    }
-    seenSources.add(contribution.batchId)
-    const batch = activeBatch(batches, contribution.batchId)
-    if (batch.id === occupant?.id) {
-      throw new Error(
-        targetBatch
-          ? 'The destination batch cannot also be a source.'
-          : `${batch.number} joins the new batch in full.`,
-      )
-    }
-    if (!Number.isFinite(contribution.volumeL) || contribution.volumeL <= 0) {
-      throw new Error(`Enter a positive contribution for ${batch.number}.`)
-    }
-    if (contribution.volumeL > batch.currentVolumeL) {
-      throw new Error(
-        `${batch.number} has only ${formatVolume(batch.currentVolumeL)} available.`,
-      )
-    }
-    return { ...contribution, batch }
-  })
+  const listed = blendSources(batches, input.contributions, occupant, Boolean(targetBatch))
   const contributions =
     occupant && !targetBatch
       ? [{ batchId: occupant.id, volumeL: occupant.currentVolumeL, batch: occupant }, ...listed]
       : listed
-  const totalVolume = contributions.reduce(
-    (sum, contribution) => sum + contribution.volumeL,
-    0,
-  )
-  const finalVolume = (targetBatch?.currentVolumeL ?? 0) + totalVolume
+  const loss = input.lossVolumeL ?? 0
+  const { total: totalVolume, out } = blendVolumes(contributions, loss)
+  const finalVolume = (targetBatch?.currentVolumeL ?? 0) + out
   if (finalVolume > destination.capacityL) {
     throw new Error(
       `${destination.name} can hold only ${formatVolume(destination.capacityL)}.`,
     )
   }
 
-  const contributed = `${contributions
-    .map((contribution) => `${formatVolume(contribution.volumeL)} from ${contribution.batch.number}`)
-    .join('; ')}.${input.comment ? ` ${input.comment}` : ''}`
+  const at = input.occurredAt
+  const contributed = blendDetail(contributions, loss, input.comment)
   const contributedMentions = contributions.map((contribution) => batchMention(contribution.batch))
-  // Parts of one wine put together stay that wine: the wine itself when all
-  // of it comes together, or else a new part of it.
   const [onlyWine, ...otherWines] = new Set(contributions.map((contribution) => contribution.batch.partOf))
   const wine = onlyWine && otherWines.length === 0 ? batches.find((batch) => batch.id === onlyWine) : undefined
   const reunites =
@@ -1448,20 +1591,22 @@ export function blendBatches(
         ),
       )
 
-  let targetId = targetBatch?.id
+  let targetId: string
   let nextTarget: Batch
   if (targetBatch) {
+    targetId = targetBatch.id
     nextTarget = {
       ...targetBatch,
       currentVolumeL: finalVolume,
-      updatedAt: input.occurredAt,
+      lossVolumeL: targetBatch.lossVolumeL + loss,
+      updatedAt: at,
       events: [
         {
           id: crypto.randomUUID(),
           kind: 'lineage',
           title: 'Blend received',
           detail: contributed,
-          occurredAt: input.occurredAt,
+          occurredAt: at,
           actor: ACTOR,
           mentions: contributedMentions,
         },
@@ -1473,9 +1618,10 @@ export function blendBatches(
     nextTarget = {
       ...wine,
       inParts: undefined,
-      currentVolumeL: totalVolume,
-      ...placeBatch(wine, destination.id, input.occurredAt),
-      updatedAt: input.occurredAt,
+      currentVolumeL: out,
+      lossVolumeL: wine.lossVolumeL + loss,
+      ...placeBatch(wine, destination.id, at),
+      updatedAt: at,
       // Results belong to the batch they were measured on.
       analyses: wine.analyses.map((analysis) => ({ ...analysis, value: null, observedAt: null })),
       events: [
@@ -1484,7 +1630,7 @@ export function blendBatches(
           kind: 'lineage',
           title: 'In one tank again',
           detail: contributed,
-          occurredAt: input.occurredAt,
+          occurredAt: at,
           actor: ACTOR,
           mentions: contributedMentions,
         },
@@ -1493,66 +1639,30 @@ export function blendBatches(
     }
   } else {
     // A wine's own parts keep its identity; a new wine takes the one given.
-    const identity = wine ? undefined : input.newBatch
     const number = wine
       ? nextPartNumbers(wine, batches, 1)[0]
       : (input.newBatch?.batchNumber.trim() ?? input.newBatchNumber?.trim() ?? '')
     ensureBatchNumberAvailable(batches, number)
     targetId = crypto.randomUUID()
-    const primary = contributions[0].batch
-    const categories = new Set(
-      contributions.map((contribution) => contribution.batch.category),
-    )
-    const varieties = new Set(
-      contributions.map((contribution) => contribution.batch.variety),
-    )
-    // Known only when every part's is.
-    const weightedSugar = contributions.every((contribution) => contribution.batch.startingSugarBrix !== null)
-      ? contributions.reduce(
-          (sum, contribution) => sum + (contribution.batch.startingSugarBrix ?? 0) * contribution.volumeL,
-          0,
-        ) / totalVolume
-      : null
     nextTarget = {
-      ...primary,
+      ...blendedWine(contributions, wine ? undefined : input.newBatch, totalVolume, Boolean(wine)),
       id: targetId,
       partOf: wine?.id,
       number,
-      category:
-        identity?.category ??
-        (categories.size === 1 ? primary.category : 'Blend'),
-      variety:
-        identity?.variety ??
-        (varieties.size === 1 ? primary.variety : 'Blend'),
-      designation:
-        identity?.designation ??
-        (wine
-          ? primary.designation
-          : `Blend of ${contributions
-              .map((contribution) => contribution.batch.number)
-              .join(', ')}`),
-      productionYear:
-        identity?.productionYear ?? primary.productionYear,
-      qualityGrade:
-        identity?.qualityGrade ?? primary.qualityGrade,
-      startingSugarBrix: weightedSugar === null ? null : Number(weightedSugar.toFixed(2)),
-      initialVolumeL: totalVolume,
-      currentVolumeL: totalVolume,
-      lossVolumeL: 0,
-      ...placeBatch(null, destination.id, input.occurredAt),
+      initialVolumeL: out,
+      currentVolumeL: out,
+      lossVolumeL: loss,
+      ...placeBatch(null, destination.id, at),
       status: 'active',
-      startedAt: input.occurredAt,
-      updatedAt: input.occurredAt,
-      // Results belong to the batch they were measured on.
-      analyses: primary.analyses.map((analysis) => ({ ...analysis, value: null, observedAt: null })),
-      observations: [],
+      startedAt: at,
+      updatedAt: at,
       events: [
         {
           id: crypto.randomUUID(),
           kind: 'lineage',
           title: wine ? 'Parts combined' : 'Blend created',
           detail: contributed,
-          occurredAt: input.occurredAt,
+          occurredAt: at,
           actor: ACTOR,
           mentions: contributedMentions,
         },
@@ -1560,102 +1670,210 @@ export function blendBatches(
     }
   }
 
-  const sourceUpdates = new Map<string, Batch>()
-  contributions.forEach((contribution) => {
-    const remaining = contribution.batch.currentVolumeL - contribution.volumeL
-    sourceUpdates.set(contribution.batch.id, {
-      ...contribution.batch,
-      currentVolumeL: remaining,
-      ...placeBatch(contribution.batch, remaining > 0 ? contribution.batch.vesselId : null, input.occurredAt),
-      status: remaining > 0 ? 'active' : 'finished',
-      updatedAt: input.occurredAt,
-      events: [
-        {
-          id: crypto.randomUUID(),
-          kind: 'lineage',
-          title: 'Wine contributed to blend',
-          detail: `${formatVolume(contribution.volumeL)} moved to ${
-            nextTarget.number
-          }.${input.comment ? ` ${input.comment}` : ''}`,
-          occurredAt: input.occurredAt,
-          actor: ACTOR,
-          mentions: [batchMention(nextTarget)],
-        },
-        ...contribution.batch.events,
-      ],
-    })
-  })
-
   const updatedBatches = batches
     .filter((batch) => batch.id !== targetId)
-    .map((batch) => sourceUpdates.get(batch.id) ?? batch)
+    .map((batch) => {
+      const source = contributions.find((contribution) => contribution.batch.id === batch.id)
+      return source ? gaveTo(source, nextTarget, at, input.comment) : batch
+    })
 
-  let settled = {
-    batches: [nextTarget, ...updatedBatches],
-    vessels: vessels.map((vessel) => {
-      if (vessel.id === destination.id) {
-        return {
-          ...vessel,
-          batchId: targetId,
-          cleanliness: 'clean' as const,
-          lastSanitizedAt:
-            vessel.cleanliness === 'clean'
-              ? vessel.lastSanitizedAt
-              : input.occurredAt,
+  const settled = settleBlend(
+    {
+      batches: [nextTarget, ...updatedBatches],
+      vessels: vessels.map((vessel) => {
+        if (vessel.id === destination.id) {
+          return {
+            ...vessel,
+            batchId: targetId,
+            cleanliness: 'clean' as const,
+            lastSanitizedAt:
+              vessel.cleanliness === 'clean'
+                ? vessel.lastSanitizedAt
+                : at,
+          }
         }
-      }
-      const source = contributions.find(
-        (contribution) => contribution.batch.vesselId === vessel.id,
-      )
-      if (
-        source &&
-        source.volumeL === source.batch.currentVolumeL
-      ) {
-        return {
-          ...vessel,
-          batchId: undefined,
-          cleanliness: 'needs-cleaning' as const,
+        const source = contributions.find(
+          (contribution) => contribution.batch.vesselId === vessel.id,
+        )
+        if (
+          source &&
+          source.volumeL === source.batch.currentVolumeL
+        ) {
+          return {
+            ...vessel,
+            batchId: undefined,
+            cleanliness: 'needs-cleaning' as const,
+          }
         }
-      }
-      return vessel
-    }),
-  }
-  // Parts the blend empties are no longer their wines' parts. A wine whose
-  // other parts all went into its part in the target tank is whole again.
-  const emptied = new Map<string, Batch[]>()
-  contributions.forEach(({ batch, volumeL }) => {
-    if (batch.partOf && batch.partOf !== targetId && volumeL === batch.currentVolumeL) {
-      emptied.set(batch.partOf, [...(emptied.get(batch.partOf) ?? []), batch])
-    }
-  })
-  emptied.forEach((parts, wineId) => {
-    const together = nextTarget.partOf === wineId
-    settled = partsChanged(
-      settled.vessels,
-      settled.batches,
-      wineId,
-      {
-        title: together ? 'Parts combined' : 'Part finished',
-        detail: `${parts.map((part) => part.number).join(', ')} went into ${nextTarget.number}.`,
-        occurredAt: input.occurredAt,
-        mentions: [...parts.map(batchMention), batchMention(nextTarget)],
-      },
-      together ? targetId : undefined,
-    )
-  })
+        return vessel
+      }),
+    },
+    contributions,
+    [nextTarget],
+    at,
+    { made: !targetBatch && !reunites, whole: targetId, written: reunites ? targetId : undefined },
+  )
 
   return {
-    targetBatchId: targetId!,
+    targetBatchId: targetId,
     batches: settled.batches,
     lineage: [
       ...contributions.map((contribution) => ({
         id: crypto.randomUUID(),
         kind: 'blend' as const,
         sourceBatchId: contribution.batch.id,
-        targetBatchId: targetId!,
+        targetBatchId: targetId,
         volumeL: contribution.volumeL,
-        occurredAt: input.occurredAt,
+        occurredAt: at,
       })),
+      ...lineage,
+    ],
+    vessels: settled.vessels,
+  }
+}
+
+/**
+ * Blends batches into several empty tanks at once, the same mix in each: the
+ * blend is a new wine in several tanks, a part in each. When all of it comes
+ * from parts of one wine, each tank gets a new part of that wine instead.
+ */
+function blendIntoParts(
+  vessels: Vessel[],
+  batches: Batch[],
+  lineage: BatchLineage[],
+  input: BlendBatchesInput,
+  targetsInput: DestinationInput[],
+) {
+  const at = input.occurredAt
+  const sources = blendSources(batches, input.contributions, null, false)
+  const loss = input.lossVolumeL ?? 0
+  const { total, out } = blendVolumes(sources, loss)
+  const targets = targetsInput.map((item, index) => {
+    if (targetsInput.findIndex((other) => other.vesselId === item.vesselId) !== index) {
+      throw new Error('Each destination tank can be selected only once.')
+    }
+    const vessel = availableDestination(vessels, item.vesselId, item.confirmClean)
+    if (!Number.isFinite(item.volumeL) || item.volumeL <= 0) {
+      throw new Error(`Enter a positive volume for ${vessel.name}.`)
+    }
+    if (item.volumeL > vessel.capacityL) {
+      throw new Error(`${vessel.name} can hold only ${formatVolume(vessel.capacityL)}.`)
+    }
+    return { vessel, volumeL: item.volumeL }
+  })
+  const into = targets.reduce((sum, target) => sum + target.volumeL, 0)
+  if (Math.abs(into - out) > 0.001) {
+    throw new Error(`The tanks take ${formatVolume(into)}, but the blend makes ${formatVolume(out)}.`)
+  }
+  const [onlyWine, ...otherWines] = new Set(sources.map((source) => source.batch.partOf))
+  const same = onlyWine && otherWines.length === 0 ? batches.find((batch) => batch.id === onlyWine) : undefined
+  const number = same?.number ?? input.newBatch?.batchNumber.trim() ?? input.newBatchNumber?.trim() ?? ''
+  if (!same) ensureBatchNumberAvailable(batches, number)
+  const wineId = same?.id ?? crypto.randomUUID()
+  const numbers = nextPartNumbers({ id: wineId, number }, batches, targets.length)
+  const spread = targets
+    .map(({ vessel, volumeL }, index) => `${numbers[index]} in ${vessel.name}, ${formatVolume(volumeL)}`)
+    .join('; ')
+  const sourceMentions = sources.map((source) => batchMention(source.batch))
+  // A new wine has no tank of its own: its wine is in its parts.
+  const wine: Batch = same ?? {
+    ...blendedWine(sources, input.newBatch, total, false),
+    id: wineId,
+    number,
+    partOf: undefined,
+    inParts: true,
+    initialVolumeL: out,
+    currentVolumeL: 0,
+    lossVolumeL: loss,
+    vesselId: null,
+    vesselSince: undefined,
+    locations: [],
+    status: 'active',
+    startedAt: at,
+    updatedAt: at,
+    events: [
+      {
+        id: crypto.randomUUID(),
+        kind: 'lineage',
+        title: 'Blend created',
+        detail: `${blendDetail(sources, loss, '')} Into ${spread}.${input.comment ? ` ${input.comment}` : ''}`,
+        occurredAt: at,
+        actor: ACTOR,
+        mentions: sourceMentions,
+      },
+    ],
+  }
+  const parts = targets.map(
+    ({ vessel, volumeL }, index): Batch => ({
+      ...wine,
+      id: crypto.randomUUID(),
+      number: numbers[index],
+      partOf: wine.id,
+      inParts: undefined,
+      initialVolumeL: volumeL,
+      currentVolumeL: volumeL,
+      lossVolumeL: 0,
+      ...placeBatch(null, vessel.id, at),
+      status: 'active',
+      startedAt: at,
+      updatedAt: at,
+      analyses: wine.analyses.map((analysis) => ({ ...analysis, value: null, observedAt: null })),
+      observations: [],
+      events: [
+        {
+          id: crypto.randomUUID(),
+          kind: 'lineage',
+          title: 'Part created',
+          detail: `${formatVolume(volumeL)} of ${wine.number}, blended from ${sources
+            .map((source) => source.batch.number)
+            .join(', ')}.${input.comment ? ` ${input.comment}` : ''}`,
+          occurredAt: at,
+          actor: ACTOR,
+          mentions: [batchMention(wine), ...sourceMentions],
+        },
+      ],
+    }),
+  )
+  const partIn = new Map(targets.map(({ vessel }, index) => [vessel.id, parts[index].id]))
+  const emptiedTanks = new Set(
+    sources.filter((source) => source.volumeL === source.batch.currentVolumeL).map((source) => source.batch.vesselId),
+  )
+  const settled = settleBlend(
+    {
+      batches: [
+        ...(same ? [] : [wine]),
+        ...parts,
+        ...batches.map((batch) => {
+          const source = sources.find((item) => item.batch.id === batch.id)
+          return source ? gaveTo(source, wine, at, input.comment) : batch
+        }),
+      ],
+      vessels: vessels.map((vessel) => {
+        const partId = partIn.get(vessel.id)
+        if (partId) return filled(vessel, partId, at)
+        return emptiedTanks.has(vessel.id) ? { ...vessel, batchId: undefined, cleanliness: 'needs-cleaning' as const } : vessel
+      }),
+    },
+    sources,
+    parts,
+    at,
+    { made: true, written: same ? undefined : wine.id },
+  )
+  return {
+    targetBatchId: wine.id,
+    batches: settled.batches,
+    // A new wine's sources are its lineage; parts of one wine are still that wine.
+    lineage: [
+      ...(same
+        ? []
+        : sources.map((source) => ({
+            id: crypto.randomUUID(),
+            kind: 'blend' as const,
+            sourceBatchId: source.batch.id,
+            targetBatchId: wine.id,
+            volumeL: source.volumeL,
+            occurredAt: at,
+          }))),
       ...lineage,
     ],
     vessels: settled.vessels,

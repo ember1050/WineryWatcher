@@ -623,10 +623,11 @@ export interface RackBatchInput {
    * tank. Wine left in more than one tank becomes parts of one wine. Older
    * plans lack it.
    */
-  destinations?: RackDestinationInput[]
+  destinations?: DestinationInput[]
 }
 
-export interface RackDestinationInput {
+/** A tank wine goes into, and how much it takes. */
+export interface DestinationInput {
   vesselId: string
   volumeL: number
   confirmClean: boolean
@@ -673,6 +674,13 @@ export interface BlendBatchesInput {
   actor?: string
   /** For a tank that holds a batch: its batch joins the blend in full, and a new batch takes the tank. */
   combineAsNew?: boolean
+  /**
+   * Several empty tanks the blend goes into, and how much each takes: the
+   * blend is then a wine in several tanks, a part in each. Older plans lack it.
+   */
+  targets?: DestinationInput[]
+  /** Wine lost on the way, such as to a filter. Older plans lack it. */
+  lossVolumeL?: number
 }
 
 export type VolumeChangeReason =
