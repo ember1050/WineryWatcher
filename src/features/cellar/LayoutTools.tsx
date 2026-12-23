@@ -32,7 +32,6 @@ export function LayoutTools({
   onRenameSection,
   onResize,
   onResizeRoom,
-  onRotateRoom,
   onSnap,
   onSpaceEvenly,
   overlapNote,
@@ -60,7 +59,6 @@ export function LayoutTools({
   onResize: (larger: boolean) => void
   /** Gives the room a new size; returns why it can't, if it can't. */
   onResizeRoom: (size: RoomSize) => string | null
-  onRotateRoom: () => void
   /** Turns snapping into line on or off, on this device. */
   onSnap: (on: boolean) => void
   onSpaceEvenly: () => void
@@ -157,22 +155,20 @@ export function LayoutTools({
       </div>
       {error && <FormError>{error}</FormError>}
       {overlapNote && <Note>{overlapNote}</Note>}
-      <RoomTools key={`${roomKey}|${unit}`} onNorth={onNorth} onResize={onResizeRoom} onRotate={onRotateRoom} room={room} unit={unit} />
+      <RoomTools key={`${roomKey}|${unit}`} onNorth={onNorth} onResize={onResizeRoom} room={room} unit={unit} />
     </div>
   )
 }
 
-/** The room's size, a quarter turn, and which side faces north. */
+/** The room's size and which side faces north. */
 function RoomTools({
   onNorth,
   onResize,
-  onRotate,
   room,
   unit,
 }: {
   onNorth: (side: MapSide) => void
   onResize: (size: RoomSize) => string | null
-  onRotate: () => void
   room: Room
   unit: LengthUnit
 }) {
@@ -220,9 +216,6 @@ function RoomTools({
       </Field>
       <Button size="small" type="submit">
         {r.setSize}
-      </Button>
-      <Button onClick={onRotate} size="small" unavailable={sized ? undefined : r.rotateNeedsSize}>
-        {r.rotate}
       </Button>
       <Field className={styles.side} label={r.north}>
         <Select onChange={(event) => onNorth(event.target.value as MapSide)} value={room.north}>

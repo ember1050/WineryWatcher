@@ -37,6 +37,7 @@ export type IconName =
   | 'plus'
   | 'print'
   | 'resize'
+  | 'rotate'
   | 'search'
   | 'settings'
   | 'share'
@@ -166,6 +167,8 @@ export function Icon({
       {name === 'plus' && <path {...common} d="M12 5v14M5 12h14" />}
       {name === 'minus' && <path {...common} d="M5 12h14" />}
       {name === 'resize' && <path {...common} d="M21 7 7 21M21 12l-9 9M21 17l-4 4" />}
+      {/* A quarter turn clockwise: a circling arrow. */}
+      {name === 'rotate' && <path {...common} d="M17.9 17.2A7.9 7.9 0 1 1 19.5 9.5M19.5 4.5v5h-5" />}
       {name === 'close' && <path {...common} d="m6 6 12 12M18 6 6 18" />}
       {name === 'expand' && <path {...common} d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />}
       {name === 'collapse' && <path {...common} d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" />}

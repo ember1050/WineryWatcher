@@ -1304,8 +1304,9 @@ export const en = {
       width: (unit: string) => `Width (${unit})`,
       length: (unit: string) => `Length (${unit})`,
       setSize: 'Set size',
-      rotate: 'Rotate 90°',
-      rotateNeedsSize: "Set the room's width and length first.",
+      /** By the map's zoom, while the layout is edited. */
+      rotate: 'Rotate the room 90°',
+      rotateNeedsSize: "Drag the room's far corner to give it a size first.",
       north: 'North side',
       sides: { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' },
       northAt: (side: string) => `North is at the ${side.toLocaleLowerCase()} of the map`,

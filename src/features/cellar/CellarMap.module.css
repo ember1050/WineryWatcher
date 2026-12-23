@@ -17,6 +17,20 @@
   z-index: 6;
 }
 
+.zoomButtons {
+  align-items: center;
+  display: flex;
+  gap: var(--space-1);
+}
+
+/* Between turning the room and zooming the map. */
+.divider {
+  align-self: stretch;
+  background: var(--color-panel-border);
+  margin: var(--space-1);
+  width: 1px;
+}
+
 /* On a phone the map is short, so the controls sit under it rather than over it. */
 @media (max-width: 760px) {
   .zoom {

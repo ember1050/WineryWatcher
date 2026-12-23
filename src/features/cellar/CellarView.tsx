@@ -1013,7 +1013,9 @@ export function CellarView({
               factor={factor}
               fullScreen={fullScreen}
               onFullScreen={toggleFullScreen}
+              onRotate={isEditingLayout ? turnRoom : undefined}
               onZoom={setZoomFactor}
+              rotateUnavailable={size ? undefined : strings.map.room.rotateNeedsSize}
               steps={zoomSteps}
             />
           </div>
@@ -1035,7 +1037,6 @@ export function CellarView({
                 onLayerSection={layerSection}
                 onNorth={(north) => changeRoom({ ...room, north })}
                 onResizeRoom={resizeRoomTo}
-                onRotateRoom={turnRoom}
                 room={room}
                 roomKey={`${selectedCellarId}|${room.widthM}|${room.lengthM}`}
                 unit={unit}

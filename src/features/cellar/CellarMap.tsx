@@ -25,58 +25,81 @@ const keepSize = (mapZoom = 1) => ({ zoom: 1 / mapZoom })
 
 /**
  * Zooms a cellar map in from the whole room, which is 100%, and back out to
- * it; given `onFullScreen`, it can also fill the screen with the map.
+ * it; given `onFullScreen`, it can also fill the screen with the map, and
+ * given `onRotate`, turn the room while its layout is edited.
  */
 export function MapZoom({
   factor,
   fullScreen = false,
   onFullScreen,
+  onRotate,
   onZoom,
+  rotateUnavailable,
   steps,
 }: {
   /** The zoom, as a multiple of the zoom that shows the whole room. */
   factor: number
   fullScreen?: boolean
   onFullScreen?: () => void
+  /** Turns the room a quarter turn clockwise. */
+  onRotate?: () => void
   onZoom: (factor: number) => void
+  /** Why the room can't be turned yet. */
+  rotateUnavailable?: string
   steps: number[]
 }) {
   const out = nextStep(steps, factor, -1)
   const into = nextStep(steps, factor, 1)
   const screen = fullScreen ? m.leaveFullScreen : m.fullScreen
   return (
-    <div aria-label={m.zoom} className={styles.zoom} role="group">
-      <Button
-        aria-label={m.zoomOut}
-        disabled={out === undefined}
-        icon="zoom-out"
-        onClick={() => out !== undefined && onZoom(out)}
-        size="small"
-        title={m.zoomOut}
-        variant="ghost"
-      />
-      <Button onClick={() => onZoom(1)} size="small" title={m.zoomReset} variant="ghost">
-        {m.zoomLevel(Math.round(factor * 100))}
-      </Button>
-      <Button
-        aria-label={m.zoomIn}
-        disabled={into === undefined}
-        icon="zoom-in"
-        onClick={() => into !== undefined && onZoom(into)}
-        size="small"
-        title={m.zoomIn}
-        variant="ghost"
-      />
-      {onFullScreen && (
+    <div className={styles.zoom}>
+      {onRotate && (
+        <>
+          <Button
+            aria-label={m.room.rotate}
+            icon="rotate"
+            onClick={onRotate}
+            size="small"
+            title={m.room.rotate}
+            unavailable={rotateUnavailable}
+            variant="ghost"
+          />
+          <span aria-hidden="true" className={styles.divider} />
+        </>
+      )}
+      <div aria-label={m.zoom} className={styles.zoomButtons} role="group">
         <Button
-          aria-label={screen}
-          icon={fullScreen ? 'collapse' : 'expand'}
-          onClick={onFullScreen}
+          aria-label={m.zoomOut}
+          disabled={out === undefined}
+          icon="zoom-out"
+          onClick={() => out !== undefined && onZoom(out)}
           size="small"
-          title={screen}
+          title={m.zoomOut}
           variant="ghost"
         />
-      )}
+        <Button onClick={() => onZoom(1)} size="small" title={m.zoomReset} variant="ghost">
+          {m.zoomLevel(Math.round(factor * 100))}
+        </Button>
+        <Button
+          aria-label={m.zoomIn}
+          disabled={into === undefined}
+          icon="zoom-in"
+          onClick={() => into !== undefined && onZoom(into)}
+          size="small"
+          title={m.zoomIn}
+          variant="ghost"
+        />
+        {onFullScreen && (
+          <Button
+            aria-label={screen}
+            icon={fullScreen ? 'collapse' : 'expand'}
+            onClick={onFullScreen}
+            size="small"
+            title={screen}
+            variant="ghost"
+          />
+        )}
+      </div>
     </div>
   )
 }
