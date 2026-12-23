@@ -1,6 +1,4 @@
-import { useState } from 'react'
 import { vesselLabel } from '../../domain/domain'
-import { lengthIn, roomLimits, sideInRange, toMeters, type RoomSize } from '../../domain/layout'
 import type { CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button, IconButton } from '../../ui/Button'
@@ -16,7 +14,7 @@ const sides: MapSide[] = ['top', 'right', 'bottom', 'left']
 
 type Room = { widthM?: number; lengthM?: number; north: MapSide }
 
-/** Tools for the layout editor: for the chosen tanks or section, copies, new sections, and the room. */
+/** Tools for the layout editor: for the chosen tanks or section, copies, new sections, and the room's north side. */
 export function LayoutTools({
   copied,
   error,
@@ -31,12 +29,10 @@ export function LayoutTools({
   onPaste,
   onRenameSection,
   onResize,
-  onResizeRoom,
   onSnap,
   onSpaceEvenly,
   overlapNote,
   room,
-  roomKey,
   section,
   selected,
   snap,
@@ -57,16 +53,12 @@ export function LayoutTools({
   onPaste: () => void
   onRenameSection: (name: string) => void
   onResize: (larger: boolean) => void
-  /** Gives the room a new size; returns why it can't, if it can't. */
-  onResizeRoom: (size: RoomSize) => string | null
   /** Turns snapping into line on or off, on this device. */
   onSnap: (on: boolean) => void
   onSpaceEvenly: () => void
   /** Which tanks are drawn over each other, when any are. */
   overlapNote?: string | null
   room: Room
-  /** Changes when the room changes elsewhere, such as by turning it, so the size fields refill. */
-  roomKey: string
   /** The chosen section, when a section rather than tanks is chosen. */
   section?: CellarSection
   selected: Vessel[]
@@ -155,68 +147,20 @@ export function LayoutTools({
       </div>
       {error && <FormError>{error}</FormError>}
       {overlapNote && <Note>{overlapNote}</Note>}
-      <RoomTools key={`${roomKey}|${unit}`} onNorth={onNorth} onResize={onResizeRoom} room={room} unit={unit} />
+      <RoomTools onNorth={onNorth} room={room} unit={unit} />
     </div>
   )
 }
 
-/** The room's size and which side faces north. */
-function RoomTools({
-  onNorth,
-  onResize,
-  room,
-  unit,
-}: {
-  onNorth: (side: MapSide) => void
-  onResize: (size: RoomSize) => string | null
-  room: Room
-  unit: LengthUnit
-}) {
+/** How to size the room, which is by its far corner on the map, and which side faces north. */
+function RoomTools({ onNorth, room, unit }: { onNorth: (side: MapSide) => void; room: Room; unit: LengthUnit }) {
   const sized = Boolean(room.widthM && room.lengthM)
-  const short = strings.units[unit].short
-  const limits = roomLimits[unit]
-  const shown = (meters?: number) => (meters ? String(lengthIn(meters, unit)) : '')
-  const [width, setWidth] = useState(shown(room.widthM))
-  const [length, setLength] = useState(shown(room.lengthM))
-  const [error, setError] = useState<string | null>(null)
-  const side = (value: string, onChange: (value: string) => void) => (
-    <Input
-      max={limits.max}
-      min={limits.min}
-      onChange={(event) => onChange(event.target.value)}
-      required
-      step="any"
-      type="number"
-      value={value}
-    />
-  )
   return (
-    <form
-      aria-label={r.title}
-      className={styles.room}
-      onSubmit={(event) => {
-        event.preventDefault()
-        const [across, down] = [Number(width), Number(length)]
-        if (!sideInRange(across, unit) || !sideInRange(down, unit)) {
-          setError(r.sizeRange(limits.min, limits.max, short))
-          return
-        }
-        setError(onResize({ widthM: toMeters(across, unit), lengthM: toMeters(down, unit) }))
-      }}
-    >
+    <div aria-label={r.title} className={styles.room} role="group">
       <p className={styles.roomAbout}>
         <strong>{r.title}</strong>
-        <span>{sized ? `${r.help(strings.units[unit].one)} ${r.dragHint}` : r.unsized}</span>
+        <span>{sized ? r.help(strings.units[unit].one) : r.unsized}</span>
       </p>
-      <Field className={styles.side} label={r.width(short)}>
-        {side(width, setWidth)}
-      </Field>
-      <Field className={styles.side} label={r.length(short)}>
-        {side(length, setLength)}
-      </Field>
-      <Button size="small" type="submit">
-        {r.setSize}
-      </Button>
       <Field className={styles.side} label={r.north}>
         <Select onChange={(event) => onNorth(event.target.value as MapSide)} value={room.north}>
           {sides.map((item) => (
@@ -226,7 +170,6 @@ function RoomTools({
           ))}
         </Select>
       </Field>
-      {error && <FormError>{error}</FormError>}
-    </form>
+    </div>
   )
 }

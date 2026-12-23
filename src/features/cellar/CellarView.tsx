@@ -1036,9 +1036,7 @@ export function CellarView({
                 }}
                 onLayerSection={layerSection}
                 onNorth={(north) => changeRoom({ ...room, north })}
-                onResizeRoom={resizeRoomTo}
                 room={room}
-                roomKey={`${selectedCellarId}|${room.widthM}|${room.lengthM}`}
                 unit={unit}
                 onRenameSection={(name) => selectedSection && changeSection(selectedSection.id, { name })}
                 section={selectedSection}

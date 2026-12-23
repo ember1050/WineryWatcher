@@ -1295,15 +1295,12 @@ export const en = {
     },
     room: {
       title: 'Room',
-      help: (unit: string) => `Width runs across the map and length down it. One grid square is one ${unit}.`,
-      dragHint: "Or drag the room's far corner on the map; arrow keys move it one at a time, or five with Shift.",
+      help: (unit: string) =>
+        `Drag the room's far corner on the map to resize it; arrow keys move it one ${unit} at a time, or five with Shift. One grid square is one ${unit}.`,
       /** The handle on the room's far corner. */
       resize: (size: string) => `Resize the room, now ${size}`,
       sizeByDragging: 'Size the room by dragging its corner',
-      unsized: "Enter the room's width and length, or drag its far corner on the map, to draw it to scale. Then you can turn it.",
-      width: (unit: string) => `Width (${unit})`,
-      length: (unit: string) => `Length (${unit})`,
-      setSize: 'Set size',
+      unsized: "Drag the room's far corner on the map to draw it to scale. Then you can turn it.",
       /** By the map's zoom, while the layout is edited. */
       rotate: 'Rotate the room 90°',
       rotateNeedsSize: "Drag the room's far corner to give it a size first.",
