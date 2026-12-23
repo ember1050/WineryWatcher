@@ -177,6 +177,9 @@ export function CellarView({
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   // Set once a press on a tank turns into a drag.
   const dragged = useRef(false)
+  // Whether the last press on the map was on its floor, away from tanks, sections, and handles:
+  // a click there lets go of what was chosen, while a press that drags something or scrolls doesn't.
+  const pressedFloor = useRef(false)
   // Dragged tanks and sections snap into line with others, unless turned off on this device or Alt is held.
   const [snap, setSnap] = usePersistentState('winerywatcher.layout-snap', true)
   const [guides, setGuides] = useState<SnapGuides>({})
@@ -936,7 +939,18 @@ export function CellarView({
           </div>
 
           <div className={styles.frame}>
-            <div className="cellar-map-scroll" ref={scrollRef}>
+            <div
+              className="cellar-map-scroll"
+              onClick={() => {
+                if (!isEditingLayout || !pressedFloor.current) return
+                setSelectedIds([])
+                setSelectedSectionId(null)
+              }}
+              onPointerDown={(event) => {
+                pressedFloor.current = !(event.target as Element).closest('button')
+              }}
+              ref={scrollRef}
+            >
               <MapRoom
                 cellar={room}
                 editing={isEditingLayout}
