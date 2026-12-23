@@ -1278,7 +1278,7 @@ export const en = {
       one: (tank: string) => `Selected ${tank}`,
       many: (count: number) => `${count} tanks selected`,
       unsaved: 'Unsaved changes',
-      /** The − and + that change selected tanks' size on the map, named on hover and to screen readers. */
+      /** The − and + beside a chosen tank on the map, named on hover and to screen readers. */
       size: 'Size',
       smaller: 'Smaller',
       larger: 'Larger',

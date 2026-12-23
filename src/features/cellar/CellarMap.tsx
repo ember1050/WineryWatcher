@@ -10,7 +10,7 @@ import { cardBatchLabel, formatVolume, getVesselState, vesselLabel } from '../..
 import { lengthIn, metersPerFoot, nextStep, pixelsPerMeter, roomSize, type SnapGuides } from '../../domain/layout'
 import type { Batch, Cellar, CellarLayoutPosition, CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
-import { Button } from '../../ui/Button'
+import { Button, IconButton } from '../../ui/Button'
 import { cx } from '../../ui/cx'
 import { Icon } from '../../ui/ui'
 import styles from './CellarMap.module.css'
@@ -319,6 +319,26 @@ export function RoomHandle({
     >
       <Icon name="resize" size={20} strokeWidth={2.2} />
     </button>
+  )
+}
+
+/** Where a chosen tank's − and + stand, in percent of the room: centred over it, or under it near the map's top. */
+export type TankSizeSpot = { side: 'above' | 'below'; x: number; y: number }
+
+/** − and + beside the tank chosen last while the layout is edited; they change the size of every chosen tank. */
+export function TankSize({ mapZoom, onResize, spot }: { mapZoom?: number; onResize: (larger: boolean) => void; spot: TankSizeSpot }) {
+  const t = m.layout
+  return (
+    <span
+      aria-label={t.size}
+      className={styles.tankSize}
+      data-side={spot.side}
+      role="group"
+      style={{ ...keepSize(mapZoom), left: `${spot.x}%`, top: `${spot.y}%` }}
+    >
+      <IconButton icon="minus" label={t.smaller} onClick={() => onResize(false)} />
+      <IconButton icon="plus" label={t.larger} onClick={() => onResize(true)} />
+    </span>
   )
 }
 

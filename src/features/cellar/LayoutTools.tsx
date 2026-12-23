@@ -1,7 +1,7 @@
 import { vesselLabel } from '../../domain/domain'
 import type { CellarSection, LengthUnit, MapSide, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
-import { Button, IconButton } from '../../ui/Button'
+import { Button } from '../../ui/Button'
 import { Field, FormError } from '../../ui/Field'
 import { Input, Select } from '../../ui/Input'
 import { Note } from '../../ui/Note'
@@ -28,7 +28,6 @@ export function LayoutTools({
   onNorth,
   onPaste,
   onRenameSection,
-  onResize,
   onSnap,
   onSpaceEvenly,
   overlapNote,
@@ -52,7 +51,6 @@ export function LayoutTools({
   onNorth: (side: MapSide) => void
   onPaste: () => void
   onRenameSection: (name: string) => void
-  onResize: (larger: boolean) => void
   /** Turns snapping into line on or off, on this device. */
   onSnap: (on: boolean) => void
   onSpaceEvenly: () => void
@@ -84,7 +82,7 @@ export function LayoutTools({
         {unsaved && <span>{t.unsaved}</span>}
       </p>
       <div aria-label={t.title} className={styles.actions} role="group">
-        {section ? (
+        {section && (
           <>
             <Field label={s.name}>
               <Input onChange={(event) => onRenameSection(event.target.value)} value={section.name} />
@@ -99,13 +97,6 @@ export function LayoutTools({
               {s.remove}
             </Button>
           </>
-        ) : (
-          selected.length > 0 && (
-            <span aria-label={t.size} className={styles.size} role="group">
-              <IconButton icon="minus" label={t.smaller} onClick={() => onResize(false)} />
-              <IconButton icon="plus" label={t.larger} onClick={() => onResize(true)} />
-            </span>
-          )
         )}
         {selected.length > 1 && (
           <>

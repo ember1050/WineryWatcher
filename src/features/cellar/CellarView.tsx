@@ -62,7 +62,7 @@ import { useCommand, useDensityScale, useWinery, type Permissions } from '../../
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { usePersistentState } from '../../lib/usePersistentState'
-import { CareLegend, MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines } from './CellarMap'
+import { CareLegend, MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines, TankSize, type TankSizeSpot } from './CellarMap'
 import styles from './CellarView.module.css'
 import { LayoutTools } from './LayoutTools'
 import { mapSpace, useMapFit } from './useMapFit'
@@ -264,6 +264,38 @@ export function CellarView({
     observer.observe(floor)
     return () => observer.disconnect()
   }, [isEditingLayout, draftLayout, layoutPositions, room.widthM, room.lengthM, room.north, zoom, drawnIds])
+  // The − and + stand over the tank chosen last, where tanks in a row don't hide them, read from the
+  // screen as the overlaps are; they make way while tanks are dragged.
+  const sizedId = isEditingLayout && !draggingVesselId ? selectedIds.at(-1) : undefined
+  const [sizeSpot, setSizeSpot] = useState<TankSizeSpot | null>(null)
+  useLayoutEffect(() => {
+    const floor = roomRef.current
+    const place = () => {
+      const node = [...(floor?.querySelectorAll('.map-vessel[data-vessel-id]') ?? [])].find(
+        (item) => item.getAttribute('data-vessel-id') === sizedId,
+      )
+      const canvas = floor?.closest('.cellar-map-canvas')
+      if (!sizedId || !floor || !node || !canvas) {
+        setSizeSpot(null)
+        return
+      }
+      const room = floor.getBoundingClientRect()
+      const box = node.getBoundingClientRect()
+      // Near the top of the map they stand under the tank instead, so they aren't cut off.
+      const side = box.top - canvas.getBoundingClientRect().top < 60 ? 'below' : 'above'
+      const next: TankSizeSpot = {
+        side,
+        x: ((box.left + box.width / 2 - room.left) / room.width) * 100,
+        y: (((side === 'above' ? box.top : box.bottom) - room.top) / room.height) * 100,
+      }
+      setSizeSpot((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next))
+    }
+    place()
+    if (!sizedId || !floor) return
+    const observer = new ResizeObserver(place)
+    observer.observe(floor)
+    return () => observer.disconnect()
+  }, [sizedId, draftLayout, layoutPositions, room.widthM, room.lengthM, zoom, showDetails, drawnIds])
   const shownOverlaps = isEditingLayout ? overlaps : []
   const overlapping = new Set(shownOverlaps.flat())
   const labelOf = (id: string) => {
@@ -1007,6 +1039,13 @@ export function CellarView({
                     section={selectedSection}
                   />
                 )}
+                {sizedId && sizeSpot && (
+                  <TankSize
+                    mapZoom={zoom}
+                    onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
+                    spot={sizeSpot}
+                  />
+                )}
               </MapRoom>
             </div>
             <MapZoom
@@ -1045,7 +1084,6 @@ export function CellarView({
                 onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
                 onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
                 onPaste={pasteTank}
-                onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
                 onSnap={setSnap}
                 onSpaceEvenly={() => changeTanks((positions) => spaceEvenly(positions))}
                 overlapNote={overlapNote}
