@@ -106,10 +106,28 @@ function UnavailableButton({ reason, ...props }: ButtonHTMLAttributes<HTMLButton
   )
 }
 
-/** A button that is just an icon, named on hover and to screen readers. */
-export function IconButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+/**
+ * A button that is just an icon, named on hover and to screen readers. Other
+ * button attributes pass through, such as aria-pressed for an on/off tool, or
+ * what a popup's button needs; `title` can say more than the name.
+ */
+export function IconButton({
+  className,
+  icon,
+  label,
+  title,
+  ...rest
+}: { icon: IconName; label: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'>) {
   return (
-    <Button aria-label={label} className={styles.iconOnly} icon={icon} onClick={onClick} size="small" title={label} variant="ghost" />
+    <Button
+      {...rest}
+      aria-label={label}
+      className={cx(styles.iconOnly, className)}
+      icon={icon}
+      size="small"
+      title={title ?? label}
+      variant="ghost"
+    />
   )
 }
 

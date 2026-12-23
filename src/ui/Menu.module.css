@@ -1,0 +1,73 @@
+/* Holds a popup's button, so what it opens can be placed against it. */
+.anchor {
+  display: inline-flex;
+  position: relative;
+}
+
+/* Floats over everything, light as the map's controls are; its place is set when it opens. */
+.panel {
+  --color-panel: var(--surface);
+  --color-panel-border: var(--border);
+  --color-text: var(--ink-700);
+  --color-text-muted: var(--ink-500);
+
+  background: var(--color-panel);
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-panel);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  inset: auto;
+  margin: 0;
+  max-width: min(320px, calc(100vw - 16px));
+  overflow: visible;
+  padding: var(--space-2);
+  position: fixed;
+  z-index: 50;
+}
+
+.menu {
+  display: grid;
+  min-width: 180px;
+}
+
+.item {
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  font: inherit;
+  font-weight: var(--weight-bold);
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--color-row-hover);
+  outline: none;
+}
+
+.item[aria-disabled='true'] {
+  color: var(--color-text-muted);
+  cursor: not-allowed;
+}
+
+.item small {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-regular);
+}
+
+.danger {
+  color: var(--color-error);
+}
+
+/* On a phone, each item answers a finger. */
+@media (max-width: 760px) {
+  .item {
+    min-height: 44px;
+  }
+}
