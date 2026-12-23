@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes } from 'react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties } from 'react'
 import { strings } from '../strings'
 import styles from './Button.module.css'
 import { cx } from './cx'
@@ -50,11 +50,15 @@ function UnavailableButton({ reason, ...props }: ButtonHTMLAttributes<HTMLButton
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const shown = hovered || pinned
-  // A button on the left half of the screen opens its note to the right, so it isn't cut off.
+  // A button on the left half of the screen opens its note to the right, so it isn't cut off; the
+  // note wraps to the space on that side, less a margin, when that's narrower than it.
   const [toRight, setToRight] = useState(false)
+  const [room, setRoom] = useState<number>()
   const show = (pin: boolean) => {
     const box = ref.current?.getBoundingClientRect()
-    setToRight(box ? box.left + box.width / 2 < window.innerWidth / 2 : false)
+    const right = box ? box.left + box.width / 2 < window.innerWidth / 2 : false
+    setToRight(right)
+    setRoom(box && Math.floor((right ? window.innerWidth - box.left : box.right) - 16))
     if (pin) setPinned(true)
     else setHovered(true)
   }
@@ -89,7 +93,13 @@ function UnavailableButton({ reason, ...props }: ButtonHTMLAttributes<HTMLButton
         onFocus={() => show(true)}
         type="button"
       />
-      <span className={cx(styles.tip, toRight && styles.toRight)} hidden={!shown} id={tipId} role="tooltip">
+      <span
+        className={cx(styles.tip, toRight && styles.toRight)}
+        hidden={!shown}
+        id={tipId}
+        role="tooltip"
+        style={room ? ({ '--tip-room': `${room}px` } as CSSProperties) : undefined}
+      >
         {reason}
       </span>
     </span>
