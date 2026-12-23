@@ -4990,6 +4990,19 @@ button {
   accent-color: var(--gold-400);
 }
 
+/* Among a form's stacked fields, a tick still sits beside its words at its own size. */
+.form-stack .confirmation-row,
+.form-grid .confirmation-row {
+  flex-direction: row;
+}
+
+.form-stack .confirmation-row input,
+.form-grid .confirmation-row input {
+  min-height: 0;
+  padding: 0;
+  width: auto;
+}
+
 /* A choice between ways forward, each with a line saying what it does. */
 .radio-cards {
   display: flex;
