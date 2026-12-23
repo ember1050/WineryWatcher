@@ -435,6 +435,30 @@ export function proposeRackVolumes(volumeL: number, capacitiesL: number[]): numb
   })
 }
 
+/**
+ * Proposes volumes for tanks chosen one by one: in order, as
+ * proposeRackVolumes does, unless that leaves a tank with none. Then the
+ * wine is shared out so every tank gets some, in whole liters up to each
+ * one's capacity, until exactly all of it is placed.
+ */
+export function shareRackVolumes(volumeL: number, capacitiesL: number[]): number[] {
+  const inOrder = proposeRackVolumes(volumeL, capacitiesL)
+  if (volumeL <= 0 || inOrder.every((volume) => volume > 0)) return inOrder
+  const volumes = capacitiesL.map(() => 0)
+  let remaining = volumeL
+  let open = capacitiesL.map((_, index) => index)
+  while (remaining > 0.0005 && open.length > 0) {
+    const share = Math.max(1, Math.floor(remaining / open.length))
+    for (const index of open) {
+      const give = Math.min(capacitiesL[index] - volumes[index], share, remaining)
+      volumes[index] += give
+      remaining -= give
+    }
+    open = open.filter((index) => capacitiesL[index] - volumes[index] > 0.0005)
+  }
+  return volumes.map((volume) => Math.round(volume * 1000) / 1000)
+}
+
 /** Where a tank sits on its cellar map; tanks not yet placed start in the middle. */
 export const mapPosition = (layout: Record<string, CellarLayoutPosition>, vesselId: string) =>
   layout[vesselId] ?? { xPercent: 50, yPercent: 50 }

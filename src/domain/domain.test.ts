@@ -29,6 +29,7 @@ import {
   fillInOrder,
   proposeRackVolumes,
   proposeSplitVolumes,
+  shareRackVolumes,
   tankHistory,
   dosageFromQuantity,
   finishBatch,
@@ -1066,6 +1067,19 @@ describe('proposeRackVolumes', () => {
   it('leaves what the tanks cannot hold', () => {
     expect(proposeRackVolumes(1_000, [800])).toEqual([800])
     expect(proposeRackVolumes(-5, [800])).toEqual([0])
+  })
+})
+
+describe('shareRackVolumes', () => {
+  it('fills in order while every tank gets some', () => {
+    expect(shareRackVolumes(4_700, [2_500, 2_200])).toEqual([2_500, 2_200])
+    expect(shareRackVolumes(1_000, [800])).toEqual([800])
+  })
+
+  it('shares the wine out when filling in order would leave a tank with none', () => {
+    expect(shareRackVolumes(4_600, [5_000, 7_500])).toEqual([2_300, 2_300])
+    expect(shareRackVolumes(4_700, [5_000, 1_000, 5_000])).toEqual([1_850, 1_000, 1_850])
+    expect(shareRackVolumes(100.4, [225, 225, 225])).toEqual([34, 33.4, 33])
   })
 })
 

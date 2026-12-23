@@ -10,7 +10,6 @@ import {
   nextBatchNumbers,
   nextPartNumbers,
   fillInOrder,
-  proposeRackVolumes,
   proposeSplitVolumes,
   quantityFromDosage,
   winerySettings,
@@ -51,13 +50,14 @@ import { batchLabel } from '../../systems/fields'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import footerStyles from './OperationFooter.module.css'
-import rowStyles from './TankRows.module.css'
 import { LinkEditor } from '../../ui/LinkEditor'
 import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { ChooseOnMap, ChooseSeveralOnMap } from '../cellar/TankPicker'
 import { FieldInput } from './FieldInput'
+import { TankRows } from './TankRows'
+import { proposeRows, reachedRows, tankRow, type TankRow } from './tankRowVolumes'
 import { useOptionAdder } from './useOptionAdder'
 
 /** How an operation dialog is used: done now, planned as a work order, or finishing an order's plan. */
@@ -260,9 +260,6 @@ export function BatchDetailsDialog({
   )
 }
 
-/** A tank a rack puts wine in. A volume someone typed is kept; the others share out what's left. */
-type RackRow = { key: string; vesselId: string; volumeL: string; typed: boolean; confirmClean: boolean }
-
 /**
  * Racks a batch into empty tanks. All of it into one moves the batch as it
  * is; into several, or with some left behind, it becomes parts of one wine.
@@ -290,69 +287,41 @@ export function RackDialog({
   )
   const vesselOf = (id: string) => vessels.find((vessel) => vessel.id === id)
   const capacityOf = (id: string) => vesselOf(id)?.capacityL ?? 0
-  const newRow = (vesselId: string, volumeL?: number): RackRow => ({
-    key: crypto.randomUUID(),
-    vesselId,
-    volumeL: volumeL === undefined ? '' : String(volumeL),
-    typed: volumeL !== undefined,
-    confirmClean: vesselOf(vesselId)?.cleanliness === 'clean',
-  })
-  /** Fills in the volumes nobody typed from what's left after the loss and the typed ones, in order, each up to its tank's capacity. */
-  const propose = (next: RackRow[], lossL: number) => {
-    const typed = next.reduce((sum, row) => sum + (row.typed ? Number(row.volumeL) || 0 : 0), 0)
-    const open = next.filter((row) => !row.typed)
-    const volumes = proposeRackVolumes(
-      batch.currentVolumeL - lossL - typed,
-      open.map((row) => capacityOf(row.vesselId)),
-    )
-    return next.map((row) => (row.typed ? row : { ...row, volumeL: String(volumes[open.indexOf(row)]) }))
-  }
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
   const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
   const [loss, setLoss] = useState(String(initial?.lossVolumeL ?? 0))
-  const [rows, setRows] = useState<RackRow[]>(() => {
+  const [rows, setRows] = useState<TankRow[]>(() => {
     // A plan for several tanks keeps its volumes; one for a single tank takes all of it.
     if (initial?.destinations) {
-      return initial.destinations.map((item) => ({ ...newRow(item.vesselId, item.volumeL), confirmClean: item.confirmClean }))
+      return initial.destinations.map((item) => tankRow(vesselOf(item.vesselId), item.volumeL, item.confirmClean))
     }
-    const first = initial?.destinationVesselId ?? emptyVessels[0]?.id
+    const first = vesselOf(initial?.destinationVesselId ?? emptyVessels[0]?.id ?? '')
     if (!first) return []
-    const confirmClean = initial?.confirmClean ?? vesselOf(first)?.cleanliness === 'clean'
-    return propose([{ ...newRow(first), confirmClean }], initial?.lossVolumeL ?? 0)
+    return proposeRows(
+      [tankRow(first, undefined, initial?.confirmClean)],
+      batch.currentVolumeL - (initial?.lossVolumeL ?? 0),
+      vessels,
+    )
   })
   // Tanks chosen together that the wine doesn't reach are left out.
   const [leftOut, setLeftOut] = useState(0)
   const lossL = Number(loss) || 0
-  const change = (next: RackRow[]) => {
-    setRows(propose(next, lossL))
-    setLeftOut(0)
+  const change = (next: TankRow[]) => {
+    // Ticking a tank keeps the note on tanks left out; changing the tanks drops it.
+    if (next.map((row) => row.vesselId).join() !== rows.map((row) => row.vesselId).join()) setLeftOut(0)
+    setRows(proposeRows(next, batch.currentVolumeL - lossL, vessels))
   }
-  const chooseTank = (key: string, vesselId: string) =>
-    change(
-      rows.map((row) =>
-        row.key === key
-          ? { ...row, vesselId, typed: false, confirmClean: vesselOf(vesselId)?.cleanliness === 'clean' }
-          : row,
-      ),
-    )
-  const typeVolume = (key: string, volumeL: string) =>
-    change(rows.map((row) => (row.key === key ? { ...row, volumeL, typed: true } : row)))
   const changeLoss = (value: string) => {
     setLoss(value)
-    setRows(propose(rows, Number(value) || 0))
-  }
-  const unused = emptyVessels.filter((vessel) => !rows.some((row) => row.vesselId === vessel.id))
-  const addTank = () => {
-    if (unused[0]) change([...rows, newRow(unused[0].id)])
+    setRows(proposeRows(rows, batch.currentVolumeL - (Number(value) || 0), vessels))
   }
   const useTanks = (ids: string[]) => {
-    const chosen = ids.filter((id) => emptyVessels.some((vessel) => vessel.id === id))
-    const proposed = propose(chosen.map((id) => newRow(id)), lossL)
-    const reached = proposed.filter((row) => Number(row.volumeL) > 0)
+    const chosen = ids.flatMap((id) => emptyVessels.filter((vessel) => vessel.id === id)).map((vessel) => tankRow(vessel))
+    const reached = reachedRows(chosen, batch.currentVolumeL - lossL, vessels)
     if (reached.length === 0) return
-    setRows(reached)
-    setLeftOut(proposed.length - reached.length)
+    setRows(proposeRows(reached, batch.currentVolumeL - lossL, vessels))
+    setLeftOut(chosen.length - reached.length)
   }
 
   const moved = rows.reduce((sum, row) => sum + (Number(row.volumeL) || 0), 0)
@@ -419,83 +388,15 @@ export function RackDialog({
           </p>
         ) : (
           <div className="form-stack">
-            <div className={rowStyles.rows}>
-              {rows.map((row) => {
-                const vessel = vesselOf(row.vesselId)
-                const offered = emptyVessels.filter((item) => item.id === row.vesselId || unused.includes(item))
-                return (
-                  <div className={rowStyles.row} key={row.key}>
-                    <ChooseOnMap
-                      allowed={offered}
-                      onPick={(id) => chooseTank(row.key, id)}
-                      selectedId={row.vesselId}
-                      title={strings.map.pickDestination}
-                    >
-                      <label>
-                        <span>Destination tank</span>
-                        <select onChange={(event) => chooseTank(row.key, event.target.value)} value={row.vesselId}>
-                          {offered.map((item) => (
-                            <option key={item.id} value={item.id}>
-                              {item.name} · {formatVolume(item.capacityL)} · {emptyTankState(item, 'clean')}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </ChooseOnMap>
-                    <label>
-                      <span>{r.volume}</span>
-                      <div className="input-suffix">
-                        <input
-                          max={vessel?.capacityL}
-                          min="0.01"
-                          onChange={(event) => typeVolume(row.key, event.target.value)}
-                          required
-                          step="any"
-                          type="number"
-                          value={row.volumeL}
-                        />
-                        <b>L</b>
-                      </div>
-                    </label>
-                    {rows.length > 1 && (
-                      <button
-                        aria-label={r.removeTank}
-                        className="row-button"
-                        onClick={() => change(rows.filter((item) => item.key !== row.key))}
-                        title={r.removeTank}
-                        type="button"
-                      >
-                        <Icon name="close" size={16} />
-                      </button>
-                    )}
-                    {vessel?.cleanliness !== 'clean' && (
-                      <label className={`confirmation-row ${rowStyles.check}`}>
-                        <input
-                          checked={row.confirmClean}
-                          onChange={(event) =>
-                            setRows(
-                              rows.map((item) =>
-                                item.key === row.key ? { ...item, confirmClean: event.target.checked } : item,
-                              ),
-                            )
-                          }
-                          type="checkbox"
-                        />
-                        {fillCheck(vessel, r.cleaned(vessel?.name ?? ''))}
-                      </label>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-            <div className={rowStyles.actions}>
-              {unused.length > 0 && (
-                <Button icon="plus" onClick={addTank} size="small">
-                  {r.addTank}
-                </Button>
-              )}
-              <ChooseSeveralOnMap allowed={emptyVessels} onPick={useTanks} title={strings.map.pickSeveralTitle} />
-            </div>
+            <TankRows
+              label="Destination tank"
+              offered={emptyVessels}
+              onChange={change}
+              onChooseSeveral={useTanks}
+              option={(item) => `${item.name} · ${formatVolume(item.capacityL)} · ${emptyTankState(item, 'clean')}`}
+              rows={rows}
+              vessels={vessels}
+            />
             {leftOut > 0 && <Note>{strings.split.unneeded(leftOut, formatVolume(batch.currentVolumeL - lossL))}</Note>}
             {full && (
               <Note>
