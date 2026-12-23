@@ -259,6 +259,13 @@ export const plannedOrderTypes: Record<PlannedOperation['kind'], WorkOrderType> 
 export const finalizesOperation = (order: WorkOrder) =>
   Boolean(order.operation) || (order.type === 'Analysis' && Boolean(order.batchId))
 
+/** The kind of operation a work type can plan, if any. */
+export const plannedKindOf = (type: WorkOrderType) =>
+  (Object.keys(plannedOrderTypes) as Array<PlannedOperation['kind']>).find((kind) => plannedOrderTypes[kind] === type)
+
+/** Work types that move wine, so their orders need a plan to carry out; other jobs are General. */
+export const needsPlan = (type: WorkOrderType) => type === 'Racking' || type === 'Splitting' || type === 'Blending'
+
 export type WorkOrderAction = 'done' | 'reopen' | 'block' | 'unblock' | 'cancel' | 'reactivate'
 
 const workOrderActions: Record<

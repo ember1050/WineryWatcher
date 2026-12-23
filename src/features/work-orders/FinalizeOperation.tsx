@@ -9,6 +9,7 @@ import type {
   TreatmentApplicationInput,
   VolumeChangeInput,
 } from '../../domain/types'
+import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
 import { BlendDialog, RackDialog, SplitDialog, TreatmentDialog, VolumeDialog } from '../batches/OperationDialogs'
 
@@ -93,3 +94,84 @@ export function FinalizeOperation({
   }
 }
 
+/** An operation's dialog only planning it, for a work order being made: its main button adds the plan to the order. */
+export function PlanOperation({
+  batch,
+  initial,
+  kind,
+  onClose,
+  onPlan,
+}: {
+  batch: Batch
+  /** The plan so far, when changing it. */
+  initial?: PlannedOperation
+  kind: PlannedOperation['kind']
+  onClose: () => void
+  onPlan: (operation: PlannedOperation) => void
+}) {
+  const { state } = useWinery().data
+  const settings = winerySettings(state.settings)
+  const tanks = state.vessels.filter(inUse)
+  // Planning only, so nothing is carried out here.
+  const none = () => null
+  const common = { batch, onClose, planOnly: true, submitLabel: strings.workOrders.addPlan }
+  switch (kind) {
+    case 'rack':
+      return (
+        <RackDialog
+          {...common}
+          batches={state.batches}
+          initial={initial?.kind === 'rack' ? initial.input : undefined}
+          onPlan={(input) => onPlan({ kind: 'rack', input })}
+          onRack={none}
+          vessels={tanks}
+        />
+      )
+    case 'split':
+      return (
+        <SplitDialog
+          {...common}
+          batches={state.batches}
+          initial={initial?.kind === 'split' ? initial.input : undefined}
+          onPlan={(input) => onPlan({ kind: 'split', input })}
+          onSplit={none}
+          settings={settings}
+          vessels={tanks}
+        />
+      )
+    case 'blend':
+      return (
+        <BlendDialog
+          {...common}
+          batches={state.batches}
+          initial={initial?.kind === 'blend' ? initial.input : undefined}
+          onBlend={none}
+          onPlan={(input) => onPlan({ kind: 'blend', input })}
+          qualityGrades={state.qualityGrades}
+          settings={settings}
+          vessels={tanks}
+        />
+      )
+    case 'volume':
+      return (
+        <VolumeDialog
+          {...common}
+          initial={initial?.kind === 'volume' ? initial.input : undefined}
+          onPlan={(input) => onPlan({ kind: 'volume', input })}
+          onVolumeChange={none}
+          vessels={tanks}
+        />
+      )
+    case 'treatment':
+      return (
+        <TreatmentDialog
+          {...common}
+          initial={initial?.kind === 'treatment' ? initial.input : undefined}
+          inventoryLots={state.inventoryLots}
+          onPlan={(input) => onPlan({ kind: 'treatment', input })}
+          onTreatment={none}
+          products={state.treatmentProducts}
+        />
+      )
+  }
+}

@@ -88,7 +88,7 @@ import { phoneLayout, useMediaQuery } from '../lib/useMediaQuery'
 import { sampleWineryState, type WineryData } from '../storage/wineryData'
 import { CellarView } from '../features/cellar/CellarView'
 import { TankDialog } from '../features/tanks/TankDialog'
-import { FinalizeOperation } from '../features/work-orders/FinalizeOperation'
+import { FinalizeOperation, PlanOperation } from '../features/work-orders/FinalizeOperation'
 import { PrintOrdersDialog } from '../features/work-orders/PrintOrdersDialog'
 import { VesselsView } from '../features/tanks/VesselsView'
 import { BatchesView } from '../features/batches/BatchesView'
@@ -302,6 +302,19 @@ export function Workspace({
   const [openOrderId, setOpenOrderId] = useState<string | null>(null)
   /** An operation from a batch dialog being saved as a work order instead. */
   const [plannedOrder, setPlannedOrder] = useState<{ batchId: string; operation: PlannedOperation } | null>(null)
+  /** An operation planned for a new work order still open: its kind, its batch once chosen, and where the plan goes. */
+  const [planningOrder, setPlanningOrder] = useState<{
+    kind: PlannedOperation['kind']
+    batchId: string | null
+    attach: (plan: PlannedOperation, batch: Batch) => void
+    initial?: PlannedOperation
+  } | null>(null)
+  const planForOrder = (
+    kind: PlannedOperation['kind'],
+    batch: Batch | undefined,
+    attach: (plan: PlannedOperation, batch: Batch) => void,
+    initial?: PlannedOperation,
+  ) => setPlanningOrder({ kind, batchId: batch?.id ?? null, attach, initial })
   const [finalizingOrderId, setFinalizingOrderId] = useState<string | null>(null)
   const [printingOrderIds, setPrintingOrderIds] = useState<string[] | null>(null)
   const [choosingTank, setChoosingTank] = useState(false)
@@ -472,6 +485,7 @@ export function Workspace({
     setBatchDialog(null)
   }
   const finalizingOrder = finalizingOrderId ? workOrders.find((order) => order.id === finalizingOrderId) : undefined
+  const planningBatch = planningOrder?.batchId ? batches.find((batch) => batch.id === planningOrder.batchId) : undefined
   const printingOrders = printingOrderIds?.flatMap((id) => workOrders.filter((order) => order.id === id))
   const finalizingBatch = finalizingOrder?.batchId ? batches.find((batch) => batch.id === finalizingOrder.batchId) : undefined
   const startFinalizing = (order: WorkOrder) => {
@@ -1761,6 +1775,7 @@ export function Workspace({
           currentUserId={account?.userId}
           members={assignableMembers}
           onClose={closeBatchDialog}
+          onPlanOperation={planForOrder}
           onSubmit={handleCreateWorkOrders}
           orders={workOrders}
           vessels={tanks}
@@ -1778,6 +1793,30 @@ export function Workspace({
           vessels={tanks}
         />
       )}
+      {planningOrder &&
+        (planningOrder.batchId === null ? (
+          <ChooseBatchDialog
+            action={strings.create.actions[planningOrder.kind]}
+            batches={batches}
+            cellars={cellars}
+            onChoose={(batch) => setPlanningOrder({ ...planningOrder, batchId: batch.id })}
+            onClose={() => setPlanningOrder(null)}
+            vessels={vessels}
+          />
+        ) : (
+          planningBatch && (
+            <PlanOperation
+              batch={planningBatch}
+              initial={planningOrder.initial}
+              kind={planningOrder.kind}
+              onClose={() => setPlanningOrder(null)}
+              onPlan={(operation) => {
+                planningOrder.attach(operation, planningBatch)
+                setPlanningOrder(null)
+              }}
+            />
+          )
+        ))}
       {finalizingOrder?.operation && finalizingBatch && (
         <FinalizeOperation
           batch={finalizingBatch}
@@ -1856,6 +1895,7 @@ export function Workspace({
             setOrderTankIds(null)
             setOrderBatchIds(null)
           }}
+          onPlanOperation={planForOrder}
           onSubmit={handleCreateWorkOrders}
           orders={workOrders}
           tanks={orderTanks}

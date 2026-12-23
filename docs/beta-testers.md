@@ -46,7 +46,8 @@ Thanks for testing WineryWatcher. It runs in the browser at
 - Choose what **New batch** asks for under **Settings → Forms**: add your own
   fields, such as the grower, with lists of options, and rename the app's.
 - Rack, split, or blend, choosing tanks on the map, or choose **Plan as work
-  order** and record it later with **Finalize…**.
+  order** and record it later with **Finalize…**. A Racking, Splitting, or
+  Blending order made in **New work order** plans its move there too.
 - Rack or blend into several tanks: each tank gets a numbered part of the
   wine, such as 2026-PN-006-1, and the wine's page lists them. Tick
   **Filtered** to record a filtration, with the details your winery asks for

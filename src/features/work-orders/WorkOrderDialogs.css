@@ -229,3 +229,16 @@
   font-size: var(--text-sm);
   margin: 2px 0;
 }
+
+/* Planning a new order's operation: the button, and what finalizing the order does. */
+.work-order-plan {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.work-order-plan small {
+  color: var(--ink-350);
+  font-size: var(--text-2xs);
+}

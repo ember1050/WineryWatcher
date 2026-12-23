@@ -5,7 +5,9 @@ import {
   formatDateTime,
   initialsFor,
   localDateTimeValue,
+  needsPlan,
   nextWorkOrderCode,
+  plannedKindOf,
   plannedOrderTypes,
   vesselLabel,
   workOrderStatus,
@@ -97,6 +99,7 @@ export function WorkOrderModal({
   currentUserId,
   members,
   onClose,
+  onPlanOperation,
   onSubmit,
   orders,
   plan,
@@ -111,6 +114,16 @@ export function WorkOrderModal({
   members?: Member[]
   onClose: () => void
   onSubmit: (drafts: WorkOrderDraft[]) => string | null
+  /**
+   * Opens an operation's dialog to plan it for this order, asking for a batch
+   * first when the order has none; the plan comes back through `attach`.
+   */
+  onPlanOperation?: (
+    kind: PlannedOperation['kind'],
+    batch: Batch | undefined,
+    attach: (plan: PlannedOperation, batch: Batch) => void,
+    initial?: PlannedOperation,
+  ) => void
   orders: WorkOrder[]
   /** An operation planned from its dialog; finalizing the order carries it out. */
   plan?: PlannedOperation
@@ -144,7 +157,41 @@ export function WorkOrderModal({
   const [comment, setComment] = useState('')
   const [tankIds, setTankIds] = useState<string[]>([])
   const [error, setError] = useState<string | null>(null)
-  const templates = state.workOrderTemplates.filter((template) => template.active)
+
+  // A plan made from an operation's dialog, or here for an order of a type that can carry one out.
+  const [attached, setAttached] = useState<{ plan: PlannedOperation; batch: Batch } | null>(null)
+  // The name and target the plan filled in, which go with it unless changed since.
+  const [filled, setFilled] = useState<{ name?: string; target?: string }>({})
+  const planned = plan ?? attached?.plan
+  const forBatch = batch ?? attached?.batch
+  const several = Boolean(tanks || batches)
+  const kind = plannedKindOf(type)
+  const attach = (next: PlannedOperation, nextBatch: Batch) => {
+    setAttached({ plan: next, batch: nextBatch })
+    setError(null)
+    const named = strings.workOrders.planName[next.kind](nextBatch.number)
+    const fillName = !name.trim() || name === initialName || name === filled.name || name.startsWith('Work on ')
+    const fillTarget = !target.trim() || target === filled.target
+    if (fillName) setName(named)
+    if (fillTarget) setTarget(nextBatch.number)
+    setFilled({ name: fillName ? named : undefined, target: fillTarget ? nextBatch.number : undefined })
+  }
+  const changeType = (next: WorkOrderType) => {
+    setType(next)
+    setError(null)
+    // A plan belongs to its kind of work.
+    const dropped = attached !== null && plannedKindOf(next) !== attached.plan.kind
+    const nextName = dropped && name === filled.name ? initialName : name
+    if (dropped) {
+      setAttached(null)
+      setFilled({})
+      if (target === filled.target) setTarget(batch?.number ?? '')
+    }
+    setName(next === 'Cleaning' && (!nextName.trim() || nextName.startsWith('Work on ')) ? 'Clean tank' : nextName)
+  }
+
+  // Several orders at once can't move wine, so neither can their templates.
+  const templates = state.workOrderTemplates.filter((template) => template.active && !(several && needsPlan(template.type)))
   const [templateId, setTemplateId] = useState('')
   const minutesOf = (template: WorkOrderTemplate) =>
     template.estimatedMinutes === undefined ? '' : String(template.estimatedMinutes)
@@ -157,12 +204,12 @@ export function WorkOrderModal({
     const template = templates.find((item) => item.id === id)
     setTemplateId(id)
     if (template) {
-      setType(template.type)
+      changeType(template.type)
       setName(template.name)
       setEstimate(minutesOf(template))
       setComment(template.description)
     } else if (previous) {
-      if (type === previous.type) setType(initialType)
+      if (type === previous.type) changeType(initialType)
       if (name === previous.name) setName(initialName)
       if (estimate === minutesOf(previous)) setEstimate('')
       if (comment === previous.description) setComment('')
@@ -183,11 +230,6 @@ export function WorkOrderModal({
   }
   const assignedMember = members?.find((member) => member.userId === assigneeUserId)
 
-  const changeType = (next: WorkOrderType) => {
-    setType(next)
-    if (next === 'Cleaning' && (!name.trim() || name.startsWith('Work on '))) setName('Clean tank')
-  }
-
   return (
     <ModalFrame eyebrow={batch?.number ?? nextWorkOrderCode(orders)} onClose={onClose} title="New work order">
       <form
@@ -202,18 +244,22 @@ export function WorkOrderModal({
             setError('Choose at least one tank to clean.')
             return
           }
+          if (needsPlan(type) && !planned) {
+            setError(strings.workOrders.planFirst(type))
+            return
+          }
           const assigneeName = assignedMember?.displayName ?? assignee
           const common = {
             type,
             name,
-            batchId: batch?.id,
+            batchId: forBatch?.id,
             assignee: assigneeName,
             assigneeUserId: assignedMember?.userId,
             assigneeInitials: initialsFor(assigneeName),
             scheduledAt: new Date(scheduledAt).toISOString(),
             estimatedMinutes: minutes,
             comment: comment.trim() || undefined,
-            operation: plan,
+            operation: planned,
           }
           setError(
             onSubmit(
@@ -248,16 +294,27 @@ export function WorkOrderModal({
           <label>
             <span>Work type</span>
             <select disabled={Boolean(plan)} onChange={(event) => changeType(event.target.value as WorkOrderType)} value={type}>
-              {workOrderTypes.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
+              {/* Wine is moved one order at a time, each with its own plan. */}
+              {workOrderTypes
+                .filter((item) => !several || !needsPlan(item))
+                .map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
             </select>
           </label>
           <label>
             <span>Name</span>
             <input onChange={(event) => setName(event.target.value)} required value={name} />
           </label>
-          {plan && <Note title={strings.workOrders.planned}>{describeOperation(plan, state)}</Note>}
+          {planned && <Note title={strings.workOrders.planned}>{describeOperation(planned, state)}</Note>}
+          {kind && onPlanOperation && !plan && !several && (
+            <div className="work-order-plan">
+              <Button icon="calendar" onClick={() => onPlanOperation(kind, forBatch, attach, attached?.plan)} size="small">
+                {attached ? strings.workOrders.changePlan : strings.workOrders.planIt[kind]}
+              </Button>
+              {!attached && <small>{strings.workOrders.planHint}</small>}
+            </div>
+          )}
           {tanks ? (
             <Note title={perTank.title}>{tanks.map(tankTarget).join('\n')}</Note>
           ) : batches ? (

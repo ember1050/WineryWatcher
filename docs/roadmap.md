@@ -108,3 +108,6 @@ the commit that ships it, and add anything new that's found missing.
         Blending all the parts back into one tank makes it one batch again.
         A rack or blend can record a filtration with the winery's own
         fields (#16).
+50. [x] Racking, Splitting, and Blending work orders plan their move in
+        **New work order** itself, and need one, so finishing the order
+        moves the wine.

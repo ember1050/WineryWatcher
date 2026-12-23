@@ -831,6 +831,19 @@ export const en = {
       treatment: (batch: string) => `Treat ${batch}`,
     },
     planned: 'Planned operation',
+    /** In a new order of a type that can carry out an operation: planning it. */
+    planIt: {
+      rack: 'Plan the rack',
+      split: 'Plan the split',
+      blend: 'Plan the blend',
+      volume: 'Plan the volume change',
+      treatment: 'Plan the treatment',
+    },
+    changePlan: 'Change plan',
+    planHint: 'Finalizing the order carries out its plan.',
+    planFirst: (type: string) => `Plan the ${type.toLocaleLowerCase()} first, or choose General for a job without a plan.`,
+    /** The main button of an operation dialog planning for a work order being made. */
+    addPlan: 'Add to work order',
     finalizeAction: 'Finalize…',
     finalize: (code: string) => `Finalize ${code}`,
     finalized: (code: string) => `${code} finalized; the work is recorded.`,

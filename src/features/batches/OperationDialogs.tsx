@@ -68,6 +68,8 @@ type PlanProps<Input> = {
   initial?: Input
   /** Shows "Plan as work order", which hands over the operation instead of doing it. */
   onPlan?: (input: Input) => void
+  /** Only plans, for a work order being made: the main button hands the operation over. */
+  planOnly?: boolean
   /** Replaces the main button's label, for example when finalizing an order. */
   submitLabel?: string
 }
@@ -82,21 +84,30 @@ function OperationFooter({
   label,
   onClose,
   planning,
+  planOnly = false,
   submitLabel,
 }: {
   disabled?: boolean
   label: string
   onClose: () => void
   planning: boolean
+  planOnly?: boolean
   submitLabel?: string
 }) {
   return (
     <div className="modal-footer">
       <Button onClick={onClose}>{strings.common.cancel}</Button>
-      <Button className={footerStyles.main} disabled={disabled} icon="check" type="submit" variant="primary">
+      <Button
+        className={footerStyles.main}
+        disabled={disabled}
+        icon="check"
+        type="submit"
+        value={planOnly ? 'plan' : undefined}
+        variant="primary"
+      >
         {submitLabel ?? label}
       </Button>
-      {planning && (
+      {planning && !planOnly && (
         <Button disabled={disabled} name="intent" type="submit" value="plan">
           {strings.workOrders.planInstead}
         </Button>
@@ -269,6 +280,7 @@ export function BatchDetailsDialog({
 export function RackDialog({
   initial,
   onPlan,
+  planOnly,
   submitLabel,
   batch,
   batches,
@@ -462,6 +474,7 @@ export function RackDialog({
           label="Rack batch"
           onClose={onClose}
           planning={Boolean(onPlan)}
+          planOnly={planOnly}
           submitLabel={submitLabel}
         />
       </form>
@@ -672,6 +685,7 @@ export function PutInTankDialog({
 export function SplitDialog({
   initial,
   onPlan,
+  planOnly,
   submitLabel,
   batch,
   batches,
@@ -1000,6 +1014,7 @@ export function SplitDialog({
           label="Split batch"
           onClose={onClose}
           planning={Boolean(onPlan)}
+          planOnly={planOnly}
           submitLabel={submitLabel}
         />
       </form>
@@ -1011,6 +1026,7 @@ export function SplitDialog({
 export function BlendDialog({
   initial,
   onPlan,
+  planOnly,
   submitLabel,
   batch,
   batches,
@@ -1495,6 +1511,7 @@ export function BlendDialog({
           label="Blend batches"
           onClose={onClose}
           planning={Boolean(onPlan)}
+          planOnly={planOnly}
           submitLabel={submitLabel}
         />
       </form>
@@ -1506,6 +1523,7 @@ export function BlendDialog({
 export function VolumeDialog({
   initial,
   onPlan,
+  planOnly,
   submitLabel,
   batch,
   onClose,
@@ -1613,6 +1631,7 @@ export function VolumeDialog({
           label="Change volume"
           onClose={onClose}
           planning={Boolean(onPlan)}
+          planOnly={planOnly}
           submitLabel={submitLabel}
         />
       </form>
@@ -1624,6 +1643,7 @@ export function VolumeDialog({
 export function TreatmentDialog({
   initial,
   onPlan,
+  planOnly,
   submitLabel,
   batch,
   inventoryLots,
@@ -1890,6 +1910,7 @@ export function TreatmentDialog({
           label="Apply treatment"
           onClose={onClose}
           planning={Boolean(onPlan)}
+          planOnly={planOnly}
           submitLabel={submitLabel}
         />
       </form>
