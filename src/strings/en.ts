@@ -545,6 +545,14 @@ export const en = {
     refreshed: 'The sample winery was updated, so the demo started afresh.',
   },
 
+  /** After an update: what changed since this browser last looked, from CHANGELOG.md. */
+  whatsNew: {
+    title: "What's new",
+    dismiss: 'Got it',
+    all: 'All changes',
+    allUrl: 'https://github.com/ember1050/WineryWatcher/blob/main/CHANGELOG.md',
+  },
+
   /** When this tab runs an older version of the app than the one deployed (#7). */
   update: {
     ready: 'A new version of WineryWatcher is ready.',

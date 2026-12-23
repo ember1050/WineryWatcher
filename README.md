@@ -54,3 +54,7 @@ push to `main`, and deploys `main` to Cloudflare (`wrangler.jsonc`) when they
 pass. It uses the `CLOUDFLARE_API_TOKEN` repository secret: an Edit
 Cloudflare Workers token limited to the WineryWatcher account. To redeploy
 without a commit, run the workflow from **Actions**.
+
+Releases go out at most once a day. Each adds its changes to
+[CHANGELOG.md](CHANGELOG.md) under that day, and the app shows them to people
+coming back.

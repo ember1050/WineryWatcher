@@ -68,6 +68,7 @@ import type { SyncStatus } from '../storage/cloud/useCloudWinery'
 import type { Screen, Screens, ViewId } from './places'
 import { createActions, type CreateAction } from './createMenu'
 import { AccountMenu, ChooseBatchDialog, ChooseTankDialog, EmptyTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
+import { WhatsNew } from './WhatsNew'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
 import {
   BatchDetailsDialog,
@@ -1398,6 +1399,7 @@ export function Workspace({
         )}
 
         <div className="page-content">
+          <WhatsNew />
           {selectedBatch ? (
             <BatchWorkspace
               analysisDefinitions={analysisDefinitions}

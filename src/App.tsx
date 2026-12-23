@@ -5,6 +5,7 @@ import { strings } from './strings'
 import { JOIN_TOKEN_KEY } from './storage/cloud/api'
 import { useLocalWinery } from './storage/useLocalWinery'
 import { go, useHash } from './lib/hashRoute'
+import { markChangesSeen } from './lib/changes'
 import './App.css'
 import { demoBase, parsePlace, screensFor, wineriesBase, type Screen } from './app/places'
 import { Workspace } from './app/Workspace'
@@ -37,6 +38,15 @@ function settleAddress() {
   }
 }
 
+/**
+ * A browser that has kept nothing here but which part of the app it chose is
+ * new, so it starts with nothing to hear about; one that has been here before,
+ * with a winery or a sign-in kept, hears what changed since it last looked.
+ */
+function settleChanges() {
+  if (Object.keys(localStorage).every((key) => key === MODE_KEY)) markChangesSeen()
+}
+
 const demoScreens = screensFor(demoBase)
 
 function DemoApp({ onSignIn, screen }: { onSignIn?: () => void; screen: Screen }) {
@@ -64,6 +74,7 @@ const openWineries = () => go(wineriesBase, { resume: true })
 
 export default function App() {
   // Before the first render, so the screen matches the settled address.
+  useState(settleChanges)
   useState(settleAddress)
   const place = parsePlace(useHash())
 
