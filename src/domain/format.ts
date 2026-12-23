@@ -60,6 +60,12 @@ export function setDateStyle(style: DateStyle = 'month-first') {
 
 type When = string | number | Date
 
+/** A YYYY-MM-DD day as a date here, so 2026-12-23 is the 23rd in every time zone; null if it isn't a day. */
+export function localDay(day: string) {
+  const [year, month, date] = day.split('-').map(Number)
+  return year && month && date ? new Date(year, month - 1, date) : null
+}
+
 /** Dec 8, 2026, or 8 Dec 2026. */
 export const formatDate = (value: When) => dates.date.format(new Date(value))
 /** Dec 8, 2:30 PM, or 8 Dec, 14:30. */

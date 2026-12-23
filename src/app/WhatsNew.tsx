@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
-import { formatDay } from '../domain/format'
-import { changeDays, changesSeen, dayOf, markChangesSeen, unseenChanges } from '../lib/changes'
+import { formatDay, localDay } from '../domain/format'
+import { changeDays, changesSeen, markChangesSeen, unseenChanges } from '../lib/changes'
 import { strings } from '../strings'
 import { Button } from '../ui/Button'
 import styles from './WhatsNew.module.css'
@@ -17,7 +17,7 @@ export function WhatsNew() {
         <h2 id={titleId}>{w.title}</h2>
         {days.map((day) => (
           <div key={day.date}>
-            <h3>{formatDay(dayOf(day.date))}</h3>
+            <h3>{formatDay(localDay(day.date) ?? day.date)}</h3>
             <ul>
               {day.items.map((item) => (
                 <li key={item}>{item}</li>

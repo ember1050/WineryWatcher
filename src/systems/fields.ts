@@ -1,5 +1,5 @@
 import { choiceOptions, sourceList, type ChoiceLists } from '../domain/fields'
-import { formatDate, formatNumber } from '../domain/format'
+import { formatDate, formatNumber, localDay } from '../domain/format'
 import type { BatchBuiltIn, ChoiceSource, FieldDefinition, FieldValue, OptionList, WinerySettings } from '../domain/types'
 import { strings } from '../strings'
 
@@ -33,8 +33,8 @@ export function fieldSummary(field: FieldDefinition, lists: OptionList[]) {
 
 /** A date field's YYYY-MM-DD as the winery writes dates, on that day wherever it's read. */
 function dayText(value: string) {
-  const [year, month, day] = value.split('-').map(Number)
-  return year && month && day ? formatDate(new Date(year, month - 1, day)) : value
+  const day = localDay(value)
+  return day ? formatDate(day) : value
 }
 
 /** A field's value as text: a number with its unit, a date, yes or no, or the chosen options' names. */

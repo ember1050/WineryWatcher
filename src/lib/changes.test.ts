@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeDays, dayOf, parseChanges, unseenChanges } from './changes'
+import { changeDays, parseChanges, unseenChanges } from './changes'
 
 const sample = `# Changelog
 
@@ -30,10 +30,6 @@ describe('the changelog', () => {
     expect(unseenChanges(days, '2026-12-20').map((day) => day.date)).toEqual(['2026-12-23', '2026-12-21'])
     expect(unseenChanges(days, '2026-12-23')).toEqual([])
     expect(unseenChanges(days, null).map((day) => day.date)).toEqual(['2026-12-23'])
-  })
-
-  it('reads a day in the local time zone', () => {
-    expect([dayOf('2026-12-23').getFullYear(), dayOf('2026-12-23').getMonth(), dayOf('2026-12-23').getDate()]).toEqual([2026, 11, 23])
   })
 
   it('in CHANGELOG.md has one heading a day, newest first, each with one to five items', () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { dateStyleExample, formatDate, formatDateTime, formatDay, formatHour, formatTime, setDateStyle } from './format'
+import { dateStyleExample, formatDate, formatDateTime, formatDay, formatHour, formatTime, localDay, setDateStyle } from './format'
 
 describe('date styles', () => {
   const sample = new Date(2026, 11, 31, 14, 30)
@@ -32,5 +32,13 @@ describe('date styles', () => {
     expect([formatDateTime(morning), formatTime(morning)]).toEqual(['Dec 31, 9:05 AM', '9:05 AM'])
     setDateStyle('day-first')
     expect([formatDateTime(morning), formatTime(morning)]).toEqual(['31 Dec, 09:05', '09:05'])
+  })
+})
+
+describe('days', () => {
+  it('read a YYYY-MM-DD day in the local time zone, and nothing else', () => {
+    const day = localDay('2026-12-23')
+    expect(day && [day.getFullYear(), day.getMonth(), day.getDate(), day.getHours()]).toEqual([2026, 11, 23, 0])
+    expect(localDay('soon')).toBeNull()
   })
 })

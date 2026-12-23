@@ -33,9 +33,3 @@ export const changesSeen = () => localStorage.getItem(SEEN_KEY)
 export function markChangesSeen(days = changeDays) {
   if (days[0]) localStorage.setItem(SEEN_KEY, days[0].date)
 }
-
-/** A changelog day as a date here, so 2026-12-23 is the 23rd in every time zone. */
-export function dayOf(date: string) {
-  const [year, month, day] = date.split('-').map(Number)
-  return new Date(year, month - 1, day)
-}
