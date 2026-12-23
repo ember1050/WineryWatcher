@@ -113,6 +113,12 @@ export type MenuItem = {
   /** Why it can't be used yet; it shows under the item, which stays greyed out. */
   unavailable?: string
   danger?: boolean
+  /** A heading the item is listed under; items next to each other with the same one share it. */
+  group?: string
+  /** The likeliest choice: give it first. It's drawn stronger, with `note` under it. */
+  suggested?: boolean
+  /** A word or two under the item, such as why it's suggested. */
+  note?: string
 }
 
 /** Up and down arrows, Home, and End move between a menu's items. */
@@ -125,15 +131,26 @@ function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
   items[(next + items.length) % items.length]?.focus()
 }
 
-/** A button that opens a short list of actions. */
+/** Items next to each other under the same heading, or none. */
+function runsOf(items: MenuItem[]) {
+  const runs: Array<{ group?: string; items: MenuItem[] }> = []
+  for (const item of items) {
+    const last = runs.at(-1)
+    if (last && last.group === item.group) last.items.push(item)
+    else runs.push({ group: item.group, items: [item] })
+  }
+  return runs
+}
+
+/** A button that opens a short list of actions, under headings if they have them. */
 export function Menu({ items, label, trigger }: { items: MenuItem[]; label: string; trigger: (props: PopupTriggerProps) => ReactNode }) {
   return (
     <Popup kind="menu" label={label} onKeyDown={moveFocus} trigger={trigger}>
-      {(close) =>
-        items.map((item) => (
+      {(close) => {
+        const button = (item: MenuItem) => (
           <button
             aria-disabled={item.unavailable ? true : undefined}
-            className={cx(styles.item, item.danger && styles.danger)}
+            className={cx(styles.item, item.danger && styles.danger, item.suggested && styles.suggested)}
             key={item.label}
             onClick={() => {
               if (item.unavailable) return
@@ -144,10 +161,22 @@ export function Menu({ items, label, trigger }: { items: MenuItem[]; label: stri
             type="button"
           >
             {item.label}
-            {item.unavailable && <small>{item.unavailable}</small>}
+            {(item.unavailable ?? item.note) && <small>{item.unavailable ?? item.note}</small>}
           </button>
-        ))
-      }
+        )
+        return runsOf(items).map((run, index) =>
+          run.group ? (
+            <div aria-label={run.group} className={styles.group} key={`${run.group}-${index}`} role="group">
+              <span aria-hidden="true" className={styles.heading}>
+                {run.group}
+              </span>
+              {run.items.map(button)}
+            </div>
+          ) : (
+            run.items.map(button)
+          ),
+        )
+      }}
     </Popup>
   )
 }

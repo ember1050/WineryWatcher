@@ -66,6 +66,33 @@
   color: var(--color-error);
 }
 
+/* The likeliest choice, first and stronger. */
+.suggested {
+  background: var(--color-row-hover);
+  font-size: var(--text-sm);
+}
+
+.group {
+  border-top: 1px solid var(--color-panel-border);
+  display: grid;
+  margin-top: var(--space-2);
+  padding-top: var(--space-1);
+}
+
+.menu > .group:first-child {
+  border-top: 0;
+  margin-top: 0;
+}
+
+.heading {
+  color: var(--color-text-muted);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-heavy);
+  letter-spacing: 0.45px;
+  padding: var(--space-2) var(--space-4) var(--space-1);
+  text-transform: uppercase;
+}
+
 /* On a phone, each item answers a finger. */
 @media (max-width: 760px) {
   .item {
