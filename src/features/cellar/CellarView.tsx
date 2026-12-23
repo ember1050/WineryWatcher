@@ -61,6 +61,7 @@ import { copyTank } from '../../systems/tanks'
 import { useCommand, useDensityScale, useWinery, type Permissions } from '../../systems/winery'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
+import { Menu } from '../../ui/Menu'
 import { usePersistentState } from '../../lib/usePersistentState'
 import { CareLegend, MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines, TankSize, type TankSizeSpot } from './CellarMap'
 import styles from './CellarView.module.css'
@@ -850,22 +851,20 @@ export function CellarView({
             <div className="cellar-toolbar">
               {can.manage && (
               <div className="cellar-layout-actions">
-                <button
-                  className="layout-reset-button"
-                  onClick={() => onAddVessel(selectedCellarId)}
-                  type="button"
-                >
-                  <Icon name="plus" size={14} />
-                  Add tank
-                </button>
-                <button
-                  className="layout-reset-button"
-                  onClick={() => onAddVessels(selectedCellarId)}
-                  type="button"
-                >
-                  <Icon name="plus" size={14} />
-                  {strings.tanks.bulk.open}
-                </button>
+                <Menu
+                  items={[
+                    { label: strings.tanks.addTitle, onSelect: () => onAddVessel(selectedCellarId) },
+                    { label: strings.tanks.bulk.open, onSelect: () => onAddVessels(selectedCellarId) },
+                  ]}
+                  label={strings.map.add}
+                  trigger={(props) => (
+                    <button {...props} className="layout-reset-button" type="button">
+                      <Icon name="plus" size={14} />
+                      {strings.map.add}
+                      <Icon name="chevron-down" size={12} />
+                    </button>
+                  )}
+                />
                 {!isEditingLayout ? (
                   <button
                     className="layout-edit-button"

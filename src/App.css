@@ -3947,6 +3947,7 @@ button {
 
 .cellar-layout-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 

@@ -1271,6 +1271,8 @@ export const en = {
       remove: 'Delete section',
       zoomTo: (section: string) => `Zoom to ${section}`,
     },
+    /** The top bar's menu of things to add to the cellar. */
+    add: 'Add',
     layout: {
       title: 'Layout editor',
       help: 'Drag tanks to match the cellar floor plan. For precise placement, click a tank and use the arrow keys; hold Shift for bigger steps. Shift-click to choose several tanks; + and − change their size; Ctrl or ⌘ with C and V copy a tank. With Snap on, dragged tanks and sections line up with others; hold Alt (Option on a Mac) to place one freely.',
