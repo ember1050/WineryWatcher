@@ -1,6 +1,6 @@
 import { formatNumber } from '../domain/format'
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
-import { formatDate, formatVolume, isWaiting, workOrderStatus, workOrderStatusLabel } from '../domain/domain'
+import { formatDate, formatVolume, isWaiting, isWorkable, workOrderStatus, workOrderStatusLabel } from '../domain/domain'
 import {
   canPromptInstall,
   isInstalled,
@@ -225,7 +225,8 @@ export function ChooseBatchDialog({
   const c = strings.create.chooseBatch
   const [query, setQuery] = useState('')
   const tankOf = (batch: Batch) => vessels.find((vessel) => vessel.id === batch.vesselId)
-  const active = batches.filter((batch) => batch.status === 'active')
+  // Work is done on a wine in several tanks through its parts.
+  const active = batches.filter(isWorkable)
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
   const shown = active.filter((batch) => {
     const text = [batch.number, batch.variety, batch.designation, tankOf(batch)?.name].filter(Boolean).join(' ').toLocaleLowerCase()

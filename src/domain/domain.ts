@@ -550,6 +550,20 @@ export const isWorkable = (batch: Pick<Batch, 'status' | 'inParts'>) => batch.st
 export const inPartsReason = (batch: Pick<Batch, 'number'>) =>
   `${batch.number} is in several tanks. Choose one of its parts.`
 
+/** A wine's parts, finished ones too, in number order. */
+export const partsOf = (wine: Pick<Batch, 'id'>, batches: Batch[]) =>
+  batches
+    .filter((batch) => batch.partOf === wine.id)
+    .sort((left, right) => left.number.localeCompare(right.number, undefined, { numeric: true }))
+
+/** The wine a batch holds now; for a wine in several tanks, what its parts hold. */
+export const wineVolume = (batch: Batch, batches: Batch[]) =>
+  batch.inParts
+    ? partsOf(batch, batches)
+        .filter((part) => part.status === 'active')
+        .reduce((sum, part) => sum + part.currentVolumeL, 0)
+    : batch.currentVolumeL
+
 function activeBatch(batches: Batch[], batchId: string) {
   const batch = batches.find((item) => item.id === batchId)
   if (!batch) {

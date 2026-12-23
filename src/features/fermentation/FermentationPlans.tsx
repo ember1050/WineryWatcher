@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { formatDateTime, localDateTimeValue, quantityFromDosage, workOrderStatus } from '../../domain/domain'
+import { formatDateTime, isWorkable, localDateTimeValue, quantityFromDosage, workOrderStatus } from '../../domain/domain'
 import {
   additionUnit,
   amountText,
@@ -87,7 +87,7 @@ export function FermentationPanel({
   const density = useDensityScale()
   const progress = plan ? planProgress(plan, batch.observations, now) : null
   const canApply =
-    batch.status === 'active' && (!plan || plan.status !== 'active')
+    isWorkable(batch) && (!plan || plan.status !== 'active')
 
   return (
     <section className="panel plan-panel">

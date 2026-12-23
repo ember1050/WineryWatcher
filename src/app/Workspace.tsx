@@ -10,6 +10,8 @@ import {
   formatVolume,
   initialsFor,
   isWaiting,
+  isWorkable,
+  partsOf,
   changeWorkOrderStatus,
   editWorkOrder,
   markVesselClean,
@@ -1072,8 +1074,11 @@ export function Workspace({
           Category: batch.category,
           Variety: batch.variety,
           Designation: batch.designation,
-          'Volume (L)': batch.currentVolumeL,
-          Tank: vessels.find((vessel) => vessel.id === batch.vesselId)?.name ?? '',
+          // A wine in several tanks holds none itself; its parts' rows have it, so a sum counts it once.
+          'Volume (L)': batch.inParts ? '' : batch.currentVolumeL,
+          Tank: batch.inParts
+            ? strings.parts.inTanks(partsOf(batch, batches).filter((part) => part.status === 'active').length)
+            : (vessels.find((vessel) => vessel.id === batch.vesselId)?.name ?? ''),
           Started: at(batch.startedAt),
         })),
       )
@@ -1193,7 +1198,7 @@ export function Workspace({
   }
   const { suggested, forBatch, fresh } = createActions({
     view: activeView,
-    batch: selectedBatch && { active: selectedBatch.status === 'active', inTank: Boolean(selectedBatch.vesselId) },
+    batch: selectedBatch && { active: isWorkable(selectedBatch), inTank: Boolean(selectedBatch.vesselId) },
     canManage: can.manage,
     cellarHasTanks: tanks.some((vessel) => vessel.cellarId === selectedCellarId),
   })

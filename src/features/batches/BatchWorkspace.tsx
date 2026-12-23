@@ -8,7 +8,11 @@ import {
   formatDateTime,
   formatVolume,
   isWaiting,
+  isWorkable,
+  partsOf,
+  vesselLabel,
   vesselSince,
+  wineVolume,
   winerySettings,
   workOrderStatus,
   workOrderStatusLabel,
@@ -157,6 +161,11 @@ export function BatchWorkspace({
       ? Math.round((batch.currentVolumeL / vessel.capacityL) * 100)
       : 0
   const waiting = isWaiting(batch)
+  // Work is done on a wine in several tanks through its parts.
+  const workable = isWorkable(batch)
+  const parts = batch.inParts ? partsOf(batch, batches) : []
+  const heldIn = parts.filter((part) => part.status === 'active')
+  const wine = batch.partOf ? batches.find((item) => item.id === batch.partOf) : undefined
   const w = strings.batches.waiting
   const statusLabel =
     batch.status === 'active' ? 'Active batch' : 'Finished batch'
@@ -196,8 +205,14 @@ export function BatchWorkspace({
             }`}
           >
             <span />
-            {!waiting && <strong>{vessel?.name ?? lastTank?.name ?? 'ARCHIVE'}</strong>}
-            <small>{vessel ? `${fillPercent}%` : waiting ? w.notInTank : 'Closed'}</small>
+            {!waiting && (
+              <strong>
+                {batch.inParts && !finished ? strings.parts.tanks(heldIn.length) : vessel?.name ?? lastTank?.name ?? 'ARCHIVE'}
+              </strong>
+            )}
+            <small>
+              {vessel ? `${fillPercent}%` : waiting ? w.notInTank : batch.inParts && !finished ? strings.parts.inParts : 'Closed'}
+            </small>
           </div>
           <div className="batch-hero-copy">
             <span className={`status-pill ${statusClass}`}>
@@ -206,6 +221,11 @@ export function BatchWorkspace({
             </span>
             <h2>{batch.variety}</h2>
             <p>{finished ? `${batch.designation} · ${batch.productionYear}` : batch.designation}</p>
+            {wine && (
+              <button className={`text-button ${styles.partOf}`} onClick={() => onOpenBatch(wine.id)} type="button">
+                {strings.parts.partOf(wine.number)}
+              </button>
+            )}
             {finished ? (
               <div className="batch-facts">
                 <span>
@@ -229,12 +249,18 @@ export function BatchWorkspace({
             <div className="batch-facts">
               <span>
                 <small>Current volume</small>
-                <strong>{formatVolume(batch.currentVolumeL)}</strong>
+                <strong>{formatVolume(wineVolume(batch, batches))}</strong>
               </span>
               <span>
-                <small>Tank capacity</small>
+                <small>{batch.inParts ? strings.parts.tanksLabel : 'Tank capacity'}</small>
                 <strong>
-                  {vessel ? formatVolume(vessel.capacityL) : waiting ? w.notInTank : 'Released'}
+                  {vessel
+                    ? formatVolume(vessel.capacityL)
+                    : waiting
+                      ? w.notInTank
+                      : batch.inParts
+                        ? heldIn.length
+                        : 'Released'}
                 </strong>
               </span>
               <span>
@@ -286,7 +312,7 @@ export function BatchWorkspace({
             Details
           </button>
         )}
-        {can.edit && batch.status === 'active' && (
+        {can.edit && workable && (
           <>
             <button onClick={() => onOpenDialog('blend')} type="button">
               <Icon name="merge" size={16} />
@@ -366,7 +392,7 @@ export function BatchWorkspace({
               lineage={lineage}
               lots={lots}
               now={now}
-              onEditTarget={can.edit && batch.status === 'active' ? () => onOpenDialog('target') : undefined}
+              onEditTarget={can.edit && workable ? () => onOpenDialog('target') : undefined}
               plan={plan}
             />
           </section>
@@ -428,7 +454,35 @@ export function BatchWorkspace({
           </section>
         </div>
         <div className="batch-side">
-          {(plan || batch.status === 'active') && (
+          {batch.inParts && (
+            <section className="panel batch-orders-panel parts-panel">
+              <div className="panel-heading">
+                <div>
+                  <p>{strings.parts.eyebrow}</p>
+                  <h2>{strings.parts.inTanks(heldIn.length)}</h2>
+                </div>
+              </div>
+              {heldIn.length === 0 && <p className="empty-list">{strings.parts.none}</p>}
+              <ul className="batch-orders">
+                {parts.map((part) => {
+                  const tank = vessels.find((item) => item.id === part.vesselId)
+                  return (
+                    <li key={part.id}>
+                      <button onClick={() => onOpenBatch(part.id)} type="button">
+                        <strong>{part.number}</strong>
+                        <small>
+                          {part.status === 'active'
+                            ? strings.parts.held(tank ? vesselLabel(tank) : '—', formatVolume(part.currentVolumeL))
+                            : strings.parts.finished}
+                        </small>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+          {(plan || workable) && (
             <FermentationPanel
               batch={batch}
               now={now}
@@ -445,7 +499,7 @@ export function BatchWorkspace({
                 <p>LATEST READINGS</p>
                 <h2>Analyses</h2>
               </div>
-              {can.edit && batch.status === 'active' && (
+              {can.edit && workable && (
                 <button
                   aria-label={strings.batches.recordAnalysis}
                   className="small-add-button"
@@ -557,7 +611,7 @@ export function BatchWorkspace({
                 <p>WORK ORDERS</p>
                 <h2>Planned work</h2>
               </div>
-              {can.edit && batch.status === 'active' && (
+              {can.edit && workable && (
                 <button
                   aria-label={strings.batches.newOrder}
                   className="small-add-button"

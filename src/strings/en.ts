@@ -739,6 +739,20 @@ export const en = {
     intoParts: (parts: string) => `Racked into ${parts}.`,
   },
 
+  /** A wine in several tanks, and its parts: one in each tank. */
+  parts: {
+    eyebrow: 'PARTS',
+    tanks: (count: number) => (count === 1 ? '1 tank' : `${count} tanks`),
+    inTanks: (count: number) => (count === 1 ? 'In 1 tank' : `In ${count} tanks`),
+    inParts: 'In parts',
+    /** On a wine in several tanks, where a batch shows its tank's capacity. */
+    tanksLabel: 'Tanks',
+    partOf: (wine: string) => `Part of ${wine}`,
+    held: (tank: string, volume: string) => `${tank} · ${volume}`,
+    finished: 'Finished',
+    none: 'None of its parts hold wine now.',
+  },
+
   workOrders: {
     list: {
       all: 'All',

@@ -41,6 +41,7 @@ import {
   splitBatch,
   startBatch,
   vesselSince,
+  wineVolume,
   workOrderStatus,
 } from './domain'
 import { draftFromValue, formValues, valueFromDraft } from './fields'
@@ -751,6 +752,7 @@ describe('a wine in several tanks (#10)', () => {
       ['2026-PN-006-3', 'v-a03', 1_950, pinot.id],
     ])
     expect(['v-c04', 'v-r1-8', 'v-a03'].map((id) => holder(result.vessels, id))).toEqual(result.parts.map((part) => part.id))
+    expect(wineVolume(wine, result.batches)).toBe(pinot.currentVolumeL - 25)
     expect(isWaiting(wine)).toBe(false)
     expect(() => rack(result, pinot.id, [['v-a04', 100]])).toThrow('2026-PN-006 is in several tanks. Choose one of its parts.')
     expect(() => recordReadings(result.batches, pinot.id, [{ definition: initialAnalysisDefinitions[0], value: 1 }], at)).toThrow(

@@ -4,6 +4,7 @@ import {
   currentActor,
   dosageFromQuantity,
   formatVolume,
+  isWorkable,
   localDateTimeValue,
   nextBatchNumber,
   nextBatchNumbers,
@@ -1180,7 +1181,7 @@ export function BlendDialog({
   )
   const activeSources = batches.filter(
     (candidate) =>
-      candidate.status === 'active' && candidate.id !== targetBatch?.id,
+      isWorkable(candidate) && candidate.id !== targetBatch?.id,
   )
   const contributionTotal = blendContributions.reduce(
     (sum, contribution) => sum + (Number(contribution.volumeL) || 0),

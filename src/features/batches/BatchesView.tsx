@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatVolume, vesselLabel, vesselSince, winerySettings } from '../../domain/domain'
+import { formatVolume, isWorkable, partsOf, vesselLabel, vesselSince, wineVolume, winerySettings } from '../../domain/domain'
 import { describePackaging, finishedAt, lastVesselId } from '../../domain/packaging'
 import type { Batch, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
@@ -46,6 +46,7 @@ export function BatchesView({
         id: 'tank',
         label: c.tank,
         value: (batch) => {
+          if (batch.inParts) return strings.parts.tanks(partsOf(batch, batches).filter((part) => part.status === 'active').length)
           const vessel = vesselOf(batch)
           return vessel ? vesselLabel(vessel) : strings.batches.waiting.notInTank
         },
@@ -86,8 +87,8 @@ export function BatchesView({
     {
       id: 'volume',
       label: c.volume,
-      value: (batch) => batch.currentVolumeL,
-      render: (batch) => formatVolume(batch.currentVolumeL),
+      value: (batch) => wineVolume(batch, batches),
+      render: (batch) => formatVolume(wineVolume(batch, batches)),
     },
     { id: 'category', label: batchLabel(settings, 'category'), value: (batch) => batch.category, filter: 'choice' },
     { id: 'variety', label: batchLabel(settings, 'variety'), value: (batch) => batch.variety, filter: 'choice' },
@@ -142,15 +143,26 @@ export function BatchesView({
           key={status}
           label={active ? l.activeTitle : l.finishedTitle}
           rowKey={(batch) => batch.id}
-          tools={(chosen, selected) =>
-            selected &&
-            active &&
-            onNewWorkOrders && (
-              <Button icon="plus" onClick={() => onNewWorkOrders(chosen.map((batch) => batch.id))} size="small">
-                {l.newOrders(chosen.length)}
-              </Button>
+          tools={(chosen, selected) => {
+            // A wine in several tanks stands for its parts, each of which gets an order.
+            const ids = [
+              ...new Set(
+                chosen.flatMap((batch) =>
+                  batch.inParts ? partsOf(batch, batches).filter(isWorkable).map((part) => part.id) : [batch.id],
+                ),
+              ),
+            ]
+            return (
+              selected &&
+              active &&
+              onNewWorkOrders &&
+              ids.length > 0 && (
+                <Button icon="plus" onClick={() => onNewWorkOrders(ids)} size="small">
+                  {l.newOrders(ids.length)}
+                </Button>
+              )
             )
-          }
+          }}
           rowLabel={(batch) => batch.number}
           rows={filtered}
         />

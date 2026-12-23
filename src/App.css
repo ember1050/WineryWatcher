@@ -5430,6 +5430,11 @@ button {
     order: -5;
   }
 
+  /* A wine in several tanks opens on its parts, after its commands. */
+  .batch-workspace .parts-panel {
+    order: -5;
+  }
+
   .batch-workspace .chart-panel {
     order: -4;
   }

@@ -3,6 +3,7 @@ import {
   formatDate,
   formatDateTime,
   isAssignedTo,
+  isWorkable,
   workOrderStatus,
   type CurrentUser,
 } from './domain'
@@ -70,7 +71,7 @@ export function deriveNotifications(input: {
   const words = input.densityWords ?? sgWords
 
   input.batches
-    .filter((batch) => batch.status === 'active')
+    .filter(isWorkable)
     .forEach((batch) => {
       const vessel = input.vessels.find((item) => item.id === batch.vesselId)
       const label = vessel ? `Tank ${vessel.name}` : batch.number

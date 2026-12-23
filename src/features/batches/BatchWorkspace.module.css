@@ -30,3 +30,9 @@
 .mention:focus-visible {
   text-decoration-thickness: 2px;
 }
+
+/* A part's link to its wine, lined up with the words above it. */
+.partOf {
+  align-self: flex-start;
+  padding-inline: 0;
+}
