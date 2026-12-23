@@ -47,7 +47,7 @@ export function FinalizeOperation({
   const common = { batch, onClose, submitLabel: label }
   switch (operation.kind) {
     case 'rack':
-      return <RackDialog {...common} initial={operation.input} onRack={through(handlers.handleRack)} vessels={tanks} />
+      return <RackDialog {...common} batches={state.batches} initial={operation.input} onRack={through(handlers.handleRack)} vessels={tanks} />
     case 'split':
       return (
         <SplitDialog

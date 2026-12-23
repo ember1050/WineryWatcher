@@ -7,7 +7,9 @@ import {
   localDateTimeValue,
   nextBatchNumber,
   nextBatchNumbers,
+  nextPartNumbers,
   fillInOrder,
+  proposeRackVolumes,
   proposeSplitVolumes,
   quantityFromDosage,
   winerySettings,
@@ -48,6 +50,7 @@ import { batchLabel } from '../../systems/fields'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import footerStyles from './OperationFooter.module.css'
+import rowStyles from './TankRows.module.css'
 import { LinkEditor } from '../../ui/LinkEditor'
 import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
@@ -256,59 +259,154 @@ export function BatchDetailsDialog({
   )
 }
 
-/** Moves a batch to an empty tank; the batch keeps its identity. */
+/** A tank a rack puts wine in. A volume someone typed is kept; the others share out what's left. */
+type RackRow = { key: string; vesselId: string; volumeL: string; typed: boolean; confirmClean: boolean }
+
+/**
+ * Racks a batch into empty tanks. All of it into one moves the batch as it
+ * is; into several, or with some left behind, it becomes parts of one wine.
+ */
 export function RackDialog({
   initial,
   onPlan,
   submitLabel,
   batch,
+  batches,
   onClose,
   onRack,
   vessels,
 }: {
   batch: Batch
+  batches: Batch[]
   onClose: () => void
   onRack: (input: RackBatchInput) => string | null
   vessels: Vessel[]
 } & PlanProps<RackBatchInput>) {
+  const r = strings.rack
   const sourceVessel = vessels.find((vessel) => vessel.id === batch.vesselId)
   const emptyVessels = vessels.filter(
     (vessel) => !vessel.batchId && vessel.id !== sourceVessel?.id,
   )
+  const vesselOf = (id: string) => vessels.find((vessel) => vessel.id === id)
+  const capacityOf = (id: string) => vesselOf(id)?.capacityL ?? 0
+  const newRow = (vesselId: string, volumeL?: number): RackRow => ({
+    key: crypto.randomUUID(),
+    vesselId,
+    volumeL: volumeL === undefined ? '' : String(volumeL),
+    typed: volumeL !== undefined,
+    confirmClean: vesselOf(vesselId)?.cleanliness === 'clean',
+  })
+  /** Fills in the volumes nobody typed from what's left after the loss and the typed ones, in order, each up to its tank's capacity. */
+  const propose = (next: RackRow[], lossL: number) => {
+    const typed = next.reduce((sum, row) => sum + (row.typed ? Number(row.volumeL) || 0 : 0), 0)
+    const open = next.filter((row) => !row.typed)
+    const volumes = proposeRackVolumes(
+      batch.currentVolumeL - lossL - typed,
+      open.map((row) => capacityOf(row.vesselId)),
+    )
+    return next.map((row) => (row.typed ? row : { ...row, volumeL: String(volumes[open.indexOf(row)]) }))
+  }
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
   const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
-  const [rackDestinationId, setRackDestinationId] = useState(
-    initial?.destinationVesselId ?? emptyVessels[0]?.id ?? '',
-  )
-  const [rackLoss, setRackLoss] = useState(String(initial?.lossVolumeL ?? 0))
-  const [rackCleanConfirmed, setRackCleanConfirmed] = useState(
-    initial?.confirmClean ?? emptyVessels[0]?.cleanliness === 'clean',
-  )
-
-  const rackDestination = vessels.find(
-    (vessel) => vessel.id === rackDestinationId,
-  )
-  const chooseDestination = (id: string) => {
-    setRackDestinationId(id)
-    setRackCleanConfirmed(vessels.find((vessel) => vessel.id === id)?.cleanliness === 'clean')
+  const [loss, setLoss] = useState(String(initial?.lossVolumeL ?? 0))
+  const [rows, setRows] = useState<RackRow[]>(() => {
+    // A plan for several tanks keeps its volumes; one for a single tank takes all of it.
+    if (initial?.destinations) {
+      return initial.destinations.map((item) => ({ ...newRow(item.vesselId, item.volumeL), confirmClean: item.confirmClean }))
+    }
+    const first = initial?.destinationVesselId ?? emptyVessels[0]?.id
+    if (!first) return []
+    const confirmClean = initial?.confirmClean ?? vesselOf(first)?.cleanliness === 'clean'
+    return propose([{ ...newRow(first), confirmClean }], initial?.lossVolumeL ?? 0)
+  })
+  // Tanks chosen together that the wine doesn't reach are left out.
+  const [leftOut, setLeftOut] = useState(0)
+  const lossL = Number(loss) || 0
+  const change = (next: RackRow[]) => {
+    setRows(propose(next, lossL))
+    setLeftOut(0)
   }
+  const chooseTank = (key: string, vesselId: string) =>
+    change(
+      rows.map((row) =>
+        row.key === key
+          ? { ...row, vesselId, typed: false, confirmClean: vesselOf(vesselId)?.cleanliness === 'clean' }
+          : row,
+      ),
+    )
+  const typeVolume = (key: string, volumeL: string) =>
+    change(rows.map((row) => (row.key === key ? { ...row, volumeL, typed: true } : row)))
+  const changeLoss = (value: string) => {
+    setLoss(value)
+    setRows(propose(rows, Number(value) || 0))
+  }
+  const unused = emptyVessels.filter((vessel) => !rows.some((row) => row.vesselId === vessel.id))
+  const addTank = () => {
+    if (unused[0]) change([...rows, newRow(unused[0].id)])
+  }
+  const useTanks = (ids: string[]) => {
+    const chosen = ids.filter((id) => emptyVessels.some((vessel) => vessel.id === id))
+    const proposed = propose(chosen.map((id) => newRow(id)), lossL)
+    const reached = proposed.filter((row) => Number(row.volumeL) > 0)
+    if (reached.length === 0) return
+    setRows(reached)
+    setLeftOut(proposed.length - reached.length)
+  }
+
+  const moved = rows.reduce((sum, row) => sum + (Number(row.volumeL) || 0), 0)
+  const rest = Math.round((batch.currentVolumeL - lossL - moved) * 1000) / 1000
+  const intoParts = rows.length > 1 || rest > 0
+  const wine = batch.partOf ? batches.find((item) => item.id === batch.partOf) : batch
+  // What stays of a whole wine is a part too; a part keeps what stays of it.
+  const restPart = rest > 0 && !batch.partOf
+  const numbers = intoParts && wine ? nextPartNumbers(wine, batches, rows.length + (restPart ? 1 : 0)) : []
+  const tankName = (id: string) => vesselOf(id)?.name ?? '—'
+  const source = sourceVessel?.name ?? 'the source'
+  const full =
+    rest > 0 && rows.length > 0 && rows.every((row) => !row.typed && Number(row.volumeL) >= capacityOf(row.vesselId))
+  const list = [
+    ...rows.map((row, index) => r.partIn(numbers[index], tankName(row.vesselId))),
+    ...(restPart ? [r.partStays(numbers[rows.length], source)] : []),
+  ].join(', ')
+  const result =
+    rest < 0
+      ? r.over(formatVolume(-rest))
+      : !intoParts
+        ? r.moves(source, tankName(rows[0]?.vesselId ?? ''))
+        : batch.partOf
+          ? `${r.newParts(wine?.number ?? '', list)} ${
+              rest > 0 ? r.partKeeps(batch.number, formatVolume(rest), source) : r.partEnds(batch.number, source)
+            }`
+          : `${r.parts(batch.number, list)}${rest > 0 ? '' : ` ${r.empties(source)}`}`
+
   return (
     <ModalFrame
-      eyebrow={`${batch.number} · ${sourceVessel?.name ?? 'NO TANK'}`}
+      eyebrow={`${batch.number} · ${sourceVessel?.name ?? 'NO TANK'} · ${formatVolume(batch.currentVolumeL)}`}
       onClose={onClose}
       title="Rack batch"
+      wide
     >
       <form
         onSubmit={(event) => {
           event.preventDefault()
           const input: RackBatchInput = {
             batchId: batch.id,
-            destinationVesselId: rackDestinationId,
-            lossVolumeL: Number(rackLoss),
+            destinationVesselId: rows[0]?.vesselId ?? '',
+            lossVolumeL: Number(loss),
             occurredAt: new Date(occurredAt).toISOString(),
             comment: comment.trim(),
-            confirmClean: rackCleanConfirmed,
+            confirmClean: rows[0]?.confirmClean ?? false,
+            // All of it into one tank saves as a rack always has.
+            ...(intoParts
+              ? {
+                  destinations: rows.map((row) => ({
+                    vesselId: row.vesselId,
+                    volumeL: Number(row.volumeL),
+                    confirmClean: row.confirmClean,
+                  })),
+                }
+              : {}),
           }
           if (isPlanSubmit(event)) onPlan?.(input)
           else setError(onRack(input))
@@ -320,62 +418,118 @@ export function RackDialog({
           </p>
         ) : (
           <div className="form-stack">
-            <ChooseOnMap
-              allowed={emptyVessels}
-              onPick={chooseDestination}
-              selectedId={rackDestinationId}
-              title={strings.map.pickDestination}
-            >
-              <label>
-                <span>Destination tank</span>
-                <select onChange={(event) => chooseDestination(event.target.value)} value={rackDestinationId}>
-                  {emptyVessels.map((vessel) => (
-                    <option key={vessel.id} value={vessel.id}>
-                      {vessel.name} · {formatVolume(vessel.capacityL)} · {emptyTankState(vessel, 'clean')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </ChooseOnMap>
-            <label>
-              <span>Racking loss</span>
-              <div className="input-suffix">
-                <input
-                  min="0"
-                  onChange={(event) => setRackLoss(event.target.value)}
-                  required
-                  step="any"
-                  type="number"
-                  value={rackLoss}
-                />
-                <b>L</b>
-              </div>
-              <small>
-                {formatVolume(Math.max(0, batch.currentVolumeL - (Number(rackLoss) || 0)))} arrives in{' '}
-                {rackDestination?.name ?? 'the destination'}
-              </small>
-            </label>
-            <label>
-              <span>Occurred at</span>
-              <input
-                onChange={(event) => setOccurredAt(event.target.value)}
-                required
-                type="datetime-local"
-                value={occurredAt}
-              />
-            </label>
-            {rackDestination?.cleanliness !== 'clean' && (
-              <label className="confirmation-row">
-                <input
-                  checked={rackCleanConfirmed}
-                  onChange={(event) =>
-                    setRackCleanConfirmed(event.target.checked)
-                  }
-                  type="checkbox"
-                />
-                {fillCheck(rackDestination, 'Sanitation completed before this transfer')}
-              </label>
+            <div className={rowStyles.rows}>
+              {rows.map((row) => {
+                const vessel = vesselOf(row.vesselId)
+                const offered = emptyVessels.filter((item) => item.id === row.vesselId || unused.includes(item))
+                return (
+                  <div className={rowStyles.row} key={row.key}>
+                    <ChooseOnMap
+                      allowed={offered}
+                      onPick={(id) => chooseTank(row.key, id)}
+                      selectedId={row.vesselId}
+                      title={strings.map.pickDestination}
+                    >
+                      <label>
+                        <span>Destination tank</span>
+                        <select onChange={(event) => chooseTank(row.key, event.target.value)} value={row.vesselId}>
+                          {offered.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name} · {formatVolume(item.capacityL)} · {emptyTankState(item, 'clean')}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </ChooseOnMap>
+                    <label>
+                      <span>{r.volume}</span>
+                      <div className="input-suffix">
+                        <input
+                          max={vessel?.capacityL}
+                          min="0.01"
+                          onChange={(event) => typeVolume(row.key, event.target.value)}
+                          required
+                          step="any"
+                          type="number"
+                          value={row.volumeL}
+                        />
+                        <b>L</b>
+                      </div>
+                    </label>
+                    {rows.length > 1 && (
+                      <button
+                        aria-label={r.removeTank}
+                        className="row-button"
+                        onClick={() => change(rows.filter((item) => item.key !== row.key))}
+                        title={r.removeTank}
+                        type="button"
+                      >
+                        <Icon name="close" size={16} />
+                      </button>
+                    )}
+                    {vessel?.cleanliness !== 'clean' && (
+                      <label className={`confirmation-row ${rowStyles.check}`}>
+                        <input
+                          checked={row.confirmClean}
+                          onChange={(event) =>
+                            setRows(
+                              rows.map((item) =>
+                                item.key === row.key ? { ...item, confirmClean: event.target.checked } : item,
+                              ),
+                            )
+                          }
+                          type="checkbox"
+                        />
+                        {fillCheck(vessel, r.cleaned(vessel?.name ?? ''))}
+                      </label>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className={rowStyles.actions}>
+              {unused.length > 0 && (
+                <Button icon="plus" onClick={addTank} size="small">
+                  {r.addTank}
+                </Button>
+              )}
+              <ChooseSeveralOnMap allowed={emptyVessels} onPick={useTanks} title={strings.map.pickSeveralTitle} />
+            </div>
+            {leftOut > 0 && <Note>{strings.split.unneeded(leftOut, formatVolume(batch.currentVolumeL - lossL))}</Note>}
+            {full && (
+              <Note>
+                {r.full(
+                  formatVolume(rows.reduce((sum, row) => sum + capacityOf(row.vesselId), 0)),
+                  formatVolume(rest),
+                  source,
+                )}
+              </Note>
             )}
+            <div className="form-grid">
+              <label>
+                <span>Racking loss</span>
+                <div className="input-suffix">
+                  <input
+                    min="0"
+                    onChange={(event) => changeLoss(event.target.value)}
+                    required
+                    step="any"
+                    type="number"
+                    value={loss}
+                  />
+                  <b>L</b>
+                </div>
+              </label>
+              <label>
+                <span>Occurred at</span>
+                <input
+                  onChange={(event) => setOccurredAt(event.target.value)}
+                  required
+                  type="datetime-local"
+                  value={occurredAt}
+                />
+              </label>
+            </div>
             <label>
               <span>Comment</span>
               <textarea
@@ -387,15 +541,12 @@ export function RackDialog({
           </div>
         )}
         {error && <p className="form-error">{error}</p>}
-        <div className="operation-preview">
+        <div className={`operation-preview ${rest < 0 ? 'error' : ''}`}>
           <strong>Result</strong>
-          <span>
-            {sourceVessel?.name ?? 'Source'} becomes empty and needs cleaning.
-            The same batch identity moves to {rackDestination?.name ?? '—'}.
-          </span>
+          <span>{result}</span>
         </div>
         <OperationFooter
-          disabled={emptyVessels.length === 0}
+          disabled={emptyVessels.length === 0 || rows.length === 0 || rest < 0}
           label="Rack batch"
           onClose={onClose}
           planning={Boolean(onPlan)}

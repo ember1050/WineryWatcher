@@ -718,6 +718,23 @@ export const en = {
   },
 
   rack: {
+    volume: 'Volume',
+    addTank: 'Add a tank',
+    removeTank: 'Remove this tank',
+    cleaned: (tank: string) => `Sanitation completed before filling ${tank}`,
+    /** When the tanks chosen can't hold all of it. */
+    full: (capacity: string, rest: string, source: string) =>
+      `The tanks hold ${capacity}, so ${rest} stays in ${source}. Add a tank for it, or leave it there.`,
+    over: (volume: string) => `${volume} more than there is.`,
+    moves: (source: string, destination: string) =>
+      `${source} becomes empty and needs cleaning. The same batch identity moves to ${destination}.`,
+    parts: (wine: string, list: string) => `${wine} becomes the name for the whole wine, and each tank gets a part: ${list}.`,
+    newParts: (wine: string, list: string) => `Each tank gets a new part of ${wine}: ${list}.`,
+    partIn: (part: string, tank: string) => `${part} in ${tank}`,
+    partStays: (part: string, tank: string) => `${part} stays in ${tank}`,
+    empties: (tank: string) => `${tank} becomes empty and needs cleaning.`,
+    partKeeps: (part: string, volume: string, tank: string) => `${part} keeps ${volume} in ${tank}.`,
+    partEnds: (part: string, tank: string) => `${part} is then finished, and ${tank} needs cleaning.`,
     /** After racking into several tanks, or into one with some left behind. */
     intoParts: (parts: string) => `Racked into ${parts}.`,
   },

@@ -1698,6 +1698,7 @@ export function Workspace({
       {dialogBatch && batchDialog?.type === 'rack' && (
         <RackDialog
           batch={dialogBatch}
+          batches={batches}
           onClose={closeBatchDialog}
           onPlan={(input) => planOperation({ kind: 'rack', input })}
           onRack={handleRack}
