@@ -57,7 +57,7 @@ import { Icon, ModalFrame } from '../../ui/ui'
 import { ChooseOnMap, ChooseSeveralOnMap } from '../cellar/TankPicker'
 import { FieldInput } from './FieldInput'
 import { TankRows } from './TankRows'
-import { proposeRows, reachedRows, tankRow, type TankRow } from './tankRowVolumes'
+import { proposeRows, reachedRows, rowsVolume, tankRow, type TankRow } from './tankRowVolumes'
 import { useOptionAdder } from './useOptionAdder'
 
 /** How an operation dialog is used: done now, planned as a work order, or finishing an order's plan. */
@@ -1044,9 +1044,28 @@ export function BlendDialog({
             candidate.id === vessel.batchId && candidate.status === 'active',
         ),
     )
-  const [blendTargetVesselId, setBlendTargetVesselId] = useState(
-    initial?.targetVesselId ?? initial?.destinationVesselId ?? initialBlendTarget?.id ?? '',
+  // The first tank is the target; with more, each is an empty tank taking a share of the blend.
+  const [targets, setTargets] = useState<TankRow[]>(() =>
+    initial?.targets && initial.targets.length > 1
+      ? initial.targets.map((item) =>
+          tankRow(vessels.find((vessel) => vessel.id === item.vesselId), item.volumeL, item.confirmClean),
+        )
+      : [
+          tankRow(
+            vessels.find(
+              (vessel) => vessel.id === (initial?.targetVesselId ?? initial?.destinationVesselId ?? initialBlendTarget?.id),
+            ),
+            undefined,
+            initial?.confirmTargetClean ?? initialBlendTarget?.cleanliness === 'clean',
+          ),
+        ],
   )
+  const [loss, setLoss] = useState(String(initial?.lossVolumeL ?? 0))
+  // Tanks chosen together that the blend doesn't reach are left out.
+  const [leftOut, setLeftOut] = useState(0)
+  const blendTargetVesselId = targets[0]?.vesselId ?? ''
+  const blendCleanConfirmed = targets[0]?.confirmClean ?? false
+  const several = targets.length > 1
   const [blendContributions, setBlendContributions] = useState<
     Array<{ key: string; batchId: string; volumeL: string }>
   >(
@@ -1070,9 +1089,6 @@ export function BlendDialog({
   const [blendQualityGrade, setBlendQualityGrade] = useState(
     initial?.newBatch?.qualityGrade ?? batch.qualityGrade,
   )
-  const [blendCleanConfirmed, setBlendCleanConfirmed] = useState(
-    initial?.confirmTargetClean ?? initialBlendTarget?.cleanliness === 'clean',
-  )
 
   const targetVessel = vessels.find(
     (vessel) => vessel.id === blendTargetVesselId,
@@ -1088,8 +1104,35 @@ export function BlendDialog({
     (sum, contribution) => sum + (Number(contribution.volumeL) || 0),
     0,
   )
+  const lossL = Number(loss) || 0
+  const blendOut = contributionTotal - lossL
   const resultingVolume =
-    (targetBatch?.currentVolumeL ?? 0) + contributionTotal
+    (targetBatch?.currentVolumeL ?? 0) + blendOut
+  // Parts of one wine put together stay that wine: whole again when all of it comes into one tank.
+  const [onlyWine, ...otherWines] = new Set(
+    blendContributions.map((contribution) => batches.find((candidate) => candidate.id === contribution.batchId)?.partOf),
+  )
+  const sameWine =
+    !targetBatch && onlyWine && otherWines.length === 0 ? batches.find((candidate) => candidate.id === onlyWine) : undefined
+  const reunites =
+    sameWine !== undefined &&
+    !several &&
+    batches
+      .filter((candidate) => candidate.partOf === sameWine.id && candidate.status === 'active')
+      .every((part) =>
+        blendContributions.some(
+          (contribution) => contribution.batchId === part.id && Number(contribution.volumeL) === part.currentVolumeL,
+        ),
+      )
+  // Shares of the blend for the tanks nobody typed a volume for.
+  const shownTargets = several ? proposeRows(targets, blendOut, vessels) : targets
+  const mismatch = several && Math.abs(rowsVolume(shownTargets) - blendOut) > 0.001
+  const numbers = several
+    ? nextPartNumbers(sameWine ?? { id: '', number: blendBatchNumber.trim() }, batches, shownTargets.length)
+    : []
+  const spread = shownTargets
+    .map((row, index) => strings.rack.partIn(numbers[index], vessels.find((vessel) => vessel.id === row.vesselId)?.name ?? '—'))
+    .join(', ')
   const updateContribution = (
     key: string,
     patch: Partial<(typeof blendContributions)[number]>,
@@ -1100,9 +1143,8 @@ export function BlendDialog({
       ),
     )
   }
-  const chooseTarget = (id: string) => {
-    setBlendTargetVesselId(id)
-    if (id === sourceVessel?.id) {
+  const changeTargets = (next: TankRow[]) => {
+    if (next[0]?.vesselId !== targets[0]?.vesselId && next[0]?.vesselId === sourceVessel?.id) {
       // This batch receives the blend, so it can't also be a source.
       setBlendContributions((current) => {
         const others = current.filter((item) => item.batchId !== batch.id)
@@ -1110,7 +1152,22 @@ export function BlendDialog({
         return [{ key: crypto.randomUUID(), batchId: otherSource.id, volumeL: String(otherSource.currentVolumeL) }]
       })
     }
-    setBlendCleanConfirmed(vessels.find((vessel) => vessel.id === id)?.cleanliness === 'clean')
+    if (next.map((row) => row.vesselId).join() !== targets.map((row) => row.vesselId).join()) setLeftOut(0)
+    setTargets(next)
+  }
+  const useTargets = (ids: string[]) => {
+    const chosen = ids.flatMap((id) => emptyVessels.filter((vessel) => vessel.id === id)).map((vessel) => tankRow(vessel))
+    const reached = reachedRows(chosen, blendOut, vessels)
+    if (reached.length === 0) return
+    setTargets(reached)
+    setLeftOut(chosen.length - reached.length)
+  }
+  const targetOption = (vessel: Vessel) => {
+    if (vessel.id === sourceVessel?.id) return strings.blend.receive(vessel.name, batch.number)
+    const existing = batches.find((candidate) => candidate.id === vessel.batchId)
+    return `${vessel.name} · ${
+      existing ? `${existing.number} (${formatVolume(existing.currentVolumeL)})` : `empty (${formatVolume(vessel.capacityL)})`
+    }`
   }
 
   return (
@@ -1126,20 +1183,31 @@ export function BlendDialog({
           const input: BlendBatchesInput = {
             targetVesselId: blendTargetVesselId,
             targetBatchId: targetBatch?.id,
-            newBatch: targetBatch
-              ? undefined
-              : {
-                  batchNumber: blendBatchNumber.trim(),
-                  category: blendCategory,
-                  variety: blendVariety,
-                  designation: blendDesignation.trim(),
-                  productionYear: batch.productionYear,
-                  qualityGrade: blendQualityGrade,
-                },
+            newBatch:
+              targetBatch || sameWine
+                ? undefined
+                : {
+                    batchNumber: blendBatchNumber.trim(),
+                    category: blendCategory,
+                    variety: blendVariety,
+                    designation: blendDesignation.trim(),
+                    productionYear: batch.productionYear,
+                    qualityGrade: blendQualityGrade,
+                  },
             contributions: blendContributions.map((contribution) => ({
               batchId: contribution.batchId,
               volumeL: Number(contribution.volumeL),
             })),
+            ...(several
+              ? {
+                  targets: shownTargets.map((row) => ({
+                    vesselId: row.vesselId,
+                    volumeL: Number(row.volumeL),
+                    confirmClean: row.confirmClean,
+                  })),
+                }
+              : {}),
+            lossVolumeL: Number(loss),
             occurredAt: new Date(occurredAt).toISOString(),
             actor: currentActor(),
             comment: comment.trim(),
@@ -1156,43 +1224,30 @@ export function BlendDialog({
         ) : (
           <>
             <div className="form-stack">
-              <ChooseOnMap
-                allowed={transferTargets}
-                onPick={chooseTarget}
-                selectedId={blendTargetVesselId}
+              <TankRows
+                addable={emptyVessels}
+                adding={!targetBatch}
+                label="Target tank"
+                offered={several ? emptyVessels : transferTargets}
+                onChange={changeTargets}
+                onChooseSeveral={useTargets}
+                option={targetOption}
+                rows={shownTargets}
                 title={strings.map.pickTarget}
-              >
-                <label>
-                  <span>Target tank</span>
-                  <select onChange={(event) => chooseTarget(event.target.value)} value={blendTargetVesselId}>
-                    {transferTargets.map((vessel) => {
-                      const existing = batches.find(
-                        (candidate) => candidate.id === vessel.batchId,
-                      )
-                      if (vessel.id === sourceVessel?.id) {
-                        return (
-                          <option key={vessel.id} value={vessel.id}>
-                            {strings.blend.receive(vessel.name, batch.number)}
-                          </option>
-                        )
-                      }
-                      return (
-                        <option key={vessel.id} value={vessel.id}>
-                          {vessel.name} ·{' '}
-                          {existing
-                            ? `${existing.number} (${formatVolume(
-                                existing.currentVolumeL,
-                              )})`
-                            : `empty (${formatVolume(vessel.capacityL)})`}
-                        </option>
-                      )
-                    })}
-                  </select>
-                </label>
-              </ChooseOnMap>
+                vessels={vessels}
+                volumes={several}
+              />
+              {leftOut > 0 && <Note>{strings.split.unneeded(leftOut, formatVolume(blendOut))}</Note>}
+              {sameWine && (
+                <Note>
+                  {reunites
+                    ? strings.blend.whole(sameWine.number, targetVessel?.name ?? '—')
+                    : strings.blend.sameWine(sameWine.number)}
+                </Note>
+              )}
             </div>
 
-            {!targetBatch && (
+            {!targetBatch && !sameWine && (
               <fieldset>
                 <legend>New blend identity</legend>
                 <div className="form-grid">
@@ -1349,22 +1404,23 @@ export function BlendDialog({
                 </button>
               )}
             </div>
-
-            {targetVessel?.cleanliness !== 'clean' && !targetBatch && (
-              <label className="confirmation-row">
-                <input
-                  checked={blendCleanConfirmed}
-                  onChange={(event) =>
-                    setBlendCleanConfirmed(event.target.checked)
-                  }
-                  type="checkbox"
-                />
-                {fillCheck(targetVessel, `Sanitation completed before filling ${targetVessel?.name}`)}
-              </label>
-            )}
           </>
         )}
         <div className="form-grid operation-meta-grid">
+          <label>
+            <span>{strings.blend.loss}</span>
+            <div className="input-suffix">
+              <input
+                min="0"
+                onChange={(event) => setLoss(event.target.value)}
+                required
+                step="any"
+                type="number"
+                value={loss}
+              />
+              <b>L</b>
+            </div>
+          </label>
           <label>
             <span>Occurred at</span>
             <input
@@ -1374,6 +1430,8 @@ export function BlendDialog({
               value={occurredAt}
             />
           </label>
+        </div>
+        <div className="form-stack operation-meta-grid">
           <label>
             <span>Comment</span>
             <input
@@ -1384,16 +1442,22 @@ export function BlendDialog({
         </div>
         <div
           className={`operation-preview ${
-            targetVessel && resultingVolume > targetVessel.capacityL
+            mismatch || (!several && targetVessel && resultingVolume > targetVessel.capacityL)
               ? 'error'
               : ''
           }`}
         >
           <strong>Blend preview</strong>
           <span>
-            {formatVolume(contributionTotal)} added ·{' '}
-            {formatVolume(resultingVolume)} final in{' '}
-            {targetVessel?.name ?? '—'}
+            {several
+              ? mismatch
+                ? strings.blend.mismatch(formatVolume(rowsVolume(shownTargets)), formatVolume(blendOut))
+                : sameWine
+                  ? strings.rack.newParts(sameWine.number, spread)
+                  : strings.blend.parts(blendBatchNumber.trim(), spread)
+              : `${formatVolume(contributionTotal)} added · ${
+                  lossL > 0 ? `${strings.blend.lost(formatVolume(lossL))} · ` : ''
+                }${formatVolume(resultingVolume)} final in ${targetVessel?.name ?? '—'}`}
           </span>
           {resultingVolume > 0 && (
             <BlendComposition
@@ -1409,7 +1473,7 @@ export function BlendDialog({
         </div>
         {error && <p className="form-error">{error}</p>}
         <OperationFooter
-          disabled={!targetVessel}
+          disabled={!targetVessel || mismatch}
           label="Blend batches"
           onClose={onClose}
           planning={Boolean(onPlan)}

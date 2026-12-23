@@ -709,6 +709,14 @@ export const en = {
   blend: {
     receive: (tank: string, batch: string) => `${tank} · ${batch} (this batch receives the others)`,
     removeSource: 'Remove source',
+    loss: 'Loss',
+    lost: (volume: string) => `${volume} lost`,
+    /** Into several tanks: what each gets. */
+    parts: (wine: string, list: string) => `Each tank gets a part of ${wine}: ${list}.`,
+    /** When every source is a part of one wine, what they make stays that wine. */
+    sameWine: (wine: string) => `These are all parts of ${wine}, so what they make stays ${wine}.`,
+    whole: (wine: string, tank: string) => `All of ${wine} comes together in ${tank}, so it's ${wine} again.`,
+    mismatch: (into: string, out: string) => `The tanks take ${into}, but the blend makes ${out}.`,
   },
 
   split: {
