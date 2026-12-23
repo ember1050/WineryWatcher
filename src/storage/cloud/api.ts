@@ -71,8 +71,11 @@ export class CloudError extends Error {
  * records of a collection added later would be lost to it.
  * 4: reading sets hold fields as well as measurements (#8). Older code dropped the fields from a
  * set it edited or copied.
+ * 5: a wine can be in several tanks, a part in each (#10, #17). Older code would show the wine
+ * itself as waiting for a tank and let people put it in one, and would finalize a planned rack or
+ * blend into several tanks as one into the first.
  */
-export const CLIENT_VERSION = 4
+export const CLIENT_VERSION = 5
 
 interface ApiError {
   message?: string
