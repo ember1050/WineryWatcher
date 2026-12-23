@@ -32,6 +32,7 @@
 }
 
 .item {
+  align-content: center;
   background: none;
   border: 0;
   border-radius: var(--radius-sm);
