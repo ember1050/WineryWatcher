@@ -183,6 +183,10 @@ export function CellarView({
   // Whether the last press on the map was on its floor, away from tanks, sections, handles, and tools:
   // a click there lets go of what was chosen, while a press that drags something or scrolls doesn't.
   const pressedFloor = useRef(false)
+  // The box a mouse or pen drags to choose the tanks it touches, in percent of the room.
+  const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; width: number; height: number } | null>(null)
+  // Set when a press ends a box, so the click that follows doesn't let go of what the box chose.
+  const boxed = useRef(false)
   // A section just added, whose name takes the typing.
   const [namingSectionId, setNamingSectionId] = useState<string | null>(null)
   // Dragged tanks and sections snap into line with others, unless turned off on this device or Alt is held.
@@ -275,7 +279,7 @@ export function CellarView({
   }, [isEditingLayout, draftLayout, layoutPositions, room.widthM, room.lengthM, room.north, zoom, drawnIds])
   // The chosen tanks' tools stand over the tank chosen last, where tanks in a row don't hide them,
   // read from the screen as the overlaps are; they make way while tanks are dragged.
-  const toolsFor = isEditingLayout && !draggingVesselId ? selectedIds.at(-1) : undefined
+  const toolsFor = isEditingLayout && !draggingVesselId && !selectionBox ? selectedIds.at(-1) : undefined
   const [toolSpot, setToolSpot] = useState<ToolSpot | null>(null)
   useLayoutEffect(() => {
     const floor = roomRef.current
@@ -484,7 +488,7 @@ export function CellarView({
    * Moves or resizes a section with the pointer until it's let go. The window
    * follows the pointer, because a section loses pointer capture as it redraws.
    */
-  const startSectionDrag = (event: ReactPointerEvent<HTMLButtonElement>, part: 'move' | 'resize', section: CellarSection) => {
+  const startSectionDrag = (event: ReactPointerEvent<HTMLElement>, part: 'move' | 'resize', section: CellarSection) => {
     event.preventDefault()
     event.currentTarget.focus({ preventScroll: true })
     chooseSection(section.id)
@@ -510,6 +514,84 @@ export function CellarView({
     }
     window.addEventListener('pointermove', follow)
     window.addEventListener('pointerup', stop)
+  }
+
+  /**
+   * Draws a box from a press on the floor, or inside a section that isn't
+   * chosen, choosing the tanks it touches as it grows; with Shift, as well as
+   * those already chosen. A press that doesn't move is a click: on a section it
+   * chooses the section, and on the floor the floor's click lets go. Escape
+   * puts back what was chosen. For a mouse or pen; a finger scrolls the map.
+   */
+  const startBox = (event: ReactPointerEvent<HTMLElement>, section?: CellarSection) => {
+    const room = roomRef.current
+    if (!room) return
+    const pressed = event.currentTarget
+    const start = pointerOnMap(event)
+    const from = { x: event.clientX, y: event.clientY }
+    const before = { ids: selectedIds, sectionId: selectedSectionId }
+    const kept = event.shiftKey ? selectedIds : []
+    let chosen = kept
+    let drawing = false
+    const within = (value: number) => Math.min(100, Math.max(0, value))
+    const follow = (move: PointerEvent) => {
+      // A few pixels of wobble still make a click.
+      if (!drawing && Math.hypot(move.clientX - from.x, move.clientY - from.y) < 4) return
+      drawing = true
+      const at = pointerOnMap(move)
+      const [left, top] = [within(Math.min(start.x, at.x)), within(Math.min(start.y, at.y))]
+      const box = { x: left, y: top, width: within(Math.max(start.x, at.x)) - left, height: within(Math.max(start.y, at.y)) - top }
+      setSelectionBox(box)
+      const bounds = room.getBoundingClientRect()
+      const onScreen: DrawnShape = {
+        kind: 'box',
+        left: bounds.left + (box.x / 100) * bounds.width,
+        top: bounds.top + (box.y / 100) * bounds.height,
+        right: bounds.left + ((box.x + box.width) / 100) * bounds.width,
+        bottom: bounds.top + ((box.y + box.height) / 100) * bounds.height,
+      }
+      const touched = [...room.querySelectorAll('.map-vessel[data-vessel-id]')]
+        .filter((node) => shapesOverlap(drawnShape(node), onScreen, 0))
+        .map((node) => node.getAttribute('data-vessel-id') ?? '')
+      chosen = [...new Set([...kept, ...touched])]
+      setSelectedSectionId(null)
+      setSelectedIds(chosen)
+    }
+    const noSelecting = (select: Event) => select.preventDefault()
+    const stop = () => {
+      window.removeEventListener('pointermove', follow)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('keydown', escape, true)
+      document.removeEventListener('selectstart', noSelecting)
+      setSelectionBox(null)
+    }
+    const finish = () => {
+      stop()
+      if (!drawing) {
+        if (section) chooseSection(section.id)
+        return
+      }
+      boxed.current = true
+      // The arrow keys then move what the box chose, rather than the section pressed.
+      const last = room.querySelector<HTMLElement>(`.map-vessel[data-vessel-id="${CSS.escape(chosen.at(-1) ?? '')}"]`)
+      if (last) last.focus({ preventScroll: true })
+      else if (section) pressed.blur()
+    }
+    const escape = (key: KeyboardEvent) => {
+      if (key.key !== 'Escape') return
+      key.preventDefault()
+      key.stopPropagation()
+      stop()
+      boxed.current = true
+      setSelectedIds(before.ids)
+      setSelectedSectionId(before.sectionId)
+    }
+    window.addEventListener('pointermove', follow)
+    window.addEventListener('pointerup', finish)
+    window.addEventListener('pointercancel', stop)
+    window.addEventListener('keydown', escape, true)
+    document.addEventListener('selectstart', noSelecting)
   }
 
   /** Enter chooses a section; arrow keys move it, or resize it from its corner handle. */
@@ -964,12 +1046,16 @@ export function CellarView({
             <div
               className="cellar-map-scroll"
               onClick={() => {
-                if (!isEditingLayout || !pressedFloor.current) return
+                if (boxed.current || !isEditingLayout || !pressedFloor.current) return
                 setSelectedIds([])
                 setSelectedSectionId(null)
               }}
               onPointerDown={(event) => {
-                pressedFloor.current = !(event.target as Element).closest('button, input, [data-map-tools]')
+                boxed.current = false
+                pressedFloor.current = !(event.target as Element).closest('button, input, [data-map-tools], [data-section-name]')
+                // A mouse or pen pressed on the floor can draw a box; the scroll bars and a finger scroll.
+                const fromFloor = pressedFloor.current && event.target !== event.currentTarget
+                if (fromFloor && isEditingLayout && event.pointerType !== 'touch' && event.button === 0) startBox(event)
               }}
               ref={scrollRef}
             >
@@ -1014,7 +1100,12 @@ export function CellarView({
                       key={section.id}
                       mapZoom={zoom}
                       onKeyDown={(event) => editSectionFromKeyboard(event, 'move', section)}
-                      onPointerDown={(event) => startSectionDrag(event, 'move', section)}
+                      onNamePointerDown={(event) => startSectionDrag(event, 'move', section)}
+                      onPointerDown={(event) => {
+                        // Inside a section not yet chosen, a mouse or pen draws a box; a chosen one, or a finger, moves it.
+                        if (section.id === selectedSectionId || event.pointerType === 'touch') startSectionDrag(event, 'move', section)
+                        else if (event.button === 0) startBox(event, section)
+                      }}
                       onZoomTo={() => zoomTo(section)}
                       section={section}
                       selected={section.id === selectedSectionId}
@@ -1067,6 +1158,13 @@ export function CellarView({
                   />
                 )}
                 {isEditingLayout && <SnapLines guides={guides} />}
+                {selectionBox && (
+                  <div
+                    className={styles.selectionBox}
+                    data-selection-box
+                    style={{ height: `${selectionBox.height}%`, left: `${selectionBox.x}%`, top: `${selectionBox.y}%`, width: `${selectionBox.width}%` }}
+                  />
+                )}
                 {isEditingLayout && selectedSection && (
                   <SectionHandle
                     mapZoom={zoom}

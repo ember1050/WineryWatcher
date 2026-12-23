@@ -33,6 +33,15 @@
   z-index: 6;
 }
 
+/* The box a mouse or pen drags across the floor to choose the tanks it touches: over the tanks, under the map's controls. */
+.selectionBox {
+  background: var(--color-map-choosing);
+  border: 1px solid var(--color-focus);
+  pointer-events: none;
+  position: absolute;
+  z-index: 7;
+}
+
 /* On a phone the map is short, so the controls and notices sit under it rather than over it. */
 @media (max-width: 760px) {
   .frame :global(.cellar-map-scroll) {

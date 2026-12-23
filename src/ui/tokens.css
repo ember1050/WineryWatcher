@@ -183,6 +183,8 @@
   --color-map-grid: color-mix(in srgb, var(--ink-650) 8%, transparent);
   --color-map-wall: var(--ink-700);
   --color-map-outside: var(--ink-400);
+  /* The box dragged across the map to choose tanks. */
+  --color-map-choosing: color-mix(in srgb, var(--color-focus) 14%, transparent);
   /* An empty barrel's rim on the map: how it's kept, and amber once the next care is due. */
   --color-care-sulfur: var(--sulfur-300);
   --color-care-sulfur-edge: var(--sulfur-700);

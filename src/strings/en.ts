@@ -1333,7 +1333,8 @@ export const en = {
       tips: 'Tips',
       tipList: (unit: string) => [
         'Drag a tank to move it, or click it and use the arrow keys; hold Shift for bigger steps.',
-        'Shift-click to choose several tanks.',
+        'Drag a box across the floor, or Shift-click, to choose several tanks.',
+        'Move a section by dragging its name, or click it and then drag it.',
         "+ and − change the chosen tanks' size; Ctrl or ⌘ with C and V copy a tank.",
         'With Snap on, dragged tanks and sections line up with others; hold Alt (Option on a Mac) to place one freely.',
         `Drag the room's far corner to resize it; arrow keys move it one ${unit} at a time, or five with Shift. One grid square is one ${unit}.`,

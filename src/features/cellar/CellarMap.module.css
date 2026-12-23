@@ -83,18 +83,28 @@
   max-width: calc(100% + 4px);
 }
 
-/* While the layout is edited, the chosen section's name is changed in the tools that stand over it. */
+/* While the layout is edited, a section moves by its name tab; the chosen section's name is changed in the tools that stand over it. */
+.editing .sectionName {
+  cursor: move;
+  pointer-events: auto;
+  touch-action: none;
+}
+
 .editing.selected .sectionName {
   visibility: hidden;
 }
 
+/* A press inside a section draws a box to choose tanks until the section is chosen, and then moves it. */
 .editing .sectionBody {
   background: none;
   border: 0;
-  cursor: move;
   inset: 0;
   pointer-events: auto;
   position: absolute;
+}
+
+.editing.selected .sectionBody {
+  cursor: move;
 }
 
 /* A corner to drag, as a window has: diagonal lines just inside the corner. A finger drags it rather than scrolling the map. */

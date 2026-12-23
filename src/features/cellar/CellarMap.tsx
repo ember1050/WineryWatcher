@@ -186,11 +186,12 @@ export function MapSections({ children }: { children: ReactNode }) {
   return <div className={styles.sections}>{children}</div>
 }
 
-/** A section drawn on a cellar map. While editing it can be chosen and moved. */
+/** A section drawn on a cellar map. While editing it can be chosen, and moved by its name tab or, once chosen, its body. */
 export function MapSection({
   editing = false,
   mapZoom,
   onKeyDown,
+  onNamePointerDown,
   onPointerDown,
   onZoomTo,
   section,
@@ -200,7 +201,9 @@ export function MapSection({
   /** The map's zoom, which its zoom button undoes to keep its size. */
   mapZoom?: number
   onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
-  /** Starts moving the section. */
+  /** Starts moving the section from its name tab, while the layout is edited. */
+  onNamePointerDown?: (event: ReactPointerEvent<HTMLSpanElement>) => void
+  /** A press on the section's body, while the layout is edited. */
   onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void
   onZoomTo?: () => void
   section: CellarSection
@@ -218,7 +221,9 @@ export function MapSection({
         width: `${section.widthPercent}%`,
       }}
     >
-      <span className={styles.sectionName}>{section.name}</span>
+      <span className={styles.sectionName} data-section-name onPointerDown={editing ? onNamePointerDown : undefined}>
+        {section.name}
+      </span>
       {editing ? (
         <button
           aria-label={s.move(section.name)}
