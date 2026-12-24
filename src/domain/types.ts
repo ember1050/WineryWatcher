@@ -403,6 +403,8 @@ export interface WorkOrderTemplate extends Positioned {
   items?: WorkOrderFieldItem[]
   /** A reading set to measure, recorded as readings when the order is finished (#15). */
   readingSetId?: string
+  /** Templates whose orders are added as steps of each order made from it (#15). Older records lack it. */
+  stepTemplateIds?: string[]
 }
 
 /** One of the winery's work-order fields on a template or an order (#15). */
@@ -479,6 +481,8 @@ export interface WorkOrder {
   fields?: Record<string, FieldValue>
   /** A reading set to measure when it's finished, recorded as readings (#15). */
   readingSetId?: string
+  /** The order this is a step of (#15). A step has no steps of its own. */
+  parentId?: string
 }
 
 /**

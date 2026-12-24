@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import type { PlannedOperation, WorkOrder, WorkOrderTemplate } from './types'
+import { cancelSteps, stepProgress, stepsOf, stepTemplateChoices, stepTypes, takesSteps } from './workOrderSteps'
+
+const order = (id: string, more: Partial<WorkOrder> = {}): WorkOrder => ({
+  id,
+  code: id.toUpperCase(),
+  type: 'General',
+  name: id,
+  target: 'Tank A01',
+  assignee: 'Maya Chen',
+  assigneeInitials: 'MC',
+  scheduledAt: '2026-12-24T09:00:00.000Z',
+  status: 'open',
+  ...more,
+})
+const rack: PlannedOperation = {
+  kind: 'rack',
+  input: { batchId: 'b', destinationVesselId: 't', lossVolumeL: 0, comment: '', occurredAt: '2026-12-24T09:00:00.000Z', confirmClean: false },
+}
+const template = (id: string, type: WorkOrderTemplate['type'], more: Partial<WorkOrderTemplate> = {}): WorkOrderTemplate => ({
+  id,
+  name: id,
+  type,
+  description: '',
+  active: true,
+  ...more,
+})
+
+describe('steps under a work order (#15)', () => {
+  const parent = order('parent', { type: 'Racking', operation: rack })
+  const later = order('clean', { parentId: 'parent', type: 'Cleaning', scheduledAt: '2026-12-24T11:00:00.000Z', status: 'done' })
+  const sooner = order('check', { parentId: 'parent', scheduledAt: '2026-12-24T10:00:00.000Z' })
+  const dropped = order('dropped', { parentId: 'parent', status: 'cancelled' })
+  const orders = [parent, later, sooner, dropped, order('other')]
+
+  it('lists an order’s steps by schedule, counting those done out of those not cancelled', () => {
+    expect(stepsOf('parent', orders).map((step) => step.id)).toEqual(['dropped', 'check', 'clean'])
+    expect(stepProgress('parent', orders)).toEqual({ done: 1, total: 2 })
+  })
+
+  it('takes steps only on an order that is not a step, done, or cancelled', () => {
+    expect(takesSteps(parent)).toBe(true)
+    expect(takesSteps(sooner)).toBe(false)
+    expect(takesSteps({ ...parent, status: 'done' })).toBe(false)
+    expect(takesSteps({ ...parent, status: 'cancelled' })).toBe(false)
+  })
+
+  it('offers no step that moves wine, and Filtration only once under a planned rack, split, or blend', () => {
+    const moving = ['Racking', 'Splitting', 'Blending']
+    expect(stepTypes(parent, orders)).toContain('Filtration')
+    expect(stepTypes(parent, orders).filter((type) => moving.includes(type))).toEqual([])
+    expect(stepTypes(order('job'), orders)).not.toContain('Filtration')
+    expect(stepTypes({ ...parent, type: 'Filtration' }, orders)).not.toContain('Filtration')
+    expect(stepTypes(parent, [...orders, order('filter', { parentId: 'parent', type: 'Filtration' })])).not.toContain('Filtration')
+  })
+
+  it('lets a template bring templates as steps that bring none themselves, Filtration only under a move', () => {
+    const filtration = template('filtration', 'Filtration')
+    const clean = template('clean', 'Cleaning')
+    const bringing = template('bringing', 'General', { stepTemplateIds: ['clean'] })
+    const templates = [filtration, clean, bringing, template('rack', 'Racking')]
+    expect(stepTemplateChoices(template('rack', 'Racking'), templates).map((item) => item.id)).toEqual(['filtration', 'clean'])
+    expect(stepTemplateChoices(clean, templates).map((item) => item.id)).toEqual([])
+  })
+
+  it('cancels an order’s unfinished steps with it, leaving those done and other orders', () => {
+    const blocked = order('blocked', { parentId: 'parent', status: 'blocked', blockedReason: 'Pump' })
+    const after = cancelSteps('parent', [...orders, blocked], { at: '2026-12-24T12:00:00.000Z', comment: 'Cancelled with PARENT' })
+    expect(after.map((item) => [item.id, item.status])).toEqual([
+      ['parent', 'open'],
+      ['clean', 'done'],
+      ['check', 'cancelled'],
+      ['dropped', 'cancelled'],
+      ['other', 'open'],
+      ['blocked', 'cancelled'],
+    ])
+    expect(after.find((item) => item.id === 'check')?.history?.at(-1)).toMatchObject({ status: 'cancelled', comment: 'Cancelled with PARENT' })
+  })
+})
