@@ -6,6 +6,8 @@ Up to 261223.4.1.0, each day's releases are listed together, under the day they 
 
 ## Unreleased
 ### 2026-12-24
+- Work-order templates ask for your own fields and checklist steps, set up in Settings › Forms. An order is done once the required ones are filled in, and prints with boxes to tick. New wineries start with some on Pump over and Clean and sanitize tank.
+- Work-order fields can be columns and filters in the Work orders list. A template can name a reading set, chosen for you when its order is finalized.
 - A change that couldn't be saved because WineryWatcher was updated is now kept, and you can save it after reloading.
 - Search is softer: words in any order, ä, ö, ü and ß typed as a, o, u and ss, and close matches when a word is a letter off.
 

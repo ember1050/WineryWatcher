@@ -126,3 +126,9 @@ the commit that ships it, and add anything new that's found missing.
         wine the dose for its volume from one lot. A round prints as its
         table, and its wines compare on one chart, by date or fermentation
         day, as batches ticked in the batch list do.
+55. [x] Work-order fields (#15): a template asks for the winery's own
+        fields and checklist steps, each required or not, and can name a
+        reading set to measure. Orders fill them in, are done once the
+        required ones are, print them with boxes and lines, and show them as
+        columns in the Work orders list. New wineries start with some on Pump
+        over and Clean and sanitize tank.

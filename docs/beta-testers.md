@@ -62,6 +62,10 @@ Thanks for testing WineryWatcher. It runs in the browser at
 - Assign, print, and finish work orders. Tick tanks or batches to give each
   its own order. An analysis or treatment for several wines is one order,
   filled in as a table and booked at once.
+- Add work-order fields and checklist steps under **Settings → Forms**, then
+  choose which a template asks for under **Settings → Work orders**. The order
+  asks for them, can't be marked done until the required ones are, and prints
+  them with boxes to tick.
 - Tick batches and choose **Compare on a chart** to see their readings
   together, by date or by fermentation day.
 - Finish a batch, saying where the wine went, then find it under **Batches →

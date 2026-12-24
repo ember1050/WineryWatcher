@@ -81,6 +81,17 @@ Reading sets can also hold the winery's reading fields (text, a choice, or yes
 or no) between their measurements. Their values are kept on the timeline entry
 of the readings they were given with (`fields` on the entry).
 
+Work-order templates (#15) ask for the winery's work-order fields the same
+way: `items` lists each field id and whether it's required, and a checklist
+step (type `step`, on work orders only) is a field ticked once done. A
+template can also name a reading set (`readingSetId`), chosen in the readings
+form when its order is finalized. A new order copies both, so changing the
+template later leaves it as it was. Values live on the order as `fields`, and
+it can't be marked done until its required fields and steps are. New wineries
+and the demo start with some in their settings record
+(`src/storage/sampleData.ts`); unlike provided forms they're stored, so
+wineries made before them don't get them.
+
 ## Addresses and Back
 
 Every screen has an address after the `#`, such as `#/demo/batches/<id>` or
