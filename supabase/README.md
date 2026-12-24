@@ -26,8 +26,10 @@ schema; apply new ones in filename order.
   refuses a save from a version below `private.app_requirements.min_client_version`
   with `PT426` and stores nothing of it, so a tab still running older code
   can't save values that now mean something else; the app asks for a reload.
-  Raise the minimum only once the app sending the new version is live
-  (`docs/architecture.md`, "New versions and old tabs").
+  Raise the minimum only once the app sending the new version is live, and
+  everyone has moved to it (below, and `docs/architecture.md`, "New versions
+  and old tabs"). Each save records the version it came from and when, one row
+  a member, in `private.member_app_versions`.
 - Owners can delete a winery (`delete_winery`), typing its name, which the
   server checks too. It removes the winery's members, invites, records, and
   history; members who still have it open are told it is gone the next time
@@ -61,6 +63,24 @@ It needs the project's secret key, which must never be committed:
 ```bash
 SUPABASE_SECRET_KEY=sb_secret_... node scripts/check-backend.mjs
 ```
+
+## Raise the app's minimum version
+
+A refused save is a change someone loses, so the minimum waits for people.
+Once the new app is live, see which version each member last saved with:
+
+```sql
+select w.name as winery, m.display_name, m.role, v.client_version, v.saved_at
+from public.winery_members m
+join public.wineries w on w.id = m.winery_id
+left join private.member_app_versions v
+  on v.winery_id = m.winery_id and v.user_id = m.user_id
+order by v.saved_at desc nulls last;
+```
+
+Raise it when every member's latest save is from the new version, or more
+than a week old, or there is none, with a migration:
+`update private.app_requirements set min_client_version = N;`.
 
 ## Restore a deleted winery
 

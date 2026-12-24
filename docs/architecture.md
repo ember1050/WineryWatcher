@@ -137,11 +137,15 @@ A change that alters what saved values mean, as density units did, must also
 stop older tabs from saving:
 
 1. Raise `CLIENT_VERSION` in `src/storage/cloud/api.ts` in that change; every
-   save sends it.
+   save sends it. The release is a new major version in the changelog.
 2. Deploy, and check that the live app is the new one.
-3. Then apply a migration raising the server's minimum to the same number:
+3. Wait until every member's latest save comes from the new version, or is more
+   than a week old (`private.member_app_versions`; `supabase/README.md` has
+   the query). Old tabs move over when people come back to them.
+4. Then apply a migration raising the server's minimum to the same number:
    `update private.app_requirements set min_client_version = N;`. Raised
-   before the new app is live, it would refuse everyone's saves.
+   before the new app is live, it would refuse everyone's saves; raised while
+   someone is still saving from an old tab, it would refuse theirs.
 
 From then on the server refuses saves from older tabs (`PT426`), stores
 nothing of them, and the app asks for a reload. `scripts/check-backend.mjs`
