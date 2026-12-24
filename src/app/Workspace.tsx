@@ -92,6 +92,7 @@ import { CellarView } from '../features/cellar/CellarView'
 import { TankDialog } from '../features/tanks/TankDialog'
 import { FinalizeOperation, PlanOperation } from '../features/work-orders/FinalizeOperation'
 import { PrintOrdersDialog } from '../features/work-orders/PrintOrdersDialog'
+import { CompareDialog } from '../features/measurements/CompareChart'
 import { VesselsView } from '../features/tanks/VesselsView'
 import { BatchesView } from '../features/batches/BatchesView'
 import { BatchWorkspace } from '../features/batches/BatchWorkspace'
@@ -320,6 +321,7 @@ export function Workspace({
   ) => setPlanningOrder({ kind, batchId: batch?.id ?? null, attach, initial })
   const [finalizingOrderId, setFinalizingOrderId] = useState<string | null>(null)
   const [printingOrderIds, setPrintingOrderIds] = useState<string[] | null>(null)
+  const [comparing, setComparing] = useState<{ batchIds: string[]; metricId?: string; eyebrow?: string } | null>(null)
   const [choosingTank, setChoosingTank] = useState(false)
   // A batch action from the + menu, started away from a batch's page, waits for its batch.
   const [choosingBatchFor, setChoosingBatchFor] = useState<CreateAction | null>(null)
@@ -1628,6 +1630,7 @@ export function Workspace({
               {activeView === 'batches' && (
                 <BatchesView
                   batches={batches}
+                  onCompare={(batchIds) => setComparing({ batchIds })}
                   onNewWorkOrders={can.edit ? setOrderBatchIds : undefined}
                   onOpenBatch={openBatch}
                   onPutIn={can.edit ? (batchId) => setPuttingIn({ batchId }) : undefined}
@@ -1883,6 +1886,9 @@ export function Workspace({
       {printingOrders && printingOrders.length > 0 && (
         <PrintOrdersDialog now={now} onClose={() => setPrintingOrderIds(null)} orders={printingOrders} />
       )}
+      {comparing && (
+        <CompareDialog batchIds={comparing.batchIds} eyebrow={comparing.eyebrow} metricId={comparing.metricId} onClose={() => setComparing(null)} />
+      )}
       {analysisHistory && (
         <AnalysisHistoryModal
           batch={batches.find((item) => item.id === analysisHistory.batchId)}
@@ -2019,6 +2025,14 @@ export function Workspace({
           }}
           onPrint={() => setPrintingOrderIds([openOrder.id])}
           onBookRound={can.edit ? (booking) => bookRound(openOrder, booking) : undefined}
+          onCompare={() =>
+            openOrder.round &&
+            setComparing({
+              batchIds: openOrder.round.batchIds,
+              metricId: openOrder.round.kind === 'analysis' ? openOrder.round.metricIds[0] : undefined,
+              eyebrow: openOrder.code,
+            })
+          }
           onRoundChange={(round) => saveRound(openOrder.id, round)}
           onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
           order={openOrder}

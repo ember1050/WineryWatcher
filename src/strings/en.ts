@@ -901,6 +901,7 @@ export const en = {
       timeInvalid: 'Enter when the work was done.',
       booked: 'This round is booked already.',
       bookedOn: (when: string) => `Booked ${when}`,
+      compare: 'Compare on a chart',
     },
     finalizeAction: 'Finalize…',
     finalize: (code: string) => `Finalize ${code}`,
@@ -955,6 +956,21 @@ export const en = {
     end: 'Chart end',
     alsoShow: 'Also show',
     extraLimit: 'Up to four extra series at once',
+    /** Several wines' readings of one measurement on one chart. */
+    compare: {
+      eyebrow: 'Measurements',
+      title: (count: number) => `Compare ${count} wines`,
+      measurement: 'Measurement',
+      along: 'Along',
+      axis: { date: 'Date', day: 'Fermentation day' },
+      day: (day: number) => `Day ${day}`,
+      label: (measurement: string, count: number) => (count === 1 ? `${measurement} of 1 wine` : `${measurement} of ${count} wines`),
+      point: (wine: string, when: string, value: string) => `${wine} · ${when} · ${value}`,
+      noReading: 'No reading',
+      noMeasurements: 'None of these wines has a reading yet.',
+      noneShown: (measurement: string) => `None of the wines shown has a reading of ${measurement} yet.`,
+      limit: (count: number) => `Up to ${count} wines show at once. Hide one to show another.`,
+    },
   },
 
   /** Keeping empty barrels sound between wines: sulfur burned in them, or holding water. */
@@ -1084,6 +1100,7 @@ export const en = {
       noBatches: 'No batches yet. Start one by choosing an empty tank on the Cellars map.',
       open: (batch: string) => `Open ${batch}`,
       newOrders: (count: number) => (count === 1 ? 'New work order for 1 batch' : `New work orders for ${count} batches`),
+      compare: 'Compare on a chart',
       /** A finished batch in search results, with the tank it was last in. */
       finishedIn: (tank?: string) => (tank ? `finished in ${tank}` : 'finished'),
     },

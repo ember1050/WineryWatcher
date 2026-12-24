@@ -62,6 +62,8 @@ Thanks for testing WineryWatcher. It runs in the browser at
 - Assign, print, and finish work orders. Tick tanks or batches to give each
   its own order. An analysis or treatment for several wines is one order,
   filled in as a table and booked at once.
+- Tick batches and choose **Compare on a chart** to see their readings
+  together, by date or by fermentation day.
 - Finish a batch, saying where the wine went, then find it under **Batches →
   Finished**.
 - Open the winery on two devices: changes appear on both within seconds.

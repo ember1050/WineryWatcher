@@ -1,6 +1,8 @@
-import { expectedCurve } from './fermentation'
+import { shownReading } from './density'
+import { expectedCurve, planForBatch } from './fermentation'
 import { formatDay, formatHour, formatMonth, formatTime } from './format'
 import type {
+  AnalysisDefinition,
   Batch,
   BatchLineage,
   FermentationPlan,
@@ -346,4 +348,44 @@ export function clampWindow(
     return { start: extent.end - length, end: extent.end }
   }
   return window
+}
+
+/** Where a time sits on a day axis: 1 on the day the wine started, 1.5 half a day later. */
+export const daysIn = (startedAt: string, at: number) => 1 + (at - Date.parse(startedAt)) / DAY_MS
+
+/** Whole days to mark along a day axis, at most maxTicks of them. */
+export function dayTicks(min: number, max: number, maxTicks = 7) {
+  const span = Math.max(1, max - min)
+  const step = [1, 2, 3, 5, 7, 14, 28, 56].find((candidate) => span / candidate <= maxTicks) ?? Math.ceil(span / maxTicks)
+  const ticks: number[] = []
+  for (let day = Math.ceil(min / step) * step; day <= max; day += step) ticks.push(day)
+  return ticks
+}
+
+export type CompareAxis = 'date' | 'day'
+
+/**
+ * One line per wine for one measurement, in the winery's unit. Along the date
+ * each reading sits at its time; along the fermentation day, at the days since
+ * the wine's fermentation started (its plan's start, else the batch's), so
+ * wines started apart line up. As on a wine's own chart, a split-off wine
+ * brings the readings from before the split.
+ */
+export function compareLines(input: {
+  wines: Batch[]
+  batches: Batch[]
+  lineage: BatchLineage[]
+  plans: FermentationPlan[]
+  definition: Pick<AnalysisDefinition, 'id' | 'unit'>
+  axis: CompareAxis
+}) {
+  return input.wines.map((batch) => {
+    const startedAt = planForBatch(input.plans, batch.id)?.startedAt ?? batch.startedAt
+    const points = metricSeries(readingsWithLineage(batch, input.batches, input.lineage), input.definition.id).map((point) => ({
+      ...point,
+      x: input.axis === 'day' ? daysIn(startedAt, point.at) : point.at,
+      value: shownReading(input.definition, point.value),
+    }))
+    return { batch, points }
+  })
 }

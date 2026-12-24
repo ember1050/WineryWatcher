@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   clampWindow,
+  compareLines,
+  dayTicks,
   niceScale,
   readingsWithLineage,
   stackLabels,
@@ -171,5 +173,38 @@ describe('targetSeries', () => {
       { at: day(15), value: 12, breakBefore: true },
       { at: day(20), value: 12 },
     ])
+  })
+})
+
+describe('compareLines', () => {
+  const wine = (id: string, startedAt: string, observations: Observation[]): Batch => ({
+    ...initialBatches[0],
+    id,
+    number: id,
+    startedAt,
+    observations,
+  })
+  const early = wine('early', '2026-10-01T08:00:00.000Z', [density('e1', 1.08, '2026-10-02T08:00:00.000Z')])
+  const late = wine('late', '2026-10-05T08:00:00.000Z', [
+    density('l1', 1.09, '2026-10-06T20:00:00.000Z'),
+    { ...density('l2', 18, '2026-10-06T20:00:00.000Z'), metricId: 'temperature' },
+  ])
+  const lines = (axis: 'date' | 'day', plans: FermentationPlan[] = [], unit = 'SG') =>
+    compareLines({ wines: [early, late], batches: [early, late], lineage: [], plans, definition: { id: 'density', unit }, axis })
+
+  it('lines wines up by the days since each started, or places them by date', () => {
+    expect(lines('day').map((line) => line.points.map((point) => [point.x, point.value]))).toEqual([[[2, 1.08]], [[2.5, 1.09]]])
+    expect(lines('date')[1].points.map((point) => point.x)).toEqual([Date.parse('2026-10-06T20:00:00.000Z')])
+  })
+
+  it("counts days from the fermentation plan's start, and shows the winery's density unit", () => {
+    const plan = { ...initialFermentationPlans[0], batchId: 'early', status: 'active' as const, startedAt: '2026-10-02T08:00:00.000Z' }
+    const [first] = lines('day', [plan], '°Oe')
+    expect(first.points.map((point) => [point.x, point.value])).toEqual([[1, 80]])
+  })
+
+  it('marks whole days along a day axis', () => {
+    expect(dayTicks(1, 4.5)).toEqual([1, 2, 3, 4])
+    expect(dayTicks(0.5, 30)).toEqual([5, 10, 15, 20, 25, 30])
   })
 })

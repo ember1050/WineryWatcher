@@ -543,6 +543,7 @@ export function WorkOrderDialog({
   onAction,
   onBookRound,
   onClose,
+  onCompare,
   onFinalize,
   onOpenBatch,
   onPrint,
@@ -560,6 +561,8 @@ export function WorkOrderDialog({
   /** Records a round's rows as at one time, which finishes the order. */
   onBookRound?: (booking: { at: string; lotId?: string }) => string | null
   onClose: () => void
+  /** Shows a round's wines on one chart. */
+  onCompare?: () => void
   /** Opens the operation to review and carry out, instead of only marking the order done. */
   onFinalize?: () => void
   onOpenBatch?: (batchId: string) => void
@@ -692,6 +695,7 @@ export function WorkOrderDialog({
             name={order.name}
             onBook={(booking) => onBookRound?.(booking) ?? null}
             onChange={(round) => onRoundChange?.(round)}
+            onCompare={order.round.kind === 'analysis' ? onCompare : undefined}
             round={order.round}
           />
         )}

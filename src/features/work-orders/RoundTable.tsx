@@ -158,6 +158,7 @@ export function RoundTable({
   name,
   onBook,
   onChange,
+  onCompare,
   round,
 }: {
   /** Open, and the person may record work. */
@@ -165,6 +166,7 @@ export function RoundTable({
   name: string
   onBook: (booking: { at: string; lotId?: string }) => string | null
   onChange: (round: WorkOrderRound) => void
+  onCompare?: () => void
   round: WorkOrderRound
 }) {
   const { state } = useWinery().data
@@ -184,6 +186,11 @@ export function RoundTable({
       <div className="order-round-heading">
         <h3>{r.title[round.kind]}</h3>
         {round.bookedAt && <small className="order-round-left">{r.bookedOn(formatDateTime(round.bookedAt))}</small>}
+        {onCompare && (
+          <Button icon="activity" onClick={onCompare} size="small">
+            {r.compare}
+          </Button>
+        )}
       </div>
       {round.kind === 'treatment' && product && <p className="order-round-dose">{roundDose(round, product)}</p>}
       <div className="order-round-scroll">

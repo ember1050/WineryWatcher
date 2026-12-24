@@ -15,12 +15,15 @@ const c = strings.batches.columns
 
 export function BatchesView({
   batches,
+  onCompare,
   onNewWorkOrders,
   onOpenBatch,
   onPutIn,
   vessels,
 }: {
   batches: Batch[]
+  /** Shows the ticked batches' readings on one chart. */
+  onCompare?: (batchIds: string[]) => void
   /** One work order for each chosen active batch; left out for people who can't plan work. */
   onNewWorkOrders?: (batchIds: string[]) => void
   onOpenBatch: (id: string) => void
@@ -153,13 +156,19 @@ export function BatchesView({
               ),
             ]
             return (
-              selected &&
-              active &&
-              onNewWorkOrders &&
-              ids.length > 0 && (
-                <Button icon="plus" onClick={() => onNewWorkOrders(ids)} size="small">
-                  {l.newOrders(ids.length)}
-                </Button>
+              selected && (
+                <>
+                  {onCompare && chosen.length > 1 && (
+                    <Button icon="activity" onClick={() => onCompare(chosen.map((batch) => batch.id))} size="small">
+                      {l.compare}
+                    </Button>
+                  )}
+                  {active && onNewWorkOrders && ids.length > 0 && (
+                    <Button icon="plus" onClick={() => onNewWorkOrders(ids)} size="small">
+                      {l.newOrders(ids.length)}
+                    </Button>
+                  )}
+                </>
               )
             )
           }}
