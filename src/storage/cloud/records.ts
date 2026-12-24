@@ -1,3 +1,4 @@
+import { lotLabel } from '../../domain/inventory'
 import { strings } from '../../strings'
 import { collections, emptyWineryState, type WineryState } from '../wineryData'
 
@@ -193,7 +194,10 @@ const recordNames: Partial<Record<string, (state: WineryState, id: string) => st
   batches: (state, id) => state.batches.find((item) => item.id === id)?.number,
   vessels: (state, id) => state.vessels.find((item) => item.id === id)?.name,
   'work-orders': (state, id) => state.workOrders.find((item) => item.id === id)?.code,
-  'inventory-lots': (state, id) => state.inventoryLots.find((item) => item.id === id)?.lotNumber,
+  'inventory-lots': (state, id) => {
+    const lot = state.inventoryLots.find((item) => item.id === id)
+    return lot && lotLabel(lot)
+  },
   cellars: (state, id) => state.cellars.find((item) => item.id === id)?.name,
   'treatment-products': (state, id) => state.treatmentProducts.find((item) => item.id === id)?.name,
   'plan-templates': (state, id) => state.planTemplates.find((item) => item.id === id)?.name,

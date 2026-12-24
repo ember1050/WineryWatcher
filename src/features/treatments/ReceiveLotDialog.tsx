@@ -56,8 +56,8 @@ export function ReceiveLotDialog({ onClose }: { onClose: () => void }) {
                 ))}
               </Select>
             </Field>
-            <Field label={t.lotNumber} wide>
-              <Input required {...bind('lotNumber')} />
+            <Field hint={t.lotNumberHint} label={t.lotNumber} wide>
+              <Input {...bind('lotNumber')} />
             </Field>
             <Field hint={unit} label={t.quantity}>
               <Input min="0.001" required step="any" type="number" {...bind('quantity')} />

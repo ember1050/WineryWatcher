@@ -1,4 +1,5 @@
 import { formatNumber } from './format'
+import { lotName } from './inventory'
 import {
   formatDate,
   formatDateTime,
@@ -161,7 +162,7 @@ export function deriveNotifications(input: {
         id: `low-stock:${lot.id}`,
         kind: 'low-stock',
         severity: 'warning',
-        title: `${lot.product} lot ${lot.lotNumber} is low`,
+        title: `${lot.product} lot ${lotName(lot)} is low`,
         detail: `${formatNumber(lot.currentQuantity)} ${lot.unit} left; reorder level ${formatNumber(lot.lowStockAt)} ${lot.unit}`,
         target: { type: 'lot', lotId: lot.id },
       })
@@ -177,8 +178,8 @@ export function deriveNotifications(input: {
         kind: 'expiring',
         severity: expired ? 'critical' : 'warning',
         title: expired
-          ? `${lot.product} lot ${lot.lotNumber} has expired`
-          : `${lot.product} lot ${lot.lotNumber} expires ${formatDate(
+          ? `${lot.product} lot ${lotName(lot)} has expired`
+          : `${lot.product} lot ${lotName(lot)} expires ${formatDate(
               lot.expiresAt,
             )}`,
         detail: `${formatNumber(lot.currentQuantity)} ${lot.unit} in stock`,

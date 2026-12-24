@@ -1,5 +1,6 @@
 import { densityScale, fixed, readingUnit, shownReading, startingSugarText, wineryDensityUnit } from '../../domain/density'
 import { formatNumber } from '../../domain/format'
+import { lotLabel } from '../../domain/inventory'
 import { useEffect } from 'react'
 import { MeasurementChart } from '../measurements/MeasurementChart'
 import {
@@ -282,7 +283,7 @@ export function BatchReport({
                       <tr key={application.id}>
                         <td>{formatDateTime(application.appliedAt)}</td>
                         <td>{lot?.product ?? 'Unknown product'}</td>
-                        <td>{lot?.lotNumber ?? '—'}</td>
+                        <td>{lot ? lotLabel(lot) : '—'}</td>
                         <td>
                           {amount(application.dosage)} {application.dosageUnit}
                           {application.ingredient ? ` ${application.ingredient}` : ''}

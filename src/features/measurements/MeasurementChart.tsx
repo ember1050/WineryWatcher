@@ -1,4 +1,5 @@
 import { formatNumber } from '../../domain/format'
+import { lotName } from '../../domain/inventory'
 import {
   useEffect,
   useRef,
@@ -156,7 +157,7 @@ export function MeasurementChart({
           application.dosage,
         )} ${application.dosageUnit}${application.ingredient ? ` ${application.ingredient}` : ''}`,
         detail: `${formatAmount(application.quantity)} ${application.unit}${
-          lot ? ` from lot ${lot.lotNumber}` : ''
+          lot ? ` from lot ${lotName(lot)}` : ''
         } · ${application.actor}`,
         tone: 'addition',
       }

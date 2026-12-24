@@ -42,7 +42,7 @@ import type {
   WinerySettings,
 } from '../../domain/types'
 import { choiceOptions, draftFromValue, formValues, wineryFields, type FieldDraft } from '../../domain/fields'
-import { isLotUsable } from '../../domain/inventory'
+import { isLotUsable, lotLabel } from '../../domain/inventory'
 import { containerSizes, formatSize, isContainer, packageKinds, packagedVolume } from '../../domain/packaging'
 import { emptyTankState, fillCheck } from '../tanks/fillCheck'
 import { strings } from '../../strings'
@@ -1800,7 +1800,7 @@ export function TreatmentDialog({
               >
                 {productLots.map((lot) => (
                   <option key={lot.id} value={lot.id}>
-                    {lot.lotNumber} · {formatNumber(lot.currentQuantity)}{' '}
+                    {lotLabel(lot)} · {formatNumber(lot.currentQuantity)}{' '}
                     {lot.unit} available
                   </option>
                 ))}

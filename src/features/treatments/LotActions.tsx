@@ -144,7 +144,7 @@ function DetailsForm({ lot, onDone }: FormProps) {
       }
       submitLabel={strings.common.save}
     >
-      <Field label={t.lotNumber}>
+      <Field hint={t.lotNumberHint} label={t.lotNumber}>
         <Input {...bind('lotNumber')} />
       </Field>
       <Field label={t.lowStockAt}>

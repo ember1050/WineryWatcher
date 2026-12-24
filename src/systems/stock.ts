@@ -1,4 +1,5 @@
 import { formatNumber } from '../domain/format'
+import { lotName } from '../domain/inventory'
 import type { InventoryLot, InventoryMovement } from '../domain/types'
 import { strings } from '../strings'
 import { CommandError, type Command } from './winery'
@@ -21,11 +22,11 @@ function validDate(value: string) {
   return value
 }
 
+/** A supplier lot number, which may be left out; those given are unique. */
 function lotNumber(value: string, lots: InventoryLot[], lotId?: string) {
   const trimmed = value.trim()
-  if (!trimmed) throw new CommandError(t.lotNumberRequired)
   const lower = trimmed.toLocaleLowerCase()
-  if (lots.some((lot) => lot.id !== lotId && lot.lotNumber.toLocaleLowerCase() === lower)) {
+  if (trimmed && lots.some((lot) => lot.id !== lotId && lot.lotNumber.toLocaleLowerCase() === lower)) {
     throw new CommandError(t.lotNumberTaken)
   }
   return trimmed
@@ -105,7 +106,7 @@ export const editLot: Command<EditLotInput> = (state, input) => {
   }
   return {
     changes: { inventoryLots: state.inventoryLots.map((item) => (item.id === lot.id ? lot : item)) },
-    notice: t.saved(lot.lotNumber),
+    notice: t.saved(lotName(lot)),
   }
 }
 
@@ -146,7 +147,7 @@ export const countLot: Command<{ lotId: string; counted: string; reason: string 
   const comment = reasonFrom(input.reason)
   return {
     changes: moveStock(state, lot, { kind: 'adjustment', quantity: difference, occurredAt: at, actor, comment }),
-    notice: t.countSaved(lot.lotNumber),
+    notice: t.countSaved(lotName(lot)),
   }
 }
 
@@ -160,14 +161,14 @@ export const writeOffLot: Command<{ lotId: string; quantity: string; reason: str
   const comment = reasonFrom(input.reason)
   return {
     changes: moveStock(state, lot, { kind: 'disposal', quantity: -quantity, occurredAt: at, actor, comment }),
-    notice: t.wroteOff(formatNumber(quantity), lot.unit, lot.lotNumber),
+    notice: t.wroteOff(formatNumber(quantity), lot.unit, lotName(lot)),
   }
 }
 
 /** Finishes a lot. Any stock left is written off, so the reason is needed then. */
 export const closeLot: Command<{ lotId: string; reason: string }> = (state, input, { actor, at }) => {
   const lot = openLot(state.inventoryLots, input.lotId)
-  const notice = t.closed(lot.lotNumber)
+  const notice = t.closed(lotName(lot))
   if (lot.currentQuantity === 0) {
     const closed = { ...lot, closedAt: at }
     return { changes: { inventoryLots: state.inventoryLots.map((item) => (item.id === lot.id ? closed : item)) }, notice }
@@ -185,6 +186,6 @@ export const reopenLot: Command<string> = (state, lotId) => {
   const reopened = { ...lot, closedAt: null }
   return {
     changes: { inventoryLots: state.inventoryLots.map((item) => (item.id === lot.id ? reopened : item)) },
-    notice: t.reopened(lot.lotNumber),
+    notice: t.reopened(lotName(lot)),
   }
 }

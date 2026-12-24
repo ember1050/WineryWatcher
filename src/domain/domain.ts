@@ -35,6 +35,7 @@ import { batchMention, tankMention } from './activity'
 import { fixed, readingUnit, shownReading } from './density'
 import { dosageUnitsFor, doseText, measuresIngredient } from './dosage'
 import { formatNumber, formatVolume } from './format'
+import { lotName } from './inventory'
 import { describeOutput, isContainer, outputProblem, packagedVolume } from './packaging'
 import { inUse } from './removal'
 
@@ -2149,14 +2150,14 @@ export function applyTreatment(
                 id: crypto.randomUUID(),
                 kind: 'treatment' as const,
                 title: `${lot.product} added`,
-                detail: `${formatNumber(input.quantity)} ${lot.unit} from lot ${lot.lotNumber} at ${doseText(
+                detail: `${formatNumber(input.quantity)} ${lot.unit} from lot ${lotName(lot)} at ${doseText(
                   input.dosage,
                   dosageUnit,
                   ingredient,
                 )}.${input.comment ? ` ${input.comment}` : ''}`,
                 occurredAt: input.appliedAt,
                 actor: ACTOR,
-                mentions: [{ kind: 'lot' as const, id: lot.id, label: lot.lotNumber }],
+                mentions: [{ kind: 'lot' as const, id: lot.id, label: lotName(lot) }],
               },
               ...item.events,
             ],

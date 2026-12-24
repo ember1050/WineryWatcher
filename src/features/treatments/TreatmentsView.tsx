@@ -1,4 +1,5 @@
 import { formatNumber } from '../../domain/format'
+import { lotLabel } from '../../domain/inventory'
 import { useState } from 'react'
 import { formatDate, formatDateTime, formatMoney, winerySettings } from '../../domain/domain'
 import { downloadWorkbook } from '../../lib/download'
@@ -125,7 +126,7 @@ export function LotDetailModal({
 
   return (
     <ModalFrame
-      eyebrow={`${lot.product} · ${lot.lotNumber}`}
+      eyebrow={`${lot.product} · ${lotLabel(lot)}`}
       onClose={onClose}
       title="Lot traceability"
       wide
@@ -193,7 +194,7 @@ export function LotDetailModal({
           className="secondary-button"
           onClick={() =>
             downloadWorkbook(
-              `${lot.lotNumber}-traceability.xlsx`,
+              `${lot.lotNumber || `${lot.product} ${lot.receivedAt.slice(0, 10)}`}-traceability.xlsx`,
               strings.exports.sheets.traceability,
               lotMovements.map((movement) => {
                 const batch = movement.batchId

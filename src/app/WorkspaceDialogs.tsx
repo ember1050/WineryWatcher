@@ -1,4 +1,5 @@
 import { formatNumber } from '../domain/format'
+import { lotLabel } from '../domain/inventory'
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { formatDate, formatVolume, isWaiting, isWorkable, workOrderStatus, workOrderStatusLabel } from '../domain/domain'
 import {
@@ -143,7 +144,7 @@ export function SearchDialog({
               .map((lot) => ({
                 key: `lot-${lot.id}`,
                 icon: 'treatment' as const,
-                title: `${lot.product} · ${lot.lotNumber}`,
+                title: `${lot.product} · ${lotLabel(lot)}`,
                 detail: `${formatNumber(lot.currentQuantity)} ${lot.unit} in stock`,
                 open: go(() => onOpenLot(lot.id)),
               })),

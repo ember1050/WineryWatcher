@@ -1,5 +1,6 @@
 import { formatVolume, vesselLabel } from '../../domain/domain'
 import { doseText, measuresIngredient } from '../../domain/dosage'
+import { lotName } from '../../domain/inventory'
 import type { PlannedOperation } from '../../domain/types'
 import type { WineryState } from '../../storage/wineryData'
 import { strings } from '../../strings'
@@ -43,7 +44,7 @@ export function describeOperation(operation: PlannedOperation, state: WineryStat
         unit
           ? doseText(operation.input.dosage, unit, product && measuresIngredient(product) ? product.ingredient : null)
           : String(operation.input.dosage),
-        lot?.lotNumber,
+        lot && lotName(lot),
       )
     }
   }

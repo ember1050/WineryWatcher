@@ -42,6 +42,14 @@ describe('stock commands', () => {
     expect(() => receiveLot(state, { ...receipt, price: '-1' }, context)).toThrow('price')
   })
 
+  it('receives lots without a supplier number, as many as come', () => {
+    const first = receiveLot(state, { ...receipt, lotNumber: '  ' }, context)
+    expect(first.changes.inventoryLots?.[0].lotNumber).toBe('')
+    expect(first.notice).toBe(`${product.name} received.`)
+    const next = { ...state, inventoryLots: first.changes.inventoryLots ?? [] }
+    expect(receiveLot(next, { ...receipt, lotNumber: '' }, context).changes.inventoryLots).toHaveLength(next.inventoryLots.length + 1)
+  })
+
   it('corrects stock to a count, keeping the difference and reason as a movement', () => {
     const lot = { ...state.inventoryLots[0], currentQuantity: 10 }
     const counted = { ...state, inventoryLots: [lot, ...state.inventoryLots.slice(1)] }

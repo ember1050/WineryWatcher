@@ -1,6 +1,6 @@
 import { formatNumber } from '../../domain/format'
 import { formatDate, formatMoney, winerySettings } from '../../domain/domain'
-import { lotStatus } from '../../domain/inventory'
+import { lotLabel, lotName, lotStatus } from '../../domain/inventory'
 import type { Batch, InventoryLot, TreatmentApplication } from '../../domain/types'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -56,7 +56,7 @@ export function LotsTable({
       filter: 'choice',
     },
     { id: 'producer', label: c.producer, value: (lot) => lot.producer, filter: 'choice' },
-    { id: 'lot', label: c.lot, value: (lot) => lot.lotNumber },
+    { id: 'lot', label: c.lot, value: (lot) => lot.lotNumber.trim() || s.noNumber },
     {
       id: 'stock',
       label: c.stock,
@@ -113,11 +113,11 @@ export function LotsTable({
       <DataTable
         actions={(lot) => (
           <Button
-            aria-label={s.lots.open(lot.lotNumber)}
+            aria-label={s.lots.open(lotName(lot))}
             icon="chevron-right"
             onClick={() => onOpenLot(lot.id)}
             size="small"
-            title={s.lots.open(lot.lotNumber)}
+            title={s.lots.open(lotName(lot))}
             variant="ghost"
           />
         )}
@@ -127,7 +127,7 @@ export function LotsTable({
         label={s.lots.label}
         onOpen={(lot) => onOpenLot(lot.id)}
         rowKey={(lot) => lot.id}
-        rowLabel={(lot) => lot.lotNumber}
+        rowLabel={lotLabel}
         rows={lots}
       />
     </section>
