@@ -3,14 +3,17 @@ import {
   finalizesOperation,
   formatDateTime,
   isAssignedTo,
+  winerySettings,
   workOrderStatus,
   workOrderStatusLabel,
   type CurrentUser,
 } from '../../domain/domain'
+import { wineryFields, type ChoiceLists } from '../../domain/fields'
+import { fieldColumn } from '../batches/batchColumns'
 import type { WorkOrder, WorkOrderStatus } from '../../domain/types'
 import { phoneLayout, useMediaQuery } from '../../lib/useMediaQuery'
 import { strings } from '../../strings'
-import type { Permissions } from '../../systems/winery'
+import { useWinery, type Permissions } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
 import { Icon, type IconName } from '../../ui/ui'
@@ -45,6 +48,15 @@ export function WorkOrdersView({
   orders: WorkOrder[]
 }) {
   const phone = useMediaQuery(phoneLayout)
+  const { state } = useWinery().data
+  const lists: ChoiceLists = {
+    categories: state.categories,
+    varieties: state.varieties,
+    qualityGrades: state.qualityGrades,
+    cellars: state.cellars,
+    treatmentProducts: state.treatmentProducts,
+    listItems: state.listItems,
+  }
   const [filter, setFilter] = useState<'all' | WorkOrderStatus>('all')
   const [mineOnly, setMineOnly] = useState(false)
   const statusOf = (order: WorkOrder) => workOrderStatus(order, now)
@@ -117,6 +129,10 @@ export function WorkOrdersView({
     { id: 'estimate', label: c.estimate, value: (order) => order.estimatedMinutes, hidden: true },
     { id: 'worked', label: c.worked, value: (order) => order.workedMinutes, hidden: true },
     { id: 'description', label: c.description, value: (order) => order.comment, hidden: true },
+    // The winery's work-order fields (#15), shown once chosen, each with its filter.
+    ...wineryFields(winerySettings(state.settings), 'work-order').map((field) =>
+      fieldColumn<WorkOrder>(field, (order) => order.fields?.[field.id], lists, true),
+    ),
   ]
 
   return (

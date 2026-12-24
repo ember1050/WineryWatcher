@@ -9,7 +9,7 @@ import type { Column } from '../../ui/DataTable'
 const c = strings.batches.columns
 
 /** A winery field's column, by the kind of field: numbers and days to range over, yes or no and options to tick, text to search. */
-function fieldColumn<Row>(field: FieldDefinition, valueOf: (row: Row) => FieldValue | undefined, lists: ChoiceLists, hidden: boolean): Column<Row> {
+export function fieldColumn<Row>(field: FieldDefinition, valueOf: (row: Row) => FieldValue | undefined, lists: ChoiceLists, hidden: boolean): Column<Row> {
   const column = { id: `field-${field.id}`, label: field.label, hidden: hidden || !field.active }
   switch (field.type) {
     case 'number':
