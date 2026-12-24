@@ -1276,11 +1276,18 @@ export function splitBatch(
     return { ...item, batchNumber: number, vessel }
   })
 
-  if (allocatedVolume > sourceBatch.currentVolumeL) {
-    throw new Error('Allocated split volume exceeds the source batch volume.')
+  const loss = input.lossVolumeL ?? 0
+  if (!Number.isFinite(loss) || loss < 0) {
+    throw new Error('Loss must be zero or greater.')
+  }
+  if (allocatedVolume + loss > sourceBatch.currentVolumeL) {
+    throw new Error(
+      loss > 0 ? 'The split and its loss exceed the source batch volume.' : 'Allocated split volume exceeds the source batch volume.',
+    )
   }
 
-  const remainder = sourceBatch.currentVolumeL - allocatedVolume
+  const remainder = Math.round((sourceBatch.currentVolumeL - allocatedVolume - loss) * 1000) / 1000
+  const filtered = filteredOn(input.filtration)
   // A batch that isn't in a tank has none to empty.
   const sourceVessel = vessels.find(
     (vessel) => vessel.id === sourceBatch.vesselId,
@@ -1312,10 +1319,11 @@ export function splitBatch(
           title: 'Created by batch split',
           detail: `${formatVolume(destination.volumeL)} split from ${
             sourceBatch.number
-          }.${input.comment ? ` ${input.comment}` : ''}`,
+          }.${filtered.words}${input.comment ? ` ${input.comment}` : ''}`,
           occurredAt: input.occurredAt,
           actor: ACTOR,
           mentions: [batchMention(sourceBatch)],
+          ...filtered.fields,
         },
       ],
     }
@@ -1325,6 +1333,7 @@ export function splitBatch(
   const sourceUpdate: Batch = {
     ...sourceBatch,
     currentVolumeL: remainder,
+    lossVolumeL: sourceBatch.lossVolumeL + loss,
     ...placeBatch(sourceBatch, remainder > 0 ? sourceBatch.vesselId : null, input.occurredAt),
     status: remainder > 0 ? 'active' : 'finished',
     updatedAt: input.occurredAt,
@@ -1335,12 +1344,13 @@ export function splitBatch(
         title: 'Batch split',
         detail: `${formatVolume(allocatedVolume)} split into ${childBatches
           .map((batch) => batch.number)
-          .join(', ')}; ${formatVolume(remainder)} remains.${
+          .join(', ')}; ${formatVolume(remainder)} remains${loss > 0 ? `; ${formatVolume(loss)} loss` : ''}.${filtered.words}${
           input.comment ? ` ${input.comment}` : ''
         }`,
         occurredAt: input.occurredAt,
         actor: ACTOR,
         mentions: childBatches.map(batchMention),
+        ...filtered.fields,
       },
       ...sourceBatch.events,
     ],

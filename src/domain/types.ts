@@ -713,6 +713,10 @@ export interface SplitBatchInput {
   destinations: SplitDestinationInput[]
   comment: string
   occurredAt: string
+  /** Wine lost on the way, such as to a filter (#15). Older plans lack it. */
+  lossVolumeL?: number
+  /** When the wine was filtered on the way (#15). Older plans lack it. */
+  filtration?: Filtration
 }
 
 export interface BlendContributionInput {

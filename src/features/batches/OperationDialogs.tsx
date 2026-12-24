@@ -378,7 +378,7 @@ export function RackDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          const { filtration: filtered, problem } = filtration.read()
+          const { filtration: recorded, problem } = filtration.read()
           if (problem) {
             setError(problem)
             return
@@ -400,7 +400,7 @@ export function RackDialog({
                   })),
                 }
               : {}),
-            ...(filtered ? { filtration: filtered } : {}),
+            ...(recorded ? { filtration: recorded } : {}),
           }
           if (isPlanSubmit(event)) onPlan?.(input)
           else setError(onRack(input))
@@ -686,6 +686,7 @@ export function PutInTankDialog({
 
 /** Splits part of a batch into new child batches in empty tanks. */
 export function SplitDialog({
+  filtered,
   initial,
   onPlan,
   planOnly,
@@ -700,6 +701,8 @@ export function SplitDialog({
   batch: Batch
   batches: Batch[]
   onClose: () => void
+  /** Starts with Filtered ticked, for an order with a Filtration step (#15). */
+  filtered?: boolean
   onSplit: (input: SplitBatchInput) => string | null
   settings: WinerySettings
   vessels: Vessel[]
@@ -711,6 +714,10 @@ export function SplitDialog({
   const [occurredAt, setOccurredAt] = useState(localDateTimeValue())
   const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
+  // Wine lost on the way, such as to a filter, as racks and blends record it (#15).
+  const [loss, setLoss] = useState(String(initial?.lossVolumeL ?? 0))
+  const lossL = Number(loss) || 0
+  const filtration = useFiltration(initial?.filtration ?? (filtered ? { fields: {} } : undefined))
   // One number for every tank that could take part, so added rows always get a free one.
   const childNumbers = settings.autoBatchNumbers
     ? nextBatchNumbers(batches, settings.batchNumberFormat, emptyVessels.length)
@@ -754,7 +761,7 @@ export function SplitDialog({
     (sum, row) => sum + (Number(row.volumeL) || 0),
     0,
   )
-  const remainder = batch.currentVolumeL - totalSplit
+  const remainder = batch.currentVolumeL - totalSplit - lossL
   const updateSplitRow = (
     key: string,
     patch: Partial<(typeof splitRows)[number]>,
@@ -772,7 +779,7 @@ export function SplitDialog({
   const [leftOut, setLeftOut] = useState(0)
   const useTanks = (ids: string[]) => {
     const chosen = ids.flatMap((id) => emptyVessels.filter((vessel) => vessel.id === id))
-    const volumes = fillInOrder(batch.currentVolumeL, chosen.map((vessel) => vessel.capacityL))
+    const volumes = fillInOrder(batch.currentVolumeL - lossL, chosen.map((vessel) => vessel.capacityL))
     const reached = chosen.filter((_, index) => volumes[index] > 0)
     setSplitRows(
       reached.map((vessel, index) => ({
@@ -797,6 +804,11 @@ export function SplitDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
+          const { filtration: recorded, problem } = filtration.read()
+          if (problem) {
+            setError(problem)
+            return
+          }
           const input: SplitBatchInput = {
             batchId: batch.id,
             destinations: splitRows.map((row) => ({
@@ -808,6 +820,8 @@ export function SplitDialog({
             })),
             occurredAt: new Date(occurredAt).toISOString(),
             comment: comment.trim(),
+            ...(lossL > 0 ? { lossVolumeL: lossL } : {}),
+            ...(recorded ? { filtration: recorded } : {}),
           }
           if (isPlanSubmit(event)) onPlan?.(input)
           else setError(onSplit(input))
@@ -965,7 +979,7 @@ export function SplitDialog({
               className="secondary-button add-row-button"
               onClick={() => {
                 const volumes = proposeSplitVolumes(
-                  batch.currentVolumeL,
+                  batch.currentVolumeL - lossL,
                   splitRows.map(
                     (row) => vessels.find((vessel) => vessel.id === row.destinationVesselId)?.capacityL ?? 0,
                   ),
@@ -981,6 +995,13 @@ export function SplitDialog({
           </div>
         )}
         <div className="form-grid operation-meta-grid">
+          <label>
+            <span>Splitting loss</span>
+            <div className="input-suffix">
+              <input min="0" onChange={(event) => setLoss(event.target.value)} required step="any" type="number" value={loss} />
+              <b>L</b>
+            </div>
+          </label>
           <label>
             <span>Occurred at</span>
             <input
@@ -998,12 +1019,14 @@ export function SplitDialog({
             />
           </label>
         </div>
+        <FiltrationFields filtration={filtration} />
         <div
           className={`operation-preview ${remainder < 0 ? 'error' : ''}`}
         >
           <strong>Split preview</strong>
           <span>
             {formatVolume(totalSplit)} assigned ·{' '}
+            {lossL > 0 && `${formatVolume(lossL)} loss · `}
             {remainder >= 0
               ? sourceVessel
                 ? `${formatVolume(remainder)} remains in ${sourceVessel.name}`
@@ -1027,6 +1050,7 @@ export function SplitDialog({
 
 /** Blends batches into a tank, creating a new batch or adding to the one there. */
 export function BlendDialog({
+  filtered,
   initial,
   onPlan,
   planOnly,
@@ -1041,6 +1065,8 @@ export function BlendDialog({
 }: {
   batch: Batch
   batches: Batch[]
+  /** Starts with Filtered ticked, for an order with a Filtration step (#15). */
+  filtered?: boolean
   onBlend: (input: BlendBatchesInput) => string | null
   onClose: () => void
   qualityGrades: QualityGradeDefinition[]
@@ -1090,7 +1116,7 @@ export function BlendDialog({
         ],
   )
   const [loss, setLoss] = useState(String(initial?.lossVolumeL ?? 0))
-  const filtration = useFiltration(initial?.filtration)
+  const filtration = useFiltration(initial?.filtration ?? (filtered ? { fields: {} } : undefined))
   // Tanks chosen together that the blend doesn't reach are left out.
   const [leftOut, setLeftOut] = useState(0)
   const blendTargetVesselId = targets[0]?.vesselId ?? ''
@@ -1210,7 +1236,7 @@ export function BlendDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          const { filtration: filtered, problem } = filtration.read()
+          const { filtration: recorded, problem } = filtration.read()
           if (problem) {
             setError(problem)
             return
@@ -1247,7 +1273,7 @@ export function BlendDialog({
             actor: currentActor(),
             comment: comment.trim(),
             confirmTargetClean: blendCleanConfirmed,
-            ...(filtered ? { filtration: filtered } : {}),
+            ...(recorded ? { filtration: recorded } : {}),
           }
           if (isPlanSubmit(event)) onPlan?.(input)
           else setError(onBlend(input))

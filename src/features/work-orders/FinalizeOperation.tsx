@@ -104,7 +104,7 @@ export function PlanOperation({
   onPlan,
 }: {
   batch: Batch
-  /** A rack starts with Filtered ticked, for a Filtration order (#15). */
+  /** A rack, split, or blend starts with Filtered ticked, for a Filtration order or step (#15). */
   filtered?: boolean
   /** The plan so far, when changing it. */
   initial?: PlannedOperation
@@ -136,6 +136,7 @@ export function PlanOperation({
         <SplitDialog
           {...common}
           batches={state.batches}
+          filtered={filtered}
           initial={initial?.kind === 'split' ? initial.input : undefined}
           onPlan={(input) => onPlan({ kind: 'split', input })}
           onSplit={none}
@@ -148,6 +149,7 @@ export function PlanOperation({
         <BlendDialog
           {...common}
           batches={state.batches}
+          filtered={filtered}
           initial={initial?.kind === 'blend' ? initial.input : undefined}
           onBlend={none}
           onPlan={(input) => onPlan({ kind: 'blend', input })}

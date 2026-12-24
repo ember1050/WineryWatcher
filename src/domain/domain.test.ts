@@ -487,6 +487,29 @@ describe('batch operations', () => {
     })
   })
 
+  it('splits with a loss and a filtration, recorded on the wine and each new one (#15)', () => {
+    const before = initialBatches.find((item) => item.id === 'batch-pinot-alert')!
+    const input = {
+      batchId: before.id,
+      destinations: [{ vesselId: 'v-a04', volumeL: 2_000, batchNumber: '2026-PN-006-A', designation: 'Filtered', confirmClean: false }],
+      comment: '',
+      occurredAt: '2026-10-29T11:00:00.000Z',
+      lossVolumeL: 12,
+      filtration: { fields: { grade: 'K150' } },
+    }
+    expect(() => splitBatch(initialVessels, initialBatches, initialLineage, { ...input, lossVolumeL: before.currentVolumeL })).toThrow(
+      'The split and its loss exceed the source batch volume.',
+    )
+    const result = splitBatch(initialVessels, initialBatches, initialLineage, input)
+    const source = result.batches.find((item) => item.id === before.id)
+    expect(source).toMatchObject({ currentVolumeL: before.currentVolumeL - 2_012, lossVolumeL: before.lossVolumeL + 12 })
+    expect(source?.events[0]).toMatchObject({ fields: { grade: 'K150' } })
+    expect(source?.events[0].detail).toContain('; 12 L loss. Filtered.')
+    const child = result.batches.find((item) => item.number === '2026-PN-006-A')
+    expect(child?.events[0]).toMatchObject({ fields: { grade: 'K150' } })
+    expect(child?.events[0].detail).toContain('split from 2026-PN-006. Filtered.')
+  })
+
   it('blends contributions into a new target and preserves source remainder', () => {
     const result = blendBatches(
       initialVessels,
