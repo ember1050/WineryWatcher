@@ -28,9 +28,13 @@ schema; apply new ones in filename order.
   can't save values that now mean something else; the app asks for a reload.
   Raise the minimum only once the app sending the new version is live
   (`docs/architecture.md`, "New versions and old tabs").
-- Owners can delete a winery (`delete_winery`), which removes its members,
-  invites, records, and history. Members who still have it open are told it
-  is gone the next time the app checks for changes.
+- Owners can delete a winery (`delete_winery`), typing its name, which the
+  server checks too. It removes the winery's members, invites, records, and
+  history; members who still have it open are told it is gone the next time
+  the app checks for changes. Each deletion is logged for good in
+  `private.winery_deletions`, and a copy of everything is kept in
+  `private.deleted_wineries` for 14 days. Older copies go nightly (the
+  `purge-deleted-wineries` cron job) and whenever another winery is deleted.
 - Supabase's security advisor warns that the `public` functions can be called
   by signed-in users. That's intended: they are the app's API, and each one
   checks the caller's sign-in, membership, and role. Policy helpers live in
@@ -57,6 +61,22 @@ It needs the project's secret key, which must never be committed:
 ```bash
 SUPABASE_SECRET_KEY=sb_secret_... node scripts/check-backend.mjs
 ```
+
+## Restore a deleted winery
+
+Within 14 days of a deletion, from the dashboard's SQL editor, and only with
+the winery owner's OK:
+
+```sql
+select winery_id, name, deleted_by_email, deleted_at
+from private.winery_deletions order by deleted_at desc;
+
+select private.restore_winery('<winery id>');
+```
+
+It brings back the winery, its members (but not accounts deleted since), its
+records in the order they were saved, and its history. Invitations aren't
+restored, and feedback sent from it stays unlinked.
 
 ## Backups
 

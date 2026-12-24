@@ -381,12 +381,15 @@ try {
   )
   check('the winery revision advances with saves', revision > 0, `revision ${revision}`)
 
-  // Deleting the winery
-  const workerDeletes = await rpc(worker, 'delete_winery', { p_winery_id: wineryId })
+  // Deleting the winery: owners only, typing its name, which the server checks too (#19)
+  const named = { p_winery_id: wineryId, p_name: 'Backend Check Cellars' }
+  const workerDeletes = await rpc(worker, 'delete_winery', named)
   check("cellar workers can't delete the winery", denied(workerDeletes), describe(workerDeletes))
-  const outsiderDeletes = await rpc(outsider, 'delete_winery', { p_winery_id: wineryId })
+  const outsiderDeletes = await rpc(outsider, 'delete_winery', named)
   check("outsiders can't delete the winery", denied(outsiderDeletes), describe(outsiderDeletes))
-  const deleted = await rpc(owner, 'delete_winery', { p_winery_id: wineryId })
+  const misnamed = await rpc(owner, 'delete_winery', { ...named, p_name: 'backend check cellars' })
+  check('owners must type its name exactly', !ok(misnamed) && describe(misnamed).includes('name exactly'), describe(misnamed))
+  const deleted = await rpc(owner, 'delete_winery', named)
   const recordsLeft = await admin(`/rest/v1/winery_records?winery_id=eq.${wineryId}&select=id`)
   const membersLeft = await admin(`/rest/v1/winery_members?winery_id=eq.${wineryId}&select=user_id`)
   check(
