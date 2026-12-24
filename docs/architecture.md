@@ -151,6 +151,15 @@ From then on the server refuses saves from older tabs (`PT426`), stores
 nothing of them, and the app asks for a reload. `scripts/check-backend.mjs`
 checks that the app's version meets the minimum the migrations give.
 
+From version 5.1.0 a refused tab keeps what wasn't saved in that browser
+(`<storage prefix>.kept-changes`, `src/storage/cloud/keptChanges.ts`), with
+the app version that made it. Once a newer version opens the winery, it lists
+those changes and offers to save them on the latest records: values the
+person changed win, and everything else stays as it is, including fields
+their version didn't know. Changes to records deleted since are left out and
+counted. Before raising the minimum, check that changes from the older
+version still make sense merged that way.
+
 Such a change never reinterprets records already saved. If they need
 converting, a migration converts them, rehearsed first in a transaction that
 rolls back.
