@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
-import { formatDateTime, workOrderStatus, workOrderStatusLabel } from '../../domain/domain'
+import { formatDateTime, winerySettings, workOrderStatus, workOrderStatusLabel } from '../../domain/domain'
 import { formatNumber, formatVolume } from '../../domain/format'
 import { isLotUsable } from '../../domain/inventory'
 import { measurementHeading, roundAmount, roundDose, roundWines } from '../../domain/rounds'
 import type { WorkOrder, WorkOrderRound } from '../../domain/types'
+import { orderFieldRows } from '../../domain/workOrderFields'
+import { fieldValueText } from '../../systems/fields'
 import type { WineryState } from '../../storage/wineryData'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -70,6 +72,7 @@ function OrderSheet({ now, order, state }: { now: number; order: WorkOrder; stat
       </dl>
       {order.operation && <Section title={strings.workOrders.planned}>{describeOperation(order.operation, state)}</Section>}
       {order.round && <RoundSheet round={order.round} state={state} />}
+      <FieldsSheet order={order} state={state} />
       {order.comment && <Section title={p.description}>{order.comment}</Section>}
       {product?.procedure && <Section title={product.procedureName || p.procedure}>{product.procedure}</Section>}
       {product?.documents && product.documents.length > 0 && (
@@ -86,6 +89,57 @@ function OrderSheet({ now, order, state }: { now: number; order: WorkOrder; stat
         ))}
       </div>
     </article>
+  )
+}
+
+/**
+ * What the order asks the worker to fill in (#15): a box for each step, ticked once done, and each
+ * field with its value, or a line to write it on.
+ */
+function FieldsSheet({ order, state }: { order: WorkOrder; state: WineryState }) {
+  const rows = orderFieldRows(order.items, winerySettings(state.settings), order.fields)
+  if (rows.length === 0) return null
+  const f = strings.workOrders.fields
+  const lists = {
+    categories: state.categories,
+    varieties: state.varieties,
+    qualityGrades: state.qualityGrades,
+    cellars: state.cellars,
+    treatmentProducts: state.treatmentProducts,
+    listItems: state.listItems,
+  }
+  const steps = rows.filter(({ field }) => field.type === 'step')
+  const others = rows.filter(({ field }) => field.type !== 'step')
+  return (
+    <section className={styles.section}>
+      <h4>{f.title}</h4>
+      {steps.length > 0 && (
+        <ul className={styles.steps}>
+          {steps.map(({ field, required }) => (
+            <li key={field.id}>
+              <span aria-hidden="true" className={styles.box}>
+                {order.fields?.[field.id] === true ? '✓' : ''}
+              </span>
+              {required ? field.label : f.optional(field.label)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {others.length > 0 && (
+        <dl className={styles.details}>
+          {others.map(({ field }) => {
+            const value = order.fields?.[field.id]
+            return (
+              <div key={field.id}>
+                {/* Left to write in, a number says its unit; once filled in, its value does. */}
+                <dt>{value === undefined && field.unit ? strings.batches.columns.withUnit(field.label, field.unit) : field.label}</dt>
+                <dd className={value === undefined ? styles.line : undefined}>{value === undefined ? '' : fieldValueText(field, value, lists)}</dd>
+              </div>
+            )
+          })}
+        </dl>
+      )}
+    </section>
   )
 }
 
