@@ -5,6 +5,8 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 Up to 261223.4.1.0, each day's releases are listed together, under the day they went live.
 
 ## Unreleased
+
+## 261224.5.0.0
 ### 2026-12-24
 - Tick several wines for one analysis or treatment order, filled in as a table, printed, and compared on a chart.
 - Drag setup lists into your own order, and receive a lot without its number.
