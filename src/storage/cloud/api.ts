@@ -74,8 +74,10 @@ export class CloudError extends Error {
  * 5: a wine can be in several tanks, a part in each (#10, #17). Older code would show the wine
  * itself as waiting for a tank and let people put it in one, and would finalize a planned rack or
  * blend into several tanks as one into the first.
+ * 6: work-order templates and orders carry fields and checklist steps (#15). Older code dropped a
+ * template's fields and reading set when it saved the template, and marked orders done without them.
  */
-export const CLIENT_VERSION = 5
+export const CLIENT_VERSION = 6
 
 interface ApiError {
   message?: string
