@@ -249,7 +249,7 @@ function FieldsSection({ target }: { target: FieldTarget }) {
           field && (
             <>
               <ActiveToggle active={field.active} name={field.label} onToggle={() => toggle.run(field.id)} />
-              {!fieldInUse(field.id, state.batches) && (
+              {!fieldInUse(field.id, state.batches, state.workOrders) && (
                 <Button
                   aria-label={c.deleteItem(field.label)}
                   onClick={() => window.confirm(s.fields.confirmDelete(field.label)) && remove.run(field.id)}
@@ -306,7 +306,7 @@ function FieldForm({ item, onDone, target }: FormProps<FieldDefinition> & { targ
   const lists = winerySettings(state.settings).lists ?? []
   const save = useCommand(saveField)
   // Records with values keep a field's type and options.
-  const locked = item !== undefined && fieldInUse(item.id, state.batches)
+  const locked = item !== undefined && fieldInUse(item.id, state.batches, state.workOrders)
   const [draft, bind] = useDraft({
     label: item?.label ?? '',
     type: item?.type ?? 'text',

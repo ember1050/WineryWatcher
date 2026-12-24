@@ -42,6 +42,8 @@ export const en = {
     optional: 'Optional',
     yes: 'Yes',
     no: 'No',
+    /** A ticked checklist step on a work order (#15). */
+    stepDone: 'Done',
     /** Heads an operation's preview of what it will do. */
     result: 'Result',
   },
@@ -351,7 +353,7 @@ export const en = {
       resetHint: (name: string) => `Leave empty to call it ${name} again.`,
       add: 'Add field',
       type: 'Type',
-      types: { text: 'Text', number: 'Number', choice: 'Choice', date: 'Date', 'yes-no': 'Yes or no' },
+      types: { step: 'Checklist step', text: 'Text', number: 'Number', choice: 'Choice', date: 'Date', 'yes-no': 'Yes or no' },
       long: 'Several lines',
       unit: 'Unit',
       decimals: 'Decimals',
@@ -367,6 +369,7 @@ export const en = {
         choice: (source: string, multiple: boolean) => `${multiple ? 'Choices' : 'Choice'} from ${source}`,
         date: 'Date',
         'yes-no': 'Yes or no',
+        step: 'Checklist step',
       },
       optionsRequired: 'Enter at least one option.',
       sourceMissing: 'Choose where its options come from.',

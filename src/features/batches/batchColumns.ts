@@ -29,6 +29,12 @@ function fieldColumn<Row>(field: FieldDefinition, valueOf: (row: Row) => FieldVa
           return typeof value === 'string' ? (localDay(value) ?? undefined) : undefined
         },
       }
+    case 'step':
+      return {
+        ...column,
+        filter: 'choice',
+        value: (row) => (valueOf(row) === true ? strings.common.stepDone : undefined),
+      }
     case 'yes-no':
       return {
         ...column,

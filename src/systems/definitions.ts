@@ -34,6 +34,7 @@ import type {
   WebLink,
   WinerySettings,
   WorkerAddable,
+  WorkOrderFieldItem,
   WorkOrderTemplate,
   WorkOrderType,
 } from '../domain/types'
@@ -220,6 +221,10 @@ export interface TemplateInput {
   /** As typed; empty for none. */
   estimate: string
   description: string
+  /** What the worker fills in (#15); left out, the template keeps its own. */
+  items?: WorkOrderFieldItem[]
+  /** The reading set to measure; empty for none, left out to keep the template's. */
+  readingSetId?: string
 }
 
 export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
@@ -229,14 +234,21 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
   if (minutes !== undefined && !(Number.isInteger(minutes) && minutes >= 0)) {
     throw new CommandError(s.orders.estimateInvalid)
   }
+  const existing = state.workOrderTemplates.find((item) => item.id === input.id)
+  const fieldIds = new Set(wineryFields(winerySettings(state.settings), 'work-order').map((field) => field.id))
+  const items = input.items?.filter((item, index, all) => fieldIds.has(item.fieldId) && all.findIndex((other) => other.fieldId === item.fieldId) === index)
   const template: WorkOrderTemplate = {
+    // What a later version of the app adds to a template stays when this one saves it.
+    ...existing,
     id: input.id ?? newId(name),
     name,
     type: input.type,
     estimatedMinutes: minutes,
     description: input.description.trim(),
-    active: state.workOrderTemplates.find((item) => item.id === input.id)?.active ?? true,
-    ...keptPlace(state.workOrderTemplates.find((item) => item.id === input.id)),
+    active: existing?.active ?? true,
+    items: items ?? existing?.items,
+    readingSetId: input.readingSetId === undefined ? existing?.readingSetId : input.readingSetId || undefined,
+    ...keptPlace(existing),
   }
   return {
     changes: { workOrderTemplates: upsert(state.workOrderTemplates, template) },
@@ -297,7 +309,7 @@ export function canDeleteItem(state: WineryState, collection: Switchable, id: st
       return true
     case 'listItems': {
       const item = state.listItems.find((entry) => entry.id === id)
-      return !item || !listItemInUse(item, winerySettings(state.settings), state.batches)
+      return !item || !listItemInUse(item, winerySettings(state.settings), state.batches, state.workOrders)
     }
   }
 }
@@ -577,7 +589,7 @@ export const saveField: Command<FieldInput> = (state, input) => {
   const label = uniqueName(input.label, fieldNames(state, settings, target), input.id, s.fields.thing)
   if (
     existing &&
-    fieldInUse(existing.id, state.batches) &&
+    fieldInUse(existing.id, state.batches, state.workOrders) &&
     (input.type !== existing.type ||
       (existing.type === 'choice' && (input.source !== existing.source || input.multiple !== (existing.multiple === true))))
   ) {
@@ -635,7 +647,7 @@ export const deleteField: Command<string> = (state, id) => {
   const settings = winerySettings(state.settings)
   const field = settings.fields?.find((item) => item.id === id)
   if (!field) throw new CommandError(s.fields.missing)
-  if (fieldInUse(id, state.batches)) throw new CommandError(s.fields.inUse(field.label))
+  if (fieldInUse(id, state.batches, state.workOrders)) throw new CommandError(s.fields.inUse(field.label))
   const keep = (item: object) => !('fieldId' in item) || item.fieldId !== id
   const forms = settings.forms?.map((form) =>
     form.kind === 'batch' ? { ...form, items: form.items.filter(keep) } : { ...form, items: form.items.filter(keep) },

@@ -140,14 +140,14 @@ export interface WinerySettings {
   lists?: OptionList[]
 }
 
-/** What a custom field holds, chosen by the owner who adds it. */
-export type FieldType = 'text' | 'number' | 'choice' | 'date' | 'yes-no'
+/** What a custom field holds, chosen by the owner who adds it. A step is a work order's checklist item, ticked when done (#15). */
+export type FieldType = 'text' | 'number' | 'choice' | 'date' | 'yes-no' | 'step'
 
 /** The lists in Settings a choice field can take its options from, or an owner's own list ("list:" and its id). */
 export type ChoiceSource = 'categories' | 'varieties' | 'grades' | 'cellars' | 'products' | `list:${string}`
 
 /** The records a field is on. */
-export type FieldTarget = 'batch' | 'reading' | 'filtration'
+export type FieldTarget = 'batch' | 'reading' | 'filtration' | 'work-order'
 
 /**
  * A field an owner adds to the winery's forms. Its id never changes, so values
@@ -399,6 +399,17 @@ export interface WorkOrderTemplate extends Positioned {
   description: string
   /** Off stops a template being offered. Orders keep their own copy of it, so it can also be deleted. */
   active: boolean
+  /** What the worker fills in, in order; copied into each new order (#15). Older records lack it. */
+  items?: WorkOrderFieldItem[]
+  /** A reading set to measure, recorded as readings when the order is finished (#15). */
+  readingSetId?: string
+}
+
+/** One of the winery's work-order fields on a template or an order (#15). */
+export interface WorkOrderFieldItem {
+  fieldId: string
+  /** A step must be ticked, any other field filled in, before the order can be finished. Steps are added required. */
+  required: boolean
 }
 
 export type WorkOrderType =
@@ -460,6 +471,12 @@ export interface WorkOrder {
   links?: WebLink[]
   /** One order over several wines, filled in as a table (#15). */
   round?: WorkOrderRound
+  /** The fields to fill in, copied from its template when it was made (#15). */
+  items?: WorkOrderFieldItem[]
+  /** What's been filled in, by field id; a step is true once ticked. */
+  fields?: Record<string, FieldValue>
+  /** A reading set to measure when it's finished, recorded as readings (#15). */
+  readingSetId?: string
 }
 
 /**

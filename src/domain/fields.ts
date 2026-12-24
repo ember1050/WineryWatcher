@@ -12,6 +12,7 @@ import type {
   TreatmentProduct,
   VarietyDefinition,
   WinerySettings,
+  WorkOrder,
 } from './types'
 
 /** An option a choice field offers: an item of the list it draws on. */
@@ -57,24 +58,37 @@ export function choiceOptions(source: ChoiceSource | undefined, lists: ChoiceLis
   return listId ? listed(lists.listItems.filter((item) => item.listId === listId)) : []
 }
 
-/** The kinds of field each record kind can have: readings' numbers are their measurements. */
+/** The kinds of field each record kind can have: readings' numbers are their measurements; only work orders have steps (#15). */
 export const fieldTypesFor = (target: FieldTarget): FieldType[] =>
-  target === 'reading' ? ['text', 'choice', 'yes-no'] : ['text', 'number', 'choice', 'date', 'yes-no']
+  target === 'reading'
+    ? ['text', 'choice', 'yes-no']
+    : target === 'work-order'
+      ? ['step', 'text', 'number', 'choice', 'date', 'yes-no']
+      : ['text', 'number', 'choice', 'date', 'yes-no']
 
-/** Every set of field values the batches keep: each batch's own, and those given with its readings (#8). */
-const valuesIn = (batches: Batch[]) => batches.flatMap((batch) => [batch.fields, ...batch.events.map((event) => event.fields)])
+/** Every set of field values kept: each batch's own, those given with its readings (#8), and each work order's (#15). */
+const valuesIn = (batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields'>>) => [
+  ...batches.flatMap((batch) => [batch.fields, ...batch.events.map((event) => event.fields)]),
+  ...workOrders.map((order) => order.fields),
+]
 
 /** True once a record has a value for the field: it can then only be turned off, and its type can't change. */
-export const fieldInUse = (fieldId: string, batches: Batch[]) => valuesIn(batches).some((values) => values?.[fieldId] !== undefined)
+export const fieldInUse = (fieldId: string, batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields'>> = []) =>
+  valuesIn(batches, workOrders).some((values) => values?.[fieldId] !== undefined)
 
 /** The fields that take their options from an owner's list. */
 export const fieldsUsingList = (settings: Pick<WinerySettings, 'fields'>, listId: string): FieldDefinition[] =>
   (settings.fields ?? []).filter((field) => sourceList(field.source) === listId)
 
 /** True once a record has chosen the option in a field that draws on its list. */
-export function listItemInUse(item: Pick<ListItem, 'id' | 'listId'>, settings: Pick<WinerySettings, 'fields'>, batches: Batch[]) {
+export function listItemInUse(
+  item: Pick<ListItem, 'id' | 'listId'>,
+  settings: Pick<WinerySettings, 'fields'>,
+  batches: Batch[],
+  workOrders: Array<Pick<WorkOrder, 'fields'>> = [],
+) {
   const fieldIds = fieldsUsingList(settings, item.listId).map((field) => field.id)
-  return valuesIn(batches).some((values) =>
+  return valuesIn(batches, workOrders).some((values) =>
     fieldIds.some((id) => {
       const value = values?.[id]
       return value === item.id || (Array.isArray(value) && value.includes(item.id))
@@ -82,13 +96,14 @@ export function listItemInUse(item: Pick<ListItem, 'id' | 'listId'>, settings: P
   )
 }
 
-/** What a field's input holds until saved: text as typed, yes or no as "yes" or "no", or the chosen options' ids. */
+/** What a field's input holds until saved: text as typed, yes or no (or a ticked step) as "yes" or "no", or the chosen options' ids. */
 export type FieldDraft = string | string[]
 
-/** A field's value from its input: undefined when left empty, null when a number isn't one. */
+/** A field's value from its input: undefined when left empty (or a step not ticked), null when a number isn't one. */
 export function valueFromDraft(field: FieldDefinition, draft: FieldDraft | undefined): FieldValue | undefined | null {
   if (Array.isArray(draft)) return draft.length > 0 ? draft : undefined
   const text = draft?.trim() ?? ''
+  if (field.type === 'step') return text === 'yes' ? true : undefined
   if (text === '') return undefined
   if (field.type === 'number') return Number.isFinite(Number(text)) ? Number(text) : null
   if (field.type === 'yes-no') return text === 'yes'
