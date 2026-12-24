@@ -136,6 +136,10 @@ export function productInUse(
     records.inventoryLots.some((lot) => lot.productId === productId) ||
     records.planTemplates.some((template) => planned(template.stages)) ||
     records.fermentationPlans.some((plan) => planned(plan.stages)) ||
-    records.workOrders.some((order) => order.operation?.kind === 'treatment' && order.operation.input.productId === productId)
+    records.workOrders.some(
+      (order) =>
+        (order.operation?.kind === 'treatment' && order.operation.input.productId === productId) ||
+        (order.round?.kind === 'treatment' && order.round.productId === productId),
+    )
   )
 }

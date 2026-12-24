@@ -458,7 +458,38 @@ export interface WorkOrder {
   operation?: PlannedOperation
   /** Documents for the job, such as a procedure. */
   links?: WebLink[]
+  /** One order over several wines, filled in as a table (#15). */
+  round?: WorkOrderRound
 }
+
+/**
+ * One work order over several wines (#15). An analysis round measures each
+ * for the same things; a treatment round gives each the same dose of a
+ * product. What's typed is kept on the order as it's typed, and booking
+ * records it all at once, as at one time.
+ */
+export type WorkOrderRound =
+  | {
+      kind: 'analysis'
+      /** The wines, in the order they're worked through. */
+      batchIds: string[]
+      /** What's measured, from the reading set it was made with. */
+      metricIds: MetricId[]
+      /** Typed so far, by batch and then measurement, in the winery's units. */
+      values?: Record<string, Record<MetricId, string>>
+      /** When it was booked; a reopened order isn't booked twice. */
+      bookedAt?: string
+    }
+  | {
+      kind: 'treatment'
+      batchIds: string[]
+      productId: string
+      dosage: number
+      dosageUnit: DosageUnit
+      /** Wines unticked, so left out when it's booked. */
+      skipped?: string[]
+      bookedAt?: string
+    }
 
 /** A batch operation saved for later, with the same input the direct action takes. */
 export type PlannedOperation =

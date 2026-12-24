@@ -277,15 +277,18 @@ describe('definition commands', () => {
       active: true,
     }
     const stage = { ...state.planTemplates[0].stages[0], additions: [{ productId: product.id, dosage: 20 }] }
+    const round = { ...state.workOrders[0], id: 'wo-round', operation: undefined, round: { kind: 'treatment' as const, batchIds: ['batch-riesling'], productId: product.id, dosage: 20, dosageUnit: 'mL/hL' as const } }
     const withProduct = {
       ...state,
       treatmentProducts: [...state.treatmentProducts, product],
       planTemplates: [{ ...state.planTemplates[0], stages: [stage] }],
+      workOrders: [...state.workOrders, round],
     }
     const bySulfur = { ...editOf(product), ingredient: 'SO2', strength: '15', dosageUnit: 'mg/L', standardDosage: '30' } as const
     const { changes } = saveProduct(withProduct, bySulfur, context)
     // 20 mL/hL of a 15% solution holds 30 mg/L of SO2.
     expect(changes.planTemplates?.[0].stages[0].additions).toEqual([{ productId: product.id, dosage: 30, dosageUnit: 'mg/L' }])
+    expect(changes.workOrders?.find((item) => item.id === 'wo-round')?.round).toMatchObject({ dosage: 30, dosageUnit: 'mg/L' })
   })
 
   it('accepts a known currency in any case and refuses others', () => {
@@ -617,7 +620,7 @@ describe('deleting setup items', () => {
     )
   })
 
-  it('deletes a product until stock, a plan, or a work order uses it', () => {
+  it('deletes a product until stock, a plan, or a work order or round uses it', () => {
     const product = { ...state.treatmentProducts[0], id: 'product-new', name: 'Tannin X' }
     const added = { ...state, treatmentProducts: [...state.treatmentProducts, product] }
     const additions: PlannedAddition[] = [{ productId: product.id, dosage: 10 }]
@@ -633,6 +636,8 @@ describe('deleting setup items', () => {
     const input = { batchId: 'batch', lotId: 'lot', productId: product.id, dosage: 1, quantity: 1, appliedAt: context.at, comment: '' }
     const order = { ...state.workOrders[0], operation: { kind: 'treatment' as const, input } }
     expect(canDeleteItem({ ...added, workOrders: [order] }, 'treatmentProducts', product.id)).toBe(false)
+    const round = { ...state.workOrders[0], operation: undefined, round: { kind: 'treatment' as const, batchIds: ['batch'], productId: product.id, dosage: 1, dosageUnit: 'g/hL' as const } }
+    expect(canDeleteItem({ ...added, workOrders: [round] }, 'treatmentProducts', product.id)).toBe(false)
   })
 
   it('deletes templates, as plans and orders made from them keep their own copy', () => {

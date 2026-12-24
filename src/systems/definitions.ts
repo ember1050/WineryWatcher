@@ -754,6 +754,10 @@ function keepDoses(state: WineryState, before: TreatmentProduct, after: Treatmen
   const fermentationPlans = mapKept(state.fermentationPlans, inStages)
   if (fermentationPlans !== state.fermentationPlans) changes.fermentationPlans = fermentationPlans
   const workOrders = mapKept(state.workOrders, (order) => {
+    if (order.round?.kind === 'treatment' && order.round.productId === after.id) {
+      const round = keep(order.round)
+      return round === order.round ? order : { ...order, round }
+    }
     if (order.operation?.kind !== 'treatment' || productOf(order.operation.input) !== after.id) return order
     const input = keep(order.operation.input)
     return input === order.operation.input ? order : { ...order, operation: { kind: 'treatment' as const, input } }
