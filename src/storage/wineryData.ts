@@ -9,9 +9,11 @@ import {
   initialInventoryLots,
   initialInventoryMovements,
   initialLineage,
+  initialListItems,
   initialPlanTemplates,
   initialQualityGrades,
   initialSanitationRecords,
+  initialSettings,
   initialTreatmentApplications,
   initialTreatmentProducts,
   initialVarieties,
@@ -198,11 +200,11 @@ export function sampleWineryState(): WineryState {
     treatmentApplications: initialTreatmentApplications,
     planTemplates: initialPlanTemplates,
     fermentationPlans: initialFermentationPlans,
-    settings: [],
+    settings: [initialSettings],
     qualityGrades: initialQualityGrades,
     sanitationRecords: initialSanitationRecords,
     workOrderTemplates: initialWorkOrderTemplates,
-    listItems: [],
+    listItems: initialListItems,
   })
 }
 
@@ -225,6 +227,9 @@ export function starterWineryState(): WineryState {
     qualityGrades: sample.qualityGrades,
     planTemplates: sample.planTemplates,
     workOrderTemplates: sample.workOrderTemplates,
+    // The work-order fields the templates ask for, and the Sanitizer list.
+    settings: sample.settings,
+    listItems: sample.listItems,
   }
 }
 

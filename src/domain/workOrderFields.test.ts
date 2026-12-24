@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { winerySettings } from './domain'
-import { fieldInUse, fieldTypesFor, formValues, valueFromDraft } from './fields'
+import { choiceOptions, fieldInUse, fieldTypesFor, formValues, sourceList, valueFromDraft, wineryFields } from './fields'
+import { wineryForms } from './forms'
 import type { FieldDefinition, WorkOrder } from './types'
 import { orderFieldRows, unfinishedFields } from './workOrderFields'
-import { sampleWineryState } from '../storage/wineryData'
+import { sampleWineryState, starterWineryState } from '../storage/wineryData'
 import { saveWorkOrderTemplate } from '../systems/definitions'
 
 const step = (id: string, label: string, active = true): FieldDefinition => ({ id, target: 'work-order', label, type: 'step', active })
@@ -87,5 +88,25 @@ describe('saving a work-order template (#15)', () => {
     const later = { ...template, items: [{ fieldId: 'notes', required: true }], readingSetId: 'lab-panel', childTemplates: ['x'] }
     const saved = saveWorkOrderTemplate({ ...withFields, workOrderTemplates: [later] }, { ...input, name: 'Renamed' }, context).changes.workOrderTemplates?.[0]
     expect(saved).toMatchObject({ name: 'Renamed', items: [{ fieldId: 'notes', required: true }], readingSetId: 'lab-panel', childTemplates: ['x'] })
+  })
+})
+
+describe('the work-order fields a winery starts with (#15)', () => {
+  it.each([
+    ['the demo', sampleWineryState()],
+    ['a new winery', starterWineryState()],
+  ])('%s has every field, list, and reading set its templates ask for', (_, state) => {
+    const settings = winerySettings(state.settings)
+    const fieldIds = wineryFields(settings, 'work-order').map((field) => field.id)
+    const asked = state.workOrderTemplates.flatMap((template) => (template.items ?? []).map((item) => item.fieldId))
+    expect(asked.length).toBeGreaterThan(0)
+    expect(asked.filter((id) => !fieldIds.includes(id))).toEqual([])
+    const setIds = wineryForms(settings, 'reading').map((set) => set.id)
+    const sets = state.workOrderTemplates.flatMap((template) => (template.readingSetId ? [template.readingSetId] : []))
+    expect(sets).toEqual(['reading-lab-panel'])
+    expect(sets.filter((id) => !setIds.includes(id))).toEqual([])
+    const sanitizer = wineryFields(settings, 'work-order').find((field) => field.type === 'choice')
+    expect(settings.lists?.map((list) => list.id)).toContain(sourceList(sanitizer?.source))
+    expect(choiceOptions(sanitizer?.source, state).map((option) => option.name)).toEqual(['Citric acid', 'Peracetic acid', 'Ozone'])
   })
 })

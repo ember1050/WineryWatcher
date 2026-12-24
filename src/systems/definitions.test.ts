@@ -41,7 +41,8 @@ import {
 import { batchLabel, fieldValueText } from './fields'
 import { CommandError, type CommandContext } from './winery'
 
-const state = sampleWineryState()
+// The commands are tried on a winery with no fields or lists of its own, not the starter work-order fields (#15).
+const state: WineryState = { ...sampleWineryState(), settings: [], listItems: [] }
 const context: CommandContext = { actor: 'Tester', at: '2026-05-01T10:00:00.000Z' }
 
 describe('putting setup lists in order', () => {

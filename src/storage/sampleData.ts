@@ -4,6 +4,7 @@ import {
   fermentationDay,
   stageWorkOrders,
 } from '../domain/fermentation'
+import { defaultSettings } from '../domain/domain'
 import type {
   AnalysisDefinition,
   AnalysisSnapshot,
@@ -15,9 +16,12 @@ import type {
   CellarSection,
   FermentationPlan,
   FermentationPlanTemplate,
+  FieldDefinition,
   InventoryMovement,
   InventoryLot,
+  ListItem,
   Observation,
+  OptionList,
   QualityGradeDefinition,
   WorkOrderTemplate,
   SanitationRecord,
@@ -25,6 +29,7 @@ import type {
   TreatmentProduct,
   VarietyDefinition,
   Vessel,
+  WinerySettings,
   WorkOrder,
 } from '../domain/types'
 
@@ -121,6 +126,33 @@ export const initialVarieties: VarietyDefinition[] = [
   },
 ]
 
+/**
+ * The work-order fields a winery starts with, which the provided templates ask for (#15).
+ * Orders already have Minutes worked, and printed ones end with Notes, so neither is a field here.
+ */
+export const initialWorkOrderFields: FieldDefinition[] = [
+  { id: 'field-pump-over', target: 'work-order', label: 'Pump over', type: 'step', active: true },
+  { id: 'field-pumping-time', target: 'work-order', label: 'Pumping time', type: 'number', unit: 'min', decimals: 0, active: true },
+  { id: 'field-rinse', target: 'work-order', label: 'Rinse', type: 'step', active: true },
+  { id: 'field-clean-caustic', target: 'work-order', label: 'Clean with caustic', type: 'step', active: true },
+  { id: 'field-rinse-again', target: 'work-order', label: 'Rinse again', type: 'step', active: true },
+  { id: 'field-sanitize', target: 'work-order', label: 'Sanitize', type: 'step', active: true },
+  { id: 'field-drain', target: 'work-order', label: 'Drain', type: 'step', active: true },
+  { id: 'field-sanitizer', target: 'work-order', label: 'Sanitizer', type: 'choice', source: 'list:list-sanitizer', multiple: false, active: true },
+]
+
+/** The Sanitizer field's options: an owner's own list, as Settings › Forms makes one. */
+export const initialOptionLists: OptionList[] = [{ id: 'list-sanitizer', name: 'Sanitizer' }]
+
+export const initialListItems: ListItem[] = [
+  { id: 'sanitizer-citric-acid', listId: 'list-sanitizer', name: 'Citric acid', active: true },
+  { id: 'sanitizer-peracetic-acid', listId: 'list-sanitizer', name: 'Peracetic acid', active: true },
+  { id: 'sanitizer-ozone', listId: 'list-sanitizer', name: 'Ozone', active: true },
+]
+
+/** A new winery's settings: the defaults, with the fields and list above. */
+export const initialSettings: WinerySettings = { ...defaultSettings, id: 'winery', fields: initialWorkOrderFields, lists: initialOptionLists }
+
 export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
   {
     id: 'template-pump-over',
@@ -128,6 +160,10 @@ export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
     type: 'General',
     estimatedMinutes: 20,
     description: 'Pump juice from the bottom over the cap until it is fully wetted.',
+    items: [
+      { fieldId: 'field-pump-over', required: true },
+      { fieldId: 'field-pumping-time', required: false },
+    ],
     active: true,
   },
   {
@@ -135,7 +171,8 @@ export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
     name: 'Analysis panel',
     type: 'Analysis',
     estimatedMinutes: 15,
-    description: 'Take a sample and record density, temperature, pH, and free SO2.',
+    description: 'Take a sample and record pH, tartaric acid, free and total SO2, and alcohol.',
+    readingSetId: 'reading-lab-panel',
     active: true,
   },
   {
@@ -144,6 +181,14 @@ export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
     type: 'Cleaning',
     estimatedMinutes: 45,
     description: 'Rinse, clean with caustic, rinse, sanitize with citric acid, and drain.',
+    items: [
+      { fieldId: 'field-rinse', required: true },
+      { fieldId: 'field-clean-caustic', required: true },
+      { fieldId: 'field-rinse-again', required: true },
+      { fieldId: 'field-sanitize', required: true },
+      { fieldId: 'field-drain', required: true },
+      { fieldId: 'field-sanitizer', required: false },
+    ],
     active: true,
   },
 ]
