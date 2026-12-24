@@ -3,10 +3,10 @@ import changelog from '../../CHANGELOG.md?raw'
 /** A day's changes within a version: the day they were made, and what they were. */
 export type ChangeDay = { date: string; items: string[] }
 
-/** A version of the app, YYMMDD.Major.Minor.Patch: the day it went live, then its number, with its changes by day. */
+/** A version of the app, YYMMDD.Major.Minor.Patch: the day it went live, then its semantic version, with its changes by day. */
 export type Release = { version: string; days: ChangeDay[] }
 
-/** 261224.1.14.0: version 1.14.0, live on December 24, 2026. */
+/** 261223.4.1.0: version 4.1.0, live on December 23, 2026. */
 export const versionPattern = /^\d{6}\.\d+\.\d+\.\d+$/
 
 /**
@@ -45,7 +45,7 @@ export function compareVersions(left: string, right: string) {
   return 0
 }
 
-/** The day a version went live, from its name: 261224.1.14.0 went live on 2026-12-24. */
+/** The day a version went live, from its name: 261223.4.1.0 went live on 2026-12-23. */
 export const versionDay = (version: string) => `20${version.slice(0, 2)}-${version.slice(2, 4)}-${version.slice(4, 6)}`
 
 export const releases = parseChanges(changelog)

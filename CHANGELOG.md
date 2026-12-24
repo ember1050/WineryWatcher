@@ -1,8 +1,8 @@
 # Changelog
 
-What's in each version of WineryWatcher, newest first. A version is named for the day it went live, then its number: 261224.1.14.0 is version 1.14.0, live on December 24, 2026. Each version lists its changes by the day they were made.
+What's in each version of WineryWatcher, newest first. A version is named for the day it went live, then its number: 261223.4.1.0 is version 4.1.0, live on December 23, 2026. Numbers follow semantic versioning, as npm packages do: a new major when older copies of the app can no longer save, a minor for new features, and a patch for fixes. Each version lists its changes by the day they were made.
 
-Up to 261223.1.13.0, each day's releases are listed together, under the day they went live.
+Up to 261223.4.1.0, each day's releases are listed together, under the day they went live.
 
 ## Unreleased
 ### 2026-12-24
@@ -13,17 +13,17 @@ Up to 261223.1.13.0, each day's releases are listed together, under the day they
 - Rack or blend into several tanks, each holding a numbered part of the wine. Tick Filtered to record a filtration. Racking, Splitting, and Blending orders plan their move.
 - Filter lists by ticking values or giving a range, such as density in your unit. The batch list shows grade, density, and your own fields. On the map, choose tanks with a box.
 
-## 261223.1.13.0
+## 261223.4.1.0
 ### 2026-12-23
 - The layout tools moved onto the map: − and + beside the chosen tank, Rotate by the zoom, and one Add menu for tanks.
 - Drag the corners of the room and its sections to size them, with a finger too. Click the floor to let go of chosen tanks.
 
-## 261222.1.12.0
+## 261222.4.0.0
 ### 2026-12-22
 - Batch forms: choose the fields New batch asks for, add your own, and keep option lists, in Settings › Forms.
 - Add a measurement to a reading on the spot, and add text, choice, or yes/no fields to reading sets.
 
-## 261221.1.11.0
+## 261221.3.0.0
 ### 2026-12-21
 - Delete tanks that never held wine, and archive empty ones to bring back later. Unused cellars and setup items can be deleted too.
 - Reading sets record several measurements at once. Set them up in Settings › Forms.
@@ -31,11 +31,11 @@ Up to 261223.1.13.0, each day's releases are listed together, under the day they
 - A reading entered late no longer replaces a newer one.
 - Links open in the installed app's window when it's already open.
 
-## 261220.1.10.0
+## 261220.2.1.0
 ### 2026-12-20
 - Every winery is backed up each night.
 
-## 261218.1.9.0
+## 261218.2.0.0
 ### 2026-12-18
 - Barrel rims show their care, with a key, and say what's due.
 - Tanks drawn over each other are outlined while editing, and a click on several asks which.

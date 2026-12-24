@@ -58,8 +58,9 @@ without a commit, run the workflow from **Actions**.
 Releases go out at most once a day. Each commit that changes what people see
 adds a line to [CHANGELOG.md](CHANGELOG.md) under Unreleased, below the day it
 was made. A release renames Unreleased to its version, YYMMDD.Major.Minor.Patch:
-the day it goes live (UTC), then the next number, with a new minor for new
-features, a patch for fixes alone, and a new major for a milestone. It keeps one
-to five lines, and starts a new, empty Unreleased above it. The app shows the new
-version's changes to people coming back, and the deploy stops while Unreleased
-still lists changes.
+the day it goes live (UTC), then the next number by semantic versioning, as npm
+packages do. A release that raises the app version the server requires (older
+copies can no longer save) is a new major, one with new features a new minor,
+and one with fixes alone a new patch. It keeps one to five lines, and starts a
+new, empty Unreleased above it. The app shows the new version's changes to people
+coming back, and the deploy stops while Unreleased still lists changes.

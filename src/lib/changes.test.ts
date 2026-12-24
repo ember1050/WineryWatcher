@@ -28,6 +28,12 @@ Intro text.
 /** The number after a version's day: 261224.1.15.0 is 1.15.0. */
 const numberOf = (version: string) => version.slice(version.indexOf('.') + 1)
 
+/** Whether newer comes right after older: its next major, minor, or patch, as npm counts them. */
+function comesNext(older: string, newer: string) {
+  const [major, minor, patch] = numberOf(older).split('.').map(Number)
+  return [`${major + 1}.0.0`, `${major}.${minor + 1}.0`, `${major}.${minor}.${patch + 1}`].includes(numberOf(newer))
+}
+
 describe('the changelog', () => {
   it('reads each version, its days and their items, leaving out what is unreleased', () => {
     expect(parseChanges(sample)).toEqual([
@@ -44,12 +50,14 @@ describe('the changelog', () => {
     expect(releaseItems(parseChanges(sample)[1])).toEqual(['Newest feature.', 'Made the day before.'])
   })
 
-  it('orders versions by their day, then their number', () => {
+  it('orders versions by their day, then their number, and counts each step as npm does', () => {
     expect(compareVersions('261224.1.15.1', '261224.1.15.0')).toBeGreaterThan(0)
     expect(compareVersions('270101.1.16.0', '261231.1.15.3')).toBeGreaterThan(0)
     expect(compareVersions('261224.1.10.0', '261224.1.9.0')).toBeGreaterThan(0)
     expect(compareVersions('261221.1.14.0', '261221.1.14.0')).toBe(0)
     expect(versionDay('261224.1.15.0')).toBe('2026-12-24')
+    expect([comesNext('261221.1.14.3', '261224.2.0.0'), comesNext('261221.1.14.3', '261224.1.15.0'), comesNext('261221.1.14.3', '261224.1.14.4')]).toEqual([true, true, true])
+    expect([comesNext('261221.1.14.3', '261224.1.15.3'), comesNext('261221.1.14.3', '261224.1.16.0'), comesNext('261221.1.14.3', '261224.2.1.0')]).toEqual([false, false, false])
   })
 
   it('tells of the versions after the last one seen, two at most, or the newest when none was seen', () => {
@@ -61,7 +69,7 @@ describe('the changelog', () => {
     expect(unseenChanges(list, '2026-12-23').map((release) => release.version)).toEqual(['261224.1.15.1'])
   })
 
-  it('in CHANGELOG.md names each version for its day and a rising number, newest first, with one to five changes by day', () => {
+  it('in CHANGELOG.md names each version for its day and the next semantic version, newest first, with one to five changes by day', () => {
     expect(releases.length).toBeGreaterThan(0)
     releases.forEach((release, index) => {
       expect(release.version).toMatch(versionPattern)
@@ -70,7 +78,7 @@ describe('the changelog', () => {
       if (index > 0) {
         const newer = releases[index - 1].version
         expect(compareVersions(newer, release.version)).toBeGreaterThan(0)
-        expect(compareVersions(numberOf(newer), numberOf(release.version))).toBeGreaterThan(0)
+        expect(comesNext(release.version, newer)).toBe(true)
       }
       expect(release.days.length).toBeGreaterThan(0)
       release.days.forEach((change, dayIndex) => {
