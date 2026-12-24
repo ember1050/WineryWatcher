@@ -1015,6 +1015,8 @@ export const en = {
     eyebrow: 'Work orders',
     title: (count: number) => (count === 1 ? 'Print 1 work order' : `Print ${count} work orders`),
     heading: (code: string, name: string) => `${code} · ${name}`,
+    /** A step printed as a part of its order's sheet (#15). */
+    stepHeading: (code: string, name: string) => `Step ${code} · ${name}`,
     type: 'Type',
     target: 'Target',
     assignee: 'Assigned to',

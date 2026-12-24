@@ -6,6 +6,7 @@ import { wineryFields } from '../../domain/fields'
 import { measurementHeading, roundAmount, roundDose, roundWines } from '../../domain/rounds'
 import type { FieldDefinition, FieldValue, PlannedOperation, WorkOrder, WorkOrderRound } from '../../domain/types'
 import { orderFieldRows } from '../../domain/workOrderFields'
+import { stepsOf } from '../../domain/workOrderSteps'
 import { fieldValueText } from '../../systems/fields'
 import type { WineryState } from '../../storage/wineryData'
 import { strings } from '../../strings'
@@ -37,15 +38,19 @@ export function PrintOrdersDialog({ now, onClose, orders }: { now: number; onClo
         </Button>
       </div>
       <div className={styles.sheet}>
-        {orders.map((order) => (
-          <OrderSheet key={order.id} now={now} order={order} state={state} />
-        ))}
+        {/* A step prints with its order (#15) when both are printed. */}
+        {orders
+          .filter((order) => !orders.some((other) => other.id === order.parentId))
+          .map((order) => (
+            <OrderSheet key={order.id} now={now} order={order} state={state} />
+          ))}
       </div>
     </Dialog>
   )
 }
 
-function OrderSheet({ now, order, state }: { now: number; order: WorkOrder; state: WineryState }) {
+/** One order on paper, with its steps (#15) as parts of the same sheet; a step is such a part. */
+function OrderSheet({ now, order, part = false, state }: { now: number; order: WorkOrder; part?: boolean; state: WineryState }) {
   const productId =
     order.operation?.kind === 'treatment' ? order.operation.input.productId : order.round?.kind === 'treatment' ? order.round.productId : undefined
   const product = productId ? state.treatmentProducts.find((item) => item.id === productId) : undefined
@@ -60,9 +65,14 @@ function OrderSheet({ now, order, state }: { now: number; order: WorkOrder; stat
   ]
   if (order.estimatedMinutes !== undefined) details.push([p.estimate, p.minutes(order.estimatedMinutes)])
   if (order.workedMinutes !== undefined) details.push([p.worked, p.minutes(order.workedMinutes)])
+  const Sheet = part ? 'section' : 'article'
   return (
-    <article className={styles.order}>
-      <h3 className={styles.title}>{p.heading(order.code, order.name)}</h3>
+    <Sheet className={part ? styles.part : styles.order}>
+      {part ? (
+        <h4 className={styles.partTitle}>{p.stepHeading(order.code, order.name)}</h4>
+      ) : (
+        <h3 className={styles.title}>{p.heading(order.code, order.name)}</h3>
+      )}
       <dl className={styles.details}>
         {details.map(([label, value]) => (
           <div key={label}>
@@ -90,7 +100,11 @@ function OrderSheet({ now, order, state }: { now: number; order: WorkOrder; stat
           <span key={label}>{label}</span>
         ))}
       </div>
-    </article>
+      {!part &&
+        stepsOf(order.id, state.workOrders)
+          .filter((step) => step.status !== 'cancelled')
+          .map((step) => <OrderSheet key={step.id} now={now} order={step} part state={state} />)}
+    </Sheet>
   )
 }
 
