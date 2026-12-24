@@ -115,3 +115,8 @@ the commit that ships it, and add anything new that's found missing.
         download a backup, types its name and their password, and waits 10
         seconds. The server checks the name, logs each deletion, and keeps a
         copy for 14 days, restored by hand.
+52. [x] Lots received without a supplier number (#22), which go by the day
+        they came wherever a lot is named.
+53. [x] Setup lists in an owner's order (#24): products, varieties, wine
+        types, grades, work-order templates, and the winery's own lists'
+        options are dragged into place, and every menu offers them so.

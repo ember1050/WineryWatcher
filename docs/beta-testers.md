@@ -53,7 +53,10 @@ Thanks for testing WineryWatcher. It runs in the browser at
   **Filtered** to record a filtration, with the details your winery asks for
   under **Settings → Forms**.
 - Apply a treatment from a stock lot, then trace the lot under
-  **Treatments**.
+  **Treatments**. A lot can be received without its supplier number; it goes
+  by the day it came.
+- In **Settings**, drag products, varieties, grades, and your own lists'
+  options into the order you want; every menu offers them in that order.
 - For empty barrels, **Burn sulfur** or **Fill with holding water**; their
   rims on the map show what's due.
 - Assign, print, and finish work orders. Tick tanks or batches to give each
