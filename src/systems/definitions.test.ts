@@ -360,6 +360,16 @@ describe('work-order templates', () => {
     expect(() => save({ estimate: '12.5' })).toThrow(CommandError)
     expect(() => save({ name: first.name.toUpperCase() })).toThrow('That template name already exists.')
   })
+
+  it('brings as steps only templates its orders may have, each once (#15)', () => {
+    const steps = ['template-filtration', 'template-clean-tank', 'template-clean-tank', 'template-racking', 'gone']
+    const withRack = { ...state, workOrderTemplates: [...state.workOrderTemplates, { id: 'template-racking', name: 'Rack', type: 'Racking' as const, description: '', active: true }] }
+    const rack = save({ name: 'Rack and clean', type: 'Racking', stepTemplateIds: steps }, withRack).changes.workOrderTemplates!.at(-1)
+    expect(rack?.stepTemplateIds).toEqual(['template-filtration', 'template-clean-tank'])
+    const general = save({ stepTemplateIds: steps }, withRack).changes.workOrderTemplates!.at(-1)
+    expect(general?.stepTemplateIds).toEqual(['template-clean-tank'])
+    expect(save({ stepTemplateIds: [] }, withRack).changes.workOrderTemplates!.at(-1)?.stepTemplateIds).toBeUndefined()
+  })
 })
 
 describe('reading sets (#8)', () => {

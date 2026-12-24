@@ -95,7 +95,7 @@ describe('the work-order fields a winery starts with (#15)', () => {
   it.each([
     ['the demo', sampleWineryState()],
     ['a new winery', starterWineryState()],
-  ])('%s has every field, list, and reading set its templates ask for', (_, state) => {
+  ])('%s has every field, list, reading set, and step template its templates ask for', (_, state) => {
     const settings = winerySettings(state.settings)
     const fieldIds = wineryFields(settings, 'work-order').map((field) => field.id)
     const asked = state.workOrderTemplates.flatMap((template) => (template.items ?? []).map((item) => item.fieldId))
@@ -105,6 +105,9 @@ describe('the work-order fields a winery starts with (#15)', () => {
     const sets = state.workOrderTemplates.flatMap((template) => (template.readingSetId ? [template.readingSetId] : []))
     expect(sets).toEqual(['reading-lab-panel'])
     expect(sets.filter((id) => !setIds.includes(id))).toEqual([])
+    const steps = state.workOrderTemplates.flatMap((template) => template.stepTemplateIds ?? [])
+    expect(steps).toEqual(['template-filtration'])
+    expect(steps.filter((id) => !state.workOrderTemplates.some((template) => template.id === id))).toEqual([])
     const sanitizer = wineryFields(settings, 'work-order').find((field) => field.type === 'choice')
     expect(settings.lists?.map((list) => list.id)).toContain(sourceList(sanitizer?.source))
     expect(choiceOptions(sanitizer?.source, state).map((option) => option.name)).toEqual(['Citric acid', 'Peracetic acid', 'Ozone'])

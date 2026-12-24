@@ -295,8 +295,15 @@ export const en = {
       estimate: 'Estimated minutes',
       estimateInvalid: 'Estimated minutes must be a whole number, 0 or more.',
       details: 'Description',
-      summary: (type: string, minutes?: number, fields = 0) =>
-        [type, minutes === undefined ? '' : `${minutes} min`, fields === 0 ? '' : fields === 1 ? '1 field' : `${fields} fields`].filter(Boolean).join(' · '),
+      summary: (type: string, minutes?: number, fields = 0, steps = 0) =>
+        [
+          type,
+          minutes === undefined ? '' : `${minutes} min`,
+          fields === 0 ? '' : fields === 1 ? '1 field' : `${fields} fields`,
+          steps === 0 ? '' : steps === 1 ? '1 step' : `${steps} steps`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
       /** What the worker fills in on an order from the template (#15). */
       fields: 'Fields to fill in',
       fieldsHint: 'Work-order fields are set up under Forms, then listed here.',
@@ -305,6 +312,9 @@ export const en = {
       readingSet: 'Measurements',
       readingSetHint: 'A reading set, recorded as readings when the order is finished.',
       noReadingSet: 'None',
+      /** Templates whose orders become each order's steps (#15). */
+      steps: 'Steps it adds',
+      stepsHint: 'Each order made from it gets these as its steps.',
     },
 
     forms: {
@@ -966,6 +976,7 @@ export const en = {
       partOf: 'Part of',
       cleanName: 'Clean tank',
       added: (code: string, parent: string) => `${code} added as a step of ${parent}.`,
+      createdWith: (code: string, count: number) => `${code} created, with ${count === 1 ? 'its step' : `${count} steps`}.`,
       cancelledWith: (code: string) => `Cancelled with ${code}`,
       cancelsToo: (count: number) =>
         count === 1 ? 'Its unfinished step is cancelled with it.' : `Its ${count} unfinished steps are cancelled with it.`,

@@ -48,7 +48,10 @@ import { unfinishedFields } from '../../domain/workOrderFields'
 import { ridesOnParent, stepsOf, takesSteps } from '../../domain/workOrderSteps'
 import './WorkOrderDialogs.css'
 
-export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'>
+export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'> & {
+  /** Templates whose orders become its steps (#15), made with it. */
+  stepTemplateIds?: string[]
+}
 
 interface Member {
   userId: string
@@ -273,6 +276,12 @@ export function WorkOrderModal({
   )
   const asRound = roundKind !== null && several && roundBatches.length > 1
   const rs = strings.workOrders.round
+  // A template that brings a Filtration step (#15) plans its move with Filtered ticked.
+  const bringsFiltration = Boolean(
+    templates
+      .find((item) => item.id === templateId)
+      ?.stepTemplateIds?.some((id) => state.workOrderTemplates.find((item) => item.id === id)?.type === 'Filtration'),
+  )
 
   return (
     <ModalFrame eyebrow={batch?.number ?? nextWorkOrderCode(orders)} onClose={onClose} title="New work order">
@@ -312,6 +321,7 @@ export function WorkOrderModal({
             // What the template asks the worker to fill in, and to measure (#15).
             items: chosenTemplate?.items?.length ? chosenTemplate.items : undefined,
             readingSetId: chosenTemplate?.readingSetId,
+            stepTemplateIds: chosenTemplate?.stepTemplateIds,
           }
           if (asRound) {
             const set = readingSets.find((item) => item.id === readingSetId)
@@ -379,7 +389,7 @@ export function WorkOrderModal({
             <div className="work-order-plan">
               <Button
                 icon="calendar"
-                onClick={() => onPlanOperation(kind, forBatch, attach, attached?.plan, type === 'Filtration')}
+                onClick={() => onPlanOperation(kind, forBatch, attach, attached?.plan, type === 'Filtration' || bringsFiltration)}
                 size="small"
               >
                 {attached ? strings.workOrders.changePlan : type === 'Filtration' ? strings.workOrders.planFiltration : strings.workOrders.planIt[kind]}

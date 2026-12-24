@@ -1,6 +1,7 @@
 import { isBatchNumberFormat, isCurrencyCode, winerySettings } from '../domain/domain'
 import { dosageUnitsOf, measuresIngredient, restateDose } from '../domain/dosage'
 import { builtInSources, fieldInUse, fieldsUsingList, fieldTypesFor, listItemInUse, listSource, wineryFields } from '../domain/fields'
+import { stepTemplateChoices } from '../domain/workOrderSteps'
 import { batchBuiltIns, batchFormItems, blankableBuiltIns, isProvidedForm, removedProvidedForms, wineryForms } from '../domain/forms'
 import { fromMeters, roomLimits, sideInRange } from '../domain/layout'
 import { placed } from '../domain/positions'
@@ -225,6 +226,8 @@ export interface TemplateInput {
   items?: WorkOrderFieldItem[]
   /** The reading set to measure; empty for none, left out to keep the template's. */
   readingSetId?: string
+  /** Templates whose orders become each order's steps (#15); left out, the template keeps its own. */
+  stepTemplateIds?: string[]
 }
 
 export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
@@ -237,10 +240,14 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
   const existing = state.workOrderTemplates.find((item) => item.id === input.id)
   const fieldIds = new Set(wineryFields(winerySettings(state.settings), 'work-order').map((field) => field.id))
   const items = input.items?.filter((item, index, all) => fieldIds.has(item.fieldId) && all.findIndex((other) => other.fieldId === item.fieldId) === index)
+  const id = input.id ?? newId(name)
+  // Only templates that may be steps of this one's orders, each once.
+  const allowed = new Set(stepTemplateChoices({ id, type: input.type }, state.workOrderTemplates).map((item) => item.id))
+  const stepTemplateIds = input.stepTemplateIds?.filter((stepId, index, all) => allowed.has(stepId) && all.indexOf(stepId) === index)
   const template: WorkOrderTemplate = {
     // What a later version of the app adds to a template stays when this one saves it.
     ...existing,
-    id: input.id ?? newId(name),
+    id,
     name,
     type: input.type,
     estimatedMinutes: minutes,
@@ -248,6 +255,7 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
     active: existing?.active ?? true,
     items: items ?? existing?.items,
     readingSetId: input.readingSetId === undefined ? existing?.readingSetId : input.readingSetId || undefined,
+    stepTemplateIds: stepTemplateIds === undefined ? existing?.stepTemplateIds : stepTemplateIds.length > 0 ? stepTemplateIds : undefined,
     ...keptPlace(existing),
   }
   return {

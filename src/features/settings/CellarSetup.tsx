@@ -14,6 +14,7 @@ import type {
 import { densityDecimals, densityLabels, densityUnitOf, densityUnits, fixed, fromSg, readingUnit, toSg, type DensityUnit } from '../../domain/density'
 import { winerySettings, workOrderTypes } from '../../domain/domain'
 import { wineryForms } from '../../domain/forms'
+import { stepTemplateChoices } from '../../domain/workOrderSteps'
 import { standardDoseText } from '../../domain/dosage'
 import { cellarRemoval } from '../../domain/removal'
 import { strings } from '../../strings'
@@ -34,7 +35,7 @@ import {
 import { useCommand, useWinery } from '../../systems/winery'
 import { ActiveToggle, Button, EditButton } from '../../ui/Button'
 import { EditableList } from '../../ui/EditableList'
-import { Field, FormError } from '../../ui/Field'
+import { CheckboxField, Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
 import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
@@ -301,7 +302,7 @@ function OrderTemplatesSection() {
         items={data.state.workOrderTemplates}
         move={move}
         label={s.orders.title}
-        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes, item.items?.length)}
+        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes, item.items?.length, item.stepTemplateIds?.length)}
       />
     </Panel>
   )
@@ -309,7 +310,8 @@ function OrderTemplatesSection() {
 
 function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
   const save = useCommand(saveWorkOrderTemplate)
-  const sets = wineryForms(winerySettings(useWinery().data.state.settings), 'reading')
+  const { state } = useWinery().data
+  const sets = wineryForms(winerySettings(state.settings), 'reading')
   const [draft, bind] = useDraft({
     name: item?.name ?? '',
     type: item?.type ?? 'General',
@@ -318,11 +320,22 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
     readingSetId: item?.readingSetId ?? '',
   })
   const [items, setItems] = useState<WorkOrderFieldItem[]>(item?.items ?? [])
+  // The templates whose orders become its orders' steps (#15), as many as its type may have.
+  const [stepIds, setStepIds] = useState<string[]>(item?.stepTemplateIds ?? [])
+  const stepChoices = stepTemplateChoices({ id: item?.id ?? '', type: draft.type as WorkOrderType }, state.workOrderTemplates)
   return (
     <InlineForm
       error={save.error}
       onCancel={item ? onDone : undefined}
-      onSubmit={() => save.run({ ...draft, type: draft.type as WorkOrderType, id: item?.id, items }) && onDone()}
+      onSubmit={() =>
+        save.run({
+          ...draft,
+          type: draft.type as WorkOrderType,
+          id: item?.id,
+          items,
+          stepTemplateIds: stepIds.filter((id) => stepChoices.some((choice) => choice.id === id)),
+        }) && onDone()
+      }
       submitLabel={item ? c.save : s.orders.add}
     >
       <Field label={s.name}>
@@ -352,6 +365,22 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
           ))}
         </Select>
       </Field>
+      {stepChoices.length > 0 && (
+        <fieldset className={styles.measurements} data-wide>
+          <legend className={styles.legend}>{s.orders.steps}</legend>
+          {stepChoices.map((choice) => (
+            <CheckboxField
+              checked={stepIds.includes(choice.id)}
+              key={choice.id}
+              label={choice.name}
+              onChange={(event) =>
+                setStepIds((current) => (event.target.checked ? [...current, choice.id] : current.filter((id) => id !== choice.id)))
+              }
+            />
+          ))}
+          <small className={styles.formRowNote}>{s.orders.stepsHint}</small>
+        </fieldset>
+      )}
     </InlineForm>
   )
 }

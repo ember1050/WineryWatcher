@@ -1064,8 +1064,8 @@ export function Workspace({
     if (drafts.some((draft) => !draft.name.trim())) return 'Enter a work-order name.'
     if (drafts.some((draft) => !draft.target.trim())) return 'Enter a target.'
     const created: WorkOrder[] = []
-    for (const draft of drafts) {
-      created.push({
+    for (const { stepTemplateIds, ...draft } of drafts) {
+      const order: WorkOrder = {
         ...draft,
         id: crypto.randomUUID(),
         code: nextWorkOrderCode([...workOrders, ...created]),
@@ -1073,7 +1073,15 @@ export function Workspace({
         target: draft.target.trim(),
         status: 'open',
         createdBy: currentActor(),
-      })
+      }
+      // A template's steps (#15) come with each order made from it, those it may have.
+      const steps: WorkOrder[] = []
+      for (const template of (stepTemplateIds ?? []).flatMap((id) => state.workOrderTemplates.filter((item) => item.id === id))) {
+        if (!stepTypes(order, steps).includes(template.type)) continue
+        steps.push(newStep(order, { templateId: template.id, type: template.type, name: template.name }, [...workOrders, ...created, order, ...steps]))
+      }
+      const filters = steps.some((step) => step.type === 'Filtration') && order.operation
+      created.push(filters ? { ...order, operation: filteringPlan(order.operation!) } : order, ...steps)
     }
     setWorkOrders((current) => [...created, ...current])
     setNewWorkOrderBatchId(undefined)
@@ -1081,10 +1089,14 @@ export function Workspace({
     setOrderBatchIds(null)
     setBatchDialog(null)
     setPlannedOrder(null)
+    const made = created.filter((order) => !order.parentId)
+    const steps = created.length - made.length
     showNotice(
-      created.length === 1
-        ? `${created[0].code} created.`
-        : `${created.length} work orders created, ${created[0].code} to ${created.at(-1)!.code}.`,
+      made.length === 1
+        ? steps > 0
+          ? strings.workOrders.steps.createdWith(made[0].code, steps)
+          : `${made[0].code} created.`
+        : `${made.length} work orders created, ${made[0].code} to ${made.at(-1)!.code}.`,
     )
     return null
   }
@@ -1097,13 +1109,26 @@ export function Workspace({
     const s = strings.workOrders.steps
     if (!choice.name.trim()) return 'Enter a work-order name.'
     if (!takesSteps(parent) || !stepTypes(parent, workOrders).includes(choice.type)) return s.cantAdd
+    const step = newStep(parent, choice, workOrders)
+    setWorkOrders((current) => [
+      step,
+      ...current.map((item) =>
+        item.id === parent.id && choice.type === 'Filtration' && item.operation ? { ...item, operation: filteringPlan(item.operation) } : item,
+      ),
+    ])
+    showNotice(s.added(step.code, parent.code))
+    return null
+  }
+
+  /** A step under an order (#15): with its template's fields, and the order's person, date, and wine; a cleaning step cleans the wine's tank. */
+  const newStep = (parent: WorkOrder, choice: StepChoice, existing: WorkOrder[]): WorkOrder => {
     const template = choice.templateId ? state.workOrderTemplates.find((item) => item.id === choice.templateId) : undefined
     // A cleaning step cleans the tank the order's wine is in now, such as the one a rack empties.
     const wine = batches.find((item) => item.id === parent.batchId)
     const tank = choice.type === 'Cleaning' && wine?.vesselId ? vessels.find((item) => item.id === wine.vesselId) : undefined
-    const step: WorkOrder = {
+    return {
       id: crypto.randomUUID(),
-      code: nextWorkOrderCode(workOrders),
+      code: nextWorkOrderCode(existing),
       type: choice.type,
       name: choice.name.trim(),
       target: tank?.name ?? parent.target,
@@ -1121,14 +1146,6 @@ export function Workspace({
       readingSetId: template?.readingSetId,
       parentId: parent.id,
     }
-    setWorkOrders((current) => [
-      step,
-      ...current.map((item) =>
-        item.id === parent.id && choice.type === 'Filtration' && item.operation ? { ...item, operation: filteringPlan(item.operation) } : item,
-      ),
-    ])
-    showNotice(s.added(step.code, parent.code))
-    return null
   }
 
   const handleWorkOrderAction = (

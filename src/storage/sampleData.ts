@@ -212,6 +212,16 @@ export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
     description: 'Filter the wine into a clean tank. Record the filtration grade, the sheets used, and the wine lost.',
     active: true,
   },
+  {
+    // A rack through a filter: each order made from it gets a Filtration step (#15).
+    id: 'template-rack-and-filter',
+    name: 'Rack and filter',
+    type: 'Racking',
+    estimatedMinutes: 90,
+    description: 'Rack the wine through the filter into a clean tank.',
+    stepTemplateIds: ['template-filtration'],
+    active: true,
+  },
 ]
 
 export const initialQualityGrades: QualityGradeDefinition[] = [
