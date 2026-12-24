@@ -53,13 +53,13 @@ export const releases = parseChanges(changelog)
 const SEEN_KEY = 'winerywatcher.changes-seen'
 
 /**
- * The versions to tell someone about, newest first and at most `limit`: those after
- * the last one they saw, or the newest if they've seen none (or only a day, from
- * before versions had names).
+ * The versions someone hasn't been told about, newest first: those after the last one
+ * they saw, or the newest if they've seen none (or only a day, from before versions
+ * had names).
  */
-export function unseenChanges(list: Release[], seen: string | null, limit = 2) {
+export function unseenChanges(list: Release[], seen: string | null) {
   const known = seen && versionPattern.test(seen) ? seen : null
-  return (known ? list.filter((release) => compareVersions(release.version, known) > 0) : list.slice(0, 1)).slice(0, limit)
+  return known ? list.filter((release) => compareVersions(release.version, known) > 0) : list.slice(0, 1)
 }
 
 export const changesSeen = () => localStorage.getItem(SEEN_KEY)

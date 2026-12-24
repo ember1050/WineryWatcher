@@ -60,9 +60,10 @@ describe('the changelog', () => {
     expect([comesNext('261221.1.14.3', '261224.1.15.3'), comesNext('261221.1.14.3', '261224.1.16.0'), comesNext('261221.1.14.3', '261224.2.1.0')]).toEqual([false, false, false])
   })
 
-  it('tells of the versions after the last one seen, two at most, or the newest when none was seen', () => {
+  it('tells of every version after the last one seen, or the newest when none was seen', () => {
     const list = parseChanges(sample)
     expect(unseenChanges(list, '261221.1.14.0').map((release) => release.version)).toEqual(['261224.1.15.1', '261224.1.15.0'])
+    expect(unseenChanges(list, '261220.1.13.0')).toHaveLength(3)
     expect(unseenChanges(list, '261224.1.15.1')).toEqual([])
     expect(unseenChanges(list, null).map((release) => release.version)).toEqual(['261224.1.15.1'])
     // A day remembered from before versions had names counts as none seen.

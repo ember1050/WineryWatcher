@@ -569,6 +569,8 @@ export const en = {
   whatsNew: {
     title: "What's new",
     version: (version: string) => `Version ${version}`,
+    /** Versions missed before the newest, counted rather than listed. */
+    earlier: (count: number) => (count === 1 ? 'And 1 earlier version, under All changes.' : `And ${count} earlier versions, under All changes.`),
     dismiss: 'Got it',
     all: 'All changes',
     allUrl: 'https://github.com/ember1050/WineryWatcher/blob/main/CHANGELOG.md',
