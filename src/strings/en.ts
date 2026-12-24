@@ -419,6 +419,22 @@ export const en = {
         "This deletes the winery and every record in it, for all members. It can't be undone, so download a backup first if you might need the records.",
       deleteConfirm: (name: string) => `Type ${name} to confirm`,
       deleting: 'Deleting…',
+      /** What goes with a deleted winery, a line each, for the things it holds. */
+      deleteLostTitle: 'Deleted with it',
+      deleteLost: {
+        batches: (count: number) => (count === 1 ? '1 batch' : `${count} batches`),
+        readings: (count: number) => (count === 1 ? '1 reading' : `${count} readings`),
+        tanks: (count: number) => (count === 1 ? '1 tank' : `${count} tanks`),
+        workOrders: (count: number) => (count === 1 ? '1 work order' : `${count} work orders`),
+        treatments: (count: number) => (count === 1 ? '1 treatment' : `${count} treatments`),
+        lots: (count: number) => (count === 1 ? '1 lot of treatment stock' : `${count} lots of treatment stock`),
+        members: (count: number) => (count === 1 ? '1 other member loses access' : `${count} other members lose access`),
+      },
+      deleteBackup: 'Download a backup first',
+      deletePassword: 'Your password',
+      /** The delete button while it waits, so the owner stops to read. */
+      deleteWait: (seconds: number) => `Delete winery (${seconds})`,
+      deletePasswordWrong: "That password isn't right.",
     },
   },
 

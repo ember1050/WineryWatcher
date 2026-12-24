@@ -111,3 +111,7 @@ the commit that ships it, and add anything new that's found missing.
 50. [x] Racking, Splitting, and Blending work orders plan their move in
         **New work order** itself, and need one, so finishing the order
         moves the wine.
+51. [x] Safer winery deletion (#19): the owner sees what goes with it, can
+        download a backup, types its name and their password, and waits 10
+        seconds. The server checks the name, logs each deletion, and keeps a
+        copy for 14 days, restored by hand.

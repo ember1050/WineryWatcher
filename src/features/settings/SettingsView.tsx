@@ -16,7 +16,7 @@ import { List, ListItem } from '../../ui/List'
 import { Panel } from '../../ui/Panel'
 import { Icon } from '../../ui/ui'
 import { CellarSetupSection } from './CellarSetup'
-import { DeleteWineryDialog } from './DeleteWineryDialog'
+import { DeleteWineryDialog, type WineryDeletion } from './DeleteWineryDialog'
 import { isSetupSection, settingsGroups, type SettingsSection } from './sections'
 import styles from './SettingsView.module.css'
 
@@ -34,6 +34,7 @@ export function SettingsView({
   accountPanel,
   activityPanel,
   lastSection,
+  members = 1,
   onDeleteWinery,
   onEditPlanTemplate,
   onReset,
@@ -52,8 +53,10 @@ export function SettingsView({
   activityPanel?: ReactNode
   /** The section a computer shows when the address names none. */
   lastSection: SettingsSection
+  /** How many are in a shared winery, the owner included. */
+  members?: number
   /** Shared wineries, owners only. */
-  onDeleteWinery?: () => Promise<void>
+  onDeleteWinery?: (deletion: WineryDeletion) => Promise<void>
   onEditPlanTemplate: (templateId?: string) => void
   onReset?: () => void
   /** `replace` is true on computers, where choosing a section doesn't add a Back step. */
@@ -156,7 +159,9 @@ export function SettingsView({
               )}
             </>
           )}
-          {current === 'data' && <DataSection onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />}
+          {current === 'data' && (
+            <DataSection members={members} onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />
+          )}
           {isSetupSection(current) && (
             <CellarSetupSection onEditPlanTemplate={onEditPlanTemplate} owners={owners} section={current} />
           )}
@@ -414,11 +419,13 @@ function BarrelCareForm({ sulfur, topUp }: { sulfur: number; topUp: number }) {
 }
 
 function DataSection({
+  members,
   onDeleteWinery,
   onReset,
   wineryName,
 }: {
-  onDeleteWinery?: () => Promise<void>
+  members: number
+  onDeleteWinery?: (deletion: WineryDeletion) => Promise<void>
   onReset?: () => void
   wineryName: string
 }) {
@@ -452,7 +459,7 @@ function DataSection({
         )}
       </div>
       {deleting && onDeleteWinery && (
-        <DeleteWineryDialog name={wineryName} onClose={() => setDeleting(false)} onDelete={onDeleteWinery} />
+        <DeleteWineryDialog members={members} name={wineryName} onClose={() => setDeleting(false)} onDelete={onDeleteWinery} />
       )}
     </Panel>
   )

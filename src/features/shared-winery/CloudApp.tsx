@@ -837,8 +837,13 @@ function CloudWorkspace({
       mode="cloud"
       onDeleteWinery={
         cloud.role === 'owner'
-          ? async () => {
-              await deleteWinery(client, wineryId)
+          ? async ({ name, password }) => {
+              // The password again, so a computer left signed in can't delete the winery.
+              const check = await client.auth.signInWithPassword({ email: session.user.email ?? '', password })
+              if (check.error) {
+                throw new Error(check.error.code === 'invalid_credentials' ? strings.settings.data.deletePasswordWrong : authMessage(check.error))
+              }
+              await deleteWinery(client, wineryId, name)
               onLeave()
             }
           : undefined

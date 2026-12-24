@@ -99,6 +99,7 @@ import { ReceiveLotDialog } from '../features/treatments/ReceiveLotDialog'
 import { TreatmentsView, LotDetailModal } from '../features/treatments/TreatmentsView'
 import { settingsGroups, type SettingsSection } from '../features/settings/sections'
 import { SettingsView } from '../features/settings/SettingsView'
+import type { WineryDeletion } from '../features/settings/DeleteWineryDialog'
 import { AddTanksDialog } from '../features/tanks/AddTanksDialog'
 import { DismissedSetup, SetupChecklist } from '../features/setup/SetupChecklist'
 import { setupSteps } from '../domain/setup'
@@ -201,7 +202,7 @@ export interface WorkspaceProps {
   /** Shared wineries: the account, team, and (owners) winery name panels of Settings. */
   settingsPanels?: { account: ReactNode; team: ReactNode; activity?: ReactNode; wineryName?: ReactNode }
   /** Shared wineries, owners only: deletes the open winery, then leaves it. */
-  onDeleteWinery?: () => Promise<void>
+  onDeleteWinery?: (deletion: WineryDeletion) => Promise<void>
   /** Leaves the shared winery for the demo; the session and chosen winery stay for coming back. */
   onOpenDemo?: () => void
   onSignIn?: () => void
@@ -1610,6 +1611,7 @@ export function Workspace({
                   accountPanel={settingsPanels?.account}
                   activityPanel={settingsPanels?.activity}
                   lastSection={settingsSection}
+                  members={account?.members.length}
                   onDeleteWinery={onDeleteWinery}
                   onEditPlanTemplate={(templateId) => setTemplateEditor({ templateId })}
                   onReset={mode === 'demo' ? resetDemoData : undefined}
