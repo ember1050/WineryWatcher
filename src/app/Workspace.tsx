@@ -44,6 +44,7 @@ import {
 import { densityScale, wineryDensityUnit } from '../domain/density'
 import { bookReadingRound, bookTreatmentRound } from '../domain/rounds'
 import { wineryForms } from '../domain/forms'
+import { unfinishedFields } from '../domain/workOrderFields'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { deriveNotifications, type AppNotification } from '../domain/notifications'
 import { StockReport } from '../features/tanks/StockReport'
@@ -507,6 +508,8 @@ export function Workspace({
   /** Carries out an order's operation with the reviewed values, then marks the order done. */
   const finalizeOrder = (order: WorkOrder, run: () => string | null) => {
     if (order.status === 'done' || order.status === 'cancelled') return strings.workOrders.alreadyFinished
+    const unfinished = stillToDo(order)
+    if (unfinished) return unfinished
     const error = run()
     if (error) return error
     // oxlint-disable-next-line react/purity -- runs when a dialog is submitted, not while rendering
@@ -519,6 +522,14 @@ export function Workspace({
     setFinalizingOrderId(null)
     showNotice(strings.workOrders.finalized(order.code))
     return null
+  }
+  /** Keeps what's filled in on an order (#15), as it's typed. */
+  const saveFields = (orderId: string, fields: Record<string, FieldValue>) =>
+    setWorkOrders((current) => current.map((item) => (item.id === orderId ? { ...item, fields } : item)))
+  /** What an order still needs filled in or ticked before it can be done (#15), as a sentence, if anything. */
+  const stillToDo = (order: WorkOrder) => {
+    const missing = unfinishedFields(order, settings)
+    return missing.length > 0 ? strings.workOrders.fields.missing(missing.join(', ')) : null
   }
   /** Keeps what's typed into a round's table on the order, as it's typed. */
   const saveRound = (orderId: string, round: WorkOrderRound) =>
@@ -1063,6 +1074,8 @@ export function Workspace({
     try {
       // oxlint-disable-next-line react/purity -- runs when an order changes status, not while rendering
       const at = new Date().toISOString()
+      const unfinished = action === 'done' ? stillToDo(order) : null
+      if (unfinished) return unfinished
       // Checked here so a refusal can be shown; applied to the latest copy, so a change
       // saved in the same click (such as time worked) isn't lost.
       changeWorkOrderStatus(order, action, { at, comment })
@@ -1105,6 +1118,8 @@ export function Workspace({
   const toggleWorkOrder = (orderId: string) => {
     const order = workOrders.find((item) => item.id === orderId)
     if (!order) return
+    // An order with something still to fill in opens, to fill it in.
+    if (order.status !== 'done' && stillToDo(order)) return setOpenOrderId(order.id)
     if (order.status !== 'done' && finalizesOperation(order)) return startFinalizing(order)
     const error = handleWorkOrderAction(orderId, order.status === 'done' ? 'reopen' : 'done')
     if (error) showNotice(error)
@@ -1757,6 +1772,7 @@ export function Workspace({
             setFinalizingOrderId(null)
           }}
           onSubmit={submitObservation}
+          initialSetId={finalizingOrder?.readingSetId}
           sets={wineryForms(settings, 'reading')}
           submitLabel={finalizingOrder && !finalizingOrder.operation ? strings.workOrders.finalize(finalizingOrder.code) : undefined}
         />
@@ -2036,6 +2052,7 @@ export function Workspace({
             })
           }
           onRoundChange={(round) => saveRound(openOrder.id, round)}
+          onFieldsChange={(fields) => saveFields(openOrder.id, fields)}
           onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
           order={openOrder}
           vessel={vessels.find((item) => item.id === openOrder.vesselId)}

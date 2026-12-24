@@ -7,11 +7,13 @@ import type {
   TreatmentProduct,
   VarietyDefinition,
   WorkerAddable,
+  WorkOrderFieldItem,
   WorkOrderTemplate,
   WorkOrderType,
 } from '../../domain/types'
 import { densityDecimals, densityLabels, densityUnitOf, densityUnits, fixed, fromSg, readingUnit, toSg, type DensityUnit } from '../../domain/density'
-import { workOrderTypes } from '../../domain/domain'
+import { winerySettings, workOrderTypes } from '../../domain/domain'
+import { wineryForms } from '../../domain/forms'
 import { standardDoseText } from '../../domain/dosage'
 import { cellarRemoval } from '../../domain/removal'
 import { strings } from '../../strings'
@@ -38,6 +40,7 @@ import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
+import { WorkOrderFieldsEditor } from './WorkOrderFieldsEditor'
 import { useRowMoves } from '../../ui/rowMoves'
 import { MoveAnnouncement, RowHandle } from '../../ui/SortableList'
 import { useDraft } from '../../ui/useDraft'
@@ -298,7 +301,7 @@ function OrderTemplatesSection() {
         items={data.state.workOrderTemplates}
         move={move}
         label={s.orders.title}
-        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes)}
+        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes, item.items?.length)}
       />
     </Panel>
   )
@@ -306,17 +309,20 @@ function OrderTemplatesSection() {
 
 function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
   const save = useCommand(saveWorkOrderTemplate)
+  const sets = wineryForms(winerySettings(useWinery().data.state.settings), 'reading')
   const [draft, bind] = useDraft({
     name: item?.name ?? '',
     type: item?.type ?? 'General',
     estimate: item?.estimatedMinutes === undefined ? '' : String(item.estimatedMinutes),
     description: item?.description ?? '',
+    readingSetId: item?.readingSetId ?? '',
   })
+  const [items, setItems] = useState<WorkOrderFieldItem[]>(item?.items ?? [])
   return (
     <InlineForm
       error={save.error}
       onCancel={item ? onDone : undefined}
-      onSubmit={() => save.run({ ...draft, type: draft.type as WorkOrderType, id: item?.id }) && onDone()}
+      onSubmit={() => save.run({ ...draft, type: draft.type as WorkOrderType, id: item?.id, items }) && onDone()}
       submitLabel={item ? c.save : s.orders.add}
     >
       <Field label={s.name}>
@@ -334,6 +340,17 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
       </Field>
       <Field label={s.orders.details} wide>
         <TextArea rows={2} {...bind('description')} />
+      </Field>
+      <WorkOrderFieldsEditor items={items} onChange={setItems} />
+      <Field hint={s.orders.readingSetHint} label={s.orders.readingSet}>
+        <Select {...bind('readingSetId')}>
+          <option value="">{s.orders.noReadingSet}</option>
+          {sets.map((set) => (
+            <option key={set.id} value={set.id}>
+              {set.name}
+            </option>
+          ))}
+        </Select>
       </Field>
     </InlineForm>
   )

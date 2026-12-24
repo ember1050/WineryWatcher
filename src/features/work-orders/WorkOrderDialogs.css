@@ -243,6 +243,50 @@
   font-size: var(--text-2xs);
 }
 
+/* What a work order asks the worker to fill in (#15). */
+.order-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.order-fields h3 {
+  color: var(--gold-300);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.order-steps {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.order-field-inputs {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.order-field-values {
+  display: grid;
+  gap: var(--space-2) var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  margin: 0;
+}
+
+.order-field-values dt {
+  color: var(--ink-350);
+  font-size: var(--text-2xs);
+}
+
+.order-field-values dd {
+  margin: 0;
+}
+
 /* A round's table: a row for each wine (#15). */
 .order-round-heading {
   align-items: center;

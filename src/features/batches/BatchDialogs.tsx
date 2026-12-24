@@ -375,6 +375,7 @@ export function StartBatchModal({
 export function ObservationModal({
   batch,
   definitions,
+  initialSetId,
   onClose,
   onSubmit,
   sets,
@@ -382,6 +383,8 @@ export function ObservationModal({
 }: {
   batch: Batch
   definitions: AnalysisDefinition[]
+  /** A reading set to start with, such as the one a work order asks for (#15). */
+  initialSetId?: string
   onClose: () => void
   /** The readings, when they were taken, and the values of the set's fields given with them (#8). */
   onSubmit: (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string, fields?: Record<string, FieldValue>) => string | null
@@ -399,7 +402,9 @@ export function ObservationModal({
     visibleDefinitions.find((item) => item.id === 'density') ??
     visibleDefinitions[0]
   // A measurement's id, or "set:" and a reading set's.
-  const [choice, setChoice] = useState(initialDefinition?.id ?? '')
+  const [choice, setChoice] = useState(
+    initialSetId && offeredSets.some((set) => set.id === initialSetId) ? `set:${initialSetId}` : (initialDefinition?.id ?? ''),
+  )
   // Measurements added to those chosen, as for a lab report with more values than a set (#8).
   const [added, setAdded] = useState<MetricId[]>([])
   const rowsFor = (next: string) => {

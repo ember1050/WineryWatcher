@@ -71,6 +71,7 @@ export function FormsSection() {
       <ReadingSetsSection />
       <FieldsSection target="reading" />
       <FieldsSection target="filtration" />
+      <FieldsSection target="work-order" />
       <ListsSection />
     </>
   )
@@ -237,7 +238,8 @@ function FieldsSection({ target }: { target: FieldTarget }) {
   const lists = settings.lists ?? []
   const toggle = useCommand(toggleField)
   const remove = useCommand(deleteField)
-  const text = target === 'batch' ? s.fields : target === 'reading' ? s.readingFields : s.filtrationFields
+  const text =
+    target === 'batch' ? s.fields : target === 'reading' ? s.readingFields : target === 'filtration' ? s.filtrationFields : s.workOrderFields
   const rows: FieldRow[] = [
     ...(target === 'batch' ? batchBuiltIns.map((builtIn) => ({ id: `builtIn:${builtIn}`, name: batchLabel(settings, builtIn), builtIn })) : []),
     ...wineryFields(settings, target).map((field) => ({ id: field.id, name: field.label, active: field.active, field })),
@@ -309,7 +311,7 @@ function FieldForm({ item, onDone, target }: FormProps<FieldDefinition> & { targ
   const locked = item !== undefined && fieldInUse(item.id, state.batches, state.workOrders)
   const [draft, bind] = useDraft({
     label: item?.label ?? '',
-    type: item?.type ?? 'text',
+    type: item?.type ?? fieldTypesFor(target)[0],
     unit: item?.unit ?? '',
     decimals: String(item?.decimals ?? 0),
     source: item?.source ?? 'new',

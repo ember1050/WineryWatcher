@@ -256,9 +256,9 @@ export const plannedOrderTypes: Record<PlannedOperation['kind'], WorkOrderType> 
   treatment: 'Treatment',
 }
 
-/** Whether finalizing the order runs an operation: a planned one, or recording an analysis on its batch. */
+/** Whether finalizing the order runs an operation: a planned one, or recording readings on its batch (an analysis, or a reading set it asks for). */
 export const finalizesOperation = (order: WorkOrder) =>
-  Boolean(order.operation) || (order.type === 'Analysis' && Boolean(order.batchId))
+  Boolean(order.operation) || ((order.type === 'Analysis' || Boolean(order.readingSetId)) && Boolean(order.batchId))
 
 /** Whether an order is work on a batch: its own, or a round with the batch among its wines. */
 export const isOrderFor = (order: Pick<WorkOrder, 'batchId' | 'round'>, batchId: string) =>

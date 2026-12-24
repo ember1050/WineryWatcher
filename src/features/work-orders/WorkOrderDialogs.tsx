@@ -30,6 +30,7 @@ import { Icon, ModalFrame } from '../../ui/ui'
 import type {
   Batch,
   DosageUnit,
+  FieldValue,
   PlannedOperation,
   Vessel,
   WorkOrder,
@@ -40,6 +41,8 @@ import type {
 } from '../../domain/types'
 import { describeOperation } from './describeOperation'
 import { RoundTable } from './RoundTable'
+import { OrderFields } from './OrderFields'
+import { unfinishedFields } from '../../domain/workOrderFields'
 import './WorkOrderDialogs.css'
 
 export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'>
@@ -229,6 +232,8 @@ export function WorkOrderModal({
       setName(template.name)
       setEstimate(minutesOf(template))
       setComment(template.description)
+      // A table for several wines measures what the template does (#15).
+      if (template.readingSetId && readingSets.some((set) => set.id === template.readingSetId)) setReadingSetId(template.readingSetId)
     } else if (previous) {
       if (type === previous.type) changeType(initialType)
       if (name === previous.name) setName(initialName)
@@ -277,6 +282,7 @@ export function WorkOrderModal({
             return
           }
           const assigneeName = assignedMember?.displayName ?? assignee
+          const chosenTemplate = templates.find((item) => item.id === templateId)
           const common = {
             type,
             name,
@@ -288,6 +294,9 @@ export function WorkOrderModal({
             estimatedMinutes: minutes,
             comment: comment.trim() || undefined,
             operation: planned,
+            // What the template asks the worker to fill in, and to measure (#15).
+            items: chosenTemplate?.items?.length ? chosenTemplate.items : undefined,
+            readingSetId: chosenTemplate?.readingSetId,
           }
           if (asRound) {
             const set = readingSets.find((item) => item.id === readingSetId)
@@ -547,6 +556,7 @@ export function WorkOrderDialog({
   onFinalize,
   onOpenBatch,
   onPrint,
+  onFieldsChange,
   onRoundChange,
   onSave,
   order,
@@ -567,6 +577,8 @@ export function WorkOrderDialog({
   onFinalize?: () => void
   onOpenBatch?: (batchId: string) => void
   onPrint: () => void
+  /** Keeps what's filled in on the order (#15), as it's typed. */
+  onFieldsChange?: (fields: Record<string, FieldValue>) => void
   /** Keeps what's typed into a round's table, as it's typed. */
   onRoundChange?: (round: WorkOrderRound) => void
   onSave: (changes: WorkOrderEdit) => string | null
@@ -575,6 +587,8 @@ export function WorkOrderDialog({
 }) {
   const { state } = useWinery().data
   const status = workOrderStatus(order, now)
+  // Required fields and steps (#15) keep an order from being done until they are.
+  const unfinished = unfinishedFields(order, winerySettings(state.settings))
   const memberIds = new Set(members?.map((member) => member.userId))
   const assignedToMember = order.assigneeUserId && memberIds.has(order.assigneeUserId)
   const [name, setName] = useState(order.name)
@@ -699,6 +713,13 @@ export function WorkOrderDialog({
             round={order.round}
           />
         )}
+
+        <OrderFields
+          editable={canEdit && Boolean(onFieldsChange) && availableWorkOrderActions(order).includes('done')}
+          key={order.id}
+          onChange={(fields) => onFieldsChange?.(fields)}
+          order={order}
+        />
 
         {canEdit && (
           <form
@@ -827,6 +848,7 @@ export function WorkOrderDialog({
                 .map((action) => (
                 <button
                   className={actionButtons[action].className}
+                  disabled={action === 'done' && unfinished.length > 0}
                   key={action}
                   onClick={() => {
                     if (action === 'block' || action === 'cancel') setPending(action)

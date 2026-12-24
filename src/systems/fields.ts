@@ -27,6 +27,7 @@ export function fieldSummary(field: FieldDefinition, lists: OptionList[]) {
       return s.summary.choice(sourceName(field.source, lists), field.multiple === true)
     case 'date':
     case 'yes-no':
+    case 'step':
       return s.summary[field.type]
   }
 }

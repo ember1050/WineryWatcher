@@ -295,7 +295,16 @@ export const en = {
       estimate: 'Estimated minutes',
       estimateInvalid: 'Estimated minutes must be a whole number, 0 or more.',
       details: 'Description',
-      summary: (type: string, minutes?: number) => (minutes === undefined ? type : `${type} · ${minutes} min`),
+      summary: (type: string, minutes?: number, fields = 0) =>
+        [type, minutes === undefined ? '' : `${minutes} min`, fields === 0 ? '' : fields === 1 ? '1 field' : `${fields} fields`].filter(Boolean).join(' · '),
+      /** What the worker fills in on an order from the template (#15). */
+      fields: 'Fields to fill in',
+      fieldsHint: 'Work-order fields are set up under Forms, then listed here.',
+      optional: 'Optional',
+      optionalItem: (name: string) => `${name} optional`,
+      readingSet: 'Measurements',
+      readingSetHint: 'A reading set, recorded as readings when the order is finished.',
+      noReadingSet: 'None',
     },
 
     forms: {
@@ -362,7 +371,7 @@ export const en = {
       newList: 'A new list',
       options: 'Options, one per line',
       multiple: 'Several can be chosen',
-      lockedHint: 'Batches have values for it, so its type and options stay as they are.',
+      lockedHint: 'It has values already, so its type and options stay as they are.',
       summary: {
         text: (long: boolean) => (long ? 'Text, several lines' : 'Text'),
         number: (unit: string, decimals: number) => [`Number`, unit, `${decimals} ${decimals === 1 ? 'decimal' : 'decimals'}`].filter(Boolean).join(' · '),
@@ -389,6 +398,13 @@ export const en = {
     filtrationFields: {
       title: 'Filtration fields',
       description: 'What a rack or blend records when the wine is filtered on the way, such as the filter grade and the sheets used. They show when Filtered is ticked.',
+    },
+
+    /** Fields work orders ask the worker to fill in (#15). */
+    workOrderFields: {
+      title: 'Work-order fields',
+      description:
+        'What a work order asks the worker to fill in, such as checklist steps, minutes, or notes. Each work-order template lists the ones it uses.',
     },
 
     /** Owners' own lists of options for choice fields. */
@@ -924,6 +940,13 @@ export const en = {
       booked: 'This round is booked already.',
       bookedOn: (when: string) => `Booked ${when}`,
       compare: 'Compare on a chart',
+    },
+    /** What a work order asks the worker to fill in (#15). */
+    fields: {
+      title: 'To fill in',
+      optional: (label: string) => `${label} (optional)`,
+      missing: (list: string) => `Still to do before it can be done: ${list}.`,
+      empty: 'Not filled in',
     },
     finalizeAction: 'Finalize…',
     finalize: (code: string) => `Finalize ${code}`,
