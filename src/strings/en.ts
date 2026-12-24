@@ -12,6 +12,8 @@ export const en = {
     add: 'Add',
     cancel: 'Cancel',
     close: 'Close',
+    /** A search that found nothing exactly, showing what's a letter off (lib/search.ts). */
+    closeMatches: 'No exact matches. Showing close ones.',
     view: 'View',
     viewItem: (name: string) => `View ${name}`,
     hide: 'Hide',

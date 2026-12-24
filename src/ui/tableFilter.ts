@@ -1,12 +1,13 @@
 import { localDay } from '../domain/format'
 import type { Cell } from '../lib/xlsx'
+import { matchesWords, searchWords } from '../lib/search'
 
 /** Thousands separators, which number filters ignore so 5000 finds 5,000 (#21). */
 const separators = /[,\s]/g
 
-/** Whether a cell, shown as `text`, contains a filter typed in lower case. */
-export function matchesFilter(value: Cell, text: string, filter: string) {
-  if (text.toLowerCase().includes(filter)) return true
+/** Whether a cell, shown as `text`, has every word of a filter, in any order; close forgives a typo (lib/search.ts). */
+export function matchesFilter(value: Cell, text: string, filter: string, close = false) {
+  if (matchesWords(text, searchWords(filter), close)) return true
   const digits = filter.replace(separators, '')
   return typeof value === 'number' && digits !== '' && text.replace(separators, '').includes(digits)
 }
@@ -56,8 +57,8 @@ export function inRange(value: Cell, from: string, to: string) {
  * Whether a row passes a column's filter. `text` is its cell as shown; `choices`
  * are the values it can be ticked by, with '' standing for none.
  */
-export function passes(filter: Filter, value: Cell, text: string, choices: string[]) {
-  if (filter.kind === 'text') return matchesFilter(value, text, filter.text.trim().toLowerCase())
+export function passes(filter: Filter, value: Cell, text: string, choices: string[], close = false) {
+  if (filter.kind === 'text') return matchesFilter(value, text, filter.text, close)
   if (filter.kind === 'choice') return choices.some((choice) => filter.values.includes(choice))
   return inRange(value, filter.from, filter.to)
 }

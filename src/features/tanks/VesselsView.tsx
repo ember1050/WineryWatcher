@@ -12,6 +12,7 @@ import { Panel } from '../../ui/Panel'
 import { Icon } from '../../ui/ui'
 import { storageText } from '../barrels/storageText'
 import { batchColumns } from '../batches/batchColumns'
+import { search } from '../../lib/search'
 import { TankHistoryDialog } from './TankHistoryDialog'
 
 const l = strings.tanks.list
@@ -61,18 +62,18 @@ export function VesselsView({
   const sections = useTankSections()
   const [query, setQuery] = useState('')
   const [historyVessel, setHistoryVessel] = useState<Vessel | null>(null)
-  const rows: TankRow[] = vessels
-    .map((vessel) => ({
-      vessel,
-      batch: batches.find((item) => item.id === vessel.batchId),
-      state: getVesselState(vessel, batches),
-      storage: barrelStorage(vessel, sanitationRecords, care, now),
-    }))
-    .filter(({ vessel, batch }) =>
-      `${vessel.name} ${sections.get(vessel.id)?.name ?? ''} ${batch?.number ?? ''} ${batch?.variety ?? ''}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    )
+  const allRows: TankRow[] = vessels.map((vessel) => ({
+    vessel,
+    batch: batches.find((item) => item.id === vessel.batchId),
+    state: getVesselState(vessel, batches),
+    storage: barrelStorage(vessel, sanitationRecords, care, now),
+  }))
+  // Every word in any order; a letter off only when nothing matches exactly (lib/search.ts).
+  const { found: rows, close } = search(
+    allRows,
+    ({ vessel, batch }) => `${vessel.name} ${sections.get(vessel.id)?.name ?? ''} ${batch?.number ?? ''} ${batch?.variety ?? ''}`,
+    query,
+  )
   const columns: Column<TankRow>[] = [
     {
       id: 'tank',
@@ -169,6 +170,11 @@ export function VesselsView({
             )}
           </div>
         </div>
+        {close && (
+          <p className="search-empty" role="status">
+            {strings.common.closeMatches}
+          </p>
+        )}
         <DataTable
           actions={({ vessel }) => (
             <>

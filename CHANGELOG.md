@@ -7,6 +7,7 @@ Up to 261223.4.1.0, each day's releases are listed together, under the day they 
 ## Unreleased
 ### 2026-12-24
 - A change that couldn't be saved because WineryWatcher was updated is now kept, and you can save it after reloading.
+- Search is softer: words in any order, ä, ö, ü and ß typed as a, o, u and ss, and close matches when a word is a letter off.
 
 ## 261224.5.0.0
 ### 2026-12-24

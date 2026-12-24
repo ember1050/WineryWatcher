@@ -10,6 +10,7 @@ import { cx } from './cx'
 import styles from './DataTable.module.css'
 import { Popup } from './Menu'
 import { narrows, passes, type Filter, type FilterKind } from './tableFilter'
+import { canBeClose, searchWords } from '../lib/search'
 import { Icon } from './ui'
 
 const t = strings.table
@@ -192,14 +193,24 @@ export function DataTable<Row>({
     return filter?.kind === kindOf(column) ? filter : undefined
   }
   const setFilter = (columnId: string, filter: Filter) => setFilters((current) => ({ ...current, [columnId]: filter }))
-  const filtered = rows.filter((row) =>
-    visible.every((column) => {
-      const filter = filterOf(column)
-      if (!narrows(filter)) return true
-      const value = column.value(row)
-      return passes(filter, value, asText(value), filter.kind === 'choice' ? choicesOf(column, row) : [])
-    }),
-  )
+  const passing = (close: boolean) =>
+    rows.filter((row) =>
+      visible.every((column) => {
+        const filter = filterOf(column)
+        if (!narrows(filter)) return true
+        const value = column.value(row)
+        return passes(filter, value, asText(value), filter.kind === 'choice' ? choicesOf(column, row) : [], close)
+      }),
+    )
+  const exact = passing(false)
+  // Typed filters a letter off still find rows, but only when nothing matches exactly (lib/search.ts).
+  const typed = visible.flatMap((column) => {
+    const filter = filterOf(column)
+    return filter?.kind === 'text' ? searchWords(filter.text) : []
+  })
+  const closeRows = exact.length === 0 && canBeClose(typed) ? passing(true) : []
+  const close = closeRows.length > 0
+  const filtered = close ? closeRows : exact
   const sortColumn = visible.find((column) => column.id === sort?.id)
   const shown = sortColumn
     ? [...filtered].sort((first, second) => {
@@ -362,6 +373,13 @@ export function DataTable<Row>({
             </tr>
           </thead>
           <tbody>
+            {close && (
+              <tr>
+                <td className={styles.empty} colSpan={span} role="status">
+                  {strings.common.closeMatches}
+                </td>
+              </tr>
+            )}
             {shown.map((row) => {
               const key = rowKey(row)
               const isSelected = selectedKeys.includes(key)

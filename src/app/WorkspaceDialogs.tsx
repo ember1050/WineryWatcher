@@ -19,6 +19,7 @@ import { storageStatus } from '../features/barrels/storageText'
 import { emptyTankState, fillOrder } from '../features/tanks/fillCheck'
 import { lastVesselId } from '../domain/packaging'
 import { inUse } from '../domain/removal'
+import { canBeClose, matchesWords, search, searchWords } from '../lib/search'
 import './WorkspaceDialogs.css'
 
 interface SearchResult {
@@ -58,100 +59,101 @@ export function SearchDialog({
   useEffect(() => inputRef.current?.focus(), [])
   const sections = useTankSections()
 
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean)
-  const matches = (...fields: Array<string | number | undefined>) => {
-    const text = fields.join(' ').toLocaleLowerCase()
-    return terms.every((term) => text.includes(term))
-  }
+  const words = searchWords(query)
   const go = (action: () => void) => () => {
     action()
     onClose()
   }
   const lastTankName = (batch: Batch) => vessels.find((vessel) => vessel.id === lastVesselId(batch))?.name
 
-  const groups: Array<{ label: string; results: SearchResult[] }> =
-    terms.length === 0
-      ? []
-      : [
-          {
-            label: 'Tanks',
-            results: vessels
-              .filter((vessel) => {
-                if (!inUse(vessel)) return false
-                const batch = batches.find((item) => item.id === vessel.batchId)
-                return matches(vessel.name, sections.get(vessel.id)?.name, vessel.description, batch?.number, batch?.variety)
-              })
-              .map((vessel) => {
-                const batch = batches.find((item) => item.id === vessel.batchId)
-                return {
-                  key: `vessel-${vessel.id}`,
-                  icon: 'vessels' as const,
-                  title: vessel.name,
-                  detail: batch
-                    ? `${batch.number} · ${batch.variety} · ${formatVolume(batch.currentVolumeL)}`
-                    : [sections.get(vessel.id)?.name, 'empty'].filter(Boolean).join(' · '),
-                  open: go(() => onOpenVessel(vessel)),
-                }
-              }),
-          },
-          {
-            label: 'Batches',
-            results: batches
-              .filter((batch) =>
-                matches(
-                  batch.number,
-                  batch.variety,
-                  batch.designation,
-                  batch.category,
-                  batch.productionYear,
-                  // A finished batch is found by its bottling lot, and by the tank it was last in.
-                  batch.finish?.lot,
-                  batch.status === 'finished' ? lastTankName(batch) : undefined,
-                ),
-              )
-              .map((batch) => ({
-                key: `batch-${batch.id}`,
-                icon: 'batches' as const,
-                title: batch.number,
-                detail: [
-                  batch.variety,
-                  batch.designation,
-                  ...(batch.status === 'finished'
-                    ? [strings.batches.list.finishedIn(lastTankName(batch)), batch.finish?.lot]
-                    : []),
-                ]
-                  .filter(Boolean)
-                  .join(' · '),
-                open: go(() => onOpenBatch(batch.id)),
-              })),
-          },
-          {
-            label: 'Work orders',
-            results: workOrders
-              .filter((order) => matches(order.code, order.name, order.target, order.assignee, order.type))
-              .map((order) => ({
-                key: `order-${order.id}`,
-                icon: 'clipboard' as const,
-                title: `${order.code} · ${order.name}`,
-                detail: `${order.target} · ${order.assignee} · ${workOrderStatusLabel(workOrderStatus(order, now)).toLocaleLowerCase()}`,
-                open: go(() => onOpenWorkOrder(order.id)),
-              })),
-          },
-          {
-            label: 'Treatment lots',
-            results: lots
-              .filter((lot) => matches(lot.product, lot.lotNumber, lot.producer))
-              .map((lot) => ({
-                key: `lot-${lot.id}`,
-                icon: 'treatment' as const,
-                title: `${lot.product} · ${lotLabel(lot)}`,
-                detail: `${formatNumber(lot.currentQuantity)} ${lot.unit} in stock`,
-                open: go(() => onOpenLot(lot.id)),
-              })),
-          },
-        ]
-          .map((group) => ({ ...group, results: group.results.slice(0, 6) }))
-          .filter((group) => group.results.length > 0)
+  // Every word in any order; a letter off only when nothing matches exactly (lib/search.ts).
+  const groupsFor = (close: boolean): Array<{ label: string; results: SearchResult[] }> => {
+    const matches = (...fields: Array<string | number | undefined>) => matchesWords(fields.join(' '), words, close)
+    return [
+      {
+        label: 'Tanks',
+        results: vessels
+          .filter((vessel) => {
+            if (!inUse(vessel)) return false
+            const batch = batches.find((item) => item.id === vessel.batchId)
+            return matches(vessel.name, sections.get(vessel.id)?.name, vessel.description, batch?.number, batch?.variety)
+          })
+          .map((vessel) => {
+            const batch = batches.find((item) => item.id === vessel.batchId)
+            return {
+              key: `vessel-${vessel.id}`,
+              icon: 'vessels' as const,
+              title: vessel.name,
+              detail: batch
+                ? `${batch.number} · ${batch.variety} · ${formatVolume(batch.currentVolumeL)}`
+                : [sections.get(vessel.id)?.name, 'empty'].filter(Boolean).join(' · '),
+              open: go(() => onOpenVessel(vessel)),
+            }
+          }),
+      },
+      {
+        label: 'Batches',
+        results: batches
+          .filter((batch) =>
+            matches(
+              batch.number,
+              batch.variety,
+              batch.designation,
+              batch.category,
+              batch.productionYear,
+              // A finished batch is found by its bottling lot, and by the tank it was last in.
+              batch.finish?.lot,
+              batch.status === 'finished' ? lastTankName(batch) : undefined,
+            ),
+          )
+          .map((batch) => ({
+            key: `batch-${batch.id}`,
+            icon: 'batches' as const,
+            title: batch.number,
+            detail: [
+              batch.variety,
+              batch.designation,
+              ...(batch.status === 'finished'
+                ? [strings.batches.list.finishedIn(lastTankName(batch)), batch.finish?.lot]
+                : []),
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            open: go(() => onOpenBatch(batch.id)),
+          })),
+      },
+      {
+        label: 'Work orders',
+        results: workOrders
+          .filter((order) => matches(order.code, order.name, order.target, order.assignee, order.type))
+          .map((order) => ({
+            key: `order-${order.id}`,
+            icon: 'clipboard' as const,
+            title: `${order.code} · ${order.name}`,
+            detail: `${order.target} · ${order.assignee} · ${workOrderStatusLabel(workOrderStatus(order, now)).toLocaleLowerCase()}`,
+            open: go(() => onOpenWorkOrder(order.id)),
+          })),
+      },
+      {
+        label: 'Treatment lots',
+        results: lots
+          .filter((lot) => matches(lot.product, lot.lotNumber, lot.producer))
+          .map((lot) => ({
+            key: `lot-${lot.id}`,
+            icon: 'treatment' as const,
+            title: `${lot.product} · ${lotLabel(lot)}`,
+            detail: `${formatNumber(lot.currentQuantity)} ${lot.unit} in stock`,
+            open: go(() => onOpenLot(lot.id)),
+          })),
+      },
+    ]
+      .map((group) => ({ ...group, results: group.results.slice(0, 6) }))
+      .filter((group) => group.results.length > 0)
+  }
+  const exactGroups = words.length === 0 ? [] : groupsFor(false)
+  const closeGroups = words.length > 0 && exactGroups.length === 0 && canBeClose(words) ? groupsFor(true) : []
+  const close = closeGroups.length > 0
+  const groups = close ? closeGroups : exactGroups
   const first = groups[0]?.results[0]
 
   return (
@@ -176,9 +178,10 @@ export function SearchDialog({
             value={query}
           />
         </label>
-        {terms.length > 0 && groups.length === 0 && (
+        {words.length > 0 && groups.length === 0 && (
           <p className="search-empty">Nothing matches “{query.trim()}”.</p>
         )}
+        {close && <p className="search-empty">{strings.common.closeMatches}</p>}
         {groups.map((group) => (
           <section className="search-group" key={group.label}>
             <h3>{group.label}</h3>
@@ -228,11 +231,7 @@ export function ChooseBatchDialog({
   const tankOf = (batch: Batch) => vessels.find((vessel) => vessel.id === batch.vesselId)
   // Work is done on a wine in several tanks through its parts.
   const active = batches.filter(isWorkable)
-  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
-  const shown = active.filter((batch) => {
-    const text = [batch.number, batch.variety, batch.designation, tankOf(batch)?.name].filter(Boolean).join(' ').toLocaleLowerCase()
-    return words.every((word) => text.includes(word))
-  })
+  const { found: shown, close } = search(active, (batch) => [batch.number, batch.variety, batch.designation, tankOf(batch)?.name].filter(Boolean).join(' '), query)
   const byTank = (left: Batch, right: Batch) =>
     (tankOf(left)?.name ?? '').localeCompare(tankOf(right)?.name ?? '', undefined, { numeric: true }) ||
     left.number.localeCompare(right.number, undefined, { numeric: true })
@@ -264,6 +263,7 @@ export function ChooseBatchDialog({
         ) : (
           groups.length === 0 && <p className="search-empty">{c.none}</p>
         )}
+        {close && <p className="search-empty">{strings.common.closeMatches}</p>}
         {groups.map((group) => (
           <section className="search-group" key={group.key}>
             <h3>{group.title}</h3>
