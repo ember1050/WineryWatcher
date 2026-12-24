@@ -14,6 +14,7 @@ import {
   deleteList,
   deleteReadingSet,
   deleteSetupItem,
+  moveItems,
   restoreBatchForms,
   restoreReadingSets,
   saveAnalysisDefinition,
@@ -42,6 +43,28 @@ import { CommandError, type CommandContext } from './winery'
 
 const state = sampleWineryState()
 const context: CommandContext = { actor: 'Tester', at: '2026-05-01T10:00:00.000Z' }
+
+describe('putting setup lists in order', () => {
+  it('moves items into the order given, which an edit keeps', () => {
+    const [first, second, third, ...rest] = state.varieties
+    const ids = [third.id, first.id, second.id, ...rest.map((item) => item.id)]
+    const moved = moveItems(state, { collection: 'varieties', ids }, context).changes.varieties ?? []
+    expect(moved.map((item) => [item.id, item.position])).toEqual(ids.map((id, index) => [id, index + 1]))
+    const edited = saveVariety({ ...state, varieties: moved }, { id: third.id, name: 'Renamed', abbreviation: '', categoryId: third.categoryId }, context)
+    expect(edited.changes.varieties?.[0]).toMatchObject({ id: third.id, name: 'Renamed', position: 1 })
+  })
+
+  it("moves one list's options among another's, and refuses an item that's gone", () => {
+    const listItems = [
+      { id: 'a1', listId: 'a', name: 'A1', active: true },
+      { id: 'b1', listId: 'b', name: 'B1', active: true },
+      { id: 'a2', listId: 'a', name: 'A2', active: true },
+    ]
+    const moved = moveItems({ ...state, listItems }, { collection: 'listItems', ids: ['a2', 'a1'] }, context).changes.listItems
+    expect(moved?.map((item) => [item.id, item.position])).toEqual([['a2', 1], ['b1', undefined], ['a1', 2]])
+    expect(() => moveItems({ ...state, listItems }, { collection: 'listItems', ids: ['a2', 'gone'] }, context)).toThrow(CommandError)
+  })
+})
 
 const newProduct: ProductInput = {
   name: 'Tannin X',

@@ -93,7 +93,13 @@ export interface CellarLayoutPosition {
   scale?: number
 }
 
-export interface CategoryDefinition {
+/** An item an owner can move up or down its list in Settings, as products and grape varieties. */
+export interface Positioned {
+  /** Its place in the list; items without one follow, in the order they were added. */
+  position?: number
+}
+
+export interface CategoryDefinition extends Positioned {
   id: string
   name: string
   abbreviation: string
@@ -171,7 +177,7 @@ export interface OptionList {
 }
 
 /** One option in an owner's list; cellar workers may add them if an owner allows. */
-export interface ListItem {
+export interface ListItem extends Positioned {
   id: string
   listId: string
   name: string
@@ -213,13 +219,13 @@ export interface BatchForm {
  */
 export type FormTemplate = ReadingSet | BatchForm
 
-export interface QualityGradeDefinition {
+export interface QualityGradeDefinition extends Positioned {
   id: string
   name: string
   active: boolean
 }
 
-export interface VarietyDefinition {
+export interface VarietyDefinition extends Positioned {
   id: string
   name: string
   categoryId: string
@@ -384,7 +390,7 @@ export interface BatchLineage {
 }
 
 /** A job that repeats, kept so a new work order can start from it. Owners keep the list. */
-export interface WorkOrderTemplate {
+export interface WorkOrderTemplate extends Positioned {
   id: string
   name: string
   type: WorkOrderType
@@ -515,7 +521,7 @@ export interface FermentationPlan {
   completedAt?: string
 }
 
-export interface TreatmentProduct {
+export interface TreatmentProduct extends Positioned {
   id: string
   name: string
   type: string

@@ -53,6 +53,7 @@ import { Panel } from '../../ui/Panel'
 import { SortableList } from '../../ui/SortableList'
 import { useDraft } from '../../ui/useDraft'
 import styles from './CellarSetup.module.css'
+import { useListMoves } from './useListMoves'
 import { DeleteItem } from './DeleteItem'
 
 const s = strings.settings
@@ -399,6 +400,8 @@ function ListsSection() {
   const lists = settings.lists ?? []
   const toggle = useCommand(toggleActive)
   const remove = useCommand(deleteList)
+  // Each list moves only its own options.
+  const move = useListMoves('listItems')
   const [renaming, setRenaming] = useState<string | null>(null)
   const [added, setAdded] = useState(0)
   return (
@@ -450,6 +453,7 @@ function ListsSection() {
               form={(option, done) => <OptionForm item={option} listId={list.id} onDone={done} />}
               items={options}
               label={list.name}
+              move={move}
               scroll={false}
             />
           </section>

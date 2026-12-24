@@ -1,4 +1,6 @@
 import { lotLabel } from '../../domain/inventory'
+import { inPlace } from '../../domain/positions'
+import type { Positioned } from '../../domain/types'
 import { strings } from '../../strings'
 import { collections, emptyWineryState, type WineryState } from '../wineryData'
 
@@ -142,8 +144,8 @@ export function stateFromRecords(records: StoredRecord[]): WineryState {
       continue
     }
     const items = stored.map((record) => ({ ...record.data, id: record.id }))
-    ;(state as unknown as Record<string, unknown>)[spec.key] =
-      spec.order === 'prepend' ? items.reverse() : items
+    const ordered = spec.order === 'prepend' ? items.reverse() : items
+    ;(state as unknown as Record<string, unknown>)[spec.key] = spec.positioned ? inPlace(ordered as Array<Positioned>) : ordered
   }
   for (const batch of state.batches) {
     batch.observations ??= []

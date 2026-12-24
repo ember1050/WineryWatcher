@@ -89,6 +89,8 @@ export interface CollectionSpec {
   kind: 'list' | 'map'
   /** Where the app adds new records; lists load from the database in that order. */
   order: 'prepend' | 'append'
+  /** Items an owner puts in order (`position`), which loading keeps. */
+  positioned?: true
 }
 
 export const collections: CollectionSpec[] = [
@@ -96,8 +98,8 @@ export const collections: CollectionSpec[] = [
   { key: 'vessels', storage: 'vessels', kind: 'list', order: 'append' },
   { key: 'cellarLayout', storage: 'layout', kind: 'map', order: 'append' },
   { key: 'cellarSections', storage: 'cellar-sections', kind: 'list', order: 'append' },
-  { key: 'categories', storage: 'categories', kind: 'list', order: 'append' },
-  { key: 'varieties', storage: 'varieties', kind: 'list', order: 'append' },
+  { key: 'categories', storage: 'categories', kind: 'list', order: 'append', positioned: true },
+  { key: 'varieties', storage: 'varieties', kind: 'list', order: 'append', positioned: true },
   {
     key: 'analysisDefinitions',
     storage: 'analysis-definitions',
@@ -112,6 +114,7 @@ export const collections: CollectionSpec[] = [
     storage: 'treatment-products',
     kind: 'list',
     order: 'append',
+    positioned: true,
   },
   {
     key: 'inventoryLots',
@@ -144,10 +147,10 @@ export const collections: CollectionSpec[] = [
     order: 'prepend',
   },
   { key: 'settings', storage: 'settings', kind: 'list', order: 'append' },
-  { key: 'qualityGrades', storage: 'quality-grades', kind: 'list', order: 'append' },
+  { key: 'qualityGrades', storage: 'quality-grades', kind: 'list', order: 'append', positioned: true },
   { key: 'sanitationRecords', storage: 'sanitation-records', kind: 'list', order: 'prepend' },
-  { key: 'workOrderTemplates', storage: 'work-order-templates', kind: 'list', order: 'append' },
-  { key: 'listItems', storage: 'list-items', kind: 'list', order: 'append' },
+  { key: 'workOrderTemplates', storage: 'work-order-templates', kind: 'list', order: 'append', positioned: true },
+  { key: 'listItems', storage: 'list-items', kind: 'list', order: 'append', positioned: true },
 ]
 
 export function emptyWineryState(): WineryState {

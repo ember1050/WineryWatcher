@@ -3,6 +3,7 @@ import { dosageUnitsOf, measuresIngredient, restateDose } from '../domain/dosage
 import { builtInSources, fieldInUse, fieldsUsingList, fieldTypesFor, listItemInUse, listSource, wineryFields } from '../domain/fields'
 import { batchBuiltIns, batchFormItems, blankableBuiltIns, isProvidedForm, removedProvidedForms, wineryForms } from '../domain/forms'
 import { fromMeters, roomLimits, sideInRange } from '../domain/layout'
+import { placed } from '../domain/positions'
 import { categoryInUse, cellarRemoval, gradeInUse, productInUse, varietyInUse, type CellarRemoval } from '../domain/removal'
 import type {
   AnalysisDefinition,
@@ -24,6 +25,7 @@ import type {
   ListItem,
   MapSide,
   OptionList,
+  Positioned,
   QualityGradeDefinition,
   ReadingSet,
   TreatmentApplicationInput,
@@ -65,6 +67,9 @@ function uniqueName(name: string, items: Array<{ id: string; name: string }>, id
 
 const abbreviate = (abbreviation: string, name: string) =>
   abbreviation.trim().toUpperCase() || name.slice(0, 3).toUpperCase()
+
+/** An item's place in its list, kept when it's edited. */
+const keptPlace = (existing: Positioned | undefined) => (existing?.position === undefined ? {} : { position: existing.position })
 
 function upsert<T extends { id: string }>(items: T[], item: T) {
   return items.some((existing) => existing.id === item.id)
@@ -179,6 +184,7 @@ export const saveCategory: Command<DefinitionInput> = (state, input) => {
     name,
     abbreviation: abbreviate(input.abbreviation, name),
     active: state.categories.find((item) => item.id === input.id)?.active ?? true,
+    ...keptPlace(state.categories.find((item) => item.id === input.id)),
   }
   return { changes: { categories: upsert(state.categories, category) }, notice: savedNotice(input.id, name) }
 }
@@ -191,6 +197,7 @@ export const saveVariety: Command<DefinitionInput & { categoryId: string }> = (s
     categoryId: input.categoryId,
     abbreviation: abbreviate(input.abbreviation, name),
     active: state.varieties.find((item) => item.id === input.id)?.active ?? true,
+    ...keptPlace(state.varieties.find((item) => item.id === input.id)),
   }
   return { changes: { varieties: upsert(state.varieties, variety) }, notice: savedNotice(input.id, name) }
 }
@@ -201,6 +208,7 @@ export const saveGrade: Command<{ id?: string; name: string }> = (state, input) 
     id: input.id ?? newId(name),
     name,
     active: state.qualityGrades.find((item) => item.id === input.id)?.active ?? true,
+    ...keptPlace(state.qualityGrades.find((item) => item.id === input.id)),
   }
   return { changes: { qualityGrades: upsert(state.qualityGrades, grade) }, notice: savedNotice(input.id, name) }
 }
@@ -228,6 +236,7 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
     estimatedMinutes: minutes,
     description: input.description.trim(),
     active: state.workOrderTemplates.find((item) => item.id === input.id)?.active ?? true,
+    ...keptPlace(state.workOrderTemplates.find((item) => item.id === input.id)),
   }
   return {
     changes: { workOrderTemplates: upsert(state.workOrderTemplates, template) },
@@ -249,6 +258,18 @@ export const toggleActive: Command<{ collection: Switchable; id: string }> = (st
   const items = state[collection] as Array<{ id: string; active: boolean }>
   const next = items.map((item) => (item.id === id ? { ...item, active: !item.active } : item))
   return { changes: { [collection]: next } as Partial<WineryState> }
+}
+
+/** Setup lists an owner puts in order, which every menu offering their items follows. */
+export type OrderedList = 'categories' | 'varieties' | 'qualityGrades' | 'treatmentProducts' | 'workOrderTemplates' | 'listItems'
+
+/** Puts a list's items in the order they were dragged into; for a list's options, only that list's. */
+export const moveItems: Command<{ collection: OrderedList; ids: string[] }> = (state, { collection, ids }) => {
+  const items = state[collection] as Array<Positioned & { id: string }>
+  if (new Set(ids).size !== ids.length || ids.some((id) => !items.some((item) => item.id === id))) {
+    throw new CommandError(s.items.missing)
+  }
+  return { changes: { [collection]: placed(items, ids) } as Partial<WineryState> }
 }
 
 /**
@@ -669,7 +690,13 @@ export const saveListItem: Command<ListItemInput> = (state, input) => {
   if (input.id && !existing) throw new CommandError(s.items.missing)
   const siblings = state.listItems.filter((item) => item.listId === list.id)
   const name = uniqueName(input.name, siblings, input.id, s.lists.option)
-  const item: ListItem = { id: existing?.id ?? input.newId ?? newId(name), listId: list.id, name, active: existing?.active ?? true }
+  const item: ListItem = {
+    id: existing?.id ?? input.newId ?? newId(name),
+    listId: list.id,
+    name,
+    active: existing?.active ?? true,
+    ...keptPlace(existing),
+  }
   return { changes: { listItems: upsert(state.listItems, item) }, notice: savedNotice(input.id, name) }
 }
 

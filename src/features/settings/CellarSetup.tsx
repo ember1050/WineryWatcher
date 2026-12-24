@@ -38,6 +38,8 @@ import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
 import { Panel } from '../../ui/Panel'
+import { useRowMoves } from '../../ui/rowMoves'
+import { MoveAnnouncement, RowHandle } from '../../ui/SortableList'
 import { useDraft } from '../../ui/useDraft'
 import { PlanTemplateList } from '../fermentation/FermentationPlans'
 import styles from './CellarSetup.module.css'
@@ -45,6 +47,7 @@ import { DeleteItem } from './DeleteItem'
 import { FormsSection } from './FormsSetup'
 import { ProductDetails, ProductDialog } from './ProductDialog'
 import type { SetupSection } from './sections'
+import { useListMoves } from './useListMoves'
 
 const s = strings.settings
 const c = strings.common
@@ -165,6 +168,8 @@ function WineSection() {
   const { can, data } = useWinery()
   const { categories, varieties } = data.state
   const toggle = useCommand(toggleActive)
+  const moveCategories = useListMoves('categories')
+  const moveVarieties = useListMoves('varieties')
   const categoryName = (id: string) => categories.find((item) => item.id === id)?.name ?? s.wine.noCategory
   return (
     <Panel description={s.wine.description} eyebrow={s.eyebrow} title={s.wine.title}>
@@ -187,6 +192,7 @@ function WineSection() {
             items={categories}
             label={s.wine.categories}
             meta={(item) => item.abbreviation}
+            move={moveCategories}
           />
         </section>
         <section>
@@ -208,6 +214,7 @@ function WineSection() {
             items={varieties}
             label={s.wine.varieties}
             meta={(item) => s.wine.varietyMeta(item.abbreviation, categoryName(item.categoryId))}
+            move={moveVarieties}
           />
         </section>
       </div>
@@ -272,6 +279,7 @@ function VarietyForm({ item, onDone }: FormProps<VarietyDefinition>) {
 function OrderTemplatesSection() {
   const { can, data } = useWinery()
   const toggle = useCommand(toggleActive)
+  const move = useListMoves('workOrderTemplates')
   return (
     <Panel description={s.orders.description} eyebrow={s.eyebrow} title={s.orders.title}>
       <EditableList
@@ -288,6 +296,7 @@ function OrderTemplatesSection() {
         editable={can.manage}
         form={(item, done) => <OrderTemplateForm item={item} onDone={done} />}
         items={data.state.workOrderTemplates}
+        move={move}
         label={s.orders.title}
         meta={(item) => s.orders.summary(item.type, item.estimatedMinutes)}
       />
@@ -334,6 +343,7 @@ function GradesSection() {
   const { can, data } = useWinery()
   const { qualityGrades } = data.state
   const toggle = useCommand(toggleActive)
+  const move = useListMoves('qualityGrades')
   return (
     <Panel description={s.grades.description} eyebrow={s.eyebrow} title={s.grades.title}>
       <EditableList
@@ -351,6 +361,7 @@ function GradesSection() {
         form={(item, done) => <GradeForm item={item} onDone={done} />}
         items={qualityGrades}
         label={s.grades.title}
+        move={move}
       />
     </Panel>
   )
@@ -513,11 +524,27 @@ function ProductsSection() {
   const [editing, setEditing] = useState<{ product?: TreatmentProduct } | null>(null)
   const [viewing, setViewing] = useState<TreatmentProduct | null>(null)
   const products = can.manage ? data.state.treatmentProducts : data.state.treatmentProducts.filter((item) => item.active)
+  const move = useListMoves('treatmentProducts')
+  const movable = can.manage && products.length > 1
+  const { announcement, dragging, listRef, moveWithKeys, startDrag } = useRowMoves<TreatmentProduct>({
+    count: products.length,
+    moved: move.moved,
+    onMove: move.onMove,
+  })
   return (
     <Panel description={s.products.description} eyebrow={s.eyebrow} title={s.products.title}>
-      <List label={s.products.title}>
+      <List label={s.products.title} listRef={movable ? listRef : undefined}>
         {products.map((product) => (
           <ListItem
+            leading={
+              movable && (
+                <RowHandle
+                  label={move.handle(product)}
+                  onKeyDown={(event) => moveWithKeys(event, product)}
+                  onPointerDown={(event) => startDrag(event, product.id)}
+                />
+              )
+            }
             actions={
               can.manage ? (
                 <>
@@ -536,6 +563,8 @@ function ProductsSection() {
               )
             }
             key={product.id}
+            dragging={dragging === product.id}
+            id={product.id}
             detail={
               s.products.details(
                 product.packSize ? `${product.packSize} ${product.packUnit ?? product.inventoryUnit}` : '',
@@ -548,6 +577,7 @@ function ProductsSection() {
           />
         ))}
       </List>
+      {movable && <MoveAnnouncement>{announcement}</MoveAnnouncement>}
       {can.add('treatmentProducts') && (
         <div className={styles.actions}>
           <Button icon="plus" onClick={() => setEditing({})} variant="primary">

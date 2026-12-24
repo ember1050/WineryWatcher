@@ -47,6 +47,17 @@ describe('cloud records', () => {
     expect(diffState(baseFromRecords(records), loaded)).toEqual([])
   })
 
+  it('loads a list an owner put in order in that order, items not yet placed after it', () => {
+    const state = sampleWineryState()
+    const grades = state.qualityGrades
+    const last = grades[grades.length - 1]
+    state.qualityGrades = grades.map((grade) =>
+      grade === last ? { ...grade, position: 1 } : grade === grades[0] ? { ...grade, position: 2 } : grade,
+    )
+    const loaded = stateFromRecords(store(diffState(new Map(), state)).records)
+    expect(loaded.qualityGrades.map((grade) => grade.id)).toEqual([last.id, grades[0].id, ...grades.slice(1, -1).map((grade) => grade.id)])
+  })
+
   it('sends only changed records with the version last seen', () => {
     const { records } = store(diffState(new Map(), sampleWineryState()))
     const base = baseFromRecords(records)

@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from 'react'
+import { Children, type ReactNode, type Ref } from 'react'
 import { cx } from './cx'
 import styles from './List.module.css'
 
@@ -7,17 +7,20 @@ export function List({
   children,
   empty,
   label,
+  listRef,
   scroll = true,
 }: {
   children: ReactNode
   /** Shown instead when there are no items. */
   empty?: ReactNode
   label: string
+  /** For rows that can be moved (see useRowMoves). */
+  listRef?: Ref<HTMLUListElement>
   scroll?: boolean
 }) {
   if (empty && Children.count(children) === 0) return <p className={styles.empty}>{empty}</p>
   return (
-    <ul aria-label={label} className={cx(styles.list, scroll && styles.scroll)}>
+    <ul aria-label={label} className={cx(styles.list, scroll && styles.scroll)} ref={listRef}>
       {children}
     </ul>
   )
@@ -28,6 +31,8 @@ export function ListItem({
   actions,
   children,
   detail,
+  dragging = false,
+  id,
   leading,
   meta,
   title,
@@ -35,13 +40,17 @@ export function ListItem({
   actions?: ReactNode
   children?: ReactNode
   detail?: ReactNode
+  /** The row being dragged into place, lifted off the list. */
+  dragging?: boolean
+  /** The item's id, for moving rows. */
+  id?: string
   /** Shown before the text, such as an avatar. */
   leading?: ReactNode
   meta?: ReactNode
   title?: ReactNode
 }) {
   return (
-    <li className={styles.item}>
+    <li className={cx(styles.item, dragging && styles.dragging)} data-id={id}>
       {leading}
       {children ?? (
         <div className={styles.text}>
