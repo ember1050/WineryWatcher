@@ -60,7 +60,8 @@ Thanks for testing WineryWatcher. It runs in the browser at
 - For empty barrels, **Burn sulfur** or **Fill with holding water**; their
   rims on the map show what's due.
 - Assign, print, and finish work orders. Tick tanks or batches to give each
-  its own order.
+  its own order. An analysis or treatment for several wines is one order,
+  filled in as a table and booked at once.
 - Finish a batch, saying where the wine went, then find it under **Batches →
   Finished**.
 - Open the winery on two devices: changes appear on both within seconds.

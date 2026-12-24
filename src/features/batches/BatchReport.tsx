@@ -8,6 +8,7 @@ import {
   formatDate,
   formatDateTime,
   formatVolume,
+  isOrderFor,
   workOrderStatus,
 } from '../../domain/domain'
 import { planProgress, planStateLabels, stageEndDensity } from '../../domain/fermentation'
@@ -97,7 +98,7 @@ export function BatchReport({
     .sort(byTime((observation) => observation.observedAt))
   const measurementCount = batch.observations.length - labReadings.length
   const batchOrders = workOrders
-    .filter((order) => order.batchId === batch.id)
+    .filter((order) => isOrderFor(order, batch.id))
     .sort(byTime((order) => order.scheduledAt))
   const events = [...batch.events].sort(byTime((event) => event.occurredAt))
   const progress = plan ? planProgress(plan, batch.observations, now) : null

@@ -7,6 +7,7 @@ import {
   formatDate,
   formatDateTime,
   formatVolume,
+  isOrderFor,
   isWaiting,
   isWorkable,
   partsOf,
@@ -188,7 +189,7 @@ export function BatchWorkspace({
     )
   }
   const batchOrders = workOrders
-    .filter((order) => order.batchId === batch.id && order.status !== 'cancelled')
+    .filter((order) => isOrderFor(order, batch.id) && order.status !== 'cancelled')
     .sort((left, right) => {
       const leftDone = left.status === 'done' ? 1 : 0
       const rightDone = right.status === 'done' ? 1 : 0

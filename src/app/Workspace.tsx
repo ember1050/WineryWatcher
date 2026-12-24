@@ -42,6 +42,7 @@ import {
   planProgress,
 } from '../domain/fermentation'
 import { densityScale, wineryDensityUnit } from '../domain/density'
+import { bookReadingRound, bookTreatmentRound } from '../domain/rounds'
 import { wineryForms } from '../domain/forms'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { deriveNotifications, type AppNotification } from '../domain/notifications'
@@ -62,6 +63,7 @@ import type {
   VolumeChangeInput,
   WebLink,
   WorkOrder,
+  WorkOrderRound,
 } from '../domain/types'
 import { BrandMark, Icon, Toast, type IconName } from '../ui/ui'
 import type { Member, WineryRole } from '../storage/cloud/api'
@@ -515,6 +517,55 @@ export function Workspace({
     showNotice(strings.workOrders.finalized(order.code))
     return null
   }
+  /** Keeps what's typed into a round's table on the order, as it's typed. */
+  const saveRound = (orderId: string, round: WorkOrderRound) =>
+    setWorkOrders((current) => current.map((item) => (item.id === orderId ? { ...item, round } : item)))
+  /** Records a round's rows as at one time, then marks the order done. */
+  const bookRound = (order: WorkOrder, booking: { at: string; lotId?: string }) =>
+    finalizeOrder(order, () => {
+      try {
+        if (order.round?.kind === 'analysis') {
+          const result = bookReadingRound({
+            round: order.round,
+            batches,
+            definitions: analysisDefinitions,
+            plans: fermentationPlans,
+            vessels,
+            products: treatmentProducts,
+            lots: inventoryLots,
+            workOrders,
+            observedAt: booking.at,
+            actor: currentActor(),
+            densityWords: densityScale(wineryDensityUnit(analysisDefinitions)).words,
+          })
+          setBatches(result.batches)
+          setFermentationPlans(result.plans)
+          if (result.createdOrders.length > 0) setWorkOrders((current) => [...result.createdOrders, ...current])
+        } else if (order.round?.kind === 'treatment') {
+          const result = bookTreatmentRound({
+            round: order.round,
+            batches,
+            lots: inventoryLots,
+            products: treatmentProducts,
+            applications: treatmentApplications,
+            movements: inventoryMovements,
+            lotId: booking.lotId ?? '',
+            appliedAt: booking.at,
+            comment: order.code,
+          })
+          setBatches(result.batches)
+          setInventoryLots(result.lots)
+          setTreatmentApplications(result.applications)
+          setInventoryMovements(result.movements)
+        }
+        setWorkOrders((current) =>
+          current.map((item) => (item.id === order.id && item.round ? { ...item, round: { ...item.round, bookedAt: booking.at } } : item)),
+        )
+        return null
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error)
+      }
+    })
 
   const changeView = (view: ViewId) => screens.show({ view })
   /**
@@ -1967,6 +2018,8 @@ export function Workspace({
             openBatch(batchId)
           }}
           onPrint={() => setPrintingOrderIds([openOrder.id])}
+          onBookRound={can.edit ? (booking) => bookRound(openOrder, booking) : undefined}
+          onRoundChange={(round) => saveRound(openOrder.id, round)}
           onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
           order={openOrder}
           vessel={vessels.find((item) => item.id === openOrder.vesselId)}

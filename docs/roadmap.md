@@ -52,8 +52,8 @@ the commit that ships it, and add anything new that's found missing.
         winery setting.
 30. [ ] Password reset by email. It needs an email sender (SMTP) set up in
         Supabase first.
-31. [x] Analysis work orders for several batches at once, one order per
-        batch, as VinPilot does.
+31. [x] Work orders for several batches at once, one order per batch, as
+        VinPilot does. An analysis or treatment is one round instead (54).
 32. [x] Recording the time worked on a work order, beside its estimate.
 33. [x] Work-order templates, for jobs that repeat.
 34. [x] Estimated sugar (g/L) in the chart's tooltip, worked out from
@@ -120,3 +120,7 @@ the commit that ships it, and add anything new that's found missing.
 53. [x] Setup lists in an owner's order (#24): products, varieties, wine
         types, grades, work-order templates, and the winery's own lists'
         options are dragged into place, and every menu offers them so.
+54. [x] Rounds (#15): an analysis or treatment for several wines is one
+        order, filled in as a table with a row for each wine. Readings are
+        kept as typed and booked together; a treatment gives each ticked
+        wine the dose for its volume from one lot.

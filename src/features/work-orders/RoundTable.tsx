@@ -1,0 +1,234 @@
+import { useState, type KeyboardEvent } from 'react'
+import { formatDateTime, localDateTimeValue } from '../../domain/domain'
+import { formatNumber, formatVolume } from '../../domain/format'
+import { isLotUsable, lotLabel } from '../../domain/inventory'
+import { measurementHeading, roundAmount, roundDose, roundWines, type AnalysisRound, type TreatmentRound } from '../../domain/rounds'
+import type { InventoryLot, TreatmentProduct, WorkOrderRound } from '../../domain/types'
+import { strings } from '../../strings'
+import { useWinery } from '../../systems/winery'
+import { Button } from '../../ui/Button'
+
+const r = strings.workOrders.round
+
+type Wine = ReturnType<typeof roundWines>[number]
+
+/** Enter moves to the same reading in the next wine's row, as down a paper sheet. */
+function nextRow(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key !== 'Enter') return
+  event.preventDefault()
+  const cell = event.currentTarget.closest('td')
+  const row = cell?.closest('tr')
+  if (!cell || !row) return
+  row.nextElementSibling?.children[[...row.children].indexOf(cell)]?.querySelector('input')?.focus()
+}
+
+/** The wine's number, and why it's left out when it can't be booked. */
+function WineCell({ wine }: { wine: Wine }) {
+  return (
+    <td>
+      {wine.batch?.number ?? '—'}
+      {!wine.bookable && <small className="order-round-left">{r.leftOut}</small>}
+    </td>
+  )
+}
+
+function AnalysisTable({ editable, name, onChange, round, wines }: { editable: boolean; name: string; onChange: (round: AnalysisRound) => void; round: AnalysisRound; wines: Wine[] }) {
+  const { analysisDefinitions } = useWinery().data.state
+  const definitions = round.metricIds.flatMap((id) => analysisDefinitions.filter((item) => item.id === id))
+  return (
+    <table aria-label={name}>
+      <thead>
+        <tr>
+          <th scope="col">{r.tank}</th>
+          <th scope="col">{r.wine}</th>
+          {definitions.map((definition) => (
+            <th key={definition.id} scope="col">
+              {measurementHeading(definition)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {wines.map((wine) => (
+          <tr key={wine.batchId}>
+            <td>{wine.vessel?.name ?? '—'}</td>
+            <WineCell wine={wine} />
+            {definitions.map((definition) => (
+              <td key={definition.id}>
+                <input
+                  aria-label={r.reading(definition.name, wine.batch?.number ?? '')}
+                  disabled={!editable || !wine.bookable}
+                  inputMode="decimal"
+                  onChange={(event) =>
+                    onChange({
+                      ...round,
+                      values: { ...round.values, [wine.batchId]: { ...round.values?.[wine.batchId], [definition.id]: event.target.value } },
+                    })
+                  }
+                  onKeyDown={nextRow}
+                  step="any"
+                  type="number"
+                  value={round.values?.[wine.batchId]?.[definition.id] ?? ''}
+                />
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function TreatmentTable({
+  editable,
+  name,
+  onChange,
+  product,
+  round,
+  unit,
+  wines,
+}: {
+  editable: boolean
+  name: string
+  onChange: (round: TreatmentRound) => void
+  product?: TreatmentProduct
+  round: TreatmentRound
+  unit: InventoryLot['unit']
+  wines: Wine[]
+}) {
+  const treated = (wine: Wine) => wine.bookable && !round.skipped?.includes(wine.batchId)
+  const amount = (wine: Wine) => (product && wine.batch && wine.bookable ? roundAmount(round, wine.batch, product, unit) : undefined)
+  return (
+    <table aria-label={name}>
+      <thead>
+        <tr>
+          <th scope="col">{r.treat}</th>
+          <th scope="col">{r.tank}</th>
+          <th scope="col">{r.wine}</th>
+          <th scope="col">{r.volume}</th>
+          <th scope="col">{r.amount(unit)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {wines.map((wine) => {
+          const value = amount(wine)
+          return (
+            <tr key={wine.batchId}>
+              <td>
+                <input
+                  aria-label={r.treatOne(wine.batch?.number ?? '')}
+                  checked={treated(wine)}
+                  disabled={!editable || !wine.bookable}
+                  onChange={(event) =>
+                    onChange({
+                      ...round,
+                      skipped: event.target.checked
+                        ? (round.skipped ?? []).filter((id) => id !== wine.batchId)
+                        : [...(round.skipped ?? []), wine.batchId],
+                    })
+                  }
+                  type="checkbox"
+                />
+              </td>
+              <td>{wine.vessel?.name ?? '—'}</td>
+              <WineCell wine={wine} />
+              <td>{wine.batch ? formatVolume(wine.batch.currentVolumeL) : '—'}</td>
+              <td>{value === undefined ? '—' : formatNumber(value)}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colSpan={4}>{r.total}</td>
+          <td>{formatNumber(wines.filter(treated).reduce((sum, wine) => sum + (amount(wine) ?? 0), 0))}</td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
+/**
+ * A round's table: a row for each wine. An analysis round takes a reading in
+ * each column, kept as it's typed; a treatment round shows each wine's amount
+ * with a tick. Booking records the rows as at one time and finishes the order.
+ */
+export function RoundTable({
+  editable,
+  name,
+  onBook,
+  onChange,
+  round,
+}: {
+  /** Open, and the person may record work. */
+  editable: boolean
+  name: string
+  onBook: (booking: { at: string; lotId?: string }) => string | null
+  onChange: (round: WorkOrderRound) => void
+  round: WorkOrderRound
+}) {
+  const { state } = useWinery().data
+  const wines = roundWines(round, state.batches, state.vessels)
+  const [at, setAt] = useState(() => localDateTimeValue())
+  const product = round.kind === 'treatment' ? state.treatmentProducts.find((item) => item.id === round.productId) : undefined
+  const lots = product ? state.inventoryLots.filter((lot) => lot.productId === product.id && isLotUsable(lot)) : []
+  const [lotId, setLotId] = useState(lots[0]?.id ?? '')
+  const [error, setError] = useState<string | null>(null)
+  const lot = lots.find((item) => item.id === lotId)
+  const book = () => {
+    const time = Date.parse(at)
+    setError(Number.isFinite(time) ? onBook({ at: new Date(time).toISOString(), lotId: lot?.id }) : r.timeInvalid)
+  }
+  return (
+    <section aria-label={r.title[round.kind]} className="order-round form-stack">
+      <div className="order-round-heading">
+        <h3>{r.title[round.kind]}</h3>
+        {round.bookedAt && <small className="order-round-left">{r.bookedOn(formatDateTime(round.bookedAt))}</small>}
+      </div>
+      {round.kind === 'treatment' && product && <p className="order-round-dose">{roundDose(round, product)}</p>}
+      <div className="order-round-scroll">
+        {round.kind === 'analysis' ? (
+          <AnalysisTable editable={editable} name={name} onChange={onChange} round={round} wines={wines} />
+        ) : (
+          <TreatmentTable
+            editable={editable}
+            name={name}
+            onChange={onChange}
+            product={product}
+            round={round}
+            unit={lot?.unit ?? product?.inventoryUnit ?? 'kg'}
+            wines={wines}
+          />
+        )}
+      </div>
+      {editable && (
+        <div className="order-round-book">
+          <label>
+            <span>{r.at[round.kind]}</span>
+            <input onChange={(event) => setAt(event.target.value)} required type="datetime-local" value={at} />
+          </label>
+          {round.kind === 'treatment' &&
+            (lots.length > 0 ? (
+              <label>
+                <span>{r.lot}</span>
+                <select onChange={(event) => setLotId(event.target.value)} value={lotId}>
+                  {lots.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {lotLabel(item)} · {formatNumber(item.currentQuantity)} {item.unit}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <small>{r.noLots}</small>
+            ))}
+          <Button disabled={round.kind === 'treatment' && !lot} icon="check" onClick={book} variant="primary">
+            {r.book[round.kind]}
+          </Button>
+          <small>{r.bookHint[round.kind]}</small>
+        </div>
+      )}
+      {error && <p className="form-error">{error}</p>}
+    </section>
+  )
+}

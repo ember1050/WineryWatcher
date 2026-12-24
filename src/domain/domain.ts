@@ -260,6 +260,10 @@ export const plannedOrderTypes: Record<PlannedOperation['kind'], WorkOrderType> 
 export const finalizesOperation = (order: WorkOrder) =>
   Boolean(order.operation) || (order.type === 'Analysis' && Boolean(order.batchId))
 
+/** Whether an order is work on a batch: its own, or a round with the batch among its wines. */
+export const isOrderFor = (order: Pick<WorkOrder, 'batchId' | 'round'>, batchId: string) =>
+  order.batchId === batchId || Boolean(order.round?.batchIds.includes(batchId))
+
 /** The kind of operation a work type can plan, if any. */
 export const plannedKindOf = (type: WorkOrderType) =>
   (Object.keys(plannedOrderTypes) as Array<PlannedOperation['kind']>).find((kind) => plannedOrderTypes[kind] === type)

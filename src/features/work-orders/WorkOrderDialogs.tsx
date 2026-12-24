@@ -4,6 +4,7 @@ import {
   currentActor,
   formatDateTime,
   initialsFor,
+  isWorkable,
   localDateTimeValue,
   needsPlan,
   nextWorkOrderCode,
@@ -12,10 +13,13 @@ import {
   vesselLabel,
   workOrderStatus,
   workOrderStatusLabel,
+  winerySettings,
   workOrderTypes,
   type WorkOrderAction,
   type WorkOrderEdit,
 } from '../../domain/domain'
+import { dosageUnitsFor } from '../../domain/dosage'
+import { setMeasurements, wineryForms } from '../../domain/forms'
 import { strings } from '../../strings'
 import { useTankSections, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
@@ -25,14 +29,17 @@ import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type {
   Batch,
+  DosageUnit,
   PlannedOperation,
   Vessel,
   WorkOrder,
   WorkOrderHistoryEntry,
+  WorkOrderRound,
   WorkOrderTemplate,
   WorkOrderType,
 } from '../../domain/types'
 import { describeOperation } from './describeOperation'
+import { RoundTable } from './RoundTable'
 import './WorkOrderDialogs.css'
 
 export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'>
@@ -156,6 +163,16 @@ export function WorkOrderModal({
   const [estimate, setEstimate] = useState('')
   const [comment, setComment] = useState('')
   const [tankIds, setTankIds] = useState<string[]>([])
+  // A round over the wines chosen (#15): what it measures, or the product and dose each is given.
+  const readingSets = wineryForms(winerySettings(state.settings), 'reading').filter(
+    (set) => setMeasurements(set, state.analysisDefinitions).length > 0,
+  )
+  const products = state.treatmentProducts.filter((item) => item.active)
+  const [readingSetId, setReadingSetId] = useState(readingSets[0]?.id ?? '')
+  const [productId, setProductId] = useState(products[0]?.id ?? '')
+  const [dose, setDose] = useState(String(products[0]?.standardDosage ?? ''))
+  const [doseUnit, setDoseUnit] = useState<DosageUnit>(products[0]?.dosageUnit ?? 'g/hL')
+  const roundProduct = products.find((item) => item.id === productId)
   const [error, setError] = useState<string | null>(null)
 
   // A plan made from an operation's dialog, or here for an order of a type that can carry one out.
@@ -187,7 +204,11 @@ export function WorkOrderModal({
       setFilled({})
       if (target === filled.target) setTarget(batch?.number ?? '')
     }
-    setName(next === 'Cleaning' && (!nextName.trim() || nextName.startsWith('Work on ')) ? 'Clean tank' : nextName)
+    // Several wines' order is named for its kind while it keeps the name it was given.
+    const treatName = roundProduct && strings.workOrders.round.treatmentName(roundProduct.name)
+    const named =
+      several && (nextName === initialName || nextName === treatName) ? (next === 'Treatment' && treatName ? treatName : initialName) : nextName
+    setName(next === 'Cleaning' && (!named.trim() || named.startsWith('Work on ')) ? 'Clean tank' : named)
   }
 
   // Several orders at once can't move wine, so neither can their templates.
@@ -229,6 +250,13 @@ export function WorkOrderModal({
     return vessel ? perTank.target(vesselLabel(vessel), item.number) : item.number
   }
   const assignedMember = members?.find((member) => member.userId === assigneeUserId)
+  // Several wines measured or treated alike are one round, a row for each; tanks without wine are left out.
+  const roundKind = type === 'Analysis' ? 'analysis' : type === 'Treatment' ? 'treatment' : null
+  const roundBatches = (batches ?? (tanks ?? []).flatMap((vessel) => state.batches.filter((item) => item.id === vessel.batchId))).filter(
+    isWorkable,
+  )
+  const asRound = roundKind !== null && several && roundBatches.length > 1
+  const rs = strings.workOrders.round
 
   return (
     <ModalFrame eyebrow={batch?.number ?? nextWorkOrderCode(orders)} onClose={onClose} title="New work order">
@@ -260,6 +288,22 @@ export function WorkOrderModal({
             estimatedMinutes: minutes,
             comment: comment.trim() || undefined,
             operation: planned,
+          }
+          if (asRound) {
+            const set = readingSets.find((item) => item.id === readingSetId)
+            const dosage = Number(dose)
+            const batchIds = roundBatches.map((item) => item.id)
+            const round: WorkOrderRound | null =
+              roundKind === 'analysis'
+                ? set
+                  ? { kind: 'analysis', batchIds, metricIds: setMeasurements(set, state.analysisDefinitions).map((item) => item.id) }
+                  : null
+                : roundProduct && dosage > 0
+                  ? { kind: 'treatment', batchIds, productId: roundProduct.id, dosage, dosageUnit: doseUnit }
+                  : null
+            if (!round) return setError(roundKind === 'analysis' ? rs.noSets : roundProduct ? rs.doseInvalid : rs.noProducts)
+            setError(onSubmit([{ ...common, batchId: undefined, target: rs.target(batchIds.length), round }]))
+            return
           }
           setError(
             onSubmit(
@@ -315,7 +359,65 @@ export function WorkOrderModal({
               {!attached && <small>{strings.workOrders.planHint}</small>}
             </div>
           )}
-          {tanks ? (
+          {asRound ? (
+            <>
+              <Note title={rs.note}>{roundBatches.map(batchTarget).join('\n')}</Note>
+              {roundKind === 'analysis' ? (
+                readingSets.length > 0 ? (
+                  <label>
+                    <span>{rs.readingSet}</span>
+                    <select onChange={(event) => setReadingSetId(event.target.value)} value={readingSetId}>
+                      {readingSets.map((set) => (
+                        <option key={set.id} value={set.id}>
+                          {set.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <Note>{rs.noSets}</Note>
+                )
+              ) : roundProduct ? (
+                <div className="form-grid">
+                  <label>
+                    <span>{rs.product}</span>
+                    <select
+                      onChange={(event) => {
+                        const next = products.find((item) => item.id === event.target.value)
+                        setProductId(event.target.value)
+                        if (next) {
+                          setDose(String(next.standardDosage))
+                          setDoseUnit(next.dosageUnit)
+                          if (roundProduct && name === rs.treatmentName(roundProduct.name)) setName(rs.treatmentName(next.name))
+                        }
+                      }}
+                      value={productId}
+                    >
+                      {products.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    <span>{rs.doseLabel}</span>
+                    <input inputMode="decimal" min="0" onChange={(event) => setDose(event.target.value)} required step="any" type="number" value={dose} />
+                  </label>
+                  <label>
+                    <span>{rs.doseUnit}</span>
+                    <select onChange={(event) => setDoseUnit(event.target.value as DosageUnit)} value={doseUnit}>
+                      {dosageUnitsFor(roundProduct).map((unit) => (
+                        <option key={unit}>{unit}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              ) : (
+                <Note>{rs.noProducts}</Note>
+              )}
+            </>
+          ) : tanks ? (
             <Note title={perTank.title}>{tanks.map(tankTarget).join('\n')}</Note>
           ) : batches ? (
             <Note title={strings.workOrders.perBatch.title}>{batches.map(batchTarget).join('\n')}</Note>
@@ -393,8 +495,10 @@ export function WorkOrderModal({
           </button>
           <button className="primary-button" disabled={cleaning && dirtyTanks.length === 0} type="submit">
             <Icon name="check" size={16} />
-            {tanks || batches
-              ? perTank.create((tanks ?? batches ?? []).length)
+            {asRound
+              ? 'Create work order'
+              : tanks || batches
+                ? perTank.create((tanks ?? batches ?? []).length)
               : cleaning && tankIds.length > 1
                 ? `Create ${tankIds.length} work orders`
                 : 'Create work order'}
@@ -437,10 +541,12 @@ export function WorkOrderDialog({
   members,
   now,
   onAction,
+  onBookRound,
   onClose,
   onFinalize,
   onOpenBatch,
   onPrint,
+  onRoundChange,
   onSave,
   order,
   vessel,
@@ -451,11 +557,15 @@ export function WorkOrderDialog({
   members?: Member[]
   now: number
   onAction: (action: WorkOrderAction, comment?: string) => string | null
+  /** Records a round's rows as at one time, which finishes the order. */
+  onBookRound?: (booking: { at: string; lotId?: string }) => string | null
   onClose: () => void
   /** Opens the operation to review and carry out, instead of only marking the order done. */
   onFinalize?: () => void
   onOpenBatch?: (batchId: string) => void
   onPrint: () => void
+  /** Keeps what's typed into a round's table, as it's typed. */
+  onRoundChange?: (round: WorkOrderRound) => void
   onSave: (changes: WorkOrderEdit) => string | null
   order: WorkOrder
   vessel?: Vessel
@@ -575,6 +685,16 @@ export function WorkOrderDialog({
           {!canEdit && order.comment && <p className="order-description">{order.comment}</p>}
           <LinkList label={strings.links.title} links={order.links ?? []} />
         </div>
+
+        {order.round && (
+          <RoundTable
+            editable={canEdit && Boolean(onBookRound) && !order.round.bookedAt && availableWorkOrderActions(order).includes('done')}
+            name={order.name}
+            onBook={(booking) => onBookRound?.(booking) ?? null}
+            onChange={(round) => onRoundChange?.(round)}
+            round={order.round}
+          />
+        )}
 
         {canEdit && (
           <form
@@ -697,7 +817,10 @@ export function WorkOrderDialog({
                 </div>
               </div>
             ) : (
-              availableWorkOrderActions(order).map((action) => (
+              // A round is finished by booking its table; once booked, reopened, it's simply marked done.
+              availableWorkOrderActions(order)
+                .filter((action) => !(order.round && !order.round.bookedAt && action === 'done'))
+                .map((action) => (
                 <button
                   className={actionButtons[action].className}
                   key={action}

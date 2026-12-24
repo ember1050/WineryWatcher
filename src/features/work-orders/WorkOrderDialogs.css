@@ -242,3 +242,89 @@
   color: var(--ink-350);
   font-size: var(--text-2xs);
 }
+
+/* A round's table: a row for each wine (#15). */
+.order-round-heading {
+  align-items: center;
+  display: flex;
+  gap: var(--space-4);
+  justify-content: space-between;
+}
+
+.order-round h3 {
+  color: var(--gold-300);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.order-round-scroll {
+  overflow-x: auto;
+}
+
+.order-round table {
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  width: 100%;
+}
+
+.order-round th {
+  color: var(--ink-350);
+  font-size: var(--text-2xs);
+  padding: 4px 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.order-round td {
+  border-top: 1px solid var(--ink-700);
+  color: var(--surface-warm);
+  padding: 4px 6px;
+  white-space: nowrap;
+}
+
+.order-round td input[type='number'] {
+  min-height: 30px;
+  width: 7em;
+}
+
+.order-round tfoot td {
+  font-weight: var(--weight-bold);
+}
+
+.order-round-left {
+  color: var(--ink-350);
+  display: block;
+  font-size: var(--text-2xs);
+}
+
+.order-round-book {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.order-round-book label {
+  flex: 1 1 12em;
+}
+
+.order-round-book small {
+  color: var(--ink-350);
+  flex-basis: 100%;
+  font-size: var(--text-2xs);
+}
+
+/* A tick the size of the text beside it, not of the fields above. */
+.order-round td input[type='checkbox'] {
+  height: 18px;
+  min-height: 0;
+  width: 18px;
+}
+
+.order-round-dose {
+  color: var(--surface-warm);
+  font-size: var(--text-sm);
+  margin: 0;
+}
