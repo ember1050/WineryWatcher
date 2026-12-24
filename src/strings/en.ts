@@ -942,6 +942,9 @@ export const en = {
     doneBy: 'Done by',
     doneAt: 'Date and time',
     notes: 'Notes',
+    /** A round's column for ticking each treatment off on paper. */
+    roundDone: 'Done',
+    roundSkipped: 'Left out',
   },
 
   chart: {

@@ -123,4 +123,5 @@ the commit that ships it, and add anything new that's found missing.
 54. [x] Rounds (#15): an analysis or treatment for several wines is one
         order, filled in as a table with a row for each wine. Readings are
         kept as typed and booked together; a treatment gives each ticked
-        wine the dose for its volume from one lot.
+        wine the dose for its volume from one lot. A round prints as its
+        table.
