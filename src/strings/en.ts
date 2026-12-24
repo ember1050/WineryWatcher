@@ -568,6 +568,7 @@ export const en = {
   /** After an update: what changed since this browser last looked, from CHANGELOG.md. */
   whatsNew: {
     title: "What's new",
+    version: (version: string) => `Version ${version}`,
     dismiss: 'Got it',
     all: 'All changes',
     allUrl: 'https://github.com/ember1050/WineryWatcher/blob/main/CHANGELOG.md',

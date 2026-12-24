@@ -1,43 +1,93 @@
 import { describe, expect, it } from 'vitest'
-import { changeDays, parseChanges, unseenChanges } from './changes'
+import changelog from '../../CHANGELOG.md?raw'
+import { compareVersions, parseChanges, releaseItems, releases, unseenChanges, versionDay, versionPattern } from './changes'
 
 const sample = `# Changelog
 
 Intro text.
 
-## 2026-12-23
-- Newest change.
-- Another.
+## Unreleased
+### 2026-12-25
+- Not out yet.
 
-## 2026-12-21
-- Older change.
+## 261224.1.15.1
+### 2026-12-24
+- A fix the same day.
 
-## 2026-12-20
+## 261224.1.15.0
+### 2026-12-24
+- Newest feature.
+### 2026-12-23
+- Made the day before.
+
+## 261221.1.14.0
+### 2026-12-21
 - Oldest change.
 `
 
+/** The number after a version's day: 261224.1.15.0 is 1.15.0. */
+const numberOf = (version: string) => version.slice(version.indexOf('.') + 1)
+
 describe('the changelog', () => {
-  it('reads each day and its items, and nothing else', () => {
+  it('reads each version, its days and their items, leaving out what is unreleased', () => {
     expect(parseChanges(sample)).toEqual([
-      { date: '2026-12-23', items: ['Newest change.', 'Another.'] },
-      { date: '2026-12-21', items: ['Older change.'] },
-      { date: '2026-12-20', items: ['Oldest change.'] },
+      { version: '261224.1.15.1', days: [{ date: '2026-12-24', items: ['A fix the same day.'] }] },
+      {
+        version: '261224.1.15.0',
+        days: [
+          { date: '2026-12-24', items: ['Newest feature.'] },
+          { date: '2026-12-23', items: ['Made the day before.'] },
+        ],
+      },
+      { version: '261221.1.14.0', days: [{ date: '2026-12-21', items: ['Oldest change.'] }] },
     ])
+    expect(releaseItems(parseChanges(sample)[1])).toEqual(['Newest feature.', 'Made the day before.'])
   })
 
-  it('tells of the days after the last one seen, two at most, or the newest when none was seen', () => {
-    const days = parseChanges(sample)
-    expect(unseenChanges(days, '2026-12-20').map((day) => day.date)).toEqual(['2026-12-23', '2026-12-21'])
-    expect(unseenChanges(days, '2026-12-23')).toEqual([])
-    expect(unseenChanges(days, null).map((day) => day.date)).toEqual(['2026-12-23'])
+  it('orders versions by their day, then their number', () => {
+    expect(compareVersions('261224.1.15.1', '261224.1.15.0')).toBeGreaterThan(0)
+    expect(compareVersions('270101.1.16.0', '261231.1.15.3')).toBeGreaterThan(0)
+    expect(compareVersions('261224.1.10.0', '261224.1.9.0')).toBeGreaterThan(0)
+    expect(compareVersions('261221.1.14.0', '261221.1.14.0')).toBe(0)
+    expect(versionDay('261224.1.15.0')).toBe('2026-12-24')
   })
 
-  it('in CHANGELOG.md has one heading a day, newest first, each with one to five items', () => {
-    expect(changeDays.length).toBeGreaterThan(0)
-    changeDays.forEach((day, index) => {
-      if (index > 0) expect(day.date < changeDays[index - 1].date).toBe(true)
-      expect(day.items.length).toBeGreaterThanOrEqual(1)
-      expect(day.items.length).toBeLessThanOrEqual(5)
+  it('tells of the versions after the last one seen, two at most, or the newest when none was seen', () => {
+    const list = parseChanges(sample)
+    expect(unseenChanges(list, '261221.1.14.0').map((release) => release.version)).toEqual(['261224.1.15.1', '261224.1.15.0'])
+    expect(unseenChanges(list, '261224.1.15.1')).toEqual([])
+    expect(unseenChanges(list, null).map((release) => release.version)).toEqual(['261224.1.15.1'])
+    // A day remembered from before versions had names counts as none seen.
+    expect(unseenChanges(list, '2026-12-23').map((release) => release.version)).toEqual(['261224.1.15.1'])
+  })
+
+  it('in CHANGELOG.md names each version for its day and a rising number, newest first, with one to five changes by day', () => {
+    expect(releases.length).toBeGreaterThan(0)
+    releases.forEach((release, index) => {
+      expect(release.version).toMatch(versionPattern)
+      const day = versionDay(release.version)
+      expect(new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10)).toBe(day)
+      if (index > 0) {
+        const newer = releases[index - 1].version
+        expect(compareVersions(newer, release.version)).toBeGreaterThan(0)
+        expect(compareVersions(numberOf(newer), numberOf(release.version))).toBeGreaterThan(0)
+      }
+      expect(release.days.length).toBeGreaterThan(0)
+      release.days.forEach((change, dayIndex) => {
+        expect(change.date <= day).toBe(true)
+        if (dayIndex > 0) expect(change.date < release.days[dayIndex - 1].date).toBe(true)
+      })
+      expect(releaseItems(release).length).toBeGreaterThanOrEqual(1)
+      expect(releaseItems(release).length).toBeLessThanOrEqual(5)
     })
+  })
+
+  it('in CHANGELOG.md has every change under a day, in a version or Unreleased', () => {
+    const lines = changelog.split('\n')
+    const start = lines.findIndex((line) => /^## Unreleased\s*$/.test(line))
+    const end = lines.findIndex((line, index) => index > start && line.startsWith('## '))
+    const waiting = start === -1 ? [] : lines.slice(start + 1, end === -1 ? undefined : end).filter((line) => line.startsWith('- '))
+    const filed = releases.reduce((sum, release) => sum + releaseItems(release).length, 0)
+    expect(filed + waiting.length).toBe(lines.filter((line) => line.startsWith('- ')).length)
   })
 })

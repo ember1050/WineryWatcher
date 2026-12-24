@@ -55,6 +55,10 @@ pass. It uses the `CLOUDFLARE_API_TOKEN` repository secret: an Edit
 Cloudflare Workers token limited to the WineryWatcher account. To redeploy
 without a commit, run the workflow from **Actions**.
 
-Releases go out at most once a day. Each adds its changes to
-[CHANGELOG.md](CHANGELOG.md) under that day, and the app shows them to people
-coming back.
+Releases go out at most once a day. Each commit that changes what people see
+adds a line to [CHANGELOG.md](CHANGELOG.md) under Unreleased, below the day it
+was made. A release renames Unreleased to its version, YYMMDD.Major.Minor.Patch:
+the day it goes live (UTC), then the next number, with a new minor for new
+features, a patch for fixes alone, and a new major for a milestone. It keeps one
+to five lines, and starts a new, empty Unreleased above it. The app shows the new
+version's changes to people coming back.
