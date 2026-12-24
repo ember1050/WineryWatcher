@@ -314,13 +314,15 @@ export function Workspace({
     batchId: string | null
     attach: (plan: PlannedOperation, batch: Batch) => void
     initial?: PlannedOperation
+    filtered?: boolean
   } | null>(null)
   const planForOrder = (
     kind: PlannedOperation['kind'],
     batch: Batch | undefined,
     attach: (plan: PlannedOperation, batch: Batch) => void,
     initial?: PlannedOperation,
-  ) => setPlanningOrder({ kind, batchId: batch?.id ?? null, attach, initial })
+    filtered?: boolean,
+  ) => setPlanningOrder({ kind, batchId: batch?.id ?? null, attach, initial, filtered })
   const [finalizingOrderId, setFinalizingOrderId] = useState<string | null>(null)
   const [printingOrderIds, setPrintingOrderIds] = useState<string[] | null>(null)
   const [comparing, setComparing] = useState<{ batchIds: string[]; metricId?: string; eyebrow?: string } | null>(null)
@@ -1870,7 +1872,7 @@ export function Workspace({
       {planningOrder &&
         (planningOrder.batchId === null ? (
           <ChooseBatchDialog
-            action={strings.create.actions[planningOrder.kind]}
+            action={planningOrder.filtered ? strings.filtration.action : strings.create.actions[planningOrder.kind]}
             batches={batches}
             cellars={cellars}
             onChoose={(batch) => setPlanningOrder({ ...planningOrder, batchId: batch.id })}
@@ -1881,6 +1883,7 @@ export function Workspace({
           planningBatch && (
             <PlanOperation
               batch={planningBatch}
+              filtered={planningOrder.filtered}
               initial={planningOrder.initial}
               kind={planningOrder.kind}
               onClose={() => setPlanningOrder(null)}

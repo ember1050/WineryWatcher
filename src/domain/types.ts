@@ -416,6 +416,8 @@ export type WorkOrderType =
   | 'General'
   | 'Analysis'
   | 'Cleaning'
+  /** A rack with Filtered ticked, planned as such (#15). */
+  | 'Filtration'
   | 'Treatment'
   | 'Racking'
   | 'Splitting'

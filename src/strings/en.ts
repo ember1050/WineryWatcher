@@ -807,6 +807,8 @@ export const en = {
 
   /** Wine filtered on its way into a tank (#16). */
   filtration: {
+    /** What a Filtration order is choosing a batch for (#15). */
+    action: 'Filtration',
     filtered: 'Filtered',
     noFields: 'To record the filter grade or sheets used, add filtration fields in Settings › Forms.',
   },
@@ -893,6 +895,10 @@ export const en = {
       volume: 'Plan the volume change',
       treatment: 'Plan the treatment',
     },
+    /** A Filtration order plans a rack with Filtered ticked (#15). */
+    planFiltration: 'Plan the filtration',
+    filterName: (batch: string) => `Filter ${batch}`,
+    filteredFirst: 'A filtration needs Filtered ticked in its plan. Change the plan, or choose Racking.',
     changePlan: 'Change plan',
     planHint: 'Finalizing the order carries out its plan.',
     planFirst: (type: string) => `Plan the ${type.toLocaleLowerCase()} first, or choose General for a job without a plan.`,
@@ -954,9 +960,10 @@ export const en = {
     finalizedComment: 'Finalized; the operation was recorded',
     alreadyFinished: 'This work order is already done or cancelled.',
     describe: {
-      rack: (tank: string, loss: number) => (loss > 0 ? `Rack to ${tank}, ${loss} L loss` : `Rack to ${tank}`),
+      rack: (tank: string, loss: number, filtered: boolean) =>
+        `Rack to ${tank}${filtered ? ', filtered' : ''}${loss > 0 ? `, ${loss} L loss` : ''}`,
       split: (parts: string) => `Split into ${parts}`,
-      blend: (sources: string, tank: string) => `Blend ${sources} into ${tank}`,
+      blend: (sources: string, tank: string, filtered: boolean) => `Blend ${sources} into ${tank}${filtered ? ', filtered' : ''}`,
       volume: (volume: string) => `Change the volume to ${volume}`,
       treatment: (product: string, dosage: string, lot?: string) =>
         lot ? `Add ${product} at ${dosage}, from lot ${lot}` : `Add ${product} at ${dosage}`,
@@ -967,6 +974,7 @@ export const en = {
 
   print: {
     list: 'Print list',
+    loss: 'Loss',
     order: 'Print',
     button: 'Print or save PDF',
     hint: "Use your browser's print dialog to print or save as PDF.",

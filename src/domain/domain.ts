@@ -127,6 +127,7 @@ export const workOrderTypes: WorkOrderType[] = [
   'Analysis',
   'Blending',
   'Cleaning',
+  'Filtration',
   'Treatment',
   'Racking',
   'Splitting',
@@ -264,12 +265,19 @@ export const finalizesOperation = (order: WorkOrder) =>
 export const isOrderFor = (order: Pick<WorkOrder, 'batchId' | 'round'>, batchId: string) =>
   order.batchId === batchId || Boolean(order.round?.batchIds.includes(batchId))
 
-/** The kind of operation a work type can plan, if any. */
-export const plannedKindOf = (type: WorkOrderType) =>
-  (Object.keys(plannedOrderTypes) as Array<PlannedOperation['kind']>).find((kind) => plannedOrderTypes[kind] === type)
+/** The kind of operation a work type can plan, if any. A filtration is a rack with Filtered ticked (#15). */
+export const plannedKindOf = (type: WorkOrderType): PlannedOperation['kind'] | undefined =>
+  type === 'Filtration'
+    ? 'rack'
+    : (Object.keys(plannedOrderTypes) as Array<PlannedOperation['kind']>).find((kind) => plannedOrderTypes[kind] === type)
+
+/** Whether a plan suits an order of this type: its kind of operation, and for a filtration, Filtered ticked. */
+export const planSuits = (type: WorkOrderType, plan: PlannedOperation) =>
+  plannedKindOf(type) === plan.kind && (type !== 'Filtration' || (plan.kind === 'rack' && Boolean(plan.input.filtration)))
 
 /** Work types that move wine, so their orders need a plan to carry out; other jobs are General. */
-export const needsPlan = (type: WorkOrderType) => type === 'Racking' || type === 'Splitting' || type === 'Blending'
+export const needsPlan = (type: WorkOrderType) =>
+  type === 'Racking' || type === 'Splitting' || type === 'Blending' || type === 'Filtration'
 
 export type WorkOrderAction = 'done' | 'reopen' | 'block' | 'unblock' | 'cancel' | 'reactivate'
 

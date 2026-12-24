@@ -141,6 +141,13 @@ export const initialWorkOrderFields: FieldDefinition[] = [
   { id: 'field-sanitizer', target: 'work-order', label: 'Sanitizer', type: 'choice', source: 'list:list-sanitizer', multiple: false, active: true },
 ]
 
+/** What a filtration records besides the wine lost (#16): its grade, the filter sheets, and how many. */
+export const initialFiltrationFields: FieldDefinition[] = [
+  { id: 'field-filtration-grade', target: 'filtration', label: 'Filtration grade', type: 'text', active: true },
+  { id: 'field-filter-sheets', target: 'filtration', label: 'Filter sheets', type: 'text', active: true },
+  { id: 'field-sheet-count', target: 'filtration', label: 'Number of sheets', type: 'number', decimals: 0, active: true },
+]
+
 /** The Sanitizer field's options: an owner's own list, as Settings › Forms makes one. */
 export const initialOptionLists: OptionList[] = [{ id: 'list-sanitizer', name: 'Sanitizer' }]
 
@@ -151,7 +158,12 @@ export const initialListItems: ListItem[] = [
 ]
 
 /** A new winery's settings: the defaults, with the fields and list above. */
-export const initialSettings: WinerySettings = { ...defaultSettings, id: 'winery', fields: initialWorkOrderFields, lists: initialOptionLists }
+export const initialSettings: WinerySettings = {
+  ...defaultSettings,
+  id: 'winery',
+  fields: [...initialWorkOrderFields, ...initialFiltrationFields],
+  lists: initialOptionLists,
+}
 
 export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
   {
@@ -189,6 +201,15 @@ export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
       { fieldId: 'field-drain', required: true },
       { fieldId: 'field-sanitizer', required: false },
     ],
+    active: true,
+  },
+  {
+    // Its plan is a rack with Filtered ticked, which asks for the filtration fields above and the wine lost.
+    id: 'template-filtration',
+    name: 'Filtration',
+    type: 'Filtration',
+    estimatedMinutes: 60,
+    description: 'Filter the wine into a clean tank. Record the filtration grade, the sheets used, and the wine lost.',
     active: true,
   },
 ]

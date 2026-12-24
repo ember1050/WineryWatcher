@@ -278,6 +278,7 @@ export function BatchDetailsDialog({
  * is; into several, or with some left behind, it becomes parts of one wine.
  */
 export function RackDialog({
+  filtered,
   initial,
   onPlan,
   planOnly,
@@ -291,6 +292,8 @@ export function RackDialog({
   batch: Batch
   batches: Batch[]
   onClose: () => void
+  /** Starts with Filtered ticked, as a Filtration order plans it (#15). */
+  filtered?: boolean
   onRack: (input: RackBatchInput) => string | null
   vessels: Vessel[]
 } & PlanProps<RackBatchInput>) {
@@ -305,7 +308,7 @@ export function RackDialog({
   const [comment, setComment] = useState(initial?.comment ?? '')
   const [error, setError] = useState<string | null>(null)
   const [loss, setLoss] = useState(String(initial?.lossVolumeL ?? 0))
-  const filtration = useFiltration(initial?.filtration)
+  const filtration = useFiltration(initial?.filtration ?? (filtered ? { fields: {} } : undefined))
   const [rows, setRows] = useState<TankRow[]>(() => {
     // A plan for several tanks keeps its volumes; one for a single tank takes all of it.
     if (initial?.destinations) {

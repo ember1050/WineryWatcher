@@ -21,10 +21,13 @@ import {
   editWorkOrder,
   isBatchNumberFormat,
   markVesselClean,
+  needsPlan,
   nextBatchNumbers,
   nextPartNumbers,
   partsOf,
   placeBatch,
+  plannedKindOf,
+  planSuits,
   cleaningsBetween,
   fillInOrder,
   proposeRackVolumes,
@@ -47,7 +50,7 @@ import {
   workOrderStatus,
 } from './domain'
 import { draftFromValue, formValues, valueFromDraft } from './fields'
-import type { Batch, FieldDefinition, StartBatchInput, Vessel, WorkOrder } from './types'
+import type { Batch, FieldDefinition, PlannedOperation, RackBatchInput, StartBatchInput, Vessel, WorkOrder } from './types'
 
 const emptyCleanVessel = initialVessels.find(
   (vessel) => vessel.name === 'A04',
@@ -1204,5 +1207,28 @@ describe('field values (#9)', () => {
       invalid: undefined,
     })
     expect(formValues(rows, { weight: 'x' })).toEqual({ values: {}, missing: ['Grower', 'Notes'], invalid: 'Weight' })
+  })
+})
+
+describe('Filtration orders (#15)', () => {
+  const input: RackBatchInput = {
+    batchId: 'batch',
+    destinationVesselId: 'tank',
+    lossVolumeL: 0,
+    comment: '',
+    occurredAt: '2026-10-30T09:00:00.000Z',
+    confirmClean: false,
+  }
+  const rack: PlannedOperation = { kind: 'rack', input }
+  const filtered: PlannedOperation = { kind: 'rack', input: { ...input, filtration: { fields: {} } } }
+
+  it('plan a rack, which must have Filtered ticked; a racking may be filtered or not', () => {
+    expect(plannedKindOf('Filtration')).toBe('rack')
+    expect(needsPlan('Filtration')).toBe(true)
+    expect(planSuits('Filtration', filtered)).toBe(true)
+    expect(planSuits('Filtration', rack)).toBe(false)
+    expect(planSuits('Racking', filtered)).toBe(true)
+    expect(planSuits('Racking', rack)).toBe(true)
+    expect(planSuits('General', filtered)).toBe(false)
   })
 })

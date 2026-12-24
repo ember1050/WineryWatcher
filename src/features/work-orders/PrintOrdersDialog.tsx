@@ -2,8 +2,9 @@ import { useEffect } from 'react'
 import { formatDateTime, winerySettings, workOrderStatus, workOrderStatusLabel } from '../../domain/domain'
 import { formatNumber, formatVolume } from '../../domain/format'
 import { isLotUsable } from '../../domain/inventory'
+import { wineryFields } from '../../domain/fields'
 import { measurementHeading, roundAmount, roundDose, roundWines } from '../../domain/rounds'
-import type { WorkOrder, WorkOrderRound } from '../../domain/types'
+import type { FieldDefinition, FieldValue, PlannedOperation, WorkOrder, WorkOrderRound } from '../../domain/types'
 import { orderFieldRows } from '../../domain/workOrderFields'
 import { fieldValueText } from '../../systems/fields'
 import type { WineryState } from '../../storage/wineryData'
@@ -71,6 +72,7 @@ function OrderSheet({ now, order, state }: { now: number; order: WorkOrder; stat
         ))}
       </dl>
       {order.operation && <Section title={strings.workOrders.planned}>{describeOperation(order.operation, state)}</Section>}
+      {order.operation && <FiltrationSheet operation={order.operation} state={state} />}
       {order.round && <RoundSheet round={order.round} state={state} />}
       <FieldsSheet order={order} state={state} />
       {order.comment && <Section title={p.description}>{order.comment}</Section>}
@@ -100,14 +102,6 @@ function FieldsSheet({ order, state }: { order: WorkOrder; state: WineryState })
   const rows = orderFieldRows(order.items, winerySettings(state.settings), order.fields)
   if (rows.length === 0) return null
   const f = strings.workOrders.fields
-  const lists = {
-    categories: state.categories,
-    varieties: state.varieties,
-    qualityGrades: state.qualityGrades,
-    cellars: state.cellars,
-    treatmentProducts: state.treatmentProducts,
-    listItems: state.listItems,
-  }
   const steps = rows.filter(({ field }) => field.type === 'step')
   const others = rows.filter(({ field }) => field.type !== 'step')
   return (
@@ -127,18 +121,43 @@ function FieldsSheet({ order, state }: { order: WorkOrder; state: WineryState })
       )}
       {others.length > 0 && (
         <dl className={styles.details}>
-          {others.map(({ field }) => {
-            const value = order.fields?.[field.id]
-            return (
-              <div key={field.id}>
-                {/* Left to write in, a number says its unit; once filled in, its value does. */}
-                <dt>{value === undefined && field.unit ? strings.batches.columns.withUnit(field.label, field.unit) : field.label}</dt>
-                <dd className={value === undefined ? styles.line : undefined}>{value === undefined ? '' : fieldValueText(field, value, lists)}</dd>
-              </div>
-            )
-          })}
+          <FieldLines fields={others.map(({ field }) => field)} state={state} values={order.fields} />
         </dl>
       )}
+    </section>
+  )
+}
+
+/** Each field with its value; left to write in, a line, a number saying its unit. */
+function FieldLines({ fields, state, values }: { fields: FieldDefinition[]; state: WineryState; values?: Record<string, FieldValue> }) {
+  return fields.map((field) => {
+    const value = values?.[field.id]
+    return (
+      <div key={field.id}>
+        <dt>{value === undefined && field.unit ? strings.batches.columns.withUnit(field.label, field.unit) : field.label}</dt>
+        <dd className={value === undefined ? styles.line : undefined}>{value === undefined ? '' : fieldValueText(field, value, state)}</dd>
+      </div>
+    )
+  })
+}
+
+/** A planned filtration (#15, #16): the winery's filtration fields and the loss, as planned or a line to write on. */
+function FiltrationSheet({ operation, state }: { operation: PlannedOperation; state: WineryState }) {
+  const planned = operation.kind === 'rack' || operation.kind === 'blend' ? operation.input : undefined
+  if (!planned?.filtration) return null
+  const values = planned.filtration.fields
+  const fields = wineryFields(winerySettings(state.settings), 'filtration').filter((field) => field.active || values[field.id] !== undefined)
+  const loss = planned.lossVolumeL ?? 0
+  return (
+    <section className={styles.section}>
+      <h4>{strings.filtration.filtered}</h4>
+      <dl className={styles.details}>
+        <FieldLines fields={fields} state={state} values={values} />
+        <div>
+          <dt>{loss > 0 ? p.loss : strings.batches.columns.withUnit(p.loss, 'L')}</dt>
+          <dd className={loss > 0 ? undefined : styles.line}>{loss > 0 ? formatVolume(loss) : ''}</dd>
+        </div>
+      </dl>
     </section>
   )
 }

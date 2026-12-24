@@ -97,12 +97,15 @@ export function FinalizeOperation({
 /** An operation's dialog only planning it, for a work order being made: its main button adds the plan to the order. */
 export function PlanOperation({
   batch,
+  filtered,
   initial,
   kind,
   onClose,
   onPlan,
 }: {
   batch: Batch
+  /** A rack starts with Filtered ticked, for a Filtration order (#15). */
+  filtered?: boolean
   /** The plan so far, when changing it. */
   initial?: PlannedOperation
   kind: PlannedOperation['kind']
@@ -121,6 +124,7 @@ export function PlanOperation({
         <RackDialog
           {...common}
           batches={state.batches}
+          filtered={filtered}
           initial={initial?.kind === 'rack' ? initial.input : undefined}
           onPlan={(input) => onPlan({ kind: 'rack', input })}
           onRack={none}

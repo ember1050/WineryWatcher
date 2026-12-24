@@ -21,6 +21,7 @@ export function describeOperation(operation: PlannedOperation, state: WineryStat
           ?.map((part) => w.part(tank(part.vesselId), formatVolume(part.volumeL)))
           .join(', ') ?? tank(operation.input.destinationVesselId),
         operation.input.lossVolumeL,
+        Boolean(operation.input.filtration),
       )
     case 'split':
       return w.describe.split(
@@ -32,6 +33,7 @@ export function describeOperation(operation: PlannedOperation, state: WineryStat
           .map((part) => w.part(batchNumber(part.batchId), formatVolume(part.volumeL)))
           .join(', '),
         tank(operation.input.targetVesselId ?? operation.input.destinationVesselId),
+        Boolean(operation.input.filtration),
       )
     case 'volume':
       return w.describe.volume(formatVolume(operation.input.newVolumeL))

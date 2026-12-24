@@ -10,6 +10,7 @@ import {
   nextWorkOrderCode,
   plannedKindOf,
   plannedOrderTypes,
+  planSuits,
   vesselLabel,
   workOrderStatus,
   workOrderStatusLabel,
@@ -126,13 +127,15 @@ export function WorkOrderModal({
   onSubmit: (drafts: WorkOrderDraft[]) => string | null
   /**
    * Opens an operation's dialog to plan it for this order, asking for a batch
-   * first when the order has none; the plan comes back through `attach`.
+   * first when the order has none; the plan comes back through `attach`. A
+   * filtration plans a rack with Filtered ticked.
    */
   onPlanOperation?: (
     kind: PlannedOperation['kind'],
     batch: Batch | undefined,
     attach: (plan: PlannedOperation, batch: Batch) => void,
     initial?: PlannedOperation,
+    filtered?: boolean,
   ) => void
   orders: WorkOrder[]
   /** An operation planned from its dialog; finalizing the order carries it out. */
@@ -186,10 +189,13 @@ export function WorkOrderModal({
   const forBatch = batch ?? attached?.batch
   const several = Boolean(tanks || batches)
   const kind = plannedKindOf(type)
+  /** What a plan names the order: a filtration is named as one, though its plan is a rack. */
+  const planNamed = (forType: WorkOrderType, next: PlannedOperation, nextBatch: Batch) =>
+    forType === 'Filtration' ? strings.workOrders.filterName(nextBatch.number) : strings.workOrders.planName[next.kind](nextBatch.number)
   const attach = (next: PlannedOperation, nextBatch: Batch) => {
     setAttached({ plan: next, batch: nextBatch })
     setError(null)
-    const named = strings.workOrders.planName[next.kind](nextBatch.number)
+    const named = planNamed(type, next, nextBatch)
     const fillName = !name.trim() || name === initialName || name === filled.name || name.startsWith('Work on ')
     const fillTarget = !target.trim() || target === filled.target
     if (fillName) setName(named)
@@ -199,14 +205,17 @@ export function WorkOrderModal({
   const changeType = (next: WorkOrderType) => {
     setType(next)
     setError(null)
-    // A plan belongs to its kind of work.
-    const dropped = attached !== null && plannedKindOf(next) !== attached.plan.kind
-    const nextName = dropped && name === filled.name ? initialName : name
+    // A plan belongs to its kind of work; a filtration's has Filtered ticked.
+    const dropped = attached !== null && !planSuits(next, attached.plan)
+    // A plan kept, from Racking to Filtration or back, renames the order it named.
+    const renamed = attached !== null && !dropped && name === filled.name ? planNamed(next, attached.plan, attached.batch) : undefined
+    const nextName = dropped && name === filled.name ? initialName : (renamed ?? name)
     if (dropped) {
       setAttached(null)
       setFilled({})
       if (target === filled.target) setTarget(batch?.number ?? '')
     }
+    if (renamed) setFilled({ ...filled, name: renamed })
     // Several wines' order is named for its kind while it keeps the name it was given.
     const treatName = roundProduct && strings.workOrders.round.treatmentName(roundProduct.name)
     const named =
@@ -279,6 +288,10 @@ export function WorkOrderModal({
           }
           if (needsPlan(type) && !planned) {
             setError(strings.workOrders.planFirst(type))
+            return
+          }
+          if (planned && needsPlan(type) && !planSuits(type, planned)) {
+            setError(strings.workOrders.filteredFirst)
             return
           }
           const assigneeName = assignedMember?.displayName ?? assignee
@@ -362,8 +375,12 @@ export function WorkOrderModal({
           {planned && <Note title={strings.workOrders.planned}>{describeOperation(planned, state)}</Note>}
           {kind && onPlanOperation && !plan && !several && (
             <div className="work-order-plan">
-              <Button icon="calendar" onClick={() => onPlanOperation(kind, forBatch, attach, attached?.plan)} size="small">
-                {attached ? strings.workOrders.changePlan : strings.workOrders.planIt[kind]}
+              <Button
+                icon="calendar"
+                onClick={() => onPlanOperation(kind, forBatch, attach, attached?.plan, type === 'Filtration')}
+                size="small"
+              >
+                {attached ? strings.workOrders.changePlan : type === 'Filtration' ? strings.workOrders.planFiltration : strings.workOrders.planIt[kind]}
               </Button>
               {!attached && <small>{strings.workOrders.planHint}</small>}
             </div>
