@@ -88,9 +88,10 @@ template can also name a reading set (`readingSetId`), chosen in the readings
 form when its order is finalized. A new order copies both, so changing the
 template later leaves it as it was. Values live on the order as `fields`, and
 it can't be marked done until its required fields and steps are. New wineries
-and the demo start with some in their settings record
-(`src/storage/sampleData.ts`); unlike provided forms they're stored, so
-wineries made before them don't get them.
+and the demo start with some, and with filtration fields, in their settings
+record (`src/storage/sampleData.ts`); unlike provided forms they're stored, so
+wineries made before them don't get them. A Filtration order's plan is a rack
+with a filtration (`planSuits`), so its fields are the filtration fields.
 
 ## Addresses and Back
 

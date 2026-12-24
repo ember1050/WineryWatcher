@@ -132,3 +132,7 @@ the commit that ships it, and add anything new that's found missing.
         required ones are, print them with boxes and lines, and show them as
         columns in the Work orders list. New wineries start with some on Pump
         over and Clean and sanitize tank.
+56. [x] Filtration work orders (#16): a work type of its own, with a
+        provided template, whose plan is a rack with Filtered ticked. It
+        prints with lines for the filtration details, and finalizing records
+        them on the wine.

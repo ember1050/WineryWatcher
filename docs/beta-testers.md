@@ -51,7 +51,7 @@ Thanks for testing WineryWatcher. It runs in the browser at
 - Rack or blend into several tanks: each tank gets a numbered part of the
   wine, such as 2026-PN-006-1, and the wine's page lists them. Tick
   **Filtered** to record a filtration, with the details your winery asks for
-  under **Settings → Forms**.
+  under **Settings → Forms**, or plan one as a **Filtration** work order.
 - Apply a treatment from a stock lot, then trace the lot under
   **Treatments**. A lot can be received without its supplier number; it goes
   by the day it came.
