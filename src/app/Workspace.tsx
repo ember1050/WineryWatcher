@@ -72,6 +72,7 @@ import type { SyncStatus } from '../storage/cloud/useCloudWinery'
 import type { Screen, Screens, ViewId } from './places'
 import { createActions, type CreateAction } from './createMenu'
 import { AccountMenu, ChooseBatchDialog, ChooseTankDialog, EmptyTankDialog, FeedbackDialog, SearchDialog } from './WorkspaceDialogs'
+import { KeptChangesDialog } from './KeptChangesDialog'
 import { WhatsNew } from './WhatsNew'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
 import {
@@ -1478,6 +1479,7 @@ export function Workspace({
 
         <div className="page-content">
           <WhatsNew />
+          <KeptChangesDialog canEdit={can.edit} data={data} key={storagePrefix} storagePrefix={storagePrefix} />
           {selectedBatch ? (
             <BatchWorkspace
               analysisDefinitions={analysisDefinitions}

@@ -20,6 +20,7 @@ import {
   type BaseMap,
   type RecordChange,
 } from './records'
+import { keepChanges, keptFromRefusal } from './keptChanges'
 
 export type SyncStatus = 'loading' | 'saved' | 'saving' | 'offline' | 'error'
 
@@ -59,6 +60,8 @@ export function useCloudWinery(
   client: SupabaseClient,
   wineryId: string,
   onNotice: (message: string) => void,
+  /** Where this winery's per-device settings live; a save refused as too old keeps its changes there. */
+  storagePrefix: string,
 ): CloudWinery {
   const [state, setState] = useState<WineryState | null>(null)
   const [meta, setMeta] = useState<{ role: WineryRole; members: Member[]; name: string } | null>(
@@ -188,9 +191,14 @@ export function useCloudWinery(
       return
     }
     pendingRef.current = null
-    // A refused older version is said once, with a way to reload, rather than at every save.
-    if (failure.outdated) setOutdated(true)
-    else
+    if (failure.outdated) {
+      // A refused older version is said once, with a way to reload, rather than at every save. What
+      // wasn't saved is kept in this browser, for the new version to offer (keptChanges.ts).
+      const current = stateRef.current
+      const kept = current && keptFromRefusal(baseRef.current, current, new Date().toISOString())
+      if (kept) keepChanges(storagePrefix, kept)
+      setOutdated(true)
+    } else
       noticeRef.current(
         failure.conflict
           ? `${failure.message} Your last change wasn't saved, so the latest records are shown. Please try it again.`
@@ -202,7 +210,7 @@ export function useCloudWinery(
     } catch (reloadError) {
       setStatus(toCloudError(reloadError as Error).network ? 'offline' : 'error')
     }
-  }, [client, isBehind, load, noteRemoteRevision, wineryId])
+  }, [client, isBehind, load, noteRemoteRevision, storagePrefix, wineryId])
 
   useEffect(() => {
     saveRef.current = save

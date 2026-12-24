@@ -760,7 +760,9 @@ function CloudWorkspace({
     noticeCount.current += 1
     setNotice({ id: noticeCount.current, message })
   }, [])
-  const cloud = useCloudWinery(client, wineryId, showNotice)
+  // This winery's per-device settings, and changes kept from a save refused as too old.
+  const storagePrefix = `winerywatcher.cloud.${wineryId}`
+  const cloud = useCloudWinery(client, wineryId, showNotice, storagePrefix)
   const userId = session.user.id
   const me = cloud.members.find((member) => member.userId === userId)
   const displayName =
@@ -884,7 +886,7 @@ function CloudWorkspace({
       }}
       screen={screen}
       screens={screens}
-      storagePrefix={`winerywatcher.cloud.${wineryId}`}
+      storagePrefix={storagePrefix}
       syncStatus={cloud.status}
       wineryName={cloud.wineryName}
       winerySubtitle={s.workspace.subtitle(strings.members.roles[cloud.role], memberCount)}

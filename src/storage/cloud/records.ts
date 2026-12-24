@@ -59,7 +59,7 @@ export function stableStringify(value: unknown): string {
  * the front are stored oldest first, so loading by insertion order and
  * reversing restores the app's order.
  */
-function storageEntries(state: WineryState) {
+export function storageEntries(state: WineryState) {
   const entries: Array<{ collection: string; id: string; data: Record<string, unknown> }> = []
   for (const spec of collections) {
     if (spec.kind === 'map') {

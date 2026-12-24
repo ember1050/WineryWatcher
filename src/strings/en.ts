@@ -579,8 +579,22 @@ export const en = {
   /** When this tab runs an older version of the app than the one deployed (#7). */
   update: {
     ready: 'A new version of WineryWatcher is ready.',
-    refused: "WineryWatcher was updated, so your last change wasn't saved. Reload, then enter it again.",
+    refused: "WineryWatcher was updated, so your last change wasn't saved. Reload to save it.",
     reload: 'Reload',
+  },
+
+  /** Changes the server refused from an older version of the app, kept to save once a newer one loads (#7). */
+  keptChanges: {
+    title: 'Changes not saved',
+    intro: 'WineryWatcher was updated before these changes were saved:',
+    introUnnamed: 'WineryWatcher was updated before your last changes were saved.',
+    more: (count: number) => `and ${count} more`,
+    leftOut: (count: number) =>
+      count === 1 ? "1 change can't be saved, as its record has been deleted since." : `${count} changes can't be saved, as their records have been deleted since.`,
+    choose: 'Save them on the latest records, or discard them.',
+    cantSave: "You can't change records in this winery any more, so they can't be saved.",
+    discard: 'Discard',
+    save: 'Save them',
   },
 
   account: {
