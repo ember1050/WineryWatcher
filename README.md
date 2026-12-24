@@ -61,4 +61,5 @@ was made. A release renames Unreleased to its version, YYMMDD.Major.Minor.Patch:
 the day it goes live (UTC), then the next number, with a new minor for new
 features, a patch for fixes alone, and a new major for a milestone. It keeps one
 to five lines, and starts a new, empty Unreleased above it. The app shows the new
-version's changes to people coming back.
+version's changes to people coming back, and the deploy stops while Unreleased
+still lists changes.

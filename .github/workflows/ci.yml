@@ -48,6 +48,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # Every push to main goes live, so changes waiting under Unreleased need their version first.
+      - run: node scripts/check-release.mjs
       - uses: actions/download-artifact@v8
         with:
           name: site
