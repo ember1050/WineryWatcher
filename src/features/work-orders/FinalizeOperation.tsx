@@ -24,8 +24,8 @@ export function FinalizeOperation({
   operation,
 }: {
   batch: Batch
-  /** Runs the operation, then marks the order done. */
-  finalize: (run: () => string | null) => string | null
+  /** Runs the operation, then marks the order done; says whether the move was filtered, for a Filtration step. */
+  finalize: (run: () => string | null, filtered: boolean) => string | null
   handlers: {
     handleBlend: (input: BlendBatchesInput) => string | null
     handleRack: (input: RackBatchInput) => string | null
@@ -42,9 +42,9 @@ export function FinalizeOperation({
   // The operation's choices are the tanks in use, as in the batch's own dialogs.
   const tanks = state.vessels.filter(inUse)
   const through =
-    <Input,>(handler: (input: Input) => string | null) =>
+    <Input extends object>(handler: (input: Input) => string | null) =>
     (input: Input) =>
-      finalize(() => handler(input))
+      finalize(() => handler(input), Boolean((input as { filtration?: unknown }).filtration))
   const common = { batch, onClose, submitLabel: label }
   switch (operation.kind) {
     case 'rack':

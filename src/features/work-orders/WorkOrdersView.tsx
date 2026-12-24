@@ -9,6 +9,8 @@ import {
   type CurrentUser,
 } from '../../domain/domain'
 import { wineryFields, type ChoiceLists } from '../../domain/fields'
+import { stepProgress } from '../../domain/workOrderSteps'
+import { underParents } from '../../ui/tableFilter'
 import { fieldColumn } from '../batches/batchColumns'
 import type { WorkOrder, WorkOrderStatus } from '../../domain/types'
 import { phoneLayout, useMediaQuery } from '../../lib/useMediaQuery'
@@ -65,6 +67,18 @@ export function WorkOrdersView({
   const inView = (id: 'all' | WorkOrderStatus) =>
     id === 'all' ? orders.filter((order) => order.status !== 'cancelled') : orders.filter((order) => statusOf(order) === id)
   const filtered = inView(filter)
+  const codeOf = new Map(allOrders.map((order) => [order.id, order.code]))
+  const s = strings.workOrders.steps
+  /** How far an order's steps are (#15), or which order a step is part of. */
+  const stepsNote = (order: WorkOrder) => {
+    const { done, total } = stepProgress(order.id, allOrders)
+    if (total > 0) return <small className={styles.steps}>{s.progress(done, total)}</small>
+    const parent = order.parentId && codeOf.get(order.parentId)
+    return parent ? <small className={styles.steps}>{s.stepOf(parent)}</small> : null
+  }
+  // On a phone, steps follow their order too, set in under it.
+  const cards = underParents(filtered, (order) => order.id, (order) => order.parentId)
+  const shownIds = new Set(filtered.map((order) => order.id))
   const empty = allOrders.length === 0 ? strings.workOrders.noOrders : mineOnly ? strings.workOrders.noneMine : strings.workOrders.noneMatch
 
   // Done, Finalize, or Reopen, the same in a card or a table row.
@@ -114,6 +128,7 @@ export function WorkOrdersView({
             <strong>{order.name}</strong>
           </button>
           {order.planId && <small className="order-plan-tag">{w.fromPlan}</small>}
+          {stepsNote(order)}
         </div>
       ),
     },
@@ -176,8 +191,8 @@ export function WorkOrdersView({
         {phone ? (
           <div className="work-order-list">
             {filtered.length === 0 && <p className="empty-list">{empty}</p>}
-            {filtered.map((order) => (
-              <article key={order.id}>
+            {cards.map((order) => (
+              <article className={order.parentId && shownIds.has(order.parentId) ? styles.stepCard : undefined} key={order.id}>
                 <span className={`order-type-icon ${statusOf(order)}`}>
                   <Icon name={typeIcon(order)} size={19} />
                 </span>
@@ -191,6 +206,7 @@ export function WorkOrdersView({
                   <button className="order-open" onClick={() => onOpen(order.id)} type="button">
                     {order.name}
                   </button>
+                  {stepsNote(order)}
                   <p>{order.target}</p>
                   {order.status === 'blocked' && order.blockedReason && <p className="order-blocked">{order.blockedReason}</p>}
                   {order.comment && <p className="order-comment">{order.comment}</p>}
@@ -219,6 +235,7 @@ export function WorkOrdersView({
             // Filters and selections belong to one view; switching starts afresh.
             key={`${filter}-${mineOnly}`}
             label={w.label}
+            parentKey={(order) => order.parentId}
             rowKey={(order) => order.id}
             rowLabel={(order) => `${order.code} ${order.name}`}
             rows={filtered}

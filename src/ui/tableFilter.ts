@@ -62,3 +62,18 @@ export function passes(filter: Filter, value: Cell, text: string, choices: strin
   if (filter.kind === 'choice') return choices.some((choice) => filter.values.includes(choice))
   return inRange(value, filter.from, filter.to)
 }
+
+/**
+ * Rows with each one whose parent is among them moved just after it, keeping their order; one whose
+ * parent isn't there stays in its place. One level, as work orders' steps are.
+ */
+export function underParents<Row>(rows: Row[], rowKey: (row: Row) => string, parentKey: (row: Row) => string | undefined) {
+  const keys = new Set(rows.map(rowKey))
+  const placed = (row: Row) => {
+    const parent = parentKey(row)
+    return parent !== undefined && keys.has(parent)
+  }
+  const children = new Map<string, Row[]>()
+  for (const row of rows) if (placed(row)) children.set(parentKey(row)!, [...(children.get(parentKey(row)!) ?? []), row])
+  return rows.flatMap((row) => (placed(row) ? [] : [row, ...(children.get(rowKey(row)) ?? [])]))
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inRange, matchesFilter, narrows, passes } from './tableFilter'
+import { inRange, matchesFilter, narrows, passes, underParents } from './tableFilter'
 
 describe('table filters', () => {
   it('match numbers with or without thousands separators (#21)', () => {
@@ -38,5 +38,14 @@ describe('table filters', () => {
     expect(passes({ kind: 'choice', values: ['Smith'] }, 'Jones, Smith', 'Jones, Smith', ['Jones', 'Smith'])).toBe(true)
     expect(passes({ kind: 'choice', values: ['Red'] }, 'White', 'White', ['White'])).toBe(false)
     expect(passes({ kind: 'choice', values: [''] }, undefined, '', [''])).toBe(true)
+  })
+})
+
+describe('rows under their parents', () => {
+  const key = (row: { id: string }) => row.id
+  const parent = (row: { parent?: string }) => row.parent
+  it('moves each row after its parent, keeping their order, and leaves one whose parent is not there', () => {
+    const rows = [{ id: 'b1', parent: 'b' }, { id: 'a' }, { id: 'x1', parent: 'x' }, { id: 'b' }, { id: 'a1', parent: 'a' }, { id: 'b2', parent: 'b' }]
+    expect(underParents(rows, key, parent).map(key)).toEqual(['a', 'a1', 'x1', 'b', 'b1', 'b2'])
   })
 })

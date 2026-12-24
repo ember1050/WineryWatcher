@@ -287,6 +287,76 @@
   margin: 0;
 }
 
+/* An order's steps (#15), and in a step, the order it's part of. */
+.order-step-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.order-step-list h3 {
+  align-items: baseline;
+  color: var(--gold-300);
+  display: flex;
+  font-size: var(--text-2xs);
+  gap: var(--space-2);
+  letter-spacing: 0.06em;
+  margin: 0;
+  text-transform: uppercase;
+}
+
+.order-step-list h3 small {
+  color: var(--ink-350);
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.order-step-list ul {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.order-step-list li {
+  align-items: center;
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+}
+
+.order-step-list li .text-link {
+  font-size: var(--text-sm);
+}
+
+.order-step-list > button {
+  justify-self: start;
+}
+
+.order-step-add {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+}
+
+.order-step-add .form-error,
+.order-step-buttons {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.order-step-buttons {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.order-step-parent {
+  color: var(--ink-350);
+  font-size: var(--text-sm);
+  margin: 0;
+}
+
 /* A round's table: a row for each wine (#15). */
 .order-round-heading {
   align-items: center;

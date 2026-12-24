@@ -9,7 +9,7 @@ import { Button } from './Button'
 import { cx } from './cx'
 import styles from './DataTable.module.css'
 import { Popup } from './Menu'
-import { narrows, passes, type Filter, type FilterKind } from './tableFilter'
+import { type Filter, type FilterKind, narrows, passes, underParents } from './tableFilter'
 import { canBeClose, searchWords } from '../lib/search'
 import { Icon } from './ui'
 
@@ -132,6 +132,7 @@ export function DataTable<Row>({
   id,
   label,
   onOpen,
+  parentKey,
   rowKey,
   rowLabel,
   rows,
@@ -146,6 +147,8 @@ export function DataTable<Row>({
   id: string
   label: string
   onOpen?: (row: Row) => void
+  /** The row a row belongs under, such as a work order's step under its order: shown after it, indented. */
+  parentKey?: (row: Row) => string | undefined
   rowKey: (row: Row) => string
   /** Names a row for its checkbox. */
   rowLabel: (row: Row) => string
@@ -212,7 +215,7 @@ export function DataTable<Row>({
   const close = closeRows.length > 0
   const filtered = close ? closeRows : exact
   const sortColumn = visible.find((column) => column.id === sort?.id)
-  const shown = sortColumn
+  const sorted = sortColumn
     ? [...filtered].sort((first, second) => {
         const left = sortColumn.value(first)
         const right = sortColumn.value(second)
@@ -221,6 +224,8 @@ export function DataTable<Row>({
         return sort?.descending ? compare(right, left) : compare(left, right)
       })
     : filtered
+  const shown = parentKey ? underParents(sorted, rowKey, parentKey) : sorted
+  const keysShown = new Set(shown.map(rowKey))
   const selected = shown.filter((row) => selectedKeys.includes(rowKey(row)))
   const allSelected = shown.length > 0 && selected.length === shown.length
   const filtering = visible.some((column) => narrows(filterOf(column)))
@@ -385,7 +390,11 @@ export function DataTable<Row>({
               const isSelected = selectedKeys.includes(key)
               return (
                 <tr
-                  className={cx(onOpen && styles.openable, isSelected && styles.selected)}
+                  className={cx(
+                    onOpen && styles.openable,
+                    isSelected && styles.selected,
+                    keysShown.has(parentKey?.(row) ?? '') && styles.child,
+                  )}
                   key={key}
                   onClick={onOpen && (() => onOpen(row))}
                 >

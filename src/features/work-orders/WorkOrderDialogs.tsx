@@ -43,7 +43,9 @@ import type {
 import { describeOperation } from './describeOperation'
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
+import { OrderSteps, StepFiltration, type StepChoice } from './OrderSteps'
 import { unfinishedFields } from '../../domain/workOrderFields'
+import { ridesOnParent, stepsOf, takesSteps } from '../../domain/workOrderSteps'
 import './WorkOrderDialogs.css'
 
 export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'>
@@ -574,9 +576,13 @@ export function WorkOrderDialog({
   onOpenBatch,
   onPrint,
   onFieldsChange,
+  onAddStep,
+  onOpenOrder,
+  onParentFiltrationChange,
   onRoundChange,
   onSave,
   order,
+  orders,
   vessel,
 }: {
   batch?: Batch
@@ -596,10 +602,18 @@ export function WorkOrderDialog({
   onPrint: () => void
   /** Keeps what's filled in on the order (#15), as it's typed. */
   onFieldsChange?: (fields: Record<string, FieldValue>) => void
+  /** Adds a step under the order (#15). */
+  onAddStep?: (choice: StepChoice) => string | null
+  /** Opens another order: a step, or the order a step is part of. */
+  onOpenOrder: (orderId: string) => void
+  /** For a Filtration step, keeps its details in its order's plan as they're typed. */
+  onParentFiltrationChange?: (fields: Record<string, FieldValue>) => void
   /** Keeps what's typed into a round's table, as it's typed. */
   onRoundChange?: (round: WorkOrderRound) => void
   onSave: (changes: WorkOrderEdit) => string | null
   order: WorkOrder
+  /** Every order, for its steps or the order it's part of. */
+  orders: WorkOrder[]
   vessel?: Vessel
 }) {
   const { state } = useWinery().data
@@ -618,6 +632,9 @@ export function WorkOrderDialog({
   const [comment, setComment] = useState(order.comment ?? '')
   const [links, setLinks] = useState(order.links ?? [])
   const [pending, setPending] = useState<'block' | 'cancel' | null>(null)
+  const parent = order.parentId ? orders.find((item) => item.id === order.parentId) : undefined
+  // Cancelling an order cancels its unfinished steps with it.
+  const openSteps = stepsOf(order.id, orders).filter((step) => step.status !== 'done' && step.status !== 'cancelled')
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -738,6 +755,17 @@ export function WorkOrderDialog({
           order={order}
         />
 
+        {ridesOnParent(order) && parent?.operation && (
+          <StepFiltration
+            editable={canEdit && Boolean(onParentFiltrationChange) && takesSteps(parent) && availableWorkOrderActions(order).includes('cancel')}
+            key={`filtration-${order.id}`}
+            onChange={(fields) => onParentFiltrationChange?.(fields)}
+            parent={parent}
+          />
+        )}
+
+        <OrderSteps canAdd={canEdit} now={now} onAdd={onAddStep} onOpen={onOpenOrder} order={order} orders={orders} />
+
         {canEdit && (
           <form
             className="form-stack order-edit"
@@ -844,6 +872,7 @@ export function WorkOrderDialog({
                   </span>
                   <textarea autoFocus onChange={(event) => setReason(event.target.value)} rows={2} value={reason} />
                 </label>
+                {pending === 'cancel' && openSteps.length > 0 && <p className="order-note">{strings.workOrders.steps.cancelsToo(openSteps.length)}</p>}
                 <div>
                   <button className="secondary-button" onClick={() => setPending(null)} type="button">
                     Back
@@ -860,8 +889,10 @@ export function WorkOrderDialog({
               </div>
             ) : (
               // A round is finished by booking its table; once booked, reopened, it's simply marked done.
+              // A Filtration step is done with its order's move, not on its own.
               availableWorkOrderActions(order)
                 .filter((action) => !(order.round && !order.round.bookedAt && action === 'done'))
+                .filter((action) => !(ridesOnParent(order) && (action === 'done' || action === 'reopen')))
                 .map((action) => (
                 <button
                   className={actionButtons[action].className}

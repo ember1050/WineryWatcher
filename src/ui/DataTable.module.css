@@ -229,6 +229,11 @@
   width: 34px;
 }
 
+/* A row under the one before it, such as a work order's step. */
+.child td:nth-child(2) {
+  padding-left: calc(var(--space-6) + var(--space-5));
+}
+
 /* Row checkboxes large enough to tap on a phone. */
 @media (max-width: 760px) {
   .table .check input {

@@ -45,6 +45,15 @@ import { densityScale, wineryDensityUnit } from '../domain/density'
 import { bookReadingRound, bookTreatmentRound } from '../domain/rounds'
 import { wineryForms } from '../domain/forms'
 import { unfinishedFields } from '../domain/workOrderFields'
+import {
+  cancelSteps,
+  filteringPlan,
+  ridesOnParent,
+  stepsOf,
+  stepTypes,
+  takesSteps,
+  unfilteredPlan,
+} from '../domain/workOrderSteps'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { deriveNotifications, type AppNotification } from '../domain/notifications'
 import { StockReport } from '../features/tanks/StockReport'
@@ -76,6 +85,7 @@ import { AccountMenu, ChooseBatchDialog, ChooseTankDialog, EmptyTankDialog, Feed
 import { KeptChangesDialog } from './KeptChangesDialog'
 import { WhatsNew } from './WhatsNew'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
+import type { StepChoice } from '../features/work-orders/OrderSteps'
 import {
   BatchDetailsDialog,
   BlendDialog,
@@ -507,8 +517,11 @@ export function Workspace({
     finalizingOrder && !finalizingOrder.operation
       ? finalizeOrder(finalizingOrder, () => handleReadings(readings, observedAt, fields))
       : handleReadings(readings, observedAt, fields)
-  /** Carries out an order's operation with the reviewed values, then marks the order done. */
-  const finalizeOrder = (order: WorkOrder, run: () => string | null) => {
+  /**
+   * Carries out an order's operation with the reviewed values, then marks the order done, and its
+   * Filtration step (#15) with it, or cancelled if the move went without Filtered.
+   */
+  const finalizeOrder = (order: WorkOrder, run: () => string | null, filtered = false) => {
     if (order.status === 'done' || order.status === 'cancelled') return strings.workOrders.alreadyFinished
     const unfinished = stillToDo(order)
     if (unfinished) return unfinished
@@ -516,15 +529,25 @@ export function Workspace({
     if (error) return error
     // oxlint-disable-next-line react/purity -- runs when a dialog is submitted, not while rendering
     const at = new Date().toISOString()
+    const s = strings.workOrders.steps
     setWorkOrders((current) =>
-      current.map((item) =>
-        item.id === order.id ? changeWorkOrderStatus(item, 'done', { at, comment: strings.workOrders.finalizedComment }) : item,
-      ),
+      current.map((item) => {
+        if (item.id === order.id) return changeWorkOrderStatus(item, 'done', { at, comment: strings.workOrders.finalizedComment })
+        if (item.parentId !== order.id || !ridesOnParent(item) || item.status === 'done' || item.status === 'cancelled') return item
+        return filtered
+          ? changeWorkOrderStatus(item, 'done', { at, comment: s.filteredWith(order.code) })
+          : changeWorkOrderStatus(item, 'cancel', { at, comment: s.notFiltered(order.code) })
+      }),
     )
     setFinalizingOrderId(null)
     showNotice(strings.workOrders.finalized(order.code))
     return null
   }
+  /** Keeps a Filtration step's details in its order's plan (#15), as they're typed. */
+  const saveParentFiltration = (parentId: string, fields: Record<string, FieldValue>) =>
+    setWorkOrders((current) =>
+      current.map((item) => (item.id === parentId && item.operation ? { ...item, operation: filteringPlan(item.operation, fields) } : item)),
+    )
   /** Keeps what's filled in on an order (#15), as it's typed. */
   const saveFields = (orderId: string, fields: Record<string, FieldValue>) =>
     setWorkOrders((current) => current.map((item) => (item.id === orderId ? { ...item, fields } : item)))
@@ -1066,6 +1089,48 @@ export function Workspace({
     return null
   }
 
+  /**
+   * Adds a step under an order (#15), from a template or of a type, starting with the order's
+   * person, date, and wine. A Filtration step ticks Filtered in the order's plan.
+   */
+  const handleAddStep = (parent: WorkOrder, choice: StepChoice): string | null => {
+    const s = strings.workOrders.steps
+    if (!choice.name.trim()) return 'Enter a work-order name.'
+    if (!takesSteps(parent) || !stepTypes(parent, workOrders).includes(choice.type)) return s.cantAdd
+    const template = choice.templateId ? state.workOrderTemplates.find((item) => item.id === choice.templateId) : undefined
+    // A cleaning step cleans the tank the order's wine is in now, such as the one a rack empties.
+    const wine = batches.find((item) => item.id === parent.batchId)
+    const tank = choice.type === 'Cleaning' && wine?.vesselId ? vessels.find((item) => item.id === wine.vesselId) : undefined
+    const step: WorkOrder = {
+      id: crypto.randomUUID(),
+      code: nextWorkOrderCode(workOrders),
+      type: choice.type,
+      name: choice.name.trim(),
+      target: tank?.name ?? parent.target,
+      batchId: tank ? undefined : parent.batchId,
+      vesselId: tank?.id,
+      assignee: parent.assignee,
+      assigneeUserId: parent.assigneeUserId,
+      assigneeInitials: parent.assigneeInitials,
+      scheduledAt: parent.scheduledAt,
+      status: 'open',
+      createdBy: currentActor(),
+      estimatedMinutes: template?.estimatedMinutes,
+      comment: template?.description || undefined,
+      items: template?.items?.length ? template.items : undefined,
+      readingSetId: template?.readingSetId,
+      parentId: parent.id,
+    }
+    setWorkOrders((current) => [
+      step,
+      ...current.map((item) =>
+        item.id === parent.id && choice.type === 'Filtration' && item.operation ? { ...item, operation: filteringPlan(item.operation) } : item,
+      ),
+    ])
+    showNotice(s.added(step.code, parent.code))
+    return null
+  }
+
   const handleWorkOrderAction = (
     orderId: string,
     action: WorkOrderAction,
@@ -1078,13 +1143,35 @@ export function Workspace({
       const at = new Date().toISOString()
       const unfinished = action === 'done' ? stillToDo(order) : null
       if (unfinished) return unfinished
+      const s = strings.workOrders.steps
+      const parent = order.parentId ? workOrders.find((item) => item.id === order.parentId) : undefined
+      // A Filtration step is done with its order's move, not on its own.
+      if (ridesOnParent(order) && parent && (action === 'done' || action === 'reopen')) return s.notOnItsOwn(parent.code)
       // Checked here so a refusal can be shown; applied to the latest copy, so a change
       // saved in the same click (such as time worked) isn't lost.
       changeWorkOrderStatus(order, action, { at, comment })
-      setWorkOrders((current) =>
-        current.map((item) => (item.id === orderId ? changeWorkOrderStatus(item, action, { at, comment }) : item)),
-      )
-      let message = `${order.code}: ${workOrderActionLabel(action).toLocaleLowerCase()}.`
+      // Cancelling an order cancels its unfinished steps with it.
+      const cancelling =
+        action === 'cancel' ? stepsOf(order.id, workOrders).filter((step) => step.status !== 'done' && step.status !== 'cancelled') : []
+      // A Filtration step cancelled unticks Filtered in its order's plan; brought back, it ticks it again.
+      const refilter =
+        ridesOnParent(order) && parent?.operation && takesSteps(parent) && (action === 'cancel' || action === 'reactivate')
+          ? parent.id
+          : null
+      setWorkOrders((current) => {
+        let next = current.map((item) => (item.id === orderId ? changeWorkOrderStatus(item, action, { at, comment }) : item))
+        if (cancelling.length > 0) next = cancelSteps(orderId, next, { at, comment: s.cancelledWith(order.code) })
+        if (refilter) {
+          next = next.map((item) =>
+            item.id === refilter && item.operation
+              ? { ...item, operation: action === 'cancel' ? unfilteredPlan(item.operation) : filteringPlan(item.operation) }
+              : item,
+          )
+        }
+        return next
+      })
+      let message =
+        cancelling.length > 0 ? s.cancelled(order.code, cancelling.length) : `${order.code}: ${workOrderActionLabel(action).toLocaleLowerCase()}.`
       // Finishing a cleaning order records the cleaning, as finishing it in the cellar would.
       const vessel = order.vesselId ? vessels.find((item) => item.id === order.vesselId) : undefined
       if (action === 'done' && order.type === 'Cleaning' && vessel) {
@@ -1120,8 +1207,8 @@ export function Workspace({
   const toggleWorkOrder = (orderId: string) => {
     const order = workOrders.find((item) => item.id === orderId)
     if (!order) return
-    // An order with something still to fill in opens, to fill it in.
-    if (order.status !== 'done' && stillToDo(order)) return setOpenOrderId(order.id)
+    // An order with something still to fill in opens, to fill it in, as does a Filtration step, done with its order.
+    if (order.status !== 'done' && (stillToDo(order) || ridesOnParent(order))) return setOpenOrderId(order.id)
     if (order.status !== 'done' && finalizesOperation(order)) return startFinalizing(order)
     const error = handleWorkOrderAction(orderId, order.status === 'done' ? 'reopen' : 'done')
     if (error) showNotice(error)
@@ -1897,7 +1984,7 @@ export function Workspace({
       {finalizingOrder?.operation && finalizingBatch && (
         <FinalizeOperation
           batch={finalizingBatch}
-          finalize={(run) => finalizeOrder(finalizingOrder, run)}
+          finalize={(run, filtered) => finalizeOrder(finalizingOrder, run, filtered)}
           handlers={{ handleBlend, handleRack, handleSplit, handleTreatment, handleVolumeChange }}
           label={strings.workOrders.finalize(finalizingOrder.code)}
           onClose={() => setFinalizingOrderId(null)}
@@ -2056,8 +2143,14 @@ export function Workspace({
           }
           onRoundChange={(round) => saveRound(openOrder.id, round)}
           onFieldsChange={(fields) => saveFields(openOrder.id, fields)}
+          onAddStep={can.edit ? (choice) => handleAddStep(openOrder, choice) : undefined}
+          onOpenOrder={setOpenOrderId}
+          onParentFiltrationChange={
+            can.edit && openOrder.parentId ? (fields) => saveParentFiltration(openOrder.parentId!, fields) : undefined
+          }
           onSave={(changes) => handleWorkOrderEdit(openOrder.id, changes)}
           order={openOrder}
+          orders={workOrders}
           vessel={vessels.find((item) => item.id === openOrder.vesselId)}
         />
       )}

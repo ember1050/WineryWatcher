@@ -1,5 +1,5 @@
 import { changeWorkOrderStatus, needsPlan, workOrderTypes } from './domain'
-import type { WorkOrder, WorkOrderTemplate, WorkOrderType } from './types'
+import type { FieldValue, PlannedOperation, WorkOrder, WorkOrderTemplate, WorkOrderType } from './types'
 
 /*
  * Steps (#15): orders under another, such as cleaning the tank a rack empties. One level only: a
@@ -53,6 +53,45 @@ export const stepTemplateChoices = (template: Pick<WorkOrderTemplate, 'id' | 'ty
       !item.stepTemplateIds?.length &&
       (item.type === 'Filtration' ? movesWine(template.type) : !needsPlan(item.type)),
   )
+
+/** Whether a step is a Filtration riding on its order's move: done when the move is, not on its own. */
+export const ridesOnParent = (order: Pick<WorkOrder, 'type' | 'parentId'>) => order.type === 'Filtration' && Boolean(order.parentId)
+
+/**
+ * A move's plan with Filtered ticked, for a Filtration step: with the values given, or keeping
+ * those it has. Other plans are left as they are.
+ */
+export function filteringPlan(plan: PlannedOperation, fields?: Record<string, FieldValue>): PlannedOperation {
+  const filtration = (current?: { fields: Record<string, FieldValue> }) => (fields ? { fields } : (current ?? { fields: {} }))
+  switch (plan.kind) {
+    case 'rack':
+      return { ...plan, input: { ...plan.input, filtration: filtration(plan.input.filtration) } }
+    case 'split':
+      return { ...plan, input: { ...plan.input, filtration: filtration(plan.input.filtration) } }
+    case 'blend':
+      return { ...plan, input: { ...plan.input, filtration: filtration(plan.input.filtration) } }
+    default:
+      return plan
+  }
+}
+
+/** A move's plan with Filtered unticked, once its Filtration step is cancelled. */
+export function unfilteredPlan(plan: PlannedOperation): PlannedOperation {
+  switch (plan.kind) {
+    case 'rack':
+      return { ...plan, input: { ...plan.input, filtration: undefined } }
+    case 'split':
+      return { ...plan, input: { ...plan.input, filtration: undefined } }
+    case 'blend':
+      return { ...plan, input: { ...plan.input, filtration: undefined } }
+    default:
+      return plan
+  }
+}
+
+/** The filtration a move's plan records, if it filters. */
+export const planFiltration = (plan: PlannedOperation | undefined) =>
+  plan?.kind === 'rack' || plan?.kind === 'split' || plan?.kind === 'blend' ? plan.input.filtration : undefined
 
 /** The orders, with an order's unfinished steps cancelled along with it. */
 export const cancelSteps = (parentId: string, orders: WorkOrder[], options: { at: string; comment: string }) =>

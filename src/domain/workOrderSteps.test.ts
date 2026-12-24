@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { PlannedOperation, WorkOrder, WorkOrderTemplate } from './types'
-import { cancelSteps, stepProgress, stepsOf, stepTemplateChoices, stepTypes, takesSteps } from './workOrderSteps'
+import {
+  cancelSteps,
+  filteringPlan,
+  planFiltration,
+  ridesOnParent,
+  stepProgress,
+  stepsOf,
+  stepTemplateChoices,
+  stepTypes,
+  takesSteps,
+  unfilteredPlan,
+} from './workOrderSteps'
 
 const order = (id: string, more: Partial<WorkOrder> = {}): WorkOrder => ({
   id,
@@ -76,5 +87,16 @@ describe('steps under a work order (#15)', () => {
       ['blocked', 'cancelled'],
     ])
     expect(after.find((item) => item.id === 'check')?.history?.at(-1)).toMatchObject({ status: 'cancelled', comment: 'Cancelled with PARENT' })
+  })
+
+  it('ticks Filtered in a move’s plan for a Filtration step, keeping or taking its values, and unticks it', () => {
+    const ticked = filteringPlan(rack)
+    expect(planFiltration(ticked)).toEqual({ fields: {} })
+    const filled = filteringPlan(ticked, { grade: 'K150' })
+    expect(planFiltration(filled)).toEqual({ fields: { grade: 'K150' } })
+    expect(planFiltration(filteringPlan(filled))).toEqual({ fields: { grade: 'K150' } })
+    expect(planFiltration(unfilteredPlan(filled))).toBeUndefined()
+    expect(ridesOnParent({ type: 'Filtration', parentId: 'parent' })).toBe(true)
+    expect(ridesOnParent({ type: 'Filtration' })).toBe(false)
   })
 })
