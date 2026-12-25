@@ -74,9 +74,10 @@ export class CloudError extends Error {
  * 5: a wine can be in several tanks, a part in each (#10, #17). Older code would show the wine
  * itself as waiting for a tank and let people put it in one, and would finalize a planned rack or
  * blend into several tanks as one into the first.
- * 6: work-order templates and orders carry fields and checklist steps (#15), and Filtration orders
- * plan a filtered rack. Older code dropped a template's fields and reading set when it saved the
- * template, marked orders done without them, and made Filtration orders with no plan.
+ * 6: work-order templates and orders carry fields and checklist steps (#15), Filtration orders plan a
+ * filtered rack, and orders have steps under them. Older code dropped a template's fields, reading
+ * set, and steps when it saved the template, marked orders done without their fields, made
+ * Filtration orders with no plan, and let a Filtration step be marked done apart from its move.
  */
 export const CLIENT_VERSION = 6
 

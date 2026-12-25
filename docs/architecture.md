@@ -93,6 +93,14 @@ record (`src/storage/sampleData.ts`); unlike provided forms they're stored, so
 wineries made before them don't get them. A Filtration order's plan is a rack
 with a filtration (`planSuits`), so its fields are the filtration fields.
 
+An order with a `parentId` is a step of that order (#15), one level only
+(`src/domain/workOrderSteps.ts`). No step moves wine itself: a Filtration step
+rides on its order's rack, split, or blend, ticking Filtered in that plan and
+keeping its details there, and finalizing the move marks it done. A template
+lists the templates whose orders become each new order's steps
+(`stepTemplateIds`). Tables put rows under their parent with `DataTable`'s
+`parentKey`.
+
 ## Addresses and Back
 
 Every screen has an address after the `#`, such as `#/demo/batches/<id>` or
