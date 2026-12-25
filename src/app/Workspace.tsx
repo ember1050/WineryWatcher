@@ -48,6 +48,7 @@ import { unfinishedFields } from '../domain/workOrderFields'
 import {
   cancelSteps,
   filteringPlan,
+  openStepsOf,
   ridesOnParent,
   stepsOf,
   stepTypes,
@@ -85,7 +86,7 @@ import { AccountMenu, ChooseBatchDialog, ChooseTankDialog, EmptyTankDialog, Feed
 import { KeptChangesDialog } from './KeptChangesDialog'
 import { WhatsNew } from './WhatsNew'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
-import type { StepChoice } from '../features/work-orders/OrderSteps'
+import { FinishStepsDialog, type StepChoice } from '../features/work-orders/OrderSteps'
 import {
   BatchDetailsDialog,
   BlendDialog,
@@ -334,6 +335,8 @@ export function Workspace({
     filtered?: boolean,
   ) => setPlanningOrder({ kind, batchId: batch?.id ?? null, attach, initial, filtered })
   const [finalizingOrderId, setFinalizingOrderId] = useState<string | null>(null)
+  // An order just done whose open steps could be marked done too (#15).
+  const [finishingStepsOf, setFinishingStepsOf] = useState<string | null>(null)
   const [printingOrderIds, setPrintingOrderIds] = useState<string[] | null>(null)
   const [comparing, setComparing] = useState<{ batchIds: string[]; metricId?: string; eyebrow?: string } | null>(null)
   const [choosingTank, setChoosingTank] = useState(false)
@@ -504,6 +507,8 @@ export function Workspace({
     setBatchDialog(null)
   }
   const finalizingOrder = finalizingOrderId ? workOrders.find((order) => order.id === finalizingOrderId) : undefined
+  const finishingParent = finishingStepsOf ? workOrders.find((order) => order.id === finishingStepsOf) : undefined
+  const finishingSteps = finishingParent ? openStepsOf(finishingParent.id, workOrders, settings) : undefined
   const planningBatch = planningOrder?.batchId ? batches.find((batch) => batch.id === planningOrder.batchId) : undefined
   const printingOrders = printingOrderIds?.flatMap((id) => workOrders.filter((order) => order.id === id))
   const finalizingBatch = finalizingOrder?.batchId ? batches.find((batch) => batch.id === finalizingOrder.batchId) : undefined
@@ -540,8 +545,41 @@ export function Workspace({
       }),
     )
     setFinalizingOrderId(null)
-    showNotice(strings.workOrders.finalized(order.code))
+    afterDone(order, strings.workOrders.finalized(order.code))
     return null
+  }
+  /**
+   * Once an order is done (#15): asks whether to mark its open steps done too, if any can be, or
+   * says which are still open.
+   */
+  const afterDone = (order: WorkOrder, message: string) => {
+    const { along, staying } = order.parentId ? { along: [], staying: [] } : openStepsOf(order.id, workOrders, settings)
+    if (along.length > 0) setFinishingStepsOf(order.id)
+    const open = along.length === 0 ? staying.map(({ step }) => step.code) : []
+    showNotice(open.length > 0 ? `${message} ${strings.workOrders.steps.stillOpen(open)}` : message)
+  }
+  /** Marks an order's open steps done with it (#15), recording a cleaning step's cleaning as finishing it alone would. */
+  const finishSteps = (parent: WorkOrder, steps: WorkOrder[]) => {
+    // oxlint-disable-next-line react/purity -- runs when the question is answered, not while rendering
+    const at = new Date().toISOString()
+    const ids = new Set(steps.map((step) => step.id))
+    const comment = strings.workOrders.steps.doneWith(parent.code)
+    setWorkOrders((current) =>
+      current.map((item) =>
+        ids.has(item.id) && item.status !== 'done' && item.status !== 'cancelled' ? changeWorkOrderStatus(item, 'done', { at, comment }) : item,
+      ),
+    )
+    const cleaned = steps.flatMap((step) => {
+      const vessel = step.type === 'Cleaning' ? vessels.find((item) => item.id === step.vesselId) : undefined
+      return vessel && !vessel.batchId && vessel.cleanliness !== 'clean' ? [vessel] : []
+    })
+    if (cleaned.length > 0) {
+      setVessels((current) =>
+        cleaned.reduce((next, vessel) => (next.some((item) => item.id === vessel.id && !item.batchId) ? markVesselClean(next, vessel.id, at) : next), current),
+      )
+    }
+    setFinishingStepsOf(null)
+    showNotice(strings.workOrders.steps.doneToo(parent.code, steps.length, cleaned.map((vessel) => vessel.name)))
   }
   /** Keeps a Filtration step's details in its order's plan (#15), as they're typed. */
   const saveParentFiltration = (parentId: string, fields: Record<string, FieldValue>) =>
@@ -1199,7 +1237,8 @@ export function Workspace({
           message = `${order.code} done, and ${vessel.name} is recorded as cleaned.`
         }
       }
-      showNotice(message)
+      if (action === 'done') afterDone(order, message)
+      else showNotice(message)
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'The work order could not be updated.'
@@ -2170,6 +2209,16 @@ export function Workspace({
           order={openOrder}
           orders={workOrders}
           vessel={vessels.find((item) => item.id === openOrder.vesselId)}
+        />
+      )}
+      {/* After the order window, so it opens over it. */}
+      {finishingParent && finishingSteps && finishingSteps.along.length > 0 && (
+        <FinishStepsDialog
+          along={finishingSteps.along}
+          onClose={() => setFinishingStepsOf(null)}
+          onFinish={() => finishSteps(finishingParent, finishingSteps.along)}
+          parent={finishingParent}
+          staying={finishingSteps.staying}
         />
       )}
       {choosingBatchFor && (

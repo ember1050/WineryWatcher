@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { PlannedOperation, WorkOrder, WorkOrderTemplate } from './types'
+import type { PlannedOperation, WinerySettings, WorkOrder, WorkOrderTemplate } from './types'
 import {
   cancelSteps,
   filteringPlan,
+  openStepsOf,
   planFiltration,
   ridesOnParent,
   stepProgress,
@@ -87,6 +88,39 @@ describe('steps under a work order (#15)', () => {
       ['blocked', 'cancelled'],
     ])
     expect(after.find((item) => item.id === 'check')?.history?.at(-1)).toMatchObject({ status: 'cancelled', comment: 'Cancelled with PARENT' })
+  })
+
+  it('once an order is done, marks along only open steps with nothing of their own left, naming why the rest stay open', () => {
+    const settings: Pick<WinerySettings, 'fields'> = {
+      fields: [{ id: 'rinse', target: 'work-order', label: 'Rinse', type: 'step', active: true }],
+    }
+    const step = (id: string, more: Partial<WorkOrder> = {}) => order(id, { parentId: 'parent', ...more })
+    const result = openStepsOf(
+      'parent',
+      [
+        parent,
+        step('sweep'),
+        step('stuck', { status: 'blocked', blockedReason: 'No caustic' }),
+        step('rinse', { items: [{ fieldId: 'rinse', required: true }] }),
+        step('rinsed', { items: [{ fieldId: 'rinse', required: true }], fields: { rinse: true } }),
+        step('top-up', {
+          type: 'Volume change',
+          operation: { kind: 'volume', input: { batchId: 'b', newVolumeL: 900, comment: '', occurredAt: '2026-12-24T09:00:00.000Z' } },
+        }),
+        step('measure', { type: 'Analysis', batchId: 'b' }),
+        step('filter', { type: 'Filtration' }),
+        step('finished', { status: 'done' }),
+        step('dropped', { status: 'cancelled' }),
+      ],
+      settings,
+    )
+    expect(result.along.map((item) => item.id)).toEqual(['sweep', 'rinsed'])
+    expect(result.staying.map(({ step, hold }) => [step.id, hold])).toEqual([
+      ['stuck', { kind: 'blocked', reason: 'No caustic' }],
+      ['rinse', { kind: 'fields', missing: ['Rinse'] }],
+      ['top-up', { kind: 'finalize' }],
+      ['measure', { kind: 'finalize' }],
+    ])
   })
 
   it('ticks Filtered in a move’s plan for a Filtration step, keeping or taking its values, and unticks it', () => {

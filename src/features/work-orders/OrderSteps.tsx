@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { winerySettings, workOrderStatus, workOrderStatusLabel } from '../../domain/domain'
 import { choiceOptions, draftFromValue, valueFromDraft, wineryFields, type FieldDraft } from '../../domain/fields'
 import type { FieldDefinition, FieldValue, WorkOrder, WorkOrderType } from '../../domain/types'
-import { planFiltration, stepProgress, stepsOf, stepTemplates, stepTypes, takesSteps } from '../../domain/workOrderSteps'
+import { planFiltration, stepProgress, stepsOf, stepTemplates, stepTypes, takesSteps, type StepHold } from '../../domain/workOrderSteps'
 import { strings } from '../../strings'
 import { fieldValueText } from '../../systems/fields'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
+import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Note } from '../../ui/Note'
 import { FieldInput } from '../batches/FieldInput'
 
@@ -165,6 +166,59 @@ export function OrderSteps({
           </Button>
         ))}
     </section>
+  )
+}
+
+/** Why a step stays open, in words. */
+const holdText = (hold: StepHold) =>
+  hold.kind === 'blocked'
+    ? s.hold.blocked(hold.reason)
+    : hold.kind === 'fields'
+      ? s.hold.fields(hold.missing.join(', '))
+      : hold.kind === 'finalize'
+        ? s.hold.finalize
+        : s.hold.book
+
+/** Once an order is done (#15), asks whether to mark its open steps done too, naming any that stay open and why. */
+export function FinishStepsDialog({
+  along,
+  onClose,
+  onFinish,
+  parent,
+  staying,
+}: {
+  along: WorkOrder[]
+  onClose: () => void
+  onFinish: () => void
+  parent: WorkOrder
+  staying: Array<{ step: WorkOrder; hold: StepHold }>
+}) {
+  return (
+    <Dialog eyebrow={s.finishedEyebrow(parent.code)} onClose={onClose} title={s.finishToo(along.length)}>
+      <ul>
+        {along.map((step) => (
+          <li key={step.id}>
+            {step.code} · {step.name}
+          </li>
+        ))}
+      </ul>
+      {staying.length > 0 && (
+        <>
+          <p>{s.stayOpen(staying.length)}</p>
+          <ul>
+            {staying.map(({ step, hold }) => (
+              <li key={step.id}>{s.held(`${step.code} · ${step.name}`, holdText(hold))}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <DialogFooter>
+        <Button onClick={onClose}>{s.leaveOpen(along.length)}</Button>
+        <Button onClick={onFinish} variant="primary">
+          {s.markToo(along.length)}
+        </Button>
+      </DialogFooter>
+    </Dialog>
   )
 }
 

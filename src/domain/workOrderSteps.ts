@@ -1,5 +1,6 @@
-import { changeWorkOrderStatus, needsPlan, workOrderTypes } from './domain'
-import type { FieldValue, PlannedOperation, WorkOrder, WorkOrderTemplate, WorkOrderType } from './types'
+import { changeWorkOrderStatus, finalizesOperation, needsPlan, workOrderTypes } from './domain'
+import type { FieldValue, PlannedOperation, WinerySettings, WorkOrder, WorkOrderTemplate, WorkOrderType } from './types'
+import { unfinishedFields } from './workOrderFields'
 
 /*
  * Steps (#15): orders under another, such as cleaning the tank a rack empties. One level only: a
@@ -92,6 +93,40 @@ export function unfilteredPlan(plan: PlannedOperation): PlannedOperation {
 /** The filtration a move's plan records, if it filters. */
 export const planFiltration = (plan: PlannedOperation | undefined) =>
   plan?.kind === 'rack' || plan?.kind === 'split' || plan?.kind === 'blend' ? plan.input.filtration : undefined
+
+/** Why a step stays open when its order is done: it can't proceed, has fields to fill in, or work of its own to finalize or book. */
+export type StepHold =
+  | { kind: 'blocked'; reason?: string }
+  | { kind: 'fields'; missing: string[] }
+  | { kind: 'finalize' }
+  | { kind: 'book' }
+
+/**
+ * An order's steps still open once it's done (#15): those that can simply be marked done with it,
+ * and those that stay open, with why. A Filtration step riding on the order's move is left out,
+ * as finalizing the move finishes it.
+ */
+export function openStepsOf(parentId: string, orders: WorkOrder[], settings: Pick<WinerySettings, 'fields'>) {
+  const along: WorkOrder[] = []
+  const staying: Array<{ step: WorkOrder; hold: StepHold }> = []
+  for (const step of stepsOf(parentId, orders)) {
+    if (step.status === 'done' || step.status === 'cancelled' || ridesOnParent(step)) continue
+    const missing = unfinishedFields(step, settings)
+    const hold: StepHold | null =
+      step.status === 'blocked'
+        ? { kind: 'blocked', reason: step.blockedReason }
+        : missing.length > 0
+          ? { kind: 'fields', missing }
+          : step.round && !step.round.bookedAt
+            ? { kind: 'book' }
+            : finalizesOperation(step)
+              ? { kind: 'finalize' }
+              : null
+    if (hold) staying.push({ step, hold })
+    else along.push(step)
+  }
+  return { along, staying }
+}
 
 /** The orders, with an order's unfinished steps cancelled along with it. */
 export const cancelSteps = (parentId: string, orders: WorkOrder[], options: { at: string; comment: string }) =>

@@ -987,6 +987,26 @@ export const en = {
       cantAdd: "That step can't go under this order.",
       filteredWith: (code: string) => `Filtered when ${code} was finalized`,
       notFiltered: (code: string) => `Not filtered when ${code} was finalized`,
+      /** Once an order is done: its open steps that can be marked done with it, and any that stay open. */
+      finishedEyebrow: (code: string) => `${code} done`,
+      finishToo: (count: number) => (count === 1 ? 'Mark its open step done too?' : `Mark its ${count} open steps done too?`),
+      stayOpen: (count: number) => (count === 1 ? 'This one stays open:' : 'These stay open:'),
+      held: (step: string, why: string) => `${step} (${why})`,
+      hold: {
+        blocked: (reason?: string) => (reason ? `can't proceed: ${reason}` : "can't proceed"),
+        fields: (list: string) => `still to fill in: ${list}`,
+        finalize: 'finalized on its own',
+        book: 'booked on its own',
+      },
+      leaveOpen: (count: number) => (count === 1 ? 'Leave it open' : 'Leave them open'),
+      markToo: (count: number) => (count === 1 ? 'Mark it done' : `Mark ${count} done`),
+      doneWith: (code: string) => `Done with ${code}`,
+      doneToo: (code: string, count: number, cleaned: string[]) =>
+        `${code}: ${count === 1 ? 'its step is' : `its ${count} steps are`} done too${
+          cleaned.length > 0 ? `, and ${listOf(cleaned)} ${cleaned.length === 1 ? 'is' : 'are'} recorded as cleaned` : ''
+        }.`,
+      stillOpen: (codes: string[]) =>
+        codes.length === 1 ? `Its step ${codes[0]} is still open.` : `Its steps ${listOf(codes)} are still open.`,
     },
     finalizeAction: 'Finalize…',
     finalize: (code: string) => `Finalize ${code}`,
