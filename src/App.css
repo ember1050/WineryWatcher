@@ -5640,6 +5640,16 @@ button {
   box-shadow: 0 0 0 2px var(--wine-500);
 }
 
+/* A chosen tank that's behind plan keeps its ring, with the chosen one outside it. */
+.map-vessel.selected.behind-plan .map-tank-shell,
+.map-vessel.selected.behind-plan .map-barrel-rack,
+.map-vessel.selected.behind-plan .map-barrel-top {
+  box-shadow:
+    0 0 0 2px var(--wine-500),
+    0 0 0 5px var(--gold-400),
+    0 4px 12px color-mix(in srgb, var(--forest-900) 25%, transparent);
+}
+
 /* While the layout is edited, tanks drawn over each other are outlined so they can be moved apart. */
 .map-vessel.overlapping .map-barrel-top,
 .map-vessel.overlapping .map-tank-shell,
