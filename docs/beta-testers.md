@@ -66,7 +66,8 @@ Thanks for testing WineryWatcher. It runs in the browser at
 - Add work-order fields and checklist steps under **Settings → Forms**, then
   choose which a template asks for under **Settings → Work orders**. The order
   asks for them, can't be marked done until the required ones are, and prints
-  them with boxes to tick.
+  them with boxes to tick. The app's own fields, such as **Assigned to**, can
+  be renamed there too.
 - Open a work order and choose **Add a step**, such as cleaning the tank a rack
   empties, or a filtration during the rack. Steps show under their order and
   print with it; **Rack and filter** brings its Filtration step itself.

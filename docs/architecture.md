@@ -95,6 +95,9 @@ and the demo start with some, and with filtration fields, in their settings
 record (`src/storage/sampleData.ts`); unlike provided forms they're stored, so
 wineries made before them don't get them. A Filtration order's plan is a rack
 with a filtration (`planSuits`), so its fields are the filtration fields.
+The app's own work-order fields can be renamed as batch fields are
+(`workOrderLabels`); `workOrderLabel` gives the winery's name, or until then
+each place's own word, such as Type for the list's column.
 
 An order with a `parentId` is a step of that order (#15), one level only
 (`src/domain/workOrderSteps.ts`). No step moves wine itself: a Filtration step

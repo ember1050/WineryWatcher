@@ -6,6 +6,7 @@ Up to 261223.4.1.0, each day's releases are listed together, under the day they 
 
 ## Unreleased
 ### 2026-12-25
+- Rename the app's own work-order fields, such as Assigned to, under Settings › Forms. Orders, the list, and printouts use your names.
 - A table for several wines asks a reading set's own fields, such as where the sample was taken, for each wine, and books them with its readings.
 - Marking an order done asks whether its open steps are done too, and says which stay open and why.
 - Make work orders from the map: drag a box over tanks, or Ctrl- or ⌘-click them, and choose New work orders. A click or tap on a section offers them for all its tanks.
