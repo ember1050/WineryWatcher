@@ -403,6 +403,28 @@
   width: 7em;
 }
 
+/* A reading set's own fields, one per column (#15). */
+.order-round td input:not([type]),
+.order-round td select {
+  min-height: 30px;
+  width: 9em;
+}
+
+/* A field with several choices: its options side by side, without a box. */
+.order-round-choices {
+  border: 0;
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+}
+
+.order-round-choices label {
+  align-items: center;
+  display: flex;
+  gap: var(--space-1);
+}
+
 .order-round tfoot td {
   font-weight: var(--weight-bold);
 }

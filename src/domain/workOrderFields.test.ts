@@ -57,6 +57,9 @@ describe('work-order fields (#15)', () => {
   it("counts a work order's value as the field being in use", () => {
     expect(fieldInUse('minutes', [], [{ fields: { minutes: 10 } }])).toBe(true)
     expect(fieldInUse('minutes', [], [{ fields: {} }])).toBe(false)
+    // Typed for a wine in a table for several wines, not yet booked.
+    const round = { kind: 'analysis' as const, batchIds: ['b'], metricIds: ['density'], fieldValues: { b: { sample: 'top' } } }
+    expect(fieldInUse('sample', [], [{ fields: undefined, round }])).toBe(true)
   })
 })
 

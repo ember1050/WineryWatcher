@@ -66,14 +66,17 @@ export const fieldTypesFor = (target: FieldTarget): FieldType[] =>
       ? ['step', 'text', 'number', 'choice', 'date', 'yes-no']
       : ['text', 'number', 'choice', 'date', 'yes-no']
 
-/** Every set of field values kept: each batch's own, those given with its readings (#8), and each work order's (#15). */
-const valuesIn = (batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields'>>) => [
+/**
+ * Every set of field values kept: each batch's own, those given with its readings (#8), each work
+ * order's (#15), and those typed for each wine in a table for several wines, not yet booked.
+ */
+const valuesIn = (batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields' | 'round'>>) => [
   ...batches.flatMap((batch) => [batch.fields, ...batch.events.map((event) => event.fields)]),
-  ...workOrders.map((order) => order.fields),
+  ...workOrders.flatMap((order) => [order.fields, ...(order.round?.kind === 'analysis' ? Object.values(order.round.fieldValues ?? {}) : [])]),
 ]
 
 /** True once a record has a value for the field: it can then only be turned off, and its type can't change. */
-export const fieldInUse = (fieldId: string, batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields'>> = []) =>
+export const fieldInUse = (fieldId: string, batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields' | 'round'>> = []) =>
   valuesIn(batches, workOrders).some((values) => values?.[fieldId] !== undefined)
 
 /** The fields that take their options from an owner's list. */
@@ -85,7 +88,7 @@ export function listItemInUse(
   item: Pick<ListItem, 'id' | 'listId'>,
   settings: Pick<WinerySettings, 'fields'>,
   batches: Batch[],
-  workOrders: Array<Pick<WorkOrder, 'fields'>> = [],
+  workOrders: Array<Pick<WorkOrder, 'fields' | 'round'>> = [],
 ) {
   const fieldIds = fieldsUsingList(settings, item.listId).map((field) => field.id)
   return valuesIn(batches, workOrders).some((values) =>

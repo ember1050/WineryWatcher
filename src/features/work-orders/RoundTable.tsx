@@ -1,9 +1,10 @@
 import { useState, type KeyboardEvent } from 'react'
-import { formatDateTime, localDateTimeValue } from '../../domain/domain'
+import { formatDateTime, localDateTimeValue, winerySettings } from '../../domain/domain'
+import { choiceOptions, draftFromValue, valueFromDraft, type ChoiceOption, type FieldDraft } from '../../domain/fields'
 import { formatNumber, formatVolume } from '../../domain/format'
 import { isLotUsable, lotLabel } from '../../domain/inventory'
-import { measurementHeading, roundAmount, roundDose, roundWines, type AnalysisRound, type TreatmentRound } from '../../domain/rounds'
-import type { InventoryLot, TreatmentProduct, WorkOrderRound } from '../../domain/types'
+import { measurementHeading, roundAmount, roundDose, roundFieldRows, roundWines, type AnalysisRound, type TreatmentRound } from '../../domain/rounds'
+import type { FieldDefinition, InventoryLot, TreatmentProduct, WorkOrderRound } from '../../domain/types'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
@@ -32,9 +33,81 @@ function WineCell({ wine }: { wine: Wine }) {
   )
 }
 
+/** A wine's value for one of the reading set's own fields (#15): text, yes or no, or the field's options. */
+function FieldCell({
+  disabled,
+  draft,
+  field,
+  label,
+  onChange,
+  options,
+}: {
+  disabled: boolean
+  draft: FieldDraft
+  field: FieldDefinition
+  label: string
+  onChange: (draft: FieldDraft) => void
+  options: ChoiceOption[]
+}) {
+  const chosen = Array.isArray(draft) ? draft : draft ? [draft] : []
+  // Options taken out of use stay shown while chosen.
+  const offered = options.filter((option) => option.active || chosen.includes(option.id))
+  if (field.type === 'choice' && field.multiple) {
+    return (
+      <fieldset aria-label={label} className="order-round-choices" disabled={disabled}>
+        {offered.map((option) => (
+          <label key={option.id}>
+            <input
+              checked={chosen.includes(option.id)}
+              onChange={(event) => onChange(event.target.checked ? [...chosen, option.id] : chosen.filter((id) => id !== option.id))}
+              type="checkbox"
+            />
+            {option.name}
+          </label>
+        ))}
+      </fieldset>
+    )
+  }
+  const text = Array.isArray(draft) ? '' : draft
+  if (field.type === 'choice' || field.type === 'yes-no') {
+    return (
+      <select aria-label={label} disabled={disabled} onChange={(event) => onChange(event.target.value)} value={text}>
+        <option value="">{strings.batches.start.noChoice}</option>
+        {field.type === 'yes-no' ? (
+          <>
+            <option value="yes">{strings.common.yes}</option>
+            <option value="no">{strings.common.no}</option>
+          </>
+        ) : (
+          offered.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))
+        )}
+      </select>
+    )
+  }
+  return <input aria-label={label} disabled={disabled} onChange={(event) => onChange(event.target.value)} onKeyDown={nextRow} value={text} />
+}
+
 function AnalysisTable({ editable, name, onChange, round, wines }: { editable: boolean; name: string; onChange: (round: AnalysisRound) => void; round: AnalysisRound; wines: Wine[] }) {
-  const { analysisDefinitions } = useWinery().data.state
-  const definitions = round.metricIds.flatMap((id) => analysisDefinitions.filter((item) => item.id === id))
+  const { state } = useWinery().data
+  const definitions = round.metricIds.flatMap((id) => state.analysisDefinitions.filter((item) => item.id === id))
+  const fieldRows = roundFieldRows(round, winerySettings(state.settings).fields ?? [])
+  // Fields as typed, by wine and field, so text keeps its spaces while it's typed; saved once it's a value.
+  const [drafts, setDrafts] = useState<Record<string, FieldDraft>>({})
+  const draftOf = (batchId: string, field: FieldDefinition) =>
+    drafts[`${batchId}:${field.id}`] ?? draftFromValue(field, round.fieldValues?.[batchId]?.[field.id])
+  const changeField = (batchId: string, field: FieldDefinition, draft: FieldDraft) => {
+    setDrafts((current) => ({ ...current, [`${batchId}:${field.id}`]: draft }))
+    const value = valueFromDraft(field, draft)
+    if (value === null) return
+    const mine = { ...round.fieldValues?.[batchId] }
+    if (value === undefined) delete mine[field.id]
+    else mine[field.id] = value
+    onChange({ ...round, fieldValues: { ...round.fieldValues, [batchId]: mine } })
+  }
   return (
     <table aria-label={name}>
       <thead>
@@ -44,6 +117,11 @@ function AnalysisTable({ editable, name, onChange, round, wines }: { editable: b
           {definitions.map((definition) => (
             <th key={definition.id} scope="col">
               {measurementHeading(definition)}
+            </th>
+          ))}
+          {fieldRows.map(({ field }) => (
+            <th key={field.id} scope="col">
+              {field.label}
             </th>
           ))}
         </tr>
@@ -69,6 +147,18 @@ function AnalysisTable({ editable, name, onChange, round, wines }: { editable: b
                   step="any"
                   type="number"
                   value={round.values?.[wine.batchId]?.[definition.id] ?? ''}
+                />
+              </td>
+            ))}
+            {fieldRows.map(({ field }) => (
+              <td key={field.id}>
+                <FieldCell
+                  disabled={!editable || !wine.bookable}
+                  draft={draftOf(wine.batchId, field)}
+                  field={field}
+                  label={r.reading(field.label, wine.batch?.number ?? '')}
+                  onChange={(draft) => changeField(wine.batchId, field, draft)}
+                  options={choiceOptions(field.source, state)}
                 />
               </td>
             ))}

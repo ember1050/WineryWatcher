@@ -20,7 +20,8 @@ import {
   type WorkOrderEdit,
 } from '../../domain/domain'
 import { dosageUnitsFor } from '../../domain/dosage'
-import { setMeasurements, wineryForms } from '../../domain/forms'
+import { wineryFields } from '../../domain/fields'
+import { readingSetRows, setMeasurements, wineryForms } from '../../domain/forms'
 import { strings } from '../../strings'
 import { useTankSections, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
@@ -325,12 +326,23 @@ export function WorkOrderModal({
           }
           if (asRound) {
             const set = readingSets.find((item) => item.id === readingSetId)
+            // The set's own fields, such as where the sample was taken, are asked for each wine too (#15).
+            const fieldItems = set
+              ? readingSetRows(set, state.analysisDefinitions, wineryFields(winerySettings(state.settings), 'reading')).flatMap((row) =>
+                  'field' in row ? [{ fieldId: row.field.id, required: row.required }] : [],
+                )
+              : []
             const dosage = Number(dose)
             const batchIds = roundBatches.map((item) => item.id)
             const round: WorkOrderRound | null =
               roundKind === 'analysis'
                 ? set
-                  ? { kind: 'analysis', batchIds, metricIds: setMeasurements(set, state.analysisDefinitions).map((item) => item.id) }
+                  ? {
+                      kind: 'analysis',
+                      batchIds,
+                      metricIds: setMeasurements(set, state.analysisDefinitions).map((item) => item.id),
+                      ...(fieldItems.length > 0 ? { fieldItems } : {}),
+                    }
                   : null
                 : roundProduct && dosage > 0
                   ? { kind: 'treatment', batchIds, productId: roundProduct.id, dosage, dosageUnit: doseUnit }

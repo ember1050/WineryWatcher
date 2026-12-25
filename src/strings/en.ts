@@ -927,6 +927,7 @@ export const en = {
       noProducts: 'Add a treatment product in Settings first.',
       doseInvalid: 'Enter a dose above zero.',
       notANumber: (measurement: string, batch: string) => `${measurement} for ${batch} isn't a number.`,
+      fieldsMissing: (fields: string, batch: string) => `Fill in ${fields} for ${batch} first.`,
       nothingTyped: 'Type at least one reading first.',
       nothingTicked: 'Tick at least one wine to treat.',
       productMissing: 'This product no longer exists.',

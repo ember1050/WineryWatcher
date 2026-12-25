@@ -604,6 +604,7 @@ export function Workspace({
         if (order.round?.kind === 'analysis') {
           const result = bookReadingRound({
             round: order.round,
+            fields: settings.fields ?? [],
             batches,
             definitions: analysisDefinitions,
             plans: fermentationPlans,

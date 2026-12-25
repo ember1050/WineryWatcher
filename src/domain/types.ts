@@ -500,6 +500,10 @@ export type WorkOrderRound =
       metricIds: MetricId[]
       /** Typed so far, by batch and then measurement, in the winery's units. */
       values?: Record<string, Record<MetricId, string>>
+      /** The reading set's own fields, such as where the sample was taken, asked for each wine. Older rounds lack them. */
+      fieldItems?: Array<{ fieldId: string; required: boolean }>
+      /** Filled in so far, by batch and then field; booked with each wine's readings. */
+      fieldValues?: Record<string, Record<string, FieldValue>>
       /** When it was booked; a reopened order isn't booked twice. */
       bookedAt?: string
     }
