@@ -1627,6 +1627,17 @@ export const en = {
     pickSeveralNote:
       "Choose each tank, or a whole section at once. They fill in the order chosen, each up to its capacity. Tanks that can't be used here are dimmed.",
     pickGroups: 'Whole sections',
+    /** Choosing tanks on the map itself for work orders (#15). */
+    choosing: {
+      label: 'Chosen tanks',
+      count: (count: number) => (count === 1 ? '1 tank chosen' : `${count} tanks chosen`),
+      clear: 'Clear',
+      /** A click on a section, which asks about work orders for its tanks. */
+      section: (name: string) => `Work orders for ${name}`,
+      sectionEyebrow: 'Section',
+      sectionAsk: (count: number) =>
+        count === 1 ? 'Make a work order for its tank?' : `Make work orders for its ${count} tanks?`,
+    },
     pickGroup: (section: string, count: number) => `All of ${section} (${count})`,
     useSeveral: (count: number) => (count === 1 ? 'Use this one' : `Use these ${count}`),
     cellar: 'Cellar',

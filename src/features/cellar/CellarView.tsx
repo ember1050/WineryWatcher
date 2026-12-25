@@ -54,6 +54,7 @@ import type {
   VesselState,
 } from '../../domain/types'
 import { ChoiceList } from '../../ui/ChoiceList'
+import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { saveRoom } from '../../systems/definitions'
 import { saveSections } from '../../systems/sections'
@@ -102,6 +103,7 @@ export function CellarView({
   onAddVessels,
   onEditVessel,
   onLayoutChange,
+  onNewWorkOrders,
   onNotice,
   onOpenVessel,
   onSelectCellar,
@@ -123,6 +125,8 @@ export function CellarView({
       current: Record<string, CellarLayoutPosition>,
     ) => Record<string, CellarLayoutPosition>,
   ) => void
+  /** Opens New work order for the tanks chosen on the map (#15); left out for those who can't make orders. */
+  onNewWorkOrders?: (vesselIds: string[]) => void
   onNotice: (message: string) => void
   onOpenVessel: (vessel: Vessel) => void
   onSelectCellar: (cellarId: string) => void
@@ -140,6 +144,15 @@ export function CellarView({
   const [fullScreen, setFullScreen] = useState(false)
   const [draggingRoom, setDraggingRoom] = useState(false)
   const [isEditingLayout, setIsEditingLayout] = useState(false)
+  // Tanks chosen on the map for work orders (#15): Ctrl- or ⌘-clicked, or in a box a mouse drags.
+  const [chosenIds, setChosenIds] = useState<string[]>([])
+  const clearChoice = () => setChosenIds([])
+  // A section clicked, asking whether to make work orders for its tanks.
+  const [askingSectionId, setAskingSectionId] = useState<string | null>(null)
+  // A tank chosen by a Mac's Ctrl-click, which is a right-click, so a click that may follow doesn't take it out.
+  const contextChosen = useRef<{ id: string; at: number } | null>(null)
+  const toggleChosen = (vesselId: string) =>
+    setChosenIds((current) => (current.includes(vesselId) ? current.filter((id) => id !== vesselId) : [...current, vesselId]))
   // Moves stay in a draft until Save; Cancel throws them away.
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
   // Section changes are drafts too, kept per cellar.
@@ -248,6 +261,39 @@ export function CellarView({
     if (filter === 'all') return true
     return getVesselState(vessel, batches) === filter
   })
+  // Only chosen tanks still shown count, so a filter can't leave one chosen out of sight.
+  const chosenShown = chosenIds.filter((id) => filteredVessels.some((vessel) => vessel.id === id))
+  const choosingSomething = chosenShown.length > 0
+  // Escape lets go of them before it does anything else, such as leaving full screen.
+  useEffect(() => {
+    if (!choosingSomething) return
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      setChosenIds([])
+    }
+    document.addEventListener('keydown', escape, true)
+    return () => document.removeEventListener('keydown', escape, true)
+  }, [choosingSomething])
+  // The tanks shown in a section, in name order: what a click on it offers work orders for (#15).
+  const shownIn = (section: CellarSection) =>
+    filteredVessels
+      .filter((vessel) => sectionOf(vessel)?.id === section.id)
+      .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
+  const askingSection = sections.find((section) => section.id === askingSectionId)
+  const askingTanks = askingSection ? shownIn(askingSection) : []
+  const toggleGroup = (tanks: Vessel[]) =>
+    setChosenIds((current) =>
+      tanks.every((vessel) => current.includes(vessel.id))
+        ? current.filter((id) => !tanks.some((vessel) => vessel.id === id))
+        : [...current, ...tanks.map((vessel) => vessel.id).filter((id) => !current.includes(id))],
+    )
+  /** A click on a section (#15): with Ctrl or ⌘, its tanks join the choice or leave it; otherwise it asks about work orders for them. */
+  const clickSection = (event: ReactMouseEvent<HTMLElement>, section: CellarSection) => {
+    if (boxed.current) return
+    if (event.ctrlKey || event.metaKey) toggleGroup(shownIn(section))
+    else setAskingSectionId(section.id)
+  }
   // Empty barrels on the map get a key to what their rims mean.
   const emptyBarrels = filteredVessels.filter((vessel) => isBarrel(vessel) && !vessel.batchId)
 
@@ -474,6 +520,7 @@ export function CellarView({
   }
   /** Add › Section: opens the layout editor if it isn't open, then adds a section. */
   const startSection = () => {
+    clearChoice()
     setIsEditingLayout(true)
     addSection()
   }
@@ -533,27 +580,13 @@ export function CellarView({
     const kept = event.shiftKey ? selectedIds : []
     let chosen = kept
     let drawing = false
-    const within = (value: number) => Math.min(100, Math.max(0, value))
     const follow = (move: PointerEvent) => {
       // A few pixels of wobble still make a click.
       if (!drawing && Math.hypot(move.clientX - from.x, move.clientY - from.y) < 4) return
       drawing = true
-      const at = pointerOnMap(move)
-      const [left, top] = [within(Math.min(start.x, at.x)), within(Math.min(start.y, at.y))]
-      const box = { x: left, y: top, width: within(Math.max(start.x, at.x)) - left, height: within(Math.max(start.y, at.y)) - top }
+      const box = boxBetween(start, pointerOnMap(move))
       setSelectionBox(box)
-      const bounds = room.getBoundingClientRect()
-      const onScreen: DrawnShape = {
-        kind: 'box',
-        left: bounds.left + (box.x / 100) * bounds.width,
-        top: bounds.top + (box.y / 100) * bounds.height,
-        right: bounds.left + ((box.x + box.width) / 100) * bounds.width,
-        bottom: bounds.top + ((box.y + box.height) / 100) * bounds.height,
-      }
-      const touched = [...room.querySelectorAll('.map-vessel[data-vessel-id]')]
-        .filter((node) => shapesOverlap(drawnShape(node), onScreen, 0))
-        .map((node) => node.getAttribute('data-vessel-id') ?? '')
-      chosen = [...new Set([...kept, ...touched])]
+      chosen = [...new Set([...kept, ...tanksTouched(room, box)])]
       setSelectedSectionId(null)
       setSelectedIds(chosen)
     }
@@ -594,6 +627,74 @@ export function CellarView({
     document.addEventListener('selectstart', noSelecting)
   }
 
+  /** The box between where a drag started and where it is, in percent of the room, kept inside it. */
+  const boxBetween = (start: { x: number; y: number }, at: { x: number; y: number }) => {
+    const within = (value: number) => Math.min(100, Math.max(0, value))
+    const [left, top] = [within(Math.min(start.x, at.x)), within(Math.min(start.y, at.y))]
+    return { x: left, y: top, width: within(Math.max(start.x, at.x)) - left, height: within(Math.max(start.y, at.y)) - top }
+  }
+  /** The tanks a box on the map touches, as they're drawn on screen. */
+  const tanksTouched = (room: HTMLElement, box: { x: number; y: number; width: number; height: number }) => {
+    const bounds = room.getBoundingClientRect()
+    const onScreen: DrawnShape = {
+      kind: 'box',
+      left: bounds.left + (box.x / 100) * bounds.width,
+      top: bounds.top + (box.y / 100) * bounds.height,
+      right: bounds.left + ((box.x + box.width) / 100) * bounds.width,
+      bottom: bounds.top + ((box.y + box.height) / 100) * bounds.height,
+    }
+    return [...room.querySelectorAll('.map-vessel[data-vessel-id]')]
+      .filter((node) => shapesOverlap(drawnShape(node), onScreen, 0))
+      .map((node) => node.getAttribute('data-vessel-id') ?? '')
+  }
+
+  /**
+   * Outside editing (#15): a mouse or pen dragged from the floor, or a section, chooses the tanks the box
+   * touches for work orders; with Ctrl or ⌘, as well as those chosen. Escape puts back what was chosen.
+   * A press that doesn't move is a click, which the floor and the sections answer.
+   */
+  const startChoiceBox = (event: ReactPointerEvent<HTMLElement>) => {
+    const room = roomRef.current
+    if (!room) return
+    const start = pointerOnMap(event)
+    const from = { x: event.clientX, y: event.clientY }
+    const before = chosenIds
+    const kept = event.ctrlKey || event.metaKey ? chosenIds : []
+    let drawing = false
+    const follow = (move: PointerEvent) => {
+      if (!drawing && Math.hypot(move.clientX - from.x, move.clientY - from.y) < 4) return
+      drawing = true
+      const box = boxBetween(start, pointerOnMap(move))
+      setSelectionBox(box)
+      setChosenIds([...new Set([...kept, ...tanksTouched(room, box)])])
+    }
+    const noSelecting = (select: Event) => select.preventDefault()
+    const stop = () => {
+      window.removeEventListener('pointermove', follow)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('keydown', escape, true)
+      document.removeEventListener('selectstart', noSelecting)
+      setSelectionBox(null)
+    }
+    const finish = () => {
+      stop()
+      if (drawing) boxed.current = true
+    }
+    const escape = (key: KeyboardEvent) => {
+      if (key.key !== 'Escape') return
+      key.preventDefault()
+      key.stopPropagation()
+      stop()
+      boxed.current = true
+      setChosenIds(before)
+    }
+    window.addEventListener('pointermove', follow)
+    window.addEventListener('pointerup', finish)
+    window.addEventListener('pointercancel', stop)
+    window.addEventListener('keydown', escape, true)
+    document.addEventListener('selectstart', noSelecting)
+  }
   /** Enter chooses a section; arrow keys move it, or resize it from its corner handle. */
   const editSectionFromKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>, part: 'move' | 'resize', section: CellarSection) => {
     const direction = { ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1] }[event.key]
@@ -931,6 +1032,7 @@ export function CellarView({
                     onSelectCellar(event.target.value)
                     setSectionFilter('all')
                     setSelectedIds([])
+                    clearChoice()
                     setZoomFactor(1)
                   }}
                   value={selectedCellarId}
@@ -976,6 +1078,7 @@ export function CellarView({
                     onClick={() => {
                       setIsEditingLayout(true)
                       setSelectedIds([])
+                      clearChoice()
                     }}
                     type="button"
                   >
@@ -1043,19 +1146,47 @@ export function CellarView({
           </div>
 
           <div className={styles.frame}>
+            {onNewWorkOrders && !isEditingLayout && choosingSomething && (
+              <div aria-label={strings.map.choosing.label} className={styles.chosen} role="region">
+                <strong aria-live="polite">{strings.map.choosing.count(chosenShown.length)}</strong>
+                <div className={styles.chosenActions}>
+                  <Button icon="plus" onClick={() => onNewWorkOrders(chosenShown)} size="small" variant="primary">
+                    {strings.tanks.list.newOrders(chosenShown.length)}
+                  </Button>
+                  <Button onClick={clearChoice} size="small">
+                    {strings.map.choosing.clear}
+                  </Button>
+                </div>
+              </div>
+            )}
             <div
               className="cellar-map-scroll"
               onClick={() => {
-                if (boxed.current || !isEditingLayout || !pressedFloor.current) return
+                if (boxed.current || !pressedFloor.current) return
+                // Outside editing, a click on the floor lets go of the tanks chosen for work orders (#15).
+                if (!isEditingLayout) return clearChoice()
                 setSelectedIds([])
                 setSelectedSectionId(null)
+              }}
+              onContextMenu={(event) => {
+                // On a Mac, Ctrl-click is a right-click: on the map it chooses a tank, as on other computers (#15),
+                // and a Ctrl-drag draws its box without a menu.
+                if (isEditingLayout || !onNewWorkOrders || !event.ctrlKey) return
+                event.preventDefault()
+                const vesselId = (event.target as Element).closest('.map-vessel[data-vessel-id]')?.getAttribute('data-vessel-id')
+                if (!vesselId) return
+                contextChosen.current = { id: vesselId, at: event.timeStamp }
+                toggleChosen(vesselId)
               }}
               onPointerDown={(event) => {
                 boxed.current = false
                 pressedFloor.current = !(event.target as Element).closest('button, input, [data-map-tools], [data-section-name]')
                 // A mouse or pen pressed on the floor can draw a box; the scroll bars and a finger scroll.
                 const fromFloor = pressedFloor.current && event.target !== event.currentTarget
-                if (fromFloor && isEditingLayout && event.pointerType !== 'touch' && event.button === 0) startBox(event)
+                if (fromFloor && event.pointerType !== 'touch' && event.button === 0) {
+                  if (isEditingLayout) startBox(event)
+                  else if (onNewWorkOrders) startChoiceBox(event)
+                }
               }}
               ref={scrollRef}
             >
@@ -1096,12 +1227,19 @@ export function CellarView({
                 <MapSections>
                   {sections.map((section) => (
                     <MapSection
+                      chooseLabel={strings.map.choosing.section(section.name)}
                       editing={isEditingLayout}
                       key={section.id}
                       mapZoom={zoom}
+                      onChoose={onNewWorkOrders && shownIn(section).length > 0 ? (event) => clickSection(event, section) : undefined}
                       onKeyDown={(event) => editSectionFromKeyboard(event, 'move', section)}
                       onNamePointerDown={(event) => startSectionDrag(event, 'move', section)}
                       onPointerDown={(event) => {
+                        // Outside editing, a mouse or pen dragged from a section chooses tanks for work orders (#15).
+                        if (!isEditingLayout) {
+                          if (event.pointerType !== 'touch' && event.button === 0) startChoiceBox(event)
+                          return
+                        }
                         // Inside a section not yet chosen, a mouse or pen draws a box; a chosen one, or a finger, moves it.
                         if (section.id === selectedSectionId || event.pointerType === 'touch') startSectionDrag(event, 'move', section)
                         else if (event.button === 0) startBox(event, section)
@@ -1120,10 +1258,15 @@ export function CellarView({
                     behindPlan={Boolean(
                       vessel.batchId && behindPlan.has(vessel.batchId),
                     )}
-                    isSelected={isEditingLayout ? selectedIds.includes(vessel.id) : undefined}
+                    isSelected={isEditingLayout ? selectedIds.includes(vessel.id) : choosingSomething ? chosenIds.includes(vessel.id) : undefined}
                     key={vessel.id}
                     onClick={(event) => {
-                      if (!isEditingLayout) openAt(event, vessel)
+                      // Ctrl or ⌘ chooses a tank for work orders (#15), or takes it out, unless a Mac's Ctrl-click just did.
+                      if (!isEditingLayout && onNewWorkOrders && (event.metaKey || event.ctrlKey)) {
+                        const viaMenu = contextChosen.current
+                        if (!(viaMenu?.id === vessel.id && event.timeStamp - viaMenu.at < 1000)) toggleChosen(vessel.id)
+                      }
+                      else if (!isEditingLayout) openAt(event, vessel)
                       // Presses choose tanks as they start; this is Enter or Space.
                       else if (event.detail === 0) {
                         if (event.shiftKey) toggleSelected(vessel.id)
@@ -1234,6 +1377,32 @@ export function CellarView({
 
         </section>
       </div>
+      {askingSection && onNewWorkOrders && (
+        <Dialog eyebrow={strings.map.choosing.sectionEyebrow} onClose={() => setAskingSectionId(null)} title={askingSection.name}>
+          <p className={styles.ask}>{strings.map.choosing.sectionAsk(askingTanks.length)}</p>
+          <Note>
+            {askingTanks
+              .map((vessel) => {
+                const batch = batches.find((item) => item.id === vessel.batchId)
+                return batch ? `${vesselLabel(vessel)} · ${batch.number}` : vesselLabel(vessel)
+              })
+              .join('\n')}
+          </Note>
+          <DialogFooter>
+            <Button onClick={() => setAskingSectionId(null)}>{strings.common.cancel}</Button>
+            <Button
+              icon="plus"
+              onClick={() => {
+                setAskingSectionId(null)
+                onNewWorkOrders(askingTanks.map((vessel) => vessel.id))
+              }}
+              variant="primary"
+            >
+              {strings.tanks.list.newOrders(askingTanks.length)}
+            </Button>
+          </DialogFooter>
+        </Dialog>
+      )}
       {choosingAmong && (
         <ModalFrame eyebrow={strings.map.overlap.eyebrow} onClose={() => setChoosingAmong(null)} title={strings.map.overlap.title}>
           <ChoiceList

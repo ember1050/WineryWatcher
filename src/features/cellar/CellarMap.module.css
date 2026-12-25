@@ -94,8 +94,11 @@
   visibility: hidden;
 }
 
-/* A press inside a section draws a box to choose tanks until the section is chosen, and then moves it. */
-.editing .sectionBody {
+/*
+ * A press inside a section draws a box to choose tanks: while editing, until the section is chosen, and then
+ * it moves it. Outside editing, a click on the section or its name offers work orders for its tanks (#15).
+ */
+.sectionBody {
   background: none;
   border: 0;
   inset: 0;
@@ -105,6 +108,12 @@
 
 .editing.selected .sectionBody {
   cursor: move;
+}
+
+.choosable .sectionBody,
+.choosable .sectionName {
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 /* A corner to drag, as a window has: diagonal lines just inside the corner. A finger drags it rather than scrolling the map. */

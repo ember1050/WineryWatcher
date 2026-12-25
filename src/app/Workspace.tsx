@@ -1677,6 +1677,7 @@ export function Workspace({
                     setVesselEditor({ mode: 'edit', vesselId })
                   }
                   onLayoutChange={setCellarLayout}
+                  onNewWorkOrders={can.edit ? setOrderTankIds : undefined}
                   onNotice={showNotice}
                   onOpenVessel={openVessel}
                   onSelectCellar={selectCellar}

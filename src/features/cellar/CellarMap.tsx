@@ -186,10 +186,15 @@ export function MapSections({ children }: { children: ReactNode }) {
   return <div className={styles.sections}>{children}</div>
 }
 
-/** A section drawn on a cellar map. While editing it can be chosen, and moved by its name tab or, once chosen, its body. */
+/**
+ * A section drawn on a cellar map. While editing it can be chosen, and moved by its name tab or, once
+ * chosen, its body. Otherwise, with `onChoose`, a click on it or its name offers work orders for its tanks (#15).
+ */
 export function MapSection({
+  chooseLabel,
   editing = false,
   mapZoom,
+  onChoose,
   onKeyDown,
   onNamePointerDown,
   onPointerDown,
@@ -197,13 +202,17 @@ export function MapSection({
   section,
   selected = false,
 }: {
+  /** Names what a click on the section does, outside editing. */
+  chooseLabel?: string
   editing?: boolean
   /** The map's zoom, which its zoom button undoes to keep its size. */
   mapZoom?: number
+  /** A click on the section or its name, outside editing. */
+  onChoose?: (event: ReactMouseEvent<HTMLElement>) => void
   onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
   /** Starts moving the section from its name tab, while the layout is edited. */
   onNamePointerDown?: (event: ReactPointerEvent<HTMLSpanElement>) => void
-  /** A press on the section's body, while the layout is edited. */
+  /** A press on the section's body: while the layout is edited, or, with `onChoose`, outside it. */
   onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void
   onZoomTo?: () => void
   section: CellarSection
@@ -212,7 +221,7 @@ export function MapSection({
   const s = m.sections
   return (
     <div
-      className={cx(styles.section, editing && styles.editing, selected && styles.selected)}
+      className={cx(styles.section, editing && styles.editing, selected && styles.selected, !editing && onChoose && styles.choosable)}
       data-section={section.id}
       style={{
         height: `${section.heightPercent}%`,
@@ -221,7 +230,12 @@ export function MapSection({
         width: `${section.widthPercent}%`,
       }}
     >
-      <span className={styles.sectionName} data-section-name onPointerDown={editing ? onNamePointerDown : undefined}>
+      <span
+        className={styles.sectionName}
+        data-section-name
+        onClick={editing ? undefined : onChoose}
+        onPointerDown={editing ? onNamePointerDown : undefined}
+      >
         {section.name}
       </span>
       {editing ? (
@@ -234,18 +248,23 @@ export function MapSection({
           type="button"
         />
       ) : (
-        onZoomTo && (
-          <Button
-            aria-label={s.zoomTo(section.name)}
-            className={styles.zoomTo}
-            icon="zoom-in"
-            onClick={onZoomTo}
-            size="small"
-            style={keepSize(mapZoom)}
-            title={s.zoomTo(section.name)}
-            variant="ghost"
-          />
-        )
+        <>
+          {onChoose && (
+            <button aria-label={chooseLabel} className={styles.sectionBody} onClick={onChoose} onPointerDown={onPointerDown} type="button" />
+          )}
+          {onZoomTo && (
+            <Button
+              aria-label={s.zoomTo(section.name)}
+              className={styles.zoomTo}
+              icon="zoom-in"
+              onClick={onZoomTo}
+              size="small"
+              style={keepSize(mapZoom)}
+              title={s.zoomTo(section.name)}
+              variant="ghost"
+            />
+          )}
+        </>
       )}
     </div>
   )
