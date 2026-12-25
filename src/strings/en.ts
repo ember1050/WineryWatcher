@@ -414,7 +414,7 @@ export const en = {
     workOrderFields: {
       title: 'Work-order fields',
       description:
-        'What a work order asks the worker to fill in, such as checklist steps, minutes, or notes. Each work-order template lists the ones it uses.',
+        "What work orders record. Rename the app's fields, or add your own, such as checklist steps, minutes, or notes. Each work-order template lists the ones it uses.",
     },
 
     /** Owners' own lists of options for choice fields. */
@@ -872,6 +872,17 @@ export const en = {
       title: 'One order for each tank',
       target: (tank: string, batch?: string) => (batch ? `${batch} · ${tank}` : tank),
       create: (count: number) => (count === 1 ? 'Create work order' : `Create ${count} work orders`),
+    },
+    /** The app's work-order fields, as Settings names them until a winery renames them (#15). */
+    builtIns: {
+      type: 'Work type',
+      name: 'Name',
+      target: 'Target',
+      assignee: 'Assigned to',
+      scheduled: 'Scheduled',
+      estimate: 'Estimated minutes',
+      worked: 'Minutes worked',
+      description: 'Description',
     },
     columns: {
       status: 'Status',

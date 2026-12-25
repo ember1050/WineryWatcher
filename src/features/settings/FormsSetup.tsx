@@ -23,7 +23,9 @@ import type {
   ListItem,
   OptionList,
   ReadingSet,
+  WorkOrderBuiltIn,
 } from '../../domain/types'
+import { workOrderBuiltIns } from '../../domain/workOrderFields'
 import { strings } from '../../strings'
 import {
   deleteBatchForm,
@@ -35,6 +37,7 @@ import {
   saveBatchForm,
   saveBatchLabel,
   saveField,
+  saveWorkOrderLabel,
   saveList,
   saveListItem,
   saveReadingSet,
@@ -42,7 +45,7 @@ import {
   toggleField,
   type FieldInput,
 } from '../../systems/definitions'
-import { batchLabel, fieldSummary } from '../../systems/fields'
+import { batchLabel, fieldSummary, workOrderLabel } from '../../systems/fields'
 import { useCommand, useWinery } from '../../systems/winery'
 import { ActiveToggle, Button, EditButton } from '../../ui/Button'
 import { EditableList } from '../../ui/EditableList'
@@ -227,8 +230,14 @@ function BatchFormForm({ item, onDone }: { item: BatchForm; onDone: () => void }
   )
 }
 
-/** A row of a fields panel: one of the app's batch fields, which can be renamed, or one of the winery's. */
-type FieldRow = { id: string; name: string; active?: boolean; builtIn?: BatchBuiltIn; field?: FieldDefinition }
+/** One of the app's fields a winery can rename: a batch's (#9) or a work order's (#15). */
+type BuiltIn = { kind: 'batch'; key: BatchBuiltIn } | { kind: 'work-order'; key: WorkOrderBuiltIn }
+
+/** What the app calls a field of its own, before any renaming. */
+const appName = (builtIn: BuiltIn) => (builtIn.kind === 'batch' ? strings.batches.builtIns[builtIn.key] : strings.workOrders.builtIns[builtIn.key])
+
+/** A row of a fields panel: one of the app's fields, which can be renamed, or one of the winery's. */
+type FieldRow = { id: string; name: string; active?: boolean; builtIn?: BuiltIn; field?: FieldDefinition }
 
 /** Batch fields (#9), the app's renamed for the winery and its own, or reading fields (#8), its own only. */
 function FieldsSection({ target }: { target: FieldTarget }) {
@@ -241,7 +250,12 @@ function FieldsSection({ target }: { target: FieldTarget }) {
   const text =
     target === 'batch' ? s.fields : target === 'reading' ? s.readingFields : target === 'filtration' ? s.filtrationFields : s.workOrderFields
   const rows: FieldRow[] = [
-    ...(target === 'batch' ? batchBuiltIns.map((builtIn) => ({ id: `builtIn:${builtIn}`, name: batchLabel(settings, builtIn), builtIn })) : []),
+    ...(target === 'batch'
+      ? batchBuiltIns.map((key) => ({ id: `builtIn:${key}`, name: batchLabel(settings, key), builtIn: { kind: 'batch' as const, key } }))
+      : []),
+    ...(target === 'work-order'
+      ? workOrderBuiltIns.map((key) => ({ id: `builtIn:${key}`, name: workOrderLabel(settings, key), builtIn: { kind: 'work-order' as const, key } }))
+      : []),
     ...wineryFields(settings, target).map((field) => ({ id: field.id, name: field.label, active: field.active, field })),
   ]
   return (
@@ -272,8 +286,8 @@ function FieldsSection({ target }: { target: FieldTarget }) {
         label={text.title}
         meta={({ builtIn, field }) =>
           builtIn
-            ? settings.batchLabels?.[builtIn]
-              ? s.fields.renamed(strings.batches.builtIns[builtIn])
+            ? (builtIn.kind === 'batch' ? settings.batchLabels?.[builtIn.key] : settings.workOrderLabels?.[builtIn.key])
+              ? s.fields.renamed(appName(builtIn))
               : s.fields.builtIn
             : field && fieldSummary(field, lists)
         }
@@ -284,19 +298,22 @@ function FieldsSection({ target }: { target: FieldTarget }) {
   )
 }
 
-/** Renames one of the app's batch fields for the winery. */
-function LabelForm({ builtIn, onDone }: { builtIn: BatchBuiltIn; onDone: () => void }) {
+/** Renames one of the app's fields for the winery: a batch's or a work order's. */
+function LabelForm({ builtIn, onDone }: { builtIn: BuiltIn; onDone: () => void }) {
   const settings = winerySettings(useWinery().data.state.settings)
-  const save = useCommand(saveBatchLabel)
-  const [label, setLabel] = useState(batchLabel(settings, builtIn))
+  const saveBatch = useCommand(saveBatchLabel)
+  const saveOrder = useCommand(saveWorkOrderLabel)
+  const [label, setLabel] = useState(builtIn.kind === 'batch' ? batchLabel(settings, builtIn.key) : workOrderLabel(settings, builtIn.key))
   return (
     <InlineForm
-      error={save.error}
+      error={builtIn.kind === 'batch' ? saveBatch.error : saveOrder.error}
       onCancel={onDone}
-      onSubmit={() => save.run({ key: builtIn, label }) && onDone()}
+      onSubmit={() =>
+        (builtIn.kind === 'batch' ? saveBatch.run({ key: builtIn.key, label }) : saveOrder.run({ key: builtIn.key, label })) && onDone()
+      }
       submitLabel={c.save}
     >
-      <Field hint={s.fields.resetHint(strings.batches.builtIns[builtIn])} label={s.name}>
+      <Field hint={s.fields.resetHint(appName(builtIn))} label={s.name}>
         <Input onChange={(event) => setLabel(event.target.value)} value={label} />
       </Field>
     </InlineForm>

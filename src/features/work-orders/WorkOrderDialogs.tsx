@@ -23,6 +23,7 @@ import { dosageUnitsFor } from '../../domain/dosage'
 import { wineryFields } from '../../domain/fields'
 import { readingSetRows, setMeasurements, wineryForms } from '../../domain/forms'
 import { strings } from '../../strings'
+import { workOrderLabel } from '../../systems/fields'
 import { useTankSections, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { LinkEditor } from '../../ui/LinkEditor'
@@ -39,6 +40,7 @@ import type {
   WorkOrderHistoryEntry,
   WorkOrderRound,
   WorkOrderTemplate,
+  WorkOrderBuiltIn,
   WorkOrderType,
 } from '../../domain/types'
 import { describeOperation } from './describeOperation'
@@ -71,6 +73,7 @@ function parseMinutes(value: string, invalid = 'Estimated time must be a whole n
 function AssigneeField({
   currentUserId,
   extraName,
+  label,
   members,
   name,
   onName,
@@ -80,6 +83,8 @@ function AssigneeField({
   currentUserId?: string
   /** A name already on the order that isn't a member, kept as an option. */
   extraName?: string
+  /** What the winery calls the field (#15). */
+  label: string
   members?: Member[]
   name: string
   onName: (value: string) => void
@@ -88,7 +93,7 @@ function AssigneeField({
 }) {
   return (
     <label>
-      <span>Assigned to</span>
+      <span>{label}</span>
       {members ? (
         <select onChange={(event) => onUserId(event.target.value)} required value={userId}>
           {extraName && <option value="">{extraName} (not a member)</option>}
@@ -151,6 +156,8 @@ export function WorkOrderModal({
   vessels: Vessel[]
 }) {
   const { state } = useWinery().data
+  // What the winery calls the app's work-order fields, where it renamed them (#15).
+  const label = (key: WorkOrderBuiltIn, own?: string) => workOrderLabel(winerySettings(state.settings), key, own)
   const sections = useTankSections()
   // What the order starts with, and goes back to once a template is taken off.
   const initialType: WorkOrderType = plan ? plannedOrderTypes[plan.kind] : batches ? 'Analysis' : 'General'
@@ -382,7 +389,7 @@ export function WorkOrderModal({
             </label>
           )}
           <label>
-            <span>Work type</span>
+            <span>{label('type')}</span>
             <select disabled={Boolean(plan)} onChange={(event) => changeType(event.target.value as WorkOrderType)} value={type}>
               {/* Wine is moved one order at a time, each with its own plan. */}
               {workOrderTypes
@@ -393,7 +400,7 @@ export function WorkOrderModal({
             </select>
           </label>
           <label>
-            <span>Name</span>
+            <span>{label('name')}</span>
             <input onChange={(event) => setName(event.target.value)} required value={name} />
           </label>
           {planned && <Note title={strings.workOrders.planned}>{describeOperation(planned, state)}</Note>}
@@ -498,12 +505,13 @@ export function WorkOrderModal({
             </fieldset>
           ) : (
             <label>
-              <span>Target</span>
+              <span>{label('target')}</span>
               <input onChange={(event) => setTarget(event.target.value)} required value={target} />
             </label>
           )}
           <AssigneeField
             currentUserId={currentUserId}
+            label={label('assignee')}
             members={members}
             name={assignee}
             onName={setAssignee}
@@ -512,7 +520,7 @@ export function WorkOrderModal({
           />
           <div className="form-grid">
             <label>
-              <span>Scheduled</span>
+              <span>{label('scheduled')}</span>
               <input
                 onChange={(event) => setScheduledAt(event.target.value)}
                 required
@@ -521,7 +529,7 @@ export function WorkOrderModal({
               />
             </label>
             <label>
-              <span>Estimated minutes</span>
+              <span>{label('estimate')}</span>
               <input
                 inputMode="numeric"
                 min="0"
@@ -534,7 +542,7 @@ export function WorkOrderModal({
             </label>
           </div>
           <label>
-            <span>Description</span>
+            <span>{label('description')}</span>
             <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
           </label>
         </div>
@@ -639,6 +647,8 @@ export function WorkOrderDialog({
   vessel?: Vessel
 }) {
   const { state } = useWinery().data
+  // What the winery calls the app's work-order fields, where it renamed them (#15).
+  const label = (key: WorkOrderBuiltIn, own?: string) => workOrderLabel(winerySettings(state.settings), key, own)
   const status = workOrderStatus(order, now)
   // Required fields and steps (#15) keep an order from being done until they are.
   const unfinished = unfinishedFields(order, winerySettings(state.settings))
@@ -714,27 +724,27 @@ export function WorkOrderDialog({
           {order.planId && <span className="order-plan-tag">Fermentation plan</span>}
           <dl>
             <div>
-              <dt>Scheduled</dt>
+              <dt>{label('scheduled')}</dt>
               <dd>{formatDateTime(order.scheduledAt)}</dd>
             </div>
             <div>
-              <dt>Assigned to</dt>
+              <dt>{label('assignee')}</dt>
               <dd>{order.assignee}</dd>
             </div>
             {order.estimatedMinutes !== undefined && (
               <div>
-                <dt>Estimated</dt>
+                <dt>{label('estimate', 'Estimated')}</dt>
                 <dd>{order.estimatedMinutes} min</dd>
               </div>
             )}
             {order.workedMinutes !== undefined && (
               <div>
-                <dt>{strings.workOrders.worked.summary}</dt>
+                <dt>{label('worked', strings.workOrders.worked.summary)}</dt>
                 <dd>{strings.print.minutes(order.workedMinutes)}</dd>
               </div>
             )}
             <div>
-              <dt>Target</dt>
+              <dt>{label('target')}</dt>
               <dd>
                 {batch && onOpenBatch ? (
                   <button className="text-link" onClick={() => onOpenBatch(batch.id)} type="button">
@@ -817,18 +827,19 @@ export function WorkOrderDialog({
             }}
           >
             <label>
-              <span>Name</span>
+              <span>{label('name')}</span>
               <input onChange={(event) => setName(event.target.value)} required value={name} />
             </label>
             {!order.vesselId && (
               <label>
-                <span>Target</span>
+                <span>{label('target')}</span>
                 <input onChange={(event) => setTarget(event.target.value)} required value={target} />
               </label>
             )}
             <AssigneeField
               currentUserId={currentUserId}
               extraName={members && !assignedToMember ? order.assignee : undefined}
+              label={label('assignee')}
               members={members}
               name={assignee}
               onName={setAssignee}
@@ -837,7 +848,7 @@ export function WorkOrderDialog({
             />
             <div className="form-grid">
               <label>
-                <span>Scheduled</span>
+                <span>{label('scheduled')}</span>
                 <input
                   onChange={(event) => setScheduledAt(event.target.value)}
                   required
@@ -846,7 +857,7 @@ export function WorkOrderDialog({
                 />
               </label>
               <label>
-                <span>Estimated minutes</span>
+                <span>{label('estimate')}</span>
                 <input
                   inputMode="numeric"
                   min="0"
@@ -858,7 +869,7 @@ export function WorkOrderDialog({
                 />
               </label>
               <label>
-                <span>{strings.workOrders.worked.label}</span>
+                <span>{label('worked', strings.workOrders.worked.label)}</span>
                 <input
                   inputMode="numeric"
                   min="0"
@@ -871,7 +882,7 @@ export function WorkOrderDialog({
               </label>
             </div>
             <label>
-              <span>Description</span>
+              <span>{label('description')}</span>
               <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
             </label>
             <LinkEditor links={links} onChange={setLinks} />

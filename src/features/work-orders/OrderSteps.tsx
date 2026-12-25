@@ -4,7 +4,7 @@ import { choiceOptions, draftFromValue, valueFromDraft, wineryFields, type Field
 import type { FieldDefinition, FieldValue, WorkOrder, WorkOrderType } from '../../domain/types'
 import { planFiltration, stepProgress, stepsOf, stepTemplates, stepTypes, takesSteps, type StepHold } from '../../domain/workOrderSteps'
 import { strings } from '../../strings'
-import { fieldValueText } from '../../systems/fields'
+import { fieldValueText, workOrderLabel } from '../../systems/fields'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Dialog, DialogFooter } from '../../ui/Dialog'
@@ -43,6 +43,7 @@ export function OrderSteps({
   orders: WorkOrder[]
 }) {
   const { state } = useWinery().data
+  const settings = winerySettings(state.settings)
   const types = stepTypes(order, orders)
   const templates = stepTemplates(order, orders, state.workOrderTemplates)
   const [adding, setAdding] = useState(false)
@@ -131,7 +132,7 @@ export function OrderSteps({
               </label>
             )}
             <label>
-              <span>Work type</span>
+              <span>{workOrderLabel(settings, 'type')}</span>
               <select disabled={Boolean(templateId)} onChange={(event) => chooseType(event.target.value as WorkOrderType)} value={type}>
                 {types.map((item) => (
                   <option key={item}>{item}</option>
@@ -139,7 +140,7 @@ export function OrderSteps({
               </select>
             </label>
             <label>
-              <span>Name</span>
+              <span>{workOrderLabel(settings, 'name')}</span>
               <input onChange={(event) => setName(event.target.value)} required value={name} />
             </label>
             {error && <p className="form-error">{error}</p>}

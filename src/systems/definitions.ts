@@ -35,13 +35,15 @@ import type {
   WebLink,
   WinerySettings,
   WorkerAddable,
+  WorkOrderBuiltIn,
   WorkOrderFieldItem,
   WorkOrderTemplate,
   WorkOrderType,
 } from '../domain/types'
+import { workOrderBuiltIns } from '../domain/workOrderFields'
 import { strings } from '../strings'
 import type { WineryState } from '../storage/wineryData'
-import { batchLabel } from './fields'
+import { batchLabel, workOrderLabel } from './fields'
 import { cleanLinks } from './links'
 import { CommandError, type Command } from './winery'
 
@@ -528,16 +530,18 @@ export const restoreBatchForms: Command<void> = (state) => restoreForms(state, '
 
 /**
  * Every name a record kind's fields go by, so a field never takes another's:
- * a batch's built in or not, a reading's measurements and fields, and a
- * filtration's fields.
+ * a batch's or a work order's built in or not, a reading's measurements and
+ * fields, and a filtration's fields.
  */
 function fieldNames(state: WineryState, settings: WinerySettings, target: FieldTarget) {
   const own =
     target === 'batch'
       ? batchBuiltIns.map((key) => ({ id: key, name: batchLabel(settings, key) }))
-      : target === 'reading'
-        ? state.analysisDefinitions.map((definition) => ({ id: `metric:${definition.id}`, name: definition.name }))
-        : []
+      : target === 'work-order'
+        ? workOrderBuiltIns.map((key) => ({ id: key, name: workOrderLabel(settings, key) }))
+        : target === 'reading'
+          ? state.analysisDefinitions.map((definition) => ({ id: `metric:${definition.id}`, name: definition.name }))
+          : []
   return [...own, ...wineryFields(settings, target).map((field) => ({ id: field.id, name: field.label }))]
 }
 
@@ -549,6 +553,16 @@ export const saveBatchLabel: Command<{ key: BatchBuiltIn; label: string }> = (st
   if (name === strings.batches.builtIns[key]) delete batchLabels[key]
   else batchLabels[key] = name
   return { changes: { settings: [{ ...settings, batchLabels }] }, notice: strings.common.saved(name) }
+}
+
+/** Renames one of the app's work-order fields for the winery (#15); an empty name gives it back the app's. */
+export const saveWorkOrderLabel: Command<{ key: WorkOrderBuiltIn; label: string }> = (state, { key, label }) => {
+  const settings = winerySettings(state.settings)
+  const name = uniqueName(label.trim() || strings.workOrders.builtIns[key], fieldNames(state, settings, 'work-order'), key, s.fields.thing)
+  const workOrderLabels = { ...settings.workOrderLabels }
+  if (name === strings.workOrders.builtIns[key]) delete workOrderLabels[key]
+  else workOrderLabels[key] = name
+  return { changes: { settings: [{ ...settings, workOrderLabels }] }, notice: strings.common.saved(name) }
 }
 
 export interface FieldInput {

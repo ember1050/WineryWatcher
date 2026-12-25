@@ -36,9 +36,10 @@ import {
   type FieldInput,
   type ProductInput,
   type ReadingSetInput,
+  saveWorkOrderLabel,
   saveWorkOrderTemplate,
 } from './definitions'
-import { batchLabel, fieldValueText } from './fields'
+import { batchLabel, fieldValueText, workOrderLabel } from './fields'
 import { CommandError, type CommandContext } from './winery'
 
 // The commands are tried on a winery with no fields or lists of its own, not the starter work-order fields (#15).
@@ -477,6 +478,16 @@ describe('batch fields and lists (#9)', () => {
     expect(() => field({ label: 'weinname', type: 'text' }, renamed)).toThrow('That field name already exists.')
     expect(() => save('Variety')).toThrow('That field name already exists.')
     expect(settingsOf(save('', renamed)).batchLabels).toEqual({})
+  })
+
+  it("renames the app's work-order fields too (#15), each place keeping its own word until then", () => {
+    const save = (label: string, from = state) => apply(saveWorkOrderLabel(from, { key: 'worked', label }, context).changes, from)
+    const renamed = save(' Arbeitszeit ')
+    expect(workOrderLabel(settingsOf(renamed), 'worked', 'Time worked')).toBe('Arbeitszeit')
+    expect(workOrderLabel(settingsOf(state), 'worked', 'Time worked')).toBe('Time worked')
+    expect(() => field({ target: 'work-order', label: 'arbeitszeit', type: 'text' }, renamed)).toThrow('That field name already exists.')
+    expect(() => save('Assigned to')).toThrow('That field name already exists.')
+    expect(settingsOf(save('', renamed)).workOrderLabels).toEqual({})
   })
 
   it("keeps a field's type and options once a batch has a value, and then only turns it off", () => {

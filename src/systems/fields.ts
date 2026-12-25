@@ -1,6 +1,6 @@
 import { choiceOptions, sourceList, type ChoiceLists } from '../domain/fields'
 import { formatDate, formatNumber, localDay } from '../domain/format'
-import type { BatchBuiltIn, ChoiceSource, FieldDefinition, FieldValue, OptionList, WinerySettings } from '../domain/types'
+import type { BatchBuiltIn, ChoiceSource, FieldDefinition, FieldValue, OptionList, WinerySettings, WorkOrderBuiltIn } from '../domain/types'
 import { strings } from '../strings'
 
 const s = strings.settings.fields
@@ -8,6 +8,13 @@ const s = strings.settings.fields
 /** What the winery calls one of the app's batch fields. */
 export const batchLabel = (settings: Pick<WinerySettings, 'batchLabels'>, key: BatchBuiltIn) =>
   settings.batchLabels?.[key]?.trim() || strings.batches.builtIns[key]
+
+/**
+ * What the winery calls one of the app's work-order fields (#15); until it's renamed, the place's
+ * own word for it, such as Type for the list's column.
+ */
+export const workOrderLabel = (settings: Pick<WinerySettings, 'workOrderLabels'>, key: WorkOrderBuiltIn, own = strings.workOrders.builtIns[key]) =>
+  settings.workOrderLabels?.[key]?.trim() || own
 
 /** Where a choice field's options come from, as Settings names it. */
 export function sourceName(source: ChoiceSource | undefined, lists: OptionList[]) {

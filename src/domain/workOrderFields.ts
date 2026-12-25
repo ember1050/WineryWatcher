@@ -1,5 +1,8 @@
 import { wineryFields } from './fields'
-import type { FieldDefinition, WinerySettings, WorkOrder, WorkOrderFieldItem } from './types'
+import type { FieldDefinition, WinerySettings, WorkOrder, WorkOrderBuiltIn, WorkOrderFieldItem } from './types'
+
+/** The app's work-order fields, as Settings lists them for renaming (#15). */
+export const workOrderBuiltIns: WorkOrderBuiltIn[] = ['type', 'name', 'target', 'assignee', 'scheduled', 'estimate', 'worked', 'description']
 
 /** One field a work-order template or order asks for, with its definition (#15). */
 export interface OrderFieldRow {

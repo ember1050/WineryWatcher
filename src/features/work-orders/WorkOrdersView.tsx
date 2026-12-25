@@ -12,9 +12,10 @@ import { wineryFields, type ChoiceLists } from '../../domain/fields'
 import { stepProgress } from '../../domain/workOrderSteps'
 import { underParents } from '../../ui/tableFilter'
 import { fieldColumn } from '../batches/batchColumns'
-import type { WorkOrder, WorkOrderStatus } from '../../domain/types'
+import type { WorkOrder, WorkOrderBuiltIn, WorkOrderStatus } from '../../domain/types'
 import { phoneLayout, useMediaQuery } from '../../lib/useMediaQuery'
 import { strings } from '../../strings'
+import { workOrderLabel } from '../../systems/fields'
 import { useWinery, type Permissions } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { DataTable, type Column } from '../../ui/DataTable'
@@ -51,6 +52,8 @@ export function WorkOrdersView({
 }) {
   const phone = useMediaQuery(phoneLayout)
   const { state } = useWinery().data
+  // What the winery calls the app's work-order fields, where it renamed them (#15).
+  const label = (key: WorkOrderBuiltIn, own?: string) => workOrderLabel(winerySettings(state.settings), key, own)
   const lists: ChoiceLists = {
     categories: state.categories,
     varieties: state.varieties,
@@ -120,7 +123,7 @@ export function WorkOrdersView({
     { id: 'code', label: c.code, value: (order) => order.code },
     {
       id: 'name',
-      label: c.name,
+      label: label('name', c.name),
       value: (order) => order.name,
       render: (order) => (
         <div className={styles.name}>
@@ -132,18 +135,18 @@ export function WorkOrdersView({
         </div>
       ),
     },
-    { id: 'type', label: c.type, value: (order) => order.type, filter: 'choice' },
-    { id: 'target', label: c.target, value: (order) => order.target },
-    { id: 'assignee', label: c.assignee, value: (order) => order.assignee, filter: 'choice' },
+    { id: 'type', label: label('type', c.type), value: (order) => order.type, filter: 'choice' },
+    { id: 'target', label: label('target', c.target), value: (order) => order.target },
+    { id: 'assignee', label: label('assignee', c.assignee), value: (order) => order.assignee, filter: 'choice' },
     {
       id: 'scheduled',
-      label: c.scheduled,
+      label: label('scheduled', c.scheduled),
       value: (order) => new Date(order.scheduledAt),
       render: (order) => formatDateTime(order.scheduledAt),
     },
-    { id: 'estimate', label: c.estimate, value: (order) => order.estimatedMinutes, hidden: true },
-    { id: 'worked', label: c.worked, value: (order) => order.workedMinutes, hidden: true },
-    { id: 'description', label: c.description, value: (order) => order.comment, hidden: true },
+    { id: 'estimate', label: label('estimate', c.estimate), value: (order) => order.estimatedMinutes, hidden: true },
+    { id: 'worked', label: label('worked', c.worked), value: (order) => order.workedMinutes, hidden: true },
+    { id: 'description', label: label('description', c.description), value: (order) => order.comment, hidden: true },
     // The winery's work-order fields (#15), shown once chosen, each with its filter.
     ...wineryFields(winerySettings(state.settings), 'work-order').map((field) =>
       fieldColumn<WorkOrder>(field, (order) => order.fields?.[field.id], lists, true),
@@ -214,12 +217,12 @@ export function WorkOrdersView({
                 <div className="order-assignee">
                   <span>{order.assigneeInitials}</span>
                   <div>
-                    <small>{w.assignedTo}</small>
+                    <small>{label('assignee', w.assignedTo)}</small>
                     <strong>{order.assignee}</strong>
                   </div>
                 </div>
                 <div className="order-date">
-                  <small>{w.scheduled}</small>
+                  <small>{label('scheduled', w.scheduled)}</small>
                   <strong>{formatDateTime(order.scheduledAt)}</strong>
                 </div>
                 {toggle(order)}

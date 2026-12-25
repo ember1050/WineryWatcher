@@ -7,7 +7,7 @@ import { measurementHeading, roundAmount, roundDose, roundFieldRows, roundWines 
 import type { FieldDefinition, FieldValue, PlannedOperation, WorkOrder, WorkOrderRound } from '../../domain/types'
 import { orderFieldRows } from '../../domain/workOrderFields'
 import { stepsOf } from '../../domain/workOrderSteps'
-import { fieldValueText } from '../../systems/fields'
+import { fieldValueText, workOrderLabel } from '../../systems/fields'
 import type { WineryState } from '../../storage/wineryData'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
@@ -56,15 +56,17 @@ function OrderSheet({ now, order, part = false, state }: { now: number; order: W
   const product = productId ? state.treatmentProducts.find((item) => item.id === productId) : undefined
   // A treatment round's lot is chosen when it's booked, so the paper asks which was used.
   const signoff = order.round?.kind === 'treatment' ? [p.doneBy, p.doneAt, r.lot, p.notes] : [p.doneBy, p.doneAt, p.notes]
+  // What the winery calls the app's fields, where it renamed them (#15).
+  const settings = winerySettings(state.settings)
   const details: Array<[string, string]> = [
-    [p.type, order.type],
-    [p.target, order.target],
-    [p.assignee, order.assignee],
-    [p.scheduled, formatDateTime(order.scheduledAt)],
+    [workOrderLabel(settings, 'type', p.type), order.type],
+    [workOrderLabel(settings, 'target', p.target), order.target],
+    [workOrderLabel(settings, 'assignee', p.assignee), order.assignee],
+    [workOrderLabel(settings, 'scheduled', p.scheduled), formatDateTime(order.scheduledAt)],
     [p.status, workOrderStatusLabel(workOrderStatus(order, now))],
   ]
-  if (order.estimatedMinutes !== undefined) details.push([p.estimate, p.minutes(order.estimatedMinutes)])
-  if (order.workedMinutes !== undefined) details.push([p.worked, p.minutes(order.workedMinutes)])
+  if (order.estimatedMinutes !== undefined) details.push([workOrderLabel(settings, 'estimate', p.estimate), p.minutes(order.estimatedMinutes)])
+  if (order.workedMinutes !== undefined) details.push([workOrderLabel(settings, 'worked', p.worked), p.minutes(order.workedMinutes)])
   const Sheet = part ? 'section' : 'article'
   return (
     <Sheet className={part ? styles.part : styles.order}>

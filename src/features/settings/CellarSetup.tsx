@@ -18,6 +18,7 @@ import { stepTemplateChoices } from '../../domain/workOrderSteps'
 import { standardDoseText } from '../../domain/dosage'
 import { cellarRemoval } from '../../domain/removal'
 import { strings } from '../../strings'
+import { workOrderLabel } from '../../systems/fields'
 import {
   canDeleteAnalysis,
   cellarProblem,
@@ -311,7 +312,8 @@ function OrderTemplatesSection() {
 function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
   const save = useCommand(saveWorkOrderTemplate)
   const { state } = useWinery().data
-  const sets = wineryForms(winerySettings(state.settings), 'reading')
+  const settings = winerySettings(state.settings)
+  const sets = wineryForms(settings, 'reading')
   const [draft, bind] = useDraft({
     name: item?.name ?? '',
     type: item?.type ?? 'General',
@@ -341,17 +343,17 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
       <Field label={s.name}>
         <Input {...bind('name')} />
       </Field>
-      <Field label={s.orders.type}>
+      <Field label={workOrderLabel(settings, 'type', s.orders.type)}>
         <Select {...bind('type')}>
           {workOrderTypes.map((type) => (
             <option key={type}>{type}</option>
           ))}
         </Select>
       </Field>
-      <Field label={s.orders.estimate}>
+      <Field label={workOrderLabel(settings, 'estimate', s.orders.estimate)}>
         <Input inputMode="numeric" min="0" step="1" type="number" {...bind('estimate')} />
       </Field>
-      <Field label={s.orders.details} wide>
+      <Field label={workOrderLabel(settings, 'description', s.orders.details)} wide>
         <TextArea rows={2} {...bind('description')} />
       </Field>
       <WorkOrderFieldsEditor items={items} onChange={setItems} />

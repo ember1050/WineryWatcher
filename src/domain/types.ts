@@ -136,6 +136,8 @@ export interface WinerySettings {
   fields?: FieldDefinition[]
   /** What the winery calls the app's batch fields, where an owner renamed them. Older records lack it. */
   batchLabels?: Partial<Record<BatchBuiltIn, string>>
+  /** What the winery calls the app's work-order fields, where an owner renamed them (#15). Older records lack it. */
+  workOrderLabels?: Partial<Record<WorkOrderBuiltIn, string>>
   /** Owners' own lists of options, such as Growers; their options are list items. Older records lack it. */
   lists?: OptionList[]
 }
@@ -406,6 +408,9 @@ export interface WorkOrderTemplate extends Positioned {
   /** Templates whose orders are added as steps of each order made from it (#15). Older records lack it. */
   stepTemplateIds?: string[]
 }
+
+/** The app's own work-order fields, which a winery can rename (#15). */
+export type WorkOrderBuiltIn = 'type' | 'name' | 'target' | 'assignee' | 'scheduled' | 'estimate' | 'worked' | 'description'
 
 /** One of the winery's work-order fields on a template or an order (#15). */
 export interface WorkOrderFieldItem {
