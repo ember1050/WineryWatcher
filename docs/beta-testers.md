@@ -69,6 +69,9 @@ Thanks for testing WineryWatcher. It runs in the browser at
 - Open a work order and choose **Add a step**, such as cleaning the tank a rack
   empties, or a filtration during the rack. Steps show under their order and
   print with it; **Rack and filter** brings its Filtration step itself.
+- On the map, drag a box over tanks, or Ctrl- or ⌘-click them, then choose
+  **New work orders**. Click or tap a section to make work orders for all its
+  tanks.
 - Tick batches and choose **Compare on a chart** to see their readings
   together, by date or by fermentation day.
 - Finish a batch, saying where the wine went, then find it under **Batches →

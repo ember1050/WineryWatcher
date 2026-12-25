@@ -5,6 +5,8 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 Up to 261223.4.1.0, each day's releases are listed together, under the day they went live.
 
 ## Unreleased
+### 2026-12-25
+- Make work orders from the map: drag a box over tanks, or Ctrl- or ⌘-click them, and choose New work orders. A click or tap on a section offers them for all its tanks.
 ### 2026-12-24
 - Work-order templates ask for your own fields and checklist steps, set up in Settings › Forms. An order is done once the required ones are filled in, and prints with boxes to tick. New wineries start with some on Pump over and Clean and sanitize tank.
 - Work-order fields can be columns and filters in the Work orders list. A template can name a reading set, chosen for you when its order is finalized.
