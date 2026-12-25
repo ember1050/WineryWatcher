@@ -99,7 +99,10 @@ rides on its order's rack, split, or blend, ticking Filtered in that plan and
 keeping its details there, and finalizing the move marks it done. A template
 lists the templates whose orders become each new order's steps
 (`stepTemplateIds`). Tables put rows under their parent with `DataTable`'s
-`parentKey`.
+`parentKey`. Once an order is done, by any route, Workspace asks whether to
+mark its open steps done too (`openStepsOf`); a step that's blocked, has
+fields to fill in, or has its own plan, readings, or table to finish stays
+open and is named.
 
 ## Addresses and Back
 
