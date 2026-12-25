@@ -79,7 +79,10 @@ workers can add options when an owner allows.
 
 Reading sets can also hold the winery's reading fields (text, a choice, or yes
 or no) between their measurements. Their values are kept on the timeline entry
-of the readings they were given with (`fields` on the entry).
+of the readings they were given with (`fields` on the entry). A table for
+several wines copies its set's fields (`fieldItems` on the round), keeps what's
+typed for each wine (`fieldValues`), and books them the same way, so those
+values count as in use too.
 
 Work-order templates (#15) ask for the winery's work-order fields the same
 way: `items` lists each field id and whether it's required, and a checklist

@@ -125,7 +125,8 @@ the commit that ships it, and add anything new that's found missing.
         kept as typed and booked together; a treatment gives each ticked
         wine the dose for its volume from one lot. A round prints as its
         table, and its wines compare on one chart, by date or fermentation
-        day, as batches ticked in the batch list do.
+        day, as batches ticked in the batch list do. A reading set's own
+        fields are asked for each wine and booked with its readings.
 55. [x] Work-order fields (#15): a template asks for the winery's own
         fields and checklist steps, each required or not, and can name a
         reading set to measure. Orders fill them in, are done once the
