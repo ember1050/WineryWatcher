@@ -321,13 +321,15 @@ export const en = {
       /** The editor under the list: a template's new, or the one being edited. */
       newTemplate: 'New template',
       editing: (name: string) => `Editing ${name}`,
-      /** Beside the editor: an order made from the template, as it prints. */
+      /** Beside the editor: an order made from the template, in the window it opens in. */
       preview: {
-        title: 'On paper',
-        hint: 'An order made from it, as it prints. Lines are left for what it’s for, who does it, and when.',
+        title: 'Preview',
+        hint: 'An order made from it, in the window it opens in. Who does it, when, and what it’s for come with each order.',
         untitled: 'New template',
+        /** Where an order's target shows, known only once it's made. */
+        target: 'The wine or tank it’s for',
         /** For work that moves wine, planned for each order. */
-        planned: 'Once its move is planned, the plan prints with it too.',
+        planned: 'Once its move is planned, the plan shows in it too.',
         tanks: (count: number) => (count === 1 ? 'Shown with one of your tanks.' : `Shown with ${count} of your tanks.`),
       },
     },

@@ -1,7 +1,9 @@
-/* A work-order template's preview (#15): an order from it, as it prints. */
+/* A work-order template's preview (#15): an order from it, in the window it opens in. */
 .preview {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
+  min-height: 0;
   min-width: 0;
 }
 
@@ -18,9 +20,11 @@
   margin: 0;
 }
 
-/* The sheet, white as paper. */
-.paper {
-  background: var(--white);
-  border-radius: var(--radius-md);
-  margin-top: var(--space-2);
+/* The window, scrolling within the room beside the form as the real one does on the screen. */
+.preview .window {
+  box-shadow: var(--shadow-soft);
+  flex: 0 1 auto;
+  margin-top: var(--space-4);
+  max-height: none;
+  min-height: 0;
 }

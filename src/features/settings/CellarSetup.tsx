@@ -406,6 +406,7 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
               estimatedMinutes: draft.estimate.trim() && Number.isInteger(minutes) && minutes >= 0 ? minutes : undefined,
               description: draft.description,
               items,
+              readingSetId: draft.readingSetId || undefined,
               stepTemplateIds,
               severalTanks,
             }}

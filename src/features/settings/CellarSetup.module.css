@@ -32,7 +32,7 @@
   padding: var(--space-6) var(--space-7) var(--space-7);
 }
 
-/* A work-order template's editor (#15): the form, and beside it an order from it as it prints. */
+/* A work-order template's editor (#15): the form, and beside it an order from it in its window. */
 .templateEditor {
   display: grid;
   gap: var(--space-4);
@@ -51,11 +51,14 @@
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 
-/* The preview stays in view beside a long form. */
+/* The preview stays in view beside a long form, below the bar across the top; a tall one scrolls within. */
 .previewColumn {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100svh - var(--topbar-height) - 2 * var(--space-8));
   min-width: 0;
   position: sticky;
-  top: var(--space-4);
+  top: calc(var(--topbar-height) + var(--space-8));
 }
 
 @media (max-width: 1180px) {
@@ -64,6 +67,7 @@
   }
 
   .previewColumn {
+    max-height: none;
     position: static;
   }
 }
