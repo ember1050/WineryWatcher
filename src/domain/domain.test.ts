@@ -335,6 +335,15 @@ describe('recordObservation', () => {
     expect(updated.events[0].detail).toMatch(/^Density measured at 1\.012 .+\. pH measured at 3\.4 .+\.$/)
   })
 
+  it('puts a comment given with readings after what was measured, as an operation does', () => {
+    const batch = initialBatches[0]
+    const ph = initialAnalysisDefinitions.find((item) => item.id === 'ph')!
+    const entry = (comment?: string) =>
+      recordReadings(initialBatches, batch.id, [{ definition: ph, value: 3.3 }], observedAt, comment).find((item) => item.id === batch.id)!.events[0]
+    expect(entry('  Sampled from the top ').detail).toMatch(/^pH measured at 3\.3\b.*\. Sampled from the top$/)
+    expect(entry(' ').detail).toBe(entry().detail)
+  })
+
   it('rejects observations for a missing batch', () => {
     const definition = initialAnalysisDefinitions[0]
     expect(() =>

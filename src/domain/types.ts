@@ -510,6 +510,8 @@ export type WorkOrderRound =
       metricIds: MetricId[]
       /** Typed so far, by batch and then measurement, in the winery's units. */
       values?: Record<string, Record<MetricId, string>>
+      /** A comment for each wine as typed so far, by batch; booked with its readings. */
+      comments?: Record<string, string>
       /** When it was booked; a reopened order isn't booked twice. */
       bookedAt?: string
     }

@@ -61,6 +61,25 @@ describe('analysis rounds', () => {
     expect(stage?.reachedAt).toBe(at)
   })
 
+  it("books each wine's comment with its readings, and refuses a comment with no reading to go with it", () => {
+    const round: AnalysisRound = {
+      kind: 'analysis',
+      batchIds: ['batch-gamay', 'batch-riesling', 'batch-finished'],
+      metricIds: ['density'],
+      values: { 'batch-gamay': { density: '1.050' }, 'batch-riesling': { density: '1.020' } },
+      // A finished wine is left out, its comment with it.
+      comments: { 'batch-gamay': ' Sampled from the top ', 'batch-riesling': ' ', 'batch-finished': 'Bottled' },
+    }
+    const entry = (batches: Batch[], batchId: string) => batches.find((batch) => batch.id === batchId)?.events.find((event) => event.occurredAt === at)
+    const result = book(round)
+    expect(entry(result.batches, 'batch-gamay')?.detail).toMatch(/\. Sampled from the top$/)
+    expect(entry(result.batches, 'batch-riesling')?.detail).toMatch(/^Density measured at .+\.$/)
+    expect(sameBatch(result.batches, 'batch-finished')).toBe(true)
+    expect(() => book({ ...round, values: { 'batch-gamay': { density: '1.050' } }, comments: { 'batch-riesling': 'Cloudy' } })).toThrow(
+      '2026-RI-014 has a comment but no reading. Type a reading, or clear the comment.',
+    )
+  })
+
   it('refuses a reading that is not a number, or a round with nothing typed', () => {
     const round: AnalysisRound = { kind: 'analysis', batchIds: ['batch-gamay'], metricIds: ['density'], values: { 'batch-gamay': { density: '1.0x' } } }
     expect(() => book(round)).toThrow("Density for 2026-GA-003 isn't a number.")

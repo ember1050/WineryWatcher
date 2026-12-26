@@ -385,7 +385,8 @@ export function ObservationModal({
   /** A reading set to start with, such as the one a work order asks for (#15). */
   initialSetId?: string
   onClose: () => void
-  onSubmit: (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string) => string | null
+  /** The readings, when they were taken, and a comment given with them. */
+  onSubmit: (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string, comment?: string) => string | null
   /** The winery's reading sets, offered before single measurements (#8). */
   sets: ReadingSet[]
   /** Replaces "Save reading", for example when finalizing a work order. */
@@ -417,6 +418,7 @@ export function ObservationModal({
   const [values, setValues] = useState<Record<MetricId, string>>(() => startValues(choice, false))
   const [entryUnits, setEntryUnits] = useState<Record<MetricId, string>>(() => startUnits(choice))
   const [observedAt, setObservedAt] = useState(localDateTimeValue())
+  const [comment, setComment] = useState('')
   const [error, setError] = useState<string | null>(null)
   const chosen = rowsFor(choice)
   const rows = [
@@ -461,6 +463,7 @@ export function ObservationModal({
         value: keptReading({ id: item.id, unit: entryUnits[item.id] ?? item.unit }, Number(values[item.id])),
       })),
       new Date(observedAt).toISOString(),
+      comment.trim() || undefined,
     )
     setError(result)
   }
@@ -535,6 +538,10 @@ export function ObservationModal({
               type="datetime-local"
               value={observedAt}
             />
+          </label>
+          <label>
+            <span>{strings.common.comment}</span>
+            <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
           </label>
         </div>
         {error && <p className="form-error">{error}</p>}

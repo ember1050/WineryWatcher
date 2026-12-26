@@ -954,6 +954,7 @@ export const en = {
       doseInvalid: 'Enter a dose above zero.',
       notANumber: (measurement: string, batch: string) => `${measurement} for ${batch} isn't a number.`,
       nothingTyped: 'Type at least one reading first.',
+      commentAlone: (batch: string) => `${batch} has a comment but no reading. Type a reading, or clear the comment.`,
       nothingTicked: 'Tick at least one wine to treat.',
       productMissing: 'This product no longer exists.',
       lotRequired: 'Choose the lot the product comes from.',

@@ -266,6 +266,7 @@ function RoundSheet({ items, round, state }: { items?: WorkOrderFieldItem[]; rou
                     {measurementHeading(definition)}
                   </th>
                 ))}
+                <th scope="col">{strings.common.comment}</th>
               </tr>
             </thead>
             <tbody>
@@ -278,6 +279,7 @@ function RoundSheet({ items, round, state }: { items?: WorkOrderFieldItem[]; rou
                       {wine.bookable ? round.values?.[wine.batchId]?.[definition.id] : '—'}
                     </td>
                   ))}
+                  <td className={`${styles.write} ${styles.comment}`}>{wine.bookable ? round.comments?.[wine.batchId] : '—'}</td>
                 </tr>
               ))}
             </tbody>

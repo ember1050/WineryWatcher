@@ -519,10 +519,10 @@ export function Workspace({
     if (!order.operation && order.batchId) setObservationBatchId(order.batchId)
   }
   /** Records readings; when finalizing an analysis order, the order is done too. */
-  const submitObservation = (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string) =>
+  const submitObservation = (readings: Array<{ metricId: MetricId; value: number }>, observedAt: string, comment?: string) =>
     finalizingOrder && !finalizingOrder.operation
-      ? finalizeOrder(finalizingOrder, () => handleReadings(readings, observedAt))
-      : handleReadings(readings, observedAt)
+      ? finalizeOrder(finalizingOrder, () => handleReadings(readings, observedAt, comment))
+      : handleReadings(readings, observedAt, comment)
   /**
    * Carries out an order's operation with the reviewed values, then marks the order done, and its
    * Filtration step (#15) with it, or cancelled if the move went without Filtered.
@@ -700,6 +700,7 @@ export function Workspace({
   const handleReadings = (
     readings: Array<{ metricId: MetricId; value: number }>,
     observedAt: string,
+    comment?: string,
   ): string | null => {
     if (!observationBatch) {
       return 'No batch selected.'
@@ -716,6 +717,7 @@ export function Workspace({
         observationBatch.id,
         entries.map(({ definition, value }) => ({ definition: definition!, value })),
         observedAt,
+        comment,
       )
       let message =
         readings.length === 1

@@ -128,6 +128,7 @@ function AnalysisTable({ editable, name, onChange, round, wines }: { editable: b
               {measurementHeading(definition)}
             </th>
           ))}
+          <th scope="col">{strings.common.comment}</th>
         </tr>
       </thead>
       <tbody>
@@ -154,6 +155,16 @@ function AnalysisTable({ editable, name, onChange, round, wines }: { editable: b
                 />
               </td>
             ))}
+            <td>
+              <input
+                aria-label={r.reading(strings.common.comment, wine.batch?.number ?? '')}
+                className="order-round-comment"
+                disabled={!editable || !wine.bookable}
+                onChange={(event) => onChange({ ...round, comments: { ...round.comments, [wine.batchId]: event.target.value } })}
+                onKeyDown={nextRow}
+                value={round.comments?.[wine.batchId] ?? ''}
+              />
+            </td>
           </tr>
         ))}
       </tbody>

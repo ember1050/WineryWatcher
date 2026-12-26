@@ -86,9 +86,9 @@ export interface ReadingRoundBooking {
 }
 
 /**
- * Records each wine's readings as typed, as at one time. Wines left empty,
- * finished since, or now in parts are left out. A density moves a wine's
- * fermentation plan on, as a single reading does.
+ * Records each wine's readings as typed, as at one time, with its comment. Wines
+ * left empty, finished since, or now in parts are left out. A density moves a
+ * wine's fermentation plan on, as a single reading does.
  */
 export function bookReadingRound(input: ReadingRoundBooking) {
   const { round } = input
@@ -108,8 +108,12 @@ export function bookReadingRound(input: ReadingRoundBooking) {
       if (!Number.isFinite(entered)) throw new Error(r.notANumber(definition.name, batch.number))
       return [{ definition, value: keptReading(definition, entered) }]
     })
-    if (readings.length === 0) continue
-    batches = recordReadings(batches, batchId, readings, input.observedAt)
+    if (readings.length === 0) {
+      // A comment rides on a wine's readings: alone, it would be lost.
+      if (round.comments?.[batchId]?.trim()) throw new Error(r.commentAlone(batch.number))
+      continue
+    }
+    batches = recordReadings(batches, batchId, readings, input.observedAt, round.comments?.[batchId])
     booked += 1
     const density = readings.find((reading) => reading.definition.id === 'density')
     const plan = plans.find((item) => item.batchId === batchId && item.status === 'active')

@@ -137,6 +137,11 @@
   min-width: 96px;
 }
 
+/* A wine's comment: room for a few words written by hand. */
+.comment {
+  min-width: 192px;
+}
+
 /* What the order asks for (#15): steps with a box to tick, fields with their value or a line to write on. */
 .steps {
   display: grid;

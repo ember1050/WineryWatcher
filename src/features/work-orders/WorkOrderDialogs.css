@@ -395,11 +395,16 @@
   width: 7em;
 }
 
-/* A tank's fields, one per column (#15). */
+/* A tank's fields, one per column, and a wine's comment (#15). */
 .order-round td input:not([type]),
 .order-round td select {
   min-height: 30px;
   width: 9em;
+}
+
+/* A comment takes a few words, such as where the sample was taken. */
+.order-round td input.order-round-comment {
+  width: 16em;
 }
 
 /* A tank's tick to include it, beside its name (#15), not stacked as the form's own labels are. */

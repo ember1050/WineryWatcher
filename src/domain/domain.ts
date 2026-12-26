@@ -797,13 +797,15 @@ export function recordObservation(
 
 /**
  * Records readings taken at one time on a batch (#8), with one entry in its
- * timeline: "Density recorded" for one, "Readings recorded" for several.
+ * timeline: "Density recorded" for one, "Readings recorded" for several. A
+ * comment given with them follows what was measured, as an operation's does.
  */
 export function recordReadings(
   batches: Batch[],
   batchId: string,
   readings: Array<{ definition: AnalysisDefinition; value: number }>,
   observedAt: string,
+  comment?: string,
 ) {
   if (readings.length === 0) {
     throw new Error('Enter at least one reading.')
@@ -830,7 +832,7 @@ export function recordReadings(
           id: crypto.randomUUID(),
           kind: 'analysis' as const,
           title: readings.length === 1 ? `${readings[0].definition.name} recorded` : 'Readings recorded',
-          detail: readings.map(({ definition, value }) => measuredText(definition, value)).join(' '),
+          detail: [...readings.map(({ definition, value }) => measuredText(definition, value)), comment?.trim()].filter(Boolean).join(' '),
           occurredAt: observedAt,
           actor: ACTOR,
         },
