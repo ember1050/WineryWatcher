@@ -15,6 +15,7 @@ import { densityDecimals, densityLabels, densityUnitOf, densityUnits, fixed, fro
 import { winerySettings, workOrderTypes } from '../../domain/domain'
 import { wineryForms } from '../../domain/forms'
 import { stepTemplateChoices } from '../../domain/workOrderSteps'
+import { forSeveralTanks } from '../../domain/rounds'
 import { standardDoseText } from '../../domain/dosage'
 import { cellarRemoval } from '../../domain/removal'
 import { strings } from '../../strings'
@@ -303,7 +304,7 @@ function OrderTemplatesSection() {
         items={data.state.workOrderTemplates}
         move={move}
         label={s.orders.title}
-        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes, item.items?.length, item.stepTemplateIds?.length)}
+        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes, item.items?.length, item.stepTemplateIds?.length, item.severalTanks)}
       />
     </Panel>
   )
@@ -324,6 +325,8 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
   const [items, setItems] = useState<WorkOrderFieldItem[]>(item?.items ?? [])
   // The templates whose orders become its orders' steps (#15), as many as its type may have.
   const [stepIds, setStepIds] = useState<string[]>(item?.stepTemplateIds ?? [])
+  // One order for several tanks, a row each (#15), for general work or a cleaning.
+  const [severalTanks, setSeveralTanks] = useState(item?.severalTanks === true)
   const stepChoices = stepTemplateChoices({ id: item?.id ?? '', type: draft.type as WorkOrderType }, state.workOrderTemplates)
   return (
     <InlineForm
@@ -336,6 +339,7 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
           id: item?.id,
           items,
           stepTemplateIds: stepIds.filter((id) => stepChoices.some((choice) => choice.id === id)),
+          severalTanks,
         }) && onDone()
       }
       submitLabel={item ? c.save : s.orders.add}
@@ -357,6 +361,9 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
         <TextArea rows={2} {...bind('description')} />
       </Field>
       <WorkOrderFieldsEditor items={items} onChange={setItems} />
+      {forSeveralTanks(draft.type as WorkOrderType) && (
+        <CheckboxField checked={severalTanks} label={s.orders.severalTanks} onChange={(event) => setSeveralTanks(event.target.checked)} wide />
+      )}
       <Field hint={s.orders.readingSetHint} label={s.orders.readingSet}>
         <Select {...bind('readingSetId')}>
           <option value="">{s.orders.noReadingSet}</option>

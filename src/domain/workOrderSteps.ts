@@ -117,7 +117,7 @@ export function openStepsOf(parentId: string, orders: WorkOrder[], settings: Pic
         ? { kind: 'blocked', reason: step.blockedReason }
         : missing.length > 0
           ? { kind: 'fields', missing }
-          : step.round && !step.round.bookedAt
+          : step.round && step.round.kind !== 'tanks' && !step.round.bookedAt
             ? { kind: 'book' }
             : finalizesOperation(step)
               ? { kind: 'finalize' }

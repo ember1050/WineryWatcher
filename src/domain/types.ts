@@ -407,6 +407,8 @@ export interface WorkOrderTemplate extends Positioned {
   readingSetId?: string
   /** Templates whose orders are added as steps of each order made from it (#15). Older records lack it. */
   stepTemplateIds?: string[]
+  /** For several tanks, one order with a row each, for general work or a cleaning (#15). Older records lack it. */
+  severalTanks?: boolean
 }
 
 /** The app's own work-order fields, which a winery can rename (#15). */
@@ -511,6 +513,18 @@ export type WorkOrderRound =
       fieldValues?: Record<string, Record<string, FieldValue>>
       /** When it was booked; a reopened order isn't booked twice. */
       bookedAt?: string
+    }
+  | {
+      /** A template's fields for each of several tanks (#15): general work or a cleaning, a row per tank. */
+      kind: 'tanks'
+      /** The tanks, in the order they're worked through. */
+      vesselIds: string[]
+      /** The wines in them when it was made, so each wine's page lists the order. */
+      batchIds: string[]
+      /** Tanks unticked, so left out. */
+      skipped?: string[]
+      /** Filled in so far, by tank and then field; a step is true once ticked. */
+      values?: Record<string, Record<string, FieldValue>>
     }
   | {
       kind: 'treatment'

@@ -3,8 +3,8 @@ import { formatDateTime, winerySettings, workOrderStatus, workOrderStatusLabel }
 import { formatNumber, formatVolume } from '../../domain/format'
 import { isLotUsable } from '../../domain/inventory'
 import { wineryFields } from '../../domain/fields'
-import { measurementHeading, roundAmount, roundDose, roundFieldRows, roundWines } from '../../domain/rounds'
-import type { FieldDefinition, FieldValue, PlannedOperation, WorkOrder, WorkOrderRound } from '../../domain/types'
+import { measurementHeading, roundAmount, roundDose, roundFieldRows, roundTanks, roundWines, type TanksRound } from '../../domain/rounds'
+import type { FieldDefinition, FieldValue, PlannedOperation, WorkOrder, WorkOrderFieldItem, WorkOrderRound } from '../../domain/types'
 import { orderFieldRows } from '../../domain/workOrderFields'
 import { stepsOf } from '../../domain/workOrderSteps'
 import { fieldValueText, workOrderLabel } from '../../systems/fields'
@@ -85,8 +85,9 @@ function OrderSheet({ now, order, part = false, state }: { now: number; order: W
       </dl>
       {order.operation && <Section title={strings.workOrders.planned}>{describeOperation(order.operation, state)}</Section>}
       {order.operation && <FiltrationSheet operation={order.operation} state={state} />}
-      {order.round && <RoundSheet round={order.round} state={state} />}
-      <FieldsSheet order={order} state={state} />
+      {order.round && <RoundSheet items={order.items} round={order.round} state={state} />}
+      {/* Over several tanks (#15), the fields are in the table, for each tank. */}
+      {order.round?.kind !== 'tanks' && <FieldsSheet order={order} state={state} />}
       {order.comment && <Section title={p.description}>{order.comment}</Section>}
       {product?.procedure && <Section title={product.procedureName || p.procedure}>{product.procedure}</Section>}
       {product?.documents && product.documents.length > 0 && (
@@ -144,6 +145,60 @@ function FieldsSheet({ order, state }: { order: WorkOrder; state: WineryState })
   )
 }
 
+/** A template's fields over several tanks on paper (#15): a row per tank, a box for each step, a line for each field. */
+function TanksSheet({ items, round, state }: { items?: WorkOrderFieldItem[]; round: TanksRound; state: WineryState }) {
+  const typed = Object.values(round.values ?? {}).reduce<Record<string, FieldValue>>((all, values) => ({ ...all, ...values }), {})
+  const rows = orderFieldRows(items, winerySettings(state.settings), typed)
+  const tanks = roundTanks(round, state.vessels, state.batches)
+  const f = strings.workOrders.fields
+  return (
+    <section className={styles.section}>
+      <h4>{r.title.tanks}</h4>
+      <div className={styles.scroll}>
+        <table className={styles.round}>
+          <thead>
+            <tr>
+              <th scope="col">{r.tank}</th>
+              <th scope="col">{r.wine}</th>
+              {rows.map(({ field, required }) => (
+                <th key={field.id} scope="col">
+                  {field.type === 'step' && !required ? f.optional(field.label) : field.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {tanks.map((tank) => (
+              <tr key={tank.vesselId}>
+                <td>{tank.vessel?.name ?? '—'}</td>
+                <td>
+                  {tank.batch?.number ?? '—'}
+                  {!tank.included && <small>{p.roundSkipped}</small>}
+                </td>
+                {rows.map(({ field }) => {
+                  const value = round.values?.[tank.vesselId]?.[field.id]
+                  if (!tank.included) return <td key={field.id}>—</td>
+                  return field.type === 'step' ? (
+                    <td key={field.id}>
+                      <span aria-hidden="true" className={styles.box}>
+                        {value === true ? '✓' : ''}
+                      </span>
+                    </td>
+                  ) : (
+                    <td className={styles.write} key={field.id}>
+                      {value === undefined ? '' : fieldValueText(field, value, state)}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
 /** Each field with its value; left to write in, a line, a number saying its unit. */
 function FieldLines({ fields, state, values }: { fields: FieldDefinition[]; state: WineryState; values?: Record<string, FieldValue> }) {
   return fields.map((field) => {
@@ -192,7 +247,8 @@ function WineCell({ wine }: { wine: Wine }) {
  * A round's table on paper. Readings typed so far are filled in and the rest
  * left blank to write in; treatments show each wine's amount with a box to tick.
  */
-function RoundSheet({ round, state }: { round: WorkOrderRound; state: WineryState }) {
+function RoundSheet({ items, round, state }: { items?: WorkOrderFieldItem[]; round: WorkOrderRound; state: WineryState }) {
+  if (round.kind === 'tanks') return <TanksSheet items={items} round={round} state={state} />
   const wines = roundWines(round, state.batches, state.vessels)
   if (round.kind === 'analysis') {
     const definitions = round.metricIds.flatMap((id) => state.analysisDefinitions.filter((item) => item.id === id))

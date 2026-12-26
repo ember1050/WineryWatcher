@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { sampleWineryState } from '../storage/wineryData'
-import { bookReadingRound, bookTreatmentRound, roundQuantity, type AnalysisRound, type ReadingRoundBooking, type TreatmentRound } from './rounds'
-import type { Batch, FieldDefinition } from './types'
+import { fieldInUse } from './fields'
+import { openOrdersFor } from './removal'
+import { bookReadingRound, bookTreatmentRound, roundQuantity, type AnalysisRound, type ReadingRoundBooking, type TanksRound, type TreatmentRound } from './rounds'
+import type { Batch, FieldDefinition, WorkOrder } from './types'
+import { stillToDoOf } from './workOrderFields'
 
 const state = sampleWineryState()
 // After every demo reading and plan start, which the demo puts near today.
@@ -88,6 +91,46 @@ describe('analysis rounds', () => {
     expect(() => book(round)).toThrow("Density for 2026-GA-003 isn't a number.")
     expect(() => book({ ...round, values: {} })).toThrow('Type at least one reading first.')
     expect(() => book({ ...round, values: { 'batch-gamay': { density: '1.05' } }, bookedAt: at })).toThrow('This round is booked already.')
+  })
+})
+
+describe('orders over several tanks (#15)', () => {
+  const fields: FieldDefinition[] = [
+    { id: 'rinse', target: 'work-order', label: 'Rinse', type: 'step', active: true },
+    { id: 'sanitizer', target: 'work-order', label: 'Sanitizer', type: 'text', active: true },
+    { id: 'note', target: 'work-order', label: 'Note', type: 'text', active: true },
+  ]
+  const items = [
+    { fieldId: 'rinse', required: true },
+    { fieldId: 'sanitizer', required: true },
+    { fieldId: 'note', required: false },
+  ]
+  const vessels = [
+    { id: 'a', name: 'A01' },
+    { id: 'b', name: 'B01' },
+    { id: 'c', name: 'C01' },
+  ]
+  const round: TanksRound = {
+    kind: 'tanks',
+    vesselIds: ['a', 'b', 'c'],
+    batchIds: [],
+    skipped: ['c'],
+    values: { a: { rinse: true, sanitizer: 'Ozone' }, b: { rinse: true } },
+  }
+
+  it('is done once every tank ticked has its required fields, naming what each still lacks', () => {
+    expect(stillToDoOf({ items, round }, { fields }, vessels)).toEqual(['B01 (Sanitizer)'])
+    const filled = { ...round, values: { ...round.values, b: { rinse: true, sanitizer: 'Ozone' } } }
+    expect(stillToDoOf({ items, round: filled }, { fields }, vessels)).toEqual([])
+    expect(stillToDoOf({ items, round: { ...round, skipped: ['a', 'b', 'c'] } }, { fields }, vessels)).toEqual(['at least one tank ticked'])
+  })
+
+  it('is open work on each of its tanks, and what is typed counts as the field in use', () => {
+    const order: WorkOrder = { id: 'o', code: 'WO-1', type: 'Cleaning', name: 'Clean', target: '3 tanks', assignee: 'A', assigneeInitials: 'A', scheduledAt: at, status: 'open', items, round }
+    expect(openOrdersFor('b', [order])).toEqual([order])
+    expect(openOrdersFor('b', [{ ...order, status: 'done' }])).toEqual([])
+    expect(openOrdersFor('z', [order])).toEqual([])
+    expect(fieldInUse('sanitizer', [], [order])).toBe(true)
   })
 })
 

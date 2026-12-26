@@ -47,7 +47,8 @@ import { describeOperation } from './describeOperation'
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
 import { OrderSteps, StepFiltration, type StepChoice } from './OrderSteps'
-import { unfinishedFields } from '../../domain/workOrderFields'
+import { stillToDoOf } from '../../domain/workOrderFields'
+import { forSeveralTanks } from '../../domain/rounds'
 import { ridesOnParent, stepsOf, takesSteps } from '../../domain/workOrderSteps'
 import './WorkOrderDialogs.css'
 
@@ -283,6 +284,17 @@ export function WorkOrderModal({
     isWorkable,
   )
   const asRound = roundKind !== null && several && roundBatches.length > 1
+  // A template for several tanks (#15) makes one order, a row per tank: those ticked, the ticked wines' tanks, or those to clean.
+  const startedFrom = templates.find((item) => item.id === templateId)
+  const together = Boolean(startedFrom?.severalTanks) && forSeveralTanks(type)
+  const rowTanks =
+    tanks ??
+    (batches
+      ? batches.flatMap((item) => vessels.filter((vessel) => vessel.id === item.vesselId))
+      : cleaning
+        ? dirtyTanks.filter((vessel) => tankIds.includes(vessel.id))
+        : [])
+  const asTanks = together && rowTanks.length > 1
   const rs = strings.workOrders.round
   // A template that brings a Filtration step (#15) plans its move with Filtered ticked.
   const bringsFiltration = Boolean(
@@ -330,6 +342,13 @@ export function WorkOrderModal({
             items: chosenTemplate?.items?.length ? chosenTemplate.items : undefined,
             readingSetId: chosenTemplate?.readingSetId,
             stepTemplateIds: chosenTemplate?.stepTemplateIds,
+          }
+          if (asTanks) {
+            const vesselIds = rowTanks.map((vessel) => vessel.id)
+            const batchIds = rowTanks.flatMap((vessel) => (vessel.batchId ? [vessel.batchId] : []))
+            const round: WorkOrderRound = { kind: 'tanks', vesselIds, batchIds }
+            setError(onSubmit([{ ...common, batchId: undefined, readingSetId: undefined, target: rs.tanksTarget(vesselIds.length), round }]))
+            return
           }
           if (asRound) {
             const set = readingSets.find((item) => item.id === readingSetId)
@@ -474,13 +493,15 @@ export function WorkOrderModal({
                 <Note>{rs.noProducts}</Note>
               )}
             </>
+          ) : asTanks && !cleaning ? (
+            <Note title={rs.note}>{rowTanks.map(tankTarget).join('\n')}</Note>
           ) : tanks ? (
             <Note title={perTank.title}>{tanks.map(tankTarget).join('\n')}</Note>
           ) : batches ? (
             <Note title={strings.workOrders.perBatch.title}>{batches.map(batchTarget).join('\n')}</Note>
           ) : cleaning ? (
             <fieldset className="tank-checklist">
-              <legend>Tanks to clean · one order each</legend>
+              <legend>{together ? rs.cleanTogether : 'Tanks to clean · one order each'}</legend>
               {dirtyTanks.length === 0 ? (
                 <p>No empty tanks need cleaning right now.</p>
               ) : (
@@ -553,7 +574,7 @@ export function WorkOrderModal({
           </button>
           <button className="primary-button" disabled={cleaning && dirtyTanks.length === 0} type="submit">
             <Icon name="check" size={16} />
-            {asRound
+            {asRound || asTanks
               ? 'Create work order'
               : tanks || batches
                 ? perTank.create((tanks ?? batches ?? []).length)
@@ -651,7 +672,7 @@ export function WorkOrderDialog({
   const label = (key: WorkOrderBuiltIn, own?: string) => workOrderLabel(winerySettings(state.settings), key, own)
   const status = workOrderStatus(order, now)
   // Required fields and steps (#15) keep an order from being done until they are.
-  const unfinished = unfinishedFields(order, winerySettings(state.settings))
+  const unfinished = stillToDoOf(order, winerySettings(state.settings), state.vessels)
   const memberIds = new Set(members?.map((member) => member.userId))
   const assignedToMember = order.assigneeUserId && memberIds.has(order.assigneeUserId)
   const [name, setName] = useState(order.name)
@@ -771,7 +792,13 @@ export function WorkOrderDialog({
 
         {order.round && (
           <RoundTable
-            editable={canEdit && Boolean(onBookRound) && !order.round.bookedAt && availableWorkOrderActions(order).includes('done')}
+            editable={
+              canEdit &&
+              Boolean(onBookRound) &&
+              !(order.round.kind !== 'tanks' && order.round.bookedAt) &&
+              availableWorkOrderActions(order).includes('done')
+            }
+            items={order.items}
             name={order.name}
             onBook={(booking) => onBookRound?.(booking) ?? null}
             onChange={(round) => onRoundChange?.(round)}
@@ -780,12 +807,15 @@ export function WorkOrderDialog({
           />
         )}
 
-        <OrderFields
-          editable={canEdit && Boolean(onFieldsChange) && availableWorkOrderActions(order).includes('done')}
-          key={order.id}
-          onChange={(fields) => onFieldsChange?.(fields)}
-          order={order}
-        />
+        {/* Over several tanks (#15), the fields are asked for each tank, in the table. */}
+        {order.round?.kind !== 'tanks' && (
+          <OrderFields
+            editable={canEdit && Boolean(onFieldsChange) && availableWorkOrderActions(order).includes('done')}
+            key={order.id}
+            onChange={(fields) => onFieldsChange?.(fields)}
+            order={order}
+          />
+        )}
 
         {ridesOnParent(order) && parent?.operation && (
           <StepFiltration
@@ -924,7 +954,7 @@ export function WorkOrderDialog({
               // A round is finished by booking its table; once booked, reopened, it's simply marked done.
               // A Filtration step is done with its order's move, not on its own.
               availableWorkOrderActions(order)
-                .filter((action) => !(order.round && !order.round.bookedAt && action === 'done'))
+                .filter((action) => !(order.round && order.round.kind !== 'tanks' && !order.round.bookedAt && action === 'done'))
                 .filter((action) => !(ridesOnParent(order) && (action === 'done' || action === 'reopen')))
                 .map((action) => (
                 <button

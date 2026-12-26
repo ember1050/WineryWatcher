@@ -16,12 +16,25 @@ import type {
   Vessel,
   WorkOrder,
   WorkOrderRound,
+  WorkOrderType,
 } from './types'
 
 const r = strings.workOrders.round
 
 export type AnalysisRound = Extract<WorkOrderRound, { kind: 'analysis' }>
 export type TreatmentRound = Extract<WorkOrderRound, { kind: 'treatment' }>
+export type TanksRound = Extract<WorkOrderRound, { kind: 'tanks' }>
+
+/** The work a template can do for several tanks at once (#15); analyses and treatments make their own tables, and moves need a plan each. */
+export const forSeveralTanks = (type: WorkOrderType) => type === 'General' || type === 'Cleaning'
+
+/** A tanks round's rows in its order (#15): each tank, the wine in it now, and whether it's ticked. */
+export function roundTanks(round: TanksRound, vessels: Vessel[], batches: Batch[]) {
+  return round.vesselIds.map((vesselId) => {
+    const vessel = vessels.find((item) => item.id === vesselId)
+    return { vesselId, vessel, batch: batches.find((item) => item.id === vessel?.batchId), included: !round.skipped?.includes(vesselId) }
+  })
+}
 
 /** A round's wines in its order, each with its tank, and whether it can still be booked (in progress, not in parts). */
 export function roundWines(round: WorkOrderRound, batches: Batch[], vessels: Vessel[]) {

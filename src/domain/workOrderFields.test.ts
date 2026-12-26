@@ -87,6 +87,14 @@ describe('saving a work-order template (#15)', () => {
     expect(cleared?.readingSetId).toBeUndefined()
   })
 
+  it('keeps one order for several tanks only for general work and cleanings', () => {
+    const saved = (type: WorkOrder['type']) =>
+      saveWorkOrderTemplate(withFields, { ...input, type, severalTanks: true }, context).changes.workOrderTemplates?.find((item) => item.id === template.id)
+    expect(saved('Cleaning')?.severalTanks).toBe(true)
+    expect(saved('General')?.severalTanks).toBe(true)
+    expect(saved('Analysis')?.severalTanks).toBeUndefined()
+  })
+
   it('keeps what it was not given, and what a later version of the app added', () => {
     const later = { ...template, items: [{ fieldId: 'notes', required: true }], readingSetId: 'lab-panel', childTemplates: ['x'] }
     const saved = saveWorkOrderTemplate({ ...withFields, workOrderTemplates: [later] }, { ...input, name: 'Renamed' }, context).changes.workOrderTemplates?.[0]

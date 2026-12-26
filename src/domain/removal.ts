@@ -47,13 +47,15 @@ function destinations(operation: PlannedOperation | undefined): Array<string | u
   }
 }
 
-/** Work orders still to do that name the tank: to clean it, or to put wine in it. */
+/** Work orders still to do that name the tank: to clean it, to put wine in it, or as a row of one over several tanks (#15). */
 export function openOrdersFor(vesselId: string, orders: WorkOrder[]) {
   return orders.filter(
     (order) =>
       order.status !== 'done' &&
       order.status !== 'cancelled' &&
-      (order.vesselId === vesselId || destinations(order.operation).includes(vesselId)),
+      (order.vesselId === vesselId ||
+        destinations(order.operation).includes(vesselId) ||
+        (order.round?.kind === 'tanks' && order.round.vesselIds.includes(vesselId))),
   )
 }
 

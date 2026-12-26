@@ -410,6 +410,19 @@
   width: 9em;
 }
 
+/* A tank's tick to include it, beside its name (#15), not stacked as the form's own labels are. */
+.order-round td .order-round-tank {
+  align-items: center;
+  display: inline-flex;
+  flex-direction: row;
+  gap: var(--space-2);
+}
+
+/* A tank left out keeps its row, greyed. */
+.order-round-out td {
+  color: var(--ink-350);
+}
+
 /* A field with several choices: its options side by side, without a box. */
 .order-round-choices {
   border: 0;

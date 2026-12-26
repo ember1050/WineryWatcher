@@ -3,8 +3,19 @@ import { formatDateTime, localDateTimeValue, winerySettings } from '../../domain
 import { choiceOptions, draftFromValue, valueFromDraft, type ChoiceOption, type FieldDraft } from '../../domain/fields'
 import { formatNumber, formatVolume } from '../../domain/format'
 import { isLotUsable, lotLabel } from '../../domain/inventory'
-import { measurementHeading, roundAmount, roundDose, roundFieldRows, roundWines, type AnalysisRound, type TreatmentRound } from '../../domain/rounds'
-import type { FieldDefinition, InventoryLot, TreatmentProduct, WorkOrderRound } from '../../domain/types'
+import {
+  measurementHeading,
+  roundAmount,
+  roundDose,
+  roundFieldRows,
+  roundTanks,
+  roundWines,
+  type AnalysisRound,
+  type TanksRound,
+  type TreatmentRound,
+} from '../../domain/rounds'
+import type { FieldDefinition, FieldValue, InventoryLot, TreatmentProduct, WorkOrderFieldItem, WorkOrderRound } from '../../domain/types'
+import { orderFieldRows, stillToDoOf } from '../../domain/workOrderFields'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
@@ -33,7 +44,7 @@ function WineCell({ wine }: { wine: Wine }) {
   )
 }
 
-/** A wine's value for one of the reading set's own fields (#15): text, yes or no, or the field's options. */
+/** A row's value for a field (#15): text, a number, a date, yes or no, or the field's options. */
 function FieldCell({
   disabled,
   draft,
@@ -88,7 +99,20 @@ function FieldCell({
       </select>
     )
   }
-  return <input aria-label={label} disabled={disabled} onChange={(event) => onChange(event.target.value)} onKeyDown={nextRow} value={text} />
+  // Numbers and dates take their own inputs; text takes one line, as fits a cell.
+  const kind = field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : undefined
+  return (
+    <input
+      aria-label={label}
+      disabled={disabled}
+      inputMode={kind === 'number' ? 'decimal' : undefined}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={nextRow}
+      step={kind === 'number' ? 'any' : undefined}
+      type={kind}
+      value={text}
+    />
+  )
 }
 
 function AnalysisTable({ editable, name, onChange, round, wines }: { editable: boolean; name: string; onChange: (round: AnalysisRound) => void; round: AnalysisRound; wines: Wine[] }) {
@@ -239,12 +263,113 @@ function TreatmentTable({
 }
 
 /**
- * A round's table: a row for each wine. An analysis round takes a reading in
- * each column, kept as it's typed; a treatment round shows each wine's amount
- * with a tick. Booking records the rows as at one time and finishes the order.
+ * A template's fields for each of several tanks (#15): a row per tank, ticked to include it, with a
+ * tick for each step and a cell for each other field, kept as they're typed.
+ */
+function TanksTable({
+  editable,
+  items,
+  name,
+  onChange,
+  round,
+}: {
+  editable: boolean
+  items?: WorkOrderFieldItem[]
+  name: string
+  onChange: (round: TanksRound) => void
+  round: TanksRound
+}) {
+  const { state } = useWinery().data
+  // A field turned off since stays while a tank has a value for it.
+  const typed = Object.values(round.values ?? {}).reduce<Record<string, FieldValue>>((all, values) => ({ ...all, ...values }), {})
+  const rows = orderFieldRows(items, winerySettings(state.settings), typed)
+  const tanks = roundTanks(round, state.vessels, state.batches)
+  // What's typed, by tank and field, so text keeps its spaces while it's typed; saved once it's a value.
+  const [drafts, setDrafts] = useState<Record<string, FieldDraft>>({})
+  const draftOf = (vesselId: string, field: FieldDefinition) =>
+    drafts[`${vesselId}:${field.id}`] ?? draftFromValue(field, round.values?.[vesselId]?.[field.id])
+  const change = (vesselId: string, field: FieldDefinition, draft: FieldDraft) => {
+    setDrafts((current) => ({ ...current, [`${vesselId}:${field.id}`]: draft }))
+    const value = valueFromDraft(field, draft)
+    if (value === null) return
+    const mine = { ...round.values?.[vesselId] }
+    if (value === undefined) delete mine[field.id]
+    else mine[field.id] = value
+    onChange({ ...round, values: { ...round.values, [vesselId]: mine } })
+  }
+  const include = (vesselId: string, ticked: boolean) =>
+    onChange({ ...round, skipped: ticked ? (round.skipped ?? []).filter((id) => id !== vesselId) : [...(round.skipped ?? []), vesselId] })
+  return (
+    <table aria-label={name}>
+      <thead>
+        <tr>
+          <th scope="col">{r.tank}</th>
+          <th scope="col">{r.wine}</th>
+          {rows.map(({ field, required }) => (
+            <th key={field.id} scope="col">
+              {field.type === 'step' && !required ? strings.workOrders.fields.optional(field.label) : field.label}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {tanks.map((tank) => {
+          const tankName = tank.vessel?.name ?? '—'
+          const off = !editable || !tank.included
+          return (
+            <tr className={tank.included ? undefined : 'order-round-out'} key={tank.vesselId}>
+              <td>
+                <label className="order-round-tank">
+                  <input
+                    aria-label={r.includeTank(tankName)}
+                    checked={tank.included}
+                    disabled={!editable}
+                    onChange={(event) => include(tank.vesselId, event.target.checked)}
+                    type="checkbox"
+                  />
+                  {tankName}
+                </label>
+              </td>
+              <td>{tank.batch?.number ?? '—'}</td>
+              {rows.map(({ field }) => (
+                <td key={field.id}>
+                  {field.type === 'step' ? (
+                    <input
+                      aria-label={r.cellFor(field.label, tankName)}
+                      checked={round.values?.[tank.vesselId]?.[field.id] === true}
+                      disabled={off}
+                      onChange={(event) => change(tank.vesselId, field, event.target.checked ? 'yes' : 'no')}
+                      type="checkbox"
+                    />
+                  ) : (
+                    <FieldCell
+                      disabled={off}
+                      draft={draftOf(tank.vesselId, field)}
+                      field={field}
+                      label={r.cellFor(field.label, tankName)}
+                      onChange={(draft) => change(tank.vesselId, field, draft)}
+                      options={choiceOptions(field.source, state)}
+                    />
+                  )}
+                </td>
+              ))}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+/**
+ * A round's table: a row for each wine, or for each tank. An analysis round takes a reading in
+ * each column, kept as it's typed; a treatment round shows each wine's amount with a tick.
+ * Booking records the rows as at one time and finishes the order. A tanks round (#15) asks a
+ * template's fields for each tank ticked, and the order is marked done once they're filled in.
  */
 export function RoundTable({
   editable,
+  items,
   name,
   onBook,
   onChange,
@@ -253,6 +378,8 @@ export function RoundTable({
 }: {
   /** Open, and the person may record work. */
   editable: boolean
+  /** What each tank's row asks for, for a template's fields over several tanks. */
+  items?: WorkOrderFieldItem[]
   name: string
   onBook: (booking: { at: string; lotId?: string }) => string | null
   onChange: (round: WorkOrderRound) => void
@@ -271,11 +398,13 @@ export function RoundTable({
     const time = Date.parse(at)
     setError(Number.isFinite(time) ? onBook({ at: new Date(time).toISOString(), lotId: lot?.id }) : r.timeInvalid)
   }
+  // What a tanks round still needs before it's done, tank by tank.
+  const missing = round.kind === 'tanks' ? stillToDoOf({ items, round }, winerySettings(state.settings), state.vessels) : []
   return (
     <section aria-label={r.title[round.kind]} className="order-round form-stack">
       <div className="order-round-heading">
         <h3>{r.title[round.kind]}</h3>
-        {round.bookedAt && <small className="order-round-left">{r.bookedOn(formatDateTime(round.bookedAt))}</small>}
+        {round.kind !== 'tanks' && round.bookedAt && <small className="order-round-left">{r.bookedOn(formatDateTime(round.bookedAt))}</small>}
         {onCompare && (
           <Button icon="activity" onClick={onCompare} size="small">
             {r.compare}
@@ -286,6 +415,8 @@ export function RoundTable({
       <div className="order-round-scroll">
         {round.kind === 'analysis' ? (
           <AnalysisTable editable={editable} name={name} onChange={onChange} round={round} wines={wines} />
+        ) : round.kind === 'tanks' ? (
+          <TanksTable editable={editable} items={items} name={name} onChange={onChange} round={round} />
         ) : (
           <TreatmentTable
             editable={editable}
@@ -298,7 +429,8 @@ export function RoundTable({
           />
         )}
       </div>
-      {editable && (
+      {editable && missing.length > 0 && <p className="order-note">{strings.workOrders.fields.missing(missing.join(', '))}</p>}
+      {editable && round.kind !== 'tanks' && (
         <div className="order-round-book">
           <label>
             <span>{r.at[round.kind]}</span>

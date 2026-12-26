@@ -44,7 +44,7 @@ import {
 import { densityScale, wineryDensityUnit } from '../domain/density'
 import { bookReadingRound, bookTreatmentRound } from '../domain/rounds'
 import { wineryForms } from '../domain/forms'
-import { unfinishedFields } from '../domain/workOrderFields'
+import { stillToDoOf } from '../domain/workOrderFields'
 import {
   cancelSteps,
   filteringPlan,
@@ -591,7 +591,7 @@ export function Workspace({
     setWorkOrders((current) => current.map((item) => (item.id === orderId ? { ...item, fields } : item)))
   /** What an order still needs filled in or ticked before it can be done (#15), as a sentence, if anything. */
   const stillToDo = (order: WorkOrder) => {
-    const missing = unfinishedFields(order, settings)
+    const missing = stillToDoOf(order, settings, vessels)
     return missing.length > 0 ? strings.workOrders.fields.missing(missing.join(', ')) : null
   }
   /** Keeps what's typed into a round's table on the order, as it's typed. */
@@ -1230,6 +1230,22 @@ export function Workspace({
         cancelling.length > 0 ? s.cancelled(order.code, cancelling.length) : `${order.code}: ${workOrderActionLabel(action).toLocaleLowerCase()}.`
       // Finishing a cleaning order records the cleaning, as finishing it in the cellar would.
       const vessel = order.vesselId ? vessels.find((item) => item.id === order.vesselId) : undefined
+      // Over several tanks (#15), each tank ticked that's empty is recorded as cleaned.
+      if (action === 'done' && order.type === 'Cleaning' && order.round?.kind === 'tanks') {
+        const { vesselIds, skipped } = order.round
+        const ticked = vessels.filter((item) => vesselIds.includes(item.id) && !skipped?.includes(item.id))
+        const cleaned = ticked.filter((item) => !item.batchId && item.cleanliness !== 'clean')
+        if (cleaned.length > 0) {
+          setVessels((current) =>
+            cleaned.reduce((next, item) => (next.some((tank) => tank.id === item.id && !tank.batchId) ? markVesselClean(next, item.id, at) : next), current),
+          )
+        }
+        message = strings.workOrders.round.cleaned(
+          order.code,
+          cleaned.map((item) => item.name),
+          ticked.filter((item) => item.batchId).map((item) => item.name),
+        )
+      }
       if (action === 'done' && order.type === 'Cleaning' && vessel) {
         if (vessel.batchId) {
           message = `${order.code} done. ${vessel.name} holds a batch, so it wasn't marked as cleaned.`

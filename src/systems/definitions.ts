@@ -40,6 +40,7 @@ import type {
   WorkOrderTemplate,
   WorkOrderType,
 } from '../domain/types'
+import { forSeveralTanks } from '../domain/rounds'
 import { workOrderBuiltIns } from '../domain/workOrderFields'
 import { strings } from '../strings'
 import type { WineryState } from '../storage/wineryData'
@@ -230,6 +231,8 @@ export interface TemplateInput {
   readingSetId?: string
   /** Templates whose orders become each order's steps (#15); left out, the template keeps its own. */
   stepTemplateIds?: string[]
+  /** One order for several tanks, a row each (#15), for general work or a cleaning; left out, the template keeps its own. */
+  severalTanks?: boolean
 }
 
 export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
@@ -258,6 +261,7 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
     items: items ?? existing?.items,
     readingSetId: input.readingSetId === undefined ? existing?.readingSetId : input.readingSetId || undefined,
     stepTemplateIds: stepTemplateIds === undefined ? existing?.stepTemplateIds : stepTemplateIds.length > 0 ? stepTemplateIds : undefined,
+    severalTanks: forSeveralTanks(input.type) && (input.severalTanks ?? existing?.severalTanks) ? true : undefined,
     ...keptPlace(existing),
   }
   return {

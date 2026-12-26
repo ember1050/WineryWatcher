@@ -295,12 +295,13 @@ export const en = {
       estimate: 'Estimated minutes',
       estimateInvalid: 'Estimated minutes must be a whole number, 0 or more.',
       details: 'Description',
-      summary: (type: string, minutes?: number, fields = 0, steps = 0) =>
+      summary: (type: string, minutes?: number, fields = 0, steps = 0, severalTanks = false) =>
         [
           type,
           minutes === undefined ? '' : `${minutes} min`,
           fields === 0 ? '' : fields === 1 ? '1 field' : `${fields} fields`,
           steps === 0 ? '' : steps === 1 ? '1 step' : `${steps} steps`,
+          severalTanks ? 'for several tanks' : '',
         ]
           .filter(Boolean)
           .join(' · '),
@@ -315,6 +316,8 @@ export const en = {
       /** Templates whose orders become each order's steps (#15). */
       steps: 'Steps it adds',
       stepsHint: 'Each order made from it gets these as its steps.',
+      /** One order for several tanks, a row each (#15). */
+      severalTanks: 'One order for several tanks, a row each',
     },
 
     forms: {
@@ -945,7 +948,21 @@ export const en = {
       lotRequired: 'Choose the lot the product comes from.',
       failed: (batch: string, reason: string) => `${batch}: ${reason}`,
       target: (count: number) => `${count} wines`,
-      title: { analysis: 'Readings', treatment: 'Treatments' },
+      /** A template's fields for each of several tanks (#15). */
+      tanksTarget: (count: number) => `${count} tanks`,
+      noTanks: 'at least one tank ticked',
+      tankMissing: (tank: string, fields: string) => `${tank} (${fields})`,
+      includeTank: (tank: string) => `Include ${tank}`,
+      cleanTogether: 'Tanks to clean · one order, a row each',
+      cellFor: (field: string, tank: string) => `${field} for ${tank}`,
+      cleaned: (code: string, cleaned: string[], holding: string[]) =>
+        [
+          `${code} done${cleaned.length > 0 ? `, and ${listOf(cleaned)} ${cleaned.length === 1 ? 'is' : 'are'} recorded as cleaned` : ''}.`,
+          holding.length > 0 ? `${listOf(holding)} ${holding.length === 1 ? "holds a batch, so it wasn't" : "hold batches, so they weren't"} marked as cleaned.` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      title: { analysis: 'Readings', treatment: 'Treatments', tanks: 'Tanks' },
       tank: 'Tank',
       wine: 'Wine',
       volume: 'Volume',

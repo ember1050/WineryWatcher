@@ -68,11 +68,15 @@ export const fieldTypesFor = (target: FieldTarget): FieldType[] =>
 
 /**
  * Every set of field values kept: each batch's own, those given with its readings (#8), each work
- * order's (#15), and those typed for each wine in a table for several wines, not yet booked.
+ * order's (#15), and those typed for each wine or tank in a table for several, not yet booked.
  */
 const valuesIn = (batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields' | 'round'>>) => [
   ...batches.flatMap((batch) => [batch.fields, ...batch.events.map((event) => event.fields)]),
-  ...workOrders.flatMap((order) => [order.fields, ...(order.round?.kind === 'analysis' ? Object.values(order.round.fieldValues ?? {}) : [])]),
+  ...workOrders.flatMap((order) => [
+    order.fields,
+    ...(order.round?.kind === 'analysis' ? Object.values(order.round.fieldValues ?? {}) : []),
+    ...(order.round?.kind === 'tanks' ? Object.values(order.round.values ?? {}) : []),
+  ]),
 ]
 
 /** True once a record has a value for the field: it can then only be turned off, and its type can't change. */
