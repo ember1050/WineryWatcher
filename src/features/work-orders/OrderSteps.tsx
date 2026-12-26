@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { winerySettings, workOrderStatus, workOrderStatusLabel } from '../../domain/domain'
 import { choiceOptions, draftFromValue, planFiltration, valueFromDraft, wineryFields, type FieldDraft } from '../../domain/fields'
 import type { FieldDefinition, FieldValue, WorkOrder, WorkOrderTemplate, WorkOrderType } from '../../domain/types'
@@ -9,6 +10,7 @@ import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Note } from '../../ui/Note'
+import { Icon, ModalFrame } from '../../ui/ui'
 import { FieldInput } from '../batches/FieldInput'
 import { useOptionAdder } from '../batches/useOptionAdder'
 
@@ -76,49 +78,51 @@ export function OrderSteps({
           })}
         </ul>
       )}
-      {canAddHere &&
-        (adding ? (
-          <StepAdder
-            onAdd={(choice) => {
-              const result = onAdd!(choice)
-              if (!result) setAdding(false)
-              return result
-            }}
-            onCancel={() => setAdding(false)}
-            templates={stepTemplates(order, orders, state.workOrderTemplates)}
-            types={stepTypes(order, orders)}
-          />
-        ) : (
-          <Button icon="plus" onClick={() => setAdding(true)} size="small">
-            {s.add}
-          </Button>
-        ))}
+      {canAddHere && (
+        <Button icon="plus" onClick={() => setAdding(true)} size="small">
+          {s.add}
+        </Button>
+      )}
+      {canAddHere && adding && (
+        <StepDialog
+          eyebrow={s.stepOf(order.code)}
+          onClose={() => setAdding(false)}
+          onSave={onAdd!}
+          templates={stepTemplates(order, orders, state.workOrderTemplates)}
+          types={stepTypes(order, orders)}
+        />
+      )}
     </section>
   )
 }
 
 /**
- * Adds a step (#15): from a template, or of a type, named. Not a form of its own, so it can sit in
- * the new-order form; Enter in its name adds the step.
+ * A step's own window (#15), popped out over its order's: from a template, or of a type, named. On
+ * the page body, so the order's form, if it's in one, doesn't take its Enter or its submit.
  */
-export function StepAdder({
-  onAdd,
-  onCancel,
+export function StepDialog({
+  eyebrow,
+  initial,
+  onClose,
+  onSave,
   templates,
   types,
 }: {
-  /** Adds the step, or says why it can't be. */
-  onAdd: (choice: StepChoice) => string | null
-  onCancel: () => void
+  eyebrow: string
+  /** A step being changed, rather than added. */
+  initial?: StepChoice
+  onClose: () => void
+  /** Adds or changes the step, or says why it can't be. */
+  onSave: (choice: StepChoice) => string | null
   templates: WorkOrderTemplate[]
   types: WorkOrderType[]
 }) {
   const settings = winerySettings(useWinery().data.state.settings)
-  const [templateId, setTemplateId] = useState('')
-  const [chosenType, setType] = useState<WorkOrderType>(types[0] ?? 'General')
-  const [name, setName] = useState(() => defaultName(types[0] ?? 'General'))
+  const first = initial?.type ?? types[0] ?? 'General'
+  const [templateId, setTemplateId] = useState(initial?.templateId ?? '')
+  const [chosenType, setType] = useState<WorkOrderType>(first)
+  const [name, setName] = useState(initial?.name ?? defaultName(first))
   const [error, setError] = useState<string | null>(null)
-  // What may be chosen can change while it's open, such as the new order's type.
   const template = templates.find((item) => item.id === templateId)
   const type = template?.type ?? (types.includes(chosenType) ? chosenType : (types[0] ?? 'General'))
 
@@ -136,57 +140,61 @@ export function StepAdder({
     if (!name.trim() || name === defaultName(type)) setName(defaultName(next))
     setType(next)
   }
-  const add = () => {
-    if (!name.trim()) return setError(s.nameFirst)
-    setError(onAdd({ templateId: template?.id, type, name: name.trim() }))
-  }
 
-  return (
-    <div aria-label={s.add} className="form-grid order-step-add" role="group">
-      {templates.length > 0 && (
-        <label>
-          <span>{s.template}</span>
-          <select onChange={(event) => chooseTemplate(event.target.value)} value={template?.id ?? ''}>
-            <option value="">{s.noTemplate}</option>
-            {templates.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <label>
-        <span>{workOrderLabel(settings, 'type')}</span>
-        <select disabled={Boolean(template)} onChange={(event) => chooseType(event.target.value as WorkOrderType)} value={type}>
-          {types.map((item) => (
-            <option key={item}>{item}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <span>{workOrderLabel(settings, 'name')}</span>
-        <input
-          onChange={(event) => setName(event.target.value)}
-          onKeyDown={(event) => {
-            // Enter adds the step, rather than sending the form it sits in.
-            if (event.key !== 'Enter') return
-            event.preventDefault()
-            add()
-          }}
-          value={name}
-        />
-      </label>
-      {error && <p className="form-error">{error}</p>}
-      <div className="order-step-buttons">
-        <Button onClick={onCancel} size="small">
-          {strings.common.cancel}
-        </Button>
-        <Button onClick={add} size="small" variant="primary">
-          {s.submit}
-        </Button>
-      </div>
-    </div>
+  return createPortal(
+    <ModalFrame eyebrow={eyebrow} onClose={onClose} title={initial ? s.changeTitle : s.newTitle}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          // Only this form: the order's, if it's in one, isn't sent with it.
+          event.stopPropagation()
+          if (!name.trim()) return setError(s.nameFirst)
+          const result = onSave({ templateId: template?.id, type, name: name.trim() })
+          setError(result)
+          if (!result) onClose()
+        }}
+      >
+        <div className="form-stack">
+          {templates.length > 0 && (
+            <label>
+              <span>{s.template}</span>
+              <select onChange={(event) => chooseTemplate(event.target.value)} value={template?.id ?? ''}>
+                <option value="">{s.noTemplate}</option>
+                {templates.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            <span>{workOrderLabel(settings, 'type')}</span>
+            <select disabled={Boolean(template)} onChange={(event) => chooseType(event.target.value as WorkOrderType)} value={type}>
+              {types.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{workOrderLabel(settings, 'name')}</span>
+            <input onChange={(event) => setName(event.target.value)} required value={name} />
+          </label>
+          <p className="order-note">{s.inherits}</p>
+        </div>
+        {error && <p className="form-error">{error}</p>}
+        <div className="modal-footer">
+          <button className="secondary-button" onClick={onClose} type="button">
+            {strings.common.cancel}
+          </button>
+          <button className="primary-button" type="submit">
+            <Icon name="check" size={16} />
+            {initial ? s.save : s.submit}
+          </button>
+        </div>
+      </form>
+    </ModalFrame>,
+    document.body,
   )
 }
 

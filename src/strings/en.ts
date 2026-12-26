@@ -1014,6 +1014,12 @@ export const en = {
       stepOf: (code: string) => `Step of ${code}`,
       add: 'Add a step',
       submit: 'Add step',
+      /** The step's own window, over its order's. */
+      newTitle: 'New step',
+      changeTitle: 'Change step',
+      save: 'Save step',
+      stepOfNew: 'Step of the new order',
+      inherits: 'It starts with the order’s person, date, and wine.',
       nameFirst: 'Enter a name for the step.',
       remove: (name: string) => `Remove ${name}`,
       /** In the new-order window. */

@@ -47,7 +47,7 @@ import type {
 import { describeOperation } from './describeOperation'
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
-import { OrderSteps, StepAdder, StepFiltration } from './OrderSteps'
+import { OrderSteps, StepDialog, StepFiltration } from './OrderSteps'
 import { stillToDoOf } from '../../domain/workOrderFields'
 import { forSeveralTanks } from '../../domain/rounds'
 import {
@@ -212,7 +212,8 @@ export function WorkOrderModal({
   const [error, setError] = useState<string | null>(null)
   // Steps made with it (#15): its template's, and any added here, with or without a template.
   const [steps, setSteps] = useState<DraftStep[]>([])
-  const [addingStep, setAddingStep] = useState(false)
+  // The step window, over this one: for a new step, or one listed (by its key) to change.
+  const [stepWindow, setStepWindow] = useState<{ key?: string } | null>(null)
   const st = strings.workOrders.steps
 
   // A plan made from an operation's dialog, or here for an order of a type that can carry one out.
@@ -324,7 +325,12 @@ export function WorkOrderModal({
   const rs = strings.workOrders.round
   // A Filtration step (#15), from the template or added here, plans its move with Filtered ticked.
   const bringsFiltration = steps.some((step) => step.type === 'Filtration')
-  const stepTypes = draftStepTypes(type, steps)
+  // What the step in the window may be, beside the order's other steps.
+  const changingStep = steps.find((step) => step.key === stepWindow?.key)
+  const stepTypes = draftStepTypes(
+    type,
+    steps.filter((step) => step !== changingStep),
+  )
 
   return (
     <ModalFrame eyebrow={batch?.number ?? nextWorkOrderCode(orders)} onClose={onClose} title="New work order">
@@ -597,7 +603,10 @@ export function WorkOrderModal({
                 {steps.map((step) => (
                   <li key={step.key}>
                     <span className="order-step-draft">
-                      {step.name} <small>{step.type}</small>
+                      <button className="text-link" onClick={() => setStepWindow({ key: step.key })} type="button">
+                        {step.name}
+                      </button>{' '}
+                      <small>{step.type}</small>
                     </span>
                     <Button
                       aria-label={st.remove(step.name)}
@@ -611,23 +620,9 @@ export function WorkOrderModal({
                 ))}
               </ul>
             )}
-            {addingStep ? (
-              <StepAdder
-                onAdd={(choice) => {
-                  if (!stepTypes.includes(choice.type)) return st.cantAdd
-                  setSteps((current) => [...current, { ...choice, key: crypto.randomUUID() }])
-                  setAddingStep(false)
-                  return null
-                }}
-                onCancel={() => setAddingStep(false)}
-                templates={templatesForStep(stepTypes, state.workOrderTemplates)}
-                types={stepTypes}
-              />
-            ) : (
-              <Button icon="plus" onClick={() => setAddingStep(true)} size="small">
-                {st.add}
-              </Button>
-            )}
+            <Button icon="plus" onClick={() => setStepWindow({})} size="small">
+              {st.add}
+            </Button>
           </section>
         </div>
         {error && <p className="form-error">{error}</p>}
@@ -647,6 +642,26 @@ export function WorkOrderModal({
           </button>
         </div>
       </form>
+      {stepWindow && (
+        <StepDialog
+          eyebrow={st.stepOfNew}
+          initial={changingStep}
+          key={stepWindow.key ?? 'new'}
+          onClose={() => setStepWindow(null)}
+          onSave={(choice) => {
+            if (!stepTypes.includes(choice.type)) return st.cantAdd
+            // A step changed here is the order's own from now on, kept if the template changes.
+            setSteps((current) =>
+              changingStep
+                ? current.map((step) => (step.key === changingStep.key ? { ...choice, key: step.key } : step))
+                : [...current, { ...choice, key: crypto.randomUUID() }],
+            )
+            return null
+          }}
+          templates={templatesForStep(stepTypes, state.workOrderTemplates)}
+          types={stepTypes}
+        />
+      )}
     </ModalFrame>
   )
 }
