@@ -77,8 +77,10 @@ off. Owners' own lists of options (`lists`) are in the settings record, and
 their options are `list-items` records, a record kind of their own so cellar
 workers can add options when an owner allows.
 
-Reading sets can also hold the winery's reading fields (text, a choice, or yes
-or no) between their measurements. Their values are kept on the timeline entry
+Reading sets can also hold the winery's reading fields, called reading notes
+in the app (text, a choice, or yes or no), between their measurements. New
+wineries and the demo start with one, Sample taken from, in their copy of
+the provided Fermentation check. Their values are kept on the timeline entry
 of the readings they were given with (`fields` on the entry). A table for
 several wines copies its set's fields (`fieldItems` on the round), keeps what's
 typed for each wine (`fieldValues`), and books them the same way, so those

@@ -62,7 +62,7 @@ Thanks for testing WineryWatcher. It runs in the browser at
   rims on the map show what's due.
 - Assign, print, and finish work orders. Tick tanks or batches to give each
   its own order. An analysis or treatment for several wines is one order,
-  filled in as a table and booked at once. A reading set's own fields, such
+  filled in as a table and booked at once. A reading set's notes, such
   as where the sample was taken, get a column too.
 - Add work-order fields and checklist steps under **Settings → Forms**, then
   choose which a template asks for under **Settings → Work orders**. The order
