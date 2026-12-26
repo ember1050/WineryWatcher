@@ -333,10 +333,21 @@
   justify-self: start;
 }
 
+/* Adding a step, laid out as a form grid: boxed, so its fields don't read as the order's own. */
 .order-step-add {
-  display: grid;
-  gap: var(--space-3);
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  border: 1px solid var(--ink-700);
+  border-radius: 3px;
+  padding: var(--space-3);
+}
+
+/* A step listed while its order is made: its name, then its type. */
+.order-step-draft {
+  font-size: var(--text-sm);
+}
+
+.order-step-draft small {
+  color: var(--ink-350);
+  font-size: var(--text-xs);
 }
 
 .order-step-add .form-error,

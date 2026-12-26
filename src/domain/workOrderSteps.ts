@@ -8,8 +8,18 @@ import { unfinishedFields } from './workOrderFields'
  * rack, split, or blend.
  */
 
+/** A step to add: from a template, or of a type, named. */
+export interface StepChoice {
+  templateId?: string
+  type: WorkOrderType
+  name: string
+}
+
 /** Work types that move wine on their own, so whose orders may have a Filtration step. */
 const movesWine = (type: WorkOrderType) => type === 'Racking' || type === 'Splitting' || type === 'Blending'
+
+/** The work types a step may be: none that moves wine, and Filtration where its order may filter. */
+const typesFor = (filterable: boolean) => workOrderTypes.filter((type) => (type === 'Filtration' ? filterable : !needsPlan(type)))
 
 /** An order's steps, by when they're scheduled. */
 export const stepsOf = (orderId: string, orders: WorkOrder[]) =>
@@ -30,18 +40,37 @@ export const takesSteps = (order: Pick<WorkOrder, 'parentId' | 'status'>) =>
  * rack, split, or blend that doesn't have a Filtration step already.
  */
 export function stepTypes(parent: Pick<WorkOrder, 'id' | 'type' | 'operation'>, orders: WorkOrder[]): WorkOrderType[] {
-  const filterable =
+  return typesFor(
     movesWine(parent.type) &&
-    Boolean(parent.operation) &&
-    !stepsOf(parent.id, orders).some((step) => step.type === 'Filtration' && step.status !== 'cancelled')
-  return workOrderTypes.filter((type) => (type === 'Filtration' ? filterable : !needsPlan(type)))
+      Boolean(parent.operation) &&
+      !stepsOf(parent.id, orders).some((step) => step.type === 'Filtration' && step.status !== 'cancelled'),
+  )
 }
 
+/**
+ * The work types a step may be while its order is made: as under an order, though a move's plan
+ * may come after its steps, as long as it comes before the order is made.
+ */
+export const draftStepTypes = (type: WorkOrderType, steps: Array<Pick<StepChoice, 'type'>>) =>
+  typesFor(movesWine(type) && !steps.some((step) => step.type === 'Filtration'))
+
+/** The steps an order of this type may have, in turn: a second Filtration, or one under work that moves no wine, is left out. */
+export const fittingSteps = <T extends Pick<StepChoice, 'type'>>(type: WorkOrderType, steps: T[]) =>
+  steps.reduce<T[]>((kept, step) => (draftStepTypes(type, kept).includes(step.type) ? [...kept, step] : kept), [])
+
+/** The templates a step may start from, given the types it may be: active, and bringing no steps of their own. */
+export const templatesForStep = (types: WorkOrderType[], templates: WorkOrderTemplate[]) =>
+  templates.filter((template) => template.active && types.includes(template.type) && !template.stepTemplateIds?.length)
+
 /** The templates a step of this order may start from: active, of a type it may be, and bringing no steps of their own. */
-export function stepTemplates(parent: Pick<WorkOrder, 'id' | 'type' | 'operation'>, orders: WorkOrder[], templates: WorkOrderTemplate[]) {
-  const types = stepTypes(parent, orders)
-  return templates.filter((template) => template.active && types.includes(template.type) && !template.stepTemplateIds?.length)
-}
+export const stepTemplates = (parent: Pick<WorkOrder, 'id' | 'type' | 'operation'>, orders: WorkOrder[], templates: WorkOrderTemplate[]) =>
+  templatesForStep(stepTypes(parent, orders), templates)
+
+/** The steps a template brings (#15): each template it names that's still there. */
+export const templateSteps = (template: Pick<WorkOrderTemplate, 'stepTemplateIds'>, templates: WorkOrderTemplate[]): StepChoice[] =>
+  (template.stepTemplateIds ?? [])
+    .flatMap((id) => templates.filter((item) => item.id === id))
+    .map((item) => ({ templateId: item.id, type: item.type, name: item.name }))
 
 /**
  * The templates a template may bring as steps: of a type a step of its orders may be (Filtration

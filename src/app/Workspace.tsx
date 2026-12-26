@@ -54,6 +54,7 @@ import {
   stepTypes,
   takesSteps,
   unfilteredPlan,
+  type StepChoice,
 } from '../domain/workOrderSteps'
 import { NotificationBell } from '../features/notifications/NotificationBell'
 import { deriveNotifications, type AppNotification } from '../domain/notifications'
@@ -86,7 +87,7 @@ import { AccountMenu, ChooseBatchDialog, ChooseTankDialog, EmptyTankDialog, Feed
 import { KeptChangesDialog } from './KeptChangesDialog'
 import { WhatsNew } from './WhatsNew'
 import { WorkOrderDialog, WorkOrderModal, type WorkOrderDraft } from '../features/work-orders/WorkOrderDialogs'
-import { FinishStepsDialog, type StepChoice } from '../features/work-orders/OrderSteps'
+import { FinishStepsDialog } from '../features/work-orders/OrderSteps'
 import {
   BatchDetailsDialog,
   BlendDialog,
@@ -1103,7 +1104,7 @@ export function Workspace({
     if (drafts.some((draft) => !draft.name.trim())) return 'Enter a work-order name.'
     if (drafts.some((draft) => !draft.target.trim())) return 'Enter a target.'
     const created: WorkOrder[] = []
-    for (const { stepTemplateIds, ...draft } of drafts) {
+    for (const { steps: choices, ...draft } of drafts) {
       const order: WorkOrder = {
         ...draft,
         id: crypto.randomUUID(),
@@ -1113,11 +1114,11 @@ export function Workspace({
         status: 'open',
         createdBy: currentActor(),
       }
-      // A template's steps (#15) come with each order made from it, those it may have.
+      // Its steps (#15), brought by its template or added as it was made, those it may have; each order made gets its own.
       const steps: WorkOrder[] = []
-      for (const template of (stepTemplateIds ?? []).flatMap((id) => state.workOrderTemplates.filter((item) => item.id === id))) {
-        if (!stepTypes(order, steps).includes(template.type)) continue
-        steps.push(newStep(order, { templateId: template.id, type: template.type, name: template.name }, [...workOrders, ...created, order, ...steps]))
+      for (const choice of choices ?? []) {
+        if (!choice.name.trim() || !stepTypes(order, steps).includes(choice.type)) continue
+        steps.push(newStep(order, choice, [...workOrders, ...created, order, ...steps]))
       }
       const filters = steps.some((step) => step.type === 'Filtration') && order.operation
       created.push(filters ? { ...order, operation: filteringPlan(order.operation!) } : order, ...steps)

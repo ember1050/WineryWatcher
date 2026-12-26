@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { winerySettings, workOrderStatus, workOrderStatusLabel } from '../../domain/domain'
 import { choiceOptions, draftFromValue, planFiltration, valueFromDraft, wineryFields, type FieldDraft } from '../../domain/fields'
-import type { FieldDefinition, FieldValue, WorkOrder, WorkOrderType } from '../../domain/types'
-import { stepProgress, stepsOf, stepTemplates, stepTypes, takesSteps, type StepHold } from '../../domain/workOrderSteps'
+import type { FieldDefinition, FieldValue, WorkOrder, WorkOrderTemplate, WorkOrderType } from '../../domain/types'
+import { stepProgress, stepsOf, stepTemplates, stepTypes, takesSteps, type StepChoice, type StepHold } from '../../domain/workOrderSteps'
 import { strings } from '../../strings'
 import { fieldValueText, workOrderLabel } from '../../systems/fields'
 import { useWinery } from '../../systems/winery'
@@ -11,13 +11,6 @@ import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Note } from '../../ui/Note'
 import { FieldInput } from '../batches/FieldInput'
 import { useOptionAdder } from '../batches/useOptionAdder'
-
-/** A step to add: from a template, or of a type, named. */
-export interface StepChoice {
-  templateId?: string
-  type: WorkOrderType
-  name: string
-}
 
 const s = strings.workOrders.steps
 
@@ -44,14 +37,7 @@ export function OrderSteps({
   orders: WorkOrder[]
 }) {
   const { state } = useWinery().data
-  const settings = winerySettings(state.settings)
-  const types = stepTypes(order, orders)
-  const templates = stepTemplates(order, orders, state.workOrderTemplates)
   const [adding, setAdding] = useState(false)
-  const [templateId, setTemplateId] = useState('')
-  const [type, setType] = useState<WorkOrderType>(types[0] ?? 'General')
-  const [name, setName] = useState('')
-  const [error, setError] = useState<string | null>(null)
 
   const parent = order.parentId ? orders.find((item) => item.id === order.parentId) : undefined
   if (parent) {
@@ -68,21 +54,6 @@ export function OrderSteps({
   const canAddHere = canAdd && Boolean(onAdd) && takesSteps(order)
   if (steps.length === 0 && !canAddHere) return null
   const { done, total } = stepProgress(order.id, orders)
-
-  const chooseTemplate = (id: string) => {
-    const template = templates.find((item) => item.id === id)
-    setTemplateId(id)
-    if (template) {
-      setType(template.type)
-      setName(template.name)
-    } else {
-      setName(defaultName(type))
-    }
-  }
-  const chooseType = (next: WorkOrderType) => {
-    if (!name.trim() || name === defaultName(type)) setName(defaultName(next))
-    setType(next)
-  }
 
   return (
     <section aria-label={s.title} className="order-step-list">
@@ -107,67 +78,115 @@ export function OrderSteps({
       )}
       {canAddHere &&
         (adding ? (
-          <form
-            className="order-step-add"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const result = onAdd!({ templateId: templateId || undefined, type, name: name.trim() })
-              setError(result)
-              if (!result) {
-                setAdding(false)
-                setTemplateId('')
-              }
+          <StepAdder
+            onAdd={(choice) => {
+              const result = onAdd!(choice)
+              if (!result) setAdding(false)
+              return result
             }}
-          >
-            {templates.length > 0 && (
-              <label>
-                <span>{s.template}</span>
-                <select onChange={(event) => chooseTemplate(event.target.value)} value={templateId}>
-                  <option value="">{s.noTemplate}</option>
-                  {templates.map((template) => (
-                    <option key={template.id} value={template.id}>
-                      {template.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label>
-              <span>{workOrderLabel(settings, 'type')}</span>
-              <select disabled={Boolean(templateId)} onChange={(event) => chooseType(event.target.value as WorkOrderType)} value={type}>
-                {types.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>{workOrderLabel(settings, 'name')}</span>
-              <input onChange={(event) => setName(event.target.value)} required value={name} />
-            </label>
-            {error && <p className="form-error">{error}</p>}
-            <div className="order-step-buttons">
-              <Button onClick={() => setAdding(false)} size="small">
-                {strings.common.cancel}
-              </Button>
-              <Button size="small" type="submit" variant="primary">
-                {s.submit}
-              </Button>
-            </div>
-          </form>
+            onCancel={() => setAdding(false)}
+            templates={stepTemplates(order, orders, state.workOrderTemplates)}
+            types={stepTypes(order, orders)}
+          />
         ) : (
-          <Button
-            icon="plus"
-            onClick={() => {
-              setAdding(true)
-              setError(null)
-              setName(defaultName(type))
-            }}
-            size="small"
-          >
+          <Button icon="plus" onClick={() => setAdding(true)} size="small">
             {s.add}
           </Button>
         ))}
     </section>
+  )
+}
+
+/**
+ * Adds a step (#15): from a template, or of a type, named. Not a form of its own, so it can sit in
+ * the new-order form; Enter in its name adds the step.
+ */
+export function StepAdder({
+  onAdd,
+  onCancel,
+  templates,
+  types,
+}: {
+  /** Adds the step, or says why it can't be. */
+  onAdd: (choice: StepChoice) => string | null
+  onCancel: () => void
+  templates: WorkOrderTemplate[]
+  types: WorkOrderType[]
+}) {
+  const settings = winerySettings(useWinery().data.state.settings)
+  const [templateId, setTemplateId] = useState('')
+  const [chosenType, setType] = useState<WorkOrderType>(types[0] ?? 'General')
+  const [name, setName] = useState(() => defaultName(types[0] ?? 'General'))
+  const [error, setError] = useState<string | null>(null)
+  // What may be chosen can change while it's open, such as the new order's type.
+  const template = templates.find((item) => item.id === templateId)
+  const type = template?.type ?? (types.includes(chosenType) ? chosenType : (types[0] ?? 'General'))
+
+  const chooseTemplate = (id: string) => {
+    const next = templates.find((item) => item.id === id)
+    setTemplateId(id)
+    if (next) {
+      setType(next.type)
+      setName(next.name)
+    } else {
+      setName(defaultName(type))
+    }
+  }
+  const chooseType = (next: WorkOrderType) => {
+    if (!name.trim() || name === defaultName(type)) setName(defaultName(next))
+    setType(next)
+  }
+  const add = () => {
+    if (!name.trim()) return setError(s.nameFirst)
+    setError(onAdd({ templateId: template?.id, type, name: name.trim() }))
+  }
+
+  return (
+    <div aria-label={s.add} className="form-grid order-step-add" role="group">
+      {templates.length > 0 && (
+        <label>
+          <span>{s.template}</span>
+          <select onChange={(event) => chooseTemplate(event.target.value)} value={template?.id ?? ''}>
+            <option value="">{s.noTemplate}</option>
+            {templates.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <label>
+        <span>{workOrderLabel(settings, 'type')}</span>
+        <select disabled={Boolean(template)} onChange={(event) => chooseType(event.target.value as WorkOrderType)} value={type}>
+          {types.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>{workOrderLabel(settings, 'name')}</span>
+        <input
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter adds the step, rather than sending the form it sits in.
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            add()
+          }}
+          value={name}
+        />
+      </label>
+      {error && <p className="form-error">{error}</p>}
+      <div className="order-step-buttons">
+        <Button onClick={onCancel} size="small">
+          {strings.common.cancel}
+        </Button>
+        <Button onClick={add} size="small" variant="primary">
+          {s.submit}
+        </Button>
+      </div>
+    </div>
   )
 }
 

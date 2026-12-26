@@ -46,15 +46,30 @@ import type {
 import { describeOperation } from './describeOperation'
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
-import { OrderSteps, StepFiltration, type StepChoice } from './OrderSteps'
+import { OrderSteps, StepAdder, StepFiltration } from './OrderSteps'
 import { stillToDoOf } from '../../domain/workOrderFields'
 import { forSeveralTanks } from '../../domain/rounds'
-import { ridesOnParent, stepsOf, takesSteps } from '../../domain/workOrderSteps'
+import {
+  draftStepTypes,
+  fittingSteps,
+  ridesOnParent,
+  stepsOf,
+  takesSteps,
+  templatesForStep,
+  templateSteps,
+  type StepChoice,
+} from '../../domain/workOrderSteps'
 import './WorkOrderDialogs.css'
 
 export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'> & {
-  /** Templates whose orders become its steps (#15), made with it. */
-  stepTemplateIds?: string[]
+  /** Its steps (#15), made with it: brought by its template, or added as it's made. */
+  steps?: StepChoice[]
+}
+
+/** A step listed while its order is made (#15): brought by the template chosen, or added by hand. */
+interface DraftStep extends StepChoice {
+  key: string
+  brought?: boolean
 }
 
 interface Member {
@@ -194,6 +209,10 @@ export function WorkOrderModal({
   const [doseUnit, setDoseUnit] = useState<DosageUnit>(products[0]?.dosageUnit ?? 'g/hL')
   const roundProduct = products.find((item) => item.id === productId)
   const [error, setError] = useState<string | null>(null)
+  // Steps made with it (#15): its template's, and any added here, with or without a template.
+  const [steps, setSteps] = useState<DraftStep[]>([])
+  const [addingStep, setAddingStep] = useState(false)
+  const st = strings.workOrders.steps
 
   // A plan made from an operation's dialog, or here for an order of a type that can carry one out.
   const [attached, setAttached] = useState<{ plan: PlannedOperation; batch: Batch } | null>(null)
@@ -219,6 +238,8 @@ export function WorkOrderModal({
   const changeType = (next: WorkOrderType) => {
     setType(next)
     setError(null)
+    // Steps it may no longer have, such as a Filtration once it moves no wine, go.
+    setSteps((current) => fittingSteps(next, current))
     // A plan belongs to its kind of work; a filtration's has Filtered ticked.
     const dropped = attached !== null && !planSuits(next, attached.plan)
     // A plan kept, from Racking to Filtration or back, renames the order it named.
@@ -263,6 +284,10 @@ export function WorkOrderModal({
       if (estimate === minutesOf(previous)) setEstimate('')
       if (comment === previous.description) setComment('')
     }
+    // The template's steps come in place of the last one's; those added here stay, where they fit.
+    const nextType = template?.type ?? (previous && type === previous.type ? initialType : type)
+    const brought = template ? templateSteps(template, state.workOrderTemplates).map((step) => ({ ...step, key: crypto.randomUUID(), brought: true })) : []
+    setSteps((current) => fittingSteps(nextType, [...current.filter((step) => !step.brought), ...brought]))
   }
 
   // Barrels in storage are kept, not dirty; they're rinsed when filled.
@@ -296,12 +321,9 @@ export function WorkOrderModal({
         : [])
   const asTanks = together && rowTanks.length > 1
   const rs = strings.workOrders.round
-  // A template that brings a Filtration step (#15) plans its move with Filtered ticked.
-  const bringsFiltration = Boolean(
-    templates
-      .find((item) => item.id === templateId)
-      ?.stepTemplateIds?.some((id) => state.workOrderTemplates.find((item) => item.id === id)?.type === 'Filtration'),
-  )
+  // A Filtration step (#15), from the template or added here, plans its move with Filtered ticked.
+  const bringsFiltration = steps.some((step) => step.type === 'Filtration')
+  const stepTypes = draftStepTypes(type, steps)
 
   return (
     <ModalFrame eyebrow={batch?.number ?? nextWorkOrderCode(orders)} onClose={onClose} title="New work order">
@@ -341,7 +363,7 @@ export function WorkOrderModal({
             // What the template asks the worker to fill in, and to measure (#15).
             items: chosenTemplate?.items?.length ? chosenTemplate.items : undefined,
             readingSetId: chosenTemplate?.readingSetId,
-            stepTemplateIds: chosenTemplate?.stepTemplateIds,
+            steps: steps.length > 0 ? steps.map((step): StepChoice => ({ templateId: step.templateId, type: step.type, name: step.name })) : undefined,
           }
           if (asTanks) {
             const vesselIds = rowTanks.map((vessel) => vessel.id)
@@ -566,6 +588,46 @@ export function WorkOrderModal({
             <span>{label('description')}</span>
             <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
           </label>
+          <section aria-label={st.title} className="order-step-list">
+            <h3>{st.title}</h3>
+            <p className="order-note">{st.draftHint}</p>
+            {steps.length > 0 && (
+              <ul>
+                {steps.map((step) => (
+                  <li key={step.key}>
+                    <span className="order-step-draft">
+                      {step.name} <small>{step.type}</small>
+                    </span>
+                    <Button
+                      aria-label={st.remove(step.name)}
+                      icon="close"
+                      onClick={() => setSteps((current) => current.filter((item) => item.key !== step.key))}
+                      size="small"
+                      title={st.remove(step.name)}
+                      variant="ghost"
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {addingStep ? (
+              <StepAdder
+                onAdd={(choice) => {
+                  if (!stepTypes.includes(choice.type)) return st.cantAdd
+                  setSteps((current) => [...current, { ...choice, key: crypto.randomUUID() }])
+                  setAddingStep(false)
+                  return null
+                }}
+                onCancel={() => setAddingStep(false)}
+                templates={templatesForStep(stepTypes, state.workOrderTemplates)}
+                types={stepTypes}
+              />
+            ) : (
+              <Button icon="plus" onClick={() => setAddingStep(true)} size="small">
+                {st.add}
+              </Button>
+            )}
+          </section>
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="modal-footer">

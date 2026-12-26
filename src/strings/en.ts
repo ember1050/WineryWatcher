@@ -1000,6 +1000,10 @@ export const en = {
       stepOf: (code: string) => `Step of ${code}`,
       add: 'Add a step',
       submit: 'Add step',
+      nameFirst: 'Enter a name for the step.',
+      remove: (name: string) => `Remove ${name}`,
+      /** In the new-order window. */
+      draftHint: 'Each becomes a work order under this one, with its person and date.',
       template: 'Template',
       noTemplate: 'None',
       partOf: 'Part of',

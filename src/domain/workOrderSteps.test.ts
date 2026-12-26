@@ -3,7 +3,9 @@ import { planFiltration } from './fields'
 import type { PlannedOperation, WinerySettings, WorkOrder, WorkOrderTemplate } from './types'
 import {
   cancelSteps,
+  draftStepTypes,
   filteringPlan,
+  fittingSteps,
   openStepsOf,
   ridesOnParent,
   stepProgress,
@@ -11,6 +13,7 @@ import {
   stepTemplateChoices,
   stepTypes,
   takesSteps,
+  templateSteps,
   unfilteredPlan,
 } from './workOrderSteps'
 
@@ -67,6 +70,15 @@ describe('steps under a work order (#15)', () => {
     expect(stepTypes(parent, [...orders, order('filter', { parentId: 'parent', type: 'Filtration' })])).not.toContain('Filtration')
   })
 
+  it('offers the same steps while an order is made, its move planned or not, and keeps those that fit a new type', () => {
+    expect(draftStepTypes('Racking', [])).toEqual(stepTypes({ ...parent, id: 'new' }, orders))
+    expect(draftStepTypes('Racking', [{ type: 'Filtration' }])).not.toContain('Filtration')
+    expect(draftStepTypes('General', [])).not.toContain('Filtration')
+    const steps = [{ type: 'Filtration' as const, name: 'a' }, { type: 'Cleaning' as const, name: 'b' }, { type: 'Filtration' as const, name: 'c' }]
+    expect(fittingSteps('Splitting', steps).map((step) => step.name)).toEqual(['a', 'b'])
+    expect(fittingSteps('General', steps).map((step) => step.name)).toEqual(['b'])
+  })
+
   it('lets a template bring templates as steps that bring none themselves, Filtration only under a move', () => {
     const filtration = template('filtration', 'Filtration')
     const clean = template('clean', 'Cleaning')
@@ -74,6 +86,11 @@ describe('steps under a work order (#15)', () => {
     const templates = [filtration, clean, bringing, template('rack', 'Racking')]
     expect(stepTemplateChoices(template('rack', 'Racking'), templates).map((item) => item.id)).toEqual(['filtration', 'clean'])
     expect(stepTemplateChoices(clean, templates).map((item) => item.id)).toEqual([])
+    // An order made from one gets them in its order, leaving out any deleted since.
+    expect(templateSteps({ stepTemplateIds: ['clean', 'gone', 'filtration'] }, templates)).toEqual([
+      { templateId: 'clean', type: 'Cleaning', name: 'clean' },
+      { templateId: 'filtration', type: 'Filtration', name: 'filtration' },
+    ])
   })
 
   it('cancels an order’s unfinished steps with it, leaving those done and other orders', () => {
