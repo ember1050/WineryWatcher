@@ -419,9 +419,10 @@
   padding: 0;
 }
 
-.order-round-choices label {
+.order-round td .order-round-choices label {
   align-items: center;
   display: flex;
+  flex-direction: row;
   gap: var(--space-1);
 }
 
