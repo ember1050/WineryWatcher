@@ -5,9 +5,9 @@ const fields = 'input:not([type="hidden"]):not(:disabled), select:not(:disabled)
  * start at once. A phone keeps focus where it is, so the keyboard doesn't
  * jump up over the form.
  */
-export function focusFirstField(root: HTMLElement | null) {
+export function focusFirstField(root: HTMLElement | null, options?: FocusOptions) {
   if (!root || !window.matchMedia('(pointer: fine)').matches) return
-  root.querySelector<HTMLElement>(fields)?.focus()
+  root.querySelector<HTMLElement>(fields)?.focus(options)
 }
 
 /** Opens a dialog as a modal, with focus in its first field on a computer. */

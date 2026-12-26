@@ -32,6 +32,18 @@
   padding: var(--space-6) var(--space-7) var(--space-7);
 }
 
+/* A work-order template's editor (#15), under the list of them. */
+.templateEditor {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.editorTitle {
+  color: var(--color-text-strong);
+  font-size: var(--text-md);
+  margin: 0;
+}
+
 /* A reading set's measurements, in the order they're recorded. */
 .measurements {
   border: 0;

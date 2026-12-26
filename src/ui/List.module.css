@@ -22,6 +22,12 @@
   padding: var(--space-4) var(--space-7);
 }
 
+/* The row being edited in the form under its list. */
+.current {
+  background: var(--color-row-selected);
+  box-shadow: inset 3px 0 0 var(--color-focus);
+}
+
 /* The row being dragged into place lifts off the list. */
 .dragging {
   background: var(--color-row-selected);

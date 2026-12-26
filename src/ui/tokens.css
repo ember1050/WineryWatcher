@@ -151,6 +151,8 @@
 
   /* Layout */
   --sidebar-width: 66px;
+  /* The bar across the top, which stays as the page scrolls. */
+  --topbar-height: 57px;
 }
 
 /*

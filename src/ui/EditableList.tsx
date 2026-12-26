@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { EditButton } from './Button'
 import styles from './EditableList.module.css'
+import { focusFirstField } from './focus'
 import { List, ListItem } from './List'
 import { useRowMoves } from './rowMoves'
 import { MoveAnnouncement, RowHandle } from './SortableList'
@@ -17,10 +18,12 @@ export interface ListMoves<T> {
  * another. `form` gets no item when it's the add form, and calls `done` once
  * saved; the add form then starts over empty. Read-only, it shows only the
  * items in use, with no buttons or form. With `move`, rows can be dragged into order.
+ * With `editBelow`, an item is edited in the form underneath instead, for forms too big for a row.
  */
 export function EditableList<T extends { id: string; name: string; active?: boolean }>({
   actions,
   addable,
+  editBelow = false,
   editable = true,
   form,
   items,
@@ -33,6 +36,8 @@ export function EditableList<T extends { id: string; name: string; active?: bool
   actions?: (item: T) => ReactNode
   /** Shows the add form; by default, when the list is editable. */
   addable?: boolean
+  /** Edits an item in the form underneath, where new ones are added, marking its row, rather than in the row. */
+  editBelow?: boolean
   /** False shows the list read-only. */
   editable?: boolean
   form: (item: T | undefined, done: () => void) => ReactNode
@@ -47,6 +52,14 @@ export function EditableList<T extends { id: string; name: string; active?: bool
   const [added, setAdded] = useState(0)
   const shown = editable ? items : items.filter((item) => item.active !== false)
   const movable = editable && move !== undefined && shown.length > 1
+  const editing = editBelow ? shown.find((item) => item.id === editingId) : undefined
+  const formRef = useRef<HTMLDivElement>(null)
+  // An item opened for editing underneath comes into view, with focus in its first field.
+  useEffect(() => {
+    if (!editBelow || !editingId) return
+    formRef.current?.scrollIntoView({ block: 'start' })
+    focusFirstField(formRef.current, { preventScroll: true })
+  }, [editBelow, editingId])
   const { announcement, dragging, listRef, moveWithKeys, startDrag } = useRowMoves<T>({
     count: shown.length,
     moved: move?.moved ?? (() => ''),
@@ -56,7 +69,7 @@ export function EditableList<T extends { id: string; name: string; active?: bool
     <>
       <List label={label} listRef={movable ? listRef : undefined} scroll={scroll}>
         {shown.map((item) =>
-          item.id === editingId ? (
+          item.id === editingId && !editBelow ? (
             <ListItem id={item.id} key={item.id}>
               {form(item, () => setEditingId(null))}
             </ListItem>
@@ -70,6 +83,7 @@ export function EditableList<T extends { id: string; name: string; active?: bool
                   </>
                 )
               }
+              current={item.id === editing?.id}
               dragging={dragging === item.id}
               id={item.id}
               key={item.id}
@@ -89,9 +103,9 @@ export function EditableList<T extends { id: string; name: string; active?: bool
         )}
       </List>
       {movable && <MoveAnnouncement>{announcement}</MoveAnnouncement>}
-      {(addable ?? editable) && (
-        <div className={styles.add} key={added}>
-          {form(undefined, () => setAdded((count) => count + 1))}
+      {((addable ?? editable) || editing) && (
+        <div className={styles.add} key={editing ? `edit-${editing.id}` : `add-${added}`} ref={formRef}>
+          {editing ? form(editing, () => setEditingId(null)) : form(undefined, () => setAdded((count) => count + 1))}
         </div>
       )}
     </>

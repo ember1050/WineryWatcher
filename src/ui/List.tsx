@@ -30,6 +30,7 @@ export function List({
 export function ListItem({
   actions,
   children,
+  current = false,
   detail,
   dragging = false,
   id,
@@ -39,6 +40,8 @@ export function ListItem({
 }: {
   actions?: ReactNode
   children?: ReactNode
+  /** The item being edited elsewhere, such as in the form under its list. */
+  current?: boolean
   detail?: ReactNode
   /** The row being dragged into place, lifted off the list. */
   dragging?: boolean
@@ -50,7 +53,7 @@ export function ListItem({
   title?: ReactNode
 }) {
   return (
-    <li className={cx(styles.item, dragging && styles.dragging)} data-id={id}>
+    <li aria-current={current || undefined} className={cx(styles.item, dragging && styles.dragging, current && styles.current)} data-id={id}>
       {leading}
       {children ?? (
         <div className={styles.text}>

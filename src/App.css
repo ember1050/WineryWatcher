@@ -2665,7 +2665,7 @@ button {
   border-bottom: 1px solid var(--ink-650);
   color: var(--surface-warm);
   gap: 14px;
-  min-height: 57px;
+  min-height: var(--topbar-height);
   padding: 7px 14px;
   backdrop-filter: none;
 }
@@ -4431,10 +4431,14 @@ button {
     padding-bottom: 63px;
   }
 
+  :root {
+    --topbar-height: 51px;
+  }
+
   /* One line of title, so the logo, title, and buttons share a centre. */
   .topbar {
     align-items: center;
-    min-height: 51px;
+    min-height: var(--topbar-height);
     padding: 6px 9px;
   }
 

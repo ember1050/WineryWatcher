@@ -318,6 +318,9 @@ export const en = {
       stepsHint: 'Each order made from it gets these as its steps.',
       /** One order for several tanks, a row each (#15). */
       severalTanks: 'One order for several tanks, a row each',
+      /** The editor under the list: a template's new, or the one being edited. */
+      newTemplate: 'New template',
+      editing: (name: string) => `Editing ${name}`,
     },
 
     forms: {
