@@ -403,6 +403,9 @@ export const en = {
         text: (long: boolean) => (long ? 'Text, several lines' : 'Text'),
         number: (unit: string, decimals: number) => [`Number`, unit, `${decimals} ${decimals === 1 ? 'decimal' : 'decimals'}`].filter(Boolean).join(' · '),
         choice: (source: string, multiple: boolean) => `${multiple ? 'Choices' : 'Choice'} from ${source}`,
+        /** Before an owner's list, named as a link to it; ends in a space. */
+        choiceFrom: (multiple: boolean) => (multiple ? 'Choices from ' : 'Choice from '),
+        showList: (name: string) => `Show the ${name} list`,
         date: 'Date',
         'yes-no': 'Yes or no',
         step: 'Checklist step',

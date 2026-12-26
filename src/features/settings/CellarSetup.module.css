@@ -110,6 +110,16 @@
 }
 
 /* One of the winery's lists, with its options under it. */
+/* Shown from a field that draws on it, just below the bar across the top, and outlined until left. */
+.optionList {
+  scroll-margin-top: calc(var(--topbar-height) + var(--space-4));
+}
+
+.optionList:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
 .optionList + .optionList,
 .optionListAdd {
   border-top: 1px solid var(--color-panel-border);

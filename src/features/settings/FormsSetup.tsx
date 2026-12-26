@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { winerySettings } from '../../domain/domain'
-import { builtInSources, fieldInUse, fieldsUsingList, fieldTypesFor, listSource, wineryFields } from '../../domain/fields'
+import { builtInSources, fieldInUse, fieldsUsingList, fieldTypesFor, listSource, sourceList, wineryFields } from '../../domain/fields'
 import {
   alwaysOnBatchForm,
   batchBuiltIns,
@@ -289,7 +289,7 @@ function FieldsSection({ target }: { target: FieldTarget }) {
             ? (builtIn.kind === 'batch' ? settings.batchLabels?.[builtIn.key] : settings.workOrderLabels?.[builtIn.key])
               ? s.fields.renamed(appName(builtIn))
               : s.fields.builtIn
-            : field && fieldSummary(field, lists)
+            : field && <FieldSummary field={field} lists={lists} />
         }
         scroll={false}
       />
@@ -411,6 +411,29 @@ function FieldForm({ item, onDone, target }: FormProps<FieldDefinition> & { targ
   )
 }
 
+/** Where an owner's list is on the page, for a field drawing on it to link to. */
+const listAnchor = (listId: string) => `list-${listId}`
+
+/** A field's line in Settings; one drawing on an owner's list links to it, below in Lists. */
+function FieldSummary({ field, lists }: { field: FieldDefinition; lists: OptionList[] }) {
+  const listId = field.type === 'choice' ? sourceList(field.source) : undefined
+  const list = lists.find((item) => item.id === listId)
+  if (!list) return fieldSummary(field, lists)
+  const show = () => {
+    const section = document.getElementById(listAnchor(list.id))
+    section?.scrollIntoView({ block: 'start' })
+    section?.focus({ preventScroll: true })
+  }
+  return (
+    <>
+      {s.fields.summary.choiceFrom(field.multiple === true)}
+      <button aria-label={s.fields.summary.showList(list.name)} className="text-link" onClick={show} type="button">
+        {list.name}
+      </button>
+    </>
+  )
+}
+
 /** Owners' own lists of options, each with its options; cellar workers add options when an owner allows. */
 function ListsSection() {
   const { can, data } = useWinery()
@@ -429,7 +452,7 @@ function ListsSection() {
         const options = state.listItems.filter((item) => item.listId === list.id)
         const using = fieldsUsingList(settings, list.id).map((field) => field.label)
         return (
-          <section aria-label={list.name} className={styles.optionList} key={list.id}>
+          <section aria-label={list.name} className={styles.optionList} id={listAnchor(list.id)} key={list.id} tabIndex={-1}>
             {renaming === list.id ? (
               <div className={styles.optionListRename}>
                 <ListForm item={list} onDone={() => setRenaming(null)} />
