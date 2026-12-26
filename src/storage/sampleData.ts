@@ -141,20 +141,32 @@ export const initialWorkOrderFields: FieldDefinition[] = [
   { id: 'field-sanitizer', target: 'work-order', label: 'Sanitizer', type: 'choice', source: 'list:list-sanitizer', multiple: false, active: true },
 ]
 
-/** What a filtration records besides the wine lost (#16): its grade, the filter sheets, and how many. */
+/** What a filtration records besides the wine lost (#16): its grade and the filter sheets, each picked from a list, and how many. */
 export const initialFiltrationFields: FieldDefinition[] = [
-  { id: 'field-filtration-grade', target: 'filtration', label: 'Filtration grade', type: 'text', active: true },
-  { id: 'field-filter-sheets', target: 'filtration', label: 'Filter sheets', type: 'text', active: true },
+  { id: 'field-filtration-grade', target: 'filtration', label: 'Filtration grade', type: 'choice', source: 'list:list-filtration-grade', multiple: false, active: true },
+  { id: 'field-filter-sheets', target: 'filtration', label: 'Filter sheets', type: 'choice', source: 'list:list-filter-sheets', multiple: false, active: true },
   { id: 'field-sheet-count', target: 'filtration', label: 'Number of sheets', type: 'number', decimals: 0, active: true },
 ]
 
-/** The Sanitizer field's options: an owner's own list, as Settings › Forms makes one. */
-export const initialOptionLists: OptionList[] = [{ id: 'list-sanitizer', name: 'Sanitizer' }]
+/** The Sanitizer field's options, and a filtration's grades and sheets: owners' own lists, as Settings › Forms makes them. */
+export const initialOptionLists: OptionList[] = [
+  { id: 'list-sanitizer', name: 'Sanitizer' },
+  { id: 'list-filtration-grade', name: 'Filtration grades' },
+  { id: 'list-filter-sheets', name: 'Filter sheets' },
+]
 
 export const initialListItems: ListItem[] = [
   { id: 'sanitizer-citric-acid', listId: 'list-sanitizer', name: 'Citric acid', active: true },
   { id: 'sanitizer-peracetic-acid', listId: 'list-sanitizer', name: 'Peracetic acid', active: true },
   { id: 'sanitizer-ozone', listId: 'list-sanitizer', name: 'Ozone', active: true },
+  { id: 'grade-coarse', listId: 'list-filtration-grade', name: 'Coarse', active: true },
+  { id: 'grade-clarifying', listId: 'list-filtration-grade', name: 'Clarifying', active: true },
+  { id: 'grade-fine', listId: 'list-filtration-grade', name: 'Fine', active: true },
+  { id: 'grade-sterile', listId: 'list-filtration-grade', name: 'Sterile', active: true },
+  // Sheets by what they're made of; a winery adds the ones it buys, by name.
+  { id: 'sheets-cellulose', listId: 'list-filter-sheets', name: 'Cellulose', active: true },
+  { id: 'sheets-kieselguhr', listId: 'list-filter-sheets', name: 'Cellulose with kieselguhr', active: true },
+  { id: 'sheets-carbon', listId: 'list-filter-sheets', name: 'Activated carbon', active: true },
 ]
 
 /** A new winery's settings: the defaults, with the fields and list above. */

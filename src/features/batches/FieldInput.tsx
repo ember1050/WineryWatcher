@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ChoiceOption, FieldDraft } from '../../domain/fields'
 import type { FieldDefinition } from '../../domain/types'
 import { strings } from '../../strings'
+import { numberEntry } from '../../systems/fields'
 import styles from './FieldInput.module.css'
 
 const t = strings.batches.start
@@ -121,7 +122,7 @@ export function FieldInput({
       )}
       {field.type === 'number' && (
         <div className="input-suffix">
-          <input onChange={change} required={required} step="any" type="number" value={text} />
+          <input {...numberEntry(field)} onChange={change} required={required} type="number" value={text} />
           {field.unit && <b>{field.unit}</b>}
         </div>
       )}

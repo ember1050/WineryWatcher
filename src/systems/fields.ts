@@ -16,6 +16,10 @@ export const batchLabel = (settings: Pick<WinerySettings, 'batchLabels'>, key: B
 export const workOrderLabel = (settings: Pick<WinerySettings, 'workOrderLabels'>, key: WorkOrderBuiltIn, own = strings.workOrders.builtIns[key]) =>
   settings.workOrderLabels?.[key]?.trim() || own
 
+/** How a number field's input takes it: a whole number from the number keypad, or any number with a decimal point. */
+export const numberEntry = (field: Pick<FieldDefinition, 'decimals'>) =>
+  field.decimals === 0 ? ({ inputMode: 'numeric', step: 1 } as const) : ({ inputMode: 'decimal', step: 'any' } as const)
+
 /** Where a choice field's options come from, as Settings names it. */
 export function sourceName(source: ChoiceSource | undefined, lists: OptionList[]) {
   const listId = sourceList(source)

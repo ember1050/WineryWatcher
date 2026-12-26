@@ -10,6 +10,7 @@ import { Button } from '../../ui/Button'
 import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Note } from '../../ui/Note'
 import { FieldInput } from '../batches/FieldInput'
+import { useOptionAdder } from '../batches/useOptionAdder'
 
 /** A step to add: from a template, or of a type, named. */
 export interface StepChoice {
@@ -237,6 +238,7 @@ export function StepFiltration({
   parent: WorkOrder
 }) {
   const { state } = useWinery().data
+  const addOption = useOptionAdder()
   const fields = wineryFields(winerySettings(state.settings), 'filtration').filter((field) => field.active)
   const values = planFiltration(parent.operation)?.fields ?? {}
   // What's typed, so a number still being typed ("4.") isn't lost; it's saved once it is one.
@@ -262,9 +264,11 @@ export function StepFiltration({
         <div className="order-field-inputs">
           {fields.map((field) => (
             <FieldInput
+              addError={addOption.error}
               draft={drafts[field.id]}
               field={field}
               key={field.id}
+              onAddOption={addOption.adder(field)}
               onChange={(draft) => change(field, draft)}
               options={choiceOptions(field.source, state)}
               required={false}

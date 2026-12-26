@@ -17,6 +17,7 @@ import {
 import type { FieldDefinition, FieldValue, InventoryLot, TreatmentProduct, WorkOrderFieldItem, WorkOrderRound } from '../../domain/types'
 import { orderFieldRows, stillToDoOf } from '../../domain/workOrderFields'
 import { strings } from '../../strings'
+import { numberEntry } from '../../systems/fields'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 
@@ -105,10 +106,9 @@ function FieldCell({
     <input
       aria-label={label}
       disabled={disabled}
-      inputMode={kind === 'number' ? 'decimal' : undefined}
+      {...(kind === 'number' ? numberEntry(field) : {})}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={nextRow}
-      step={kind === 'number' ? 'any' : undefined}
       type={kind}
       value={text}
     />

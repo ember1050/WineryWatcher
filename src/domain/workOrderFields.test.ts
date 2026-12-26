@@ -129,6 +129,11 @@ describe('the work-order fields a winery starts with (#15)', () => {
     const steps = state.workOrderTemplates.flatMap((template) => template.stepTemplateIds ?? [])
     expect(steps).toEqual(['template-filtration'])
     expect(steps.filter((id) => !state.workOrderTemplates.some((template) => template.id === id))).toEqual([])
+    // Each choice field it starts with, a filtration's too (#16), draws on a list it has, with options.
+    for (const field of (settings.fields ?? []).filter((item) => item.type === 'choice')) {
+      expect(settings.lists?.map((list) => list.id)).toContain(sourceList(field.source))
+      expect(choiceOptions(field.source, state).length).toBeGreaterThan(0)
+    }
     const sanitizer = wineryFields(settings, 'work-order').find((field) => field.type === 'choice')
     expect(settings.lists?.map((list) => list.id)).toContain(sourceList(sanitizer?.source))
     expect(choiceOptions(sanitizer?.source, state).map((option) => option.name)).toEqual(['Citric acid', 'Peracetic acid', 'Ozone'])
