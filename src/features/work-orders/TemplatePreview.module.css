@@ -1,0 +1,26 @@
+/* A work-order template's preview (#15): an order from it, as it prints. */
+.preview {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.title {
+  color: var(--color-label);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-bold);
+  margin: 0;
+}
+
+.hint {
+  color: var(--color-hint);
+  font-size: var(--text-2xs);
+  margin: 0;
+}
+
+/* The sheet, white as paper. */
+.paper {
+  background: var(--white);
+  border-radius: var(--radius-md);
+  margin-top: var(--space-2);
+}

@@ -39,6 +39,7 @@ import { ActiveToggle, Button, EditButton } from '../../ui/Button'
 import { EditableList } from '../../ui/EditableList'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
+import { TemplatePreview } from '../work-orders/TemplatePreview'
 import { Input, Select, TextArea } from '../../ui/Input'
 import { List, ListItem } from '../../ui/List'
 import { Note } from '../../ui/Note'
@@ -330,71 +331,87 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
   const [severalTanks, setSeveralTanks] = useState(item?.severalTanks === true)
   const stepChoices = stepTemplateChoices({ id: item?.id ?? '', type: draft.type as WorkOrderType }, state.workOrderTemplates)
   const stepTemplateIds = stepIds.filter((id) => stepChoices.some((choice) => choice.id === id))
+  const minutes = Number(draft.estimate)
   return (
     <div className={styles.templateEditor}>
       <h3 className={styles.editorTitle}>{item ? s.orders.editing(item.name) : s.orders.newTemplate}</h3>
-      <InlineForm
-        error={save.error}
-        onCancel={item ? onDone : undefined}
-        onSubmit={() =>
-          save.run({
-            ...draft,
-            type: draft.type as WorkOrderType,
-            id: item?.id,
-            items,
-            stepTemplateIds,
-            severalTanks,
-          }) && onDone()
-        }
-        submitLabel={item ? c.save : s.orders.add}
-      >
-        <Field label={s.name}>
-          <Input {...bind('name')} />
-        </Field>
-        <Field label={workOrderLabel(settings, 'type', s.orders.type)}>
-          <Select {...bind('type')}>
-            {workOrderTypes.map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={workOrderLabel(settings, 'estimate', s.orders.estimate)}>
-          <Input inputMode="numeric" min="0" step="1" type="number" {...bind('estimate')} />
-        </Field>
-        <Field label={workOrderLabel(settings, 'description', s.orders.details)} wide>
-          <TextArea rows={2} {...bind('description')} />
-        </Field>
-        <WorkOrderFieldsEditor items={items} onChange={setItems} />
-        {forSeveralTanks(draft.type as WorkOrderType) && (
-          <CheckboxField checked={severalTanks} label={s.orders.severalTanks} onChange={(event) => setSeveralTanks(event.target.checked)} wide />
-        )}
-        <Field hint={s.orders.readingSetHint} label={s.orders.readingSet}>
-          <Select {...bind('readingSetId')}>
-            <option value="">{s.orders.noReadingSet}</option>
-            {sets.map((set) => (
-              <option key={set.id} value={set.id}>
-                {set.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {stepChoices.length > 0 && (
-          <fieldset className={styles.measurements} data-wide>
-            <legend className={styles.legend}>{s.orders.steps}</legend>
-            {stepChoices.map((choice) => (
-              <CheckboxField
-                checked={stepIds.includes(choice.id)}
-                key={choice.id}
-                label={choice.name}
-                onChange={(event) =>
-                  setStepIds((current) => (event.target.checked ? [...current, choice.id] : current.filter((id) => id !== choice.id)))
-                }
-              />
-            ))}
-            <small className={styles.formRowNote}>{s.orders.stepsHint}</small>
-          </fieldset>
-        )}
-      </InlineForm>
+      <div className={styles.editorColumns}>
+        <InlineForm
+          error={save.error}
+          onCancel={item ? onDone : undefined}
+          onSubmit={() =>
+            save.run({
+              ...draft,
+              type: draft.type as WorkOrderType,
+              id: item?.id,
+              items,
+              stepTemplateIds,
+              severalTanks,
+            }) && onDone()
+          }
+          submitLabel={item ? c.save : s.orders.add}
+        >
+          <Field label={s.name}>
+            <Input {...bind('name')} />
+          </Field>
+          <Field label={workOrderLabel(settings, 'type', s.orders.type)}>
+            <Select {...bind('type')}>
+              {workOrderTypes.map((type) => (
+                <option key={type}>{type}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={workOrderLabel(settings, 'estimate', s.orders.estimate)}>
+            <Input inputMode="numeric" min="0" step="1" type="number" {...bind('estimate')} />
+          </Field>
+          <Field label={workOrderLabel(settings, 'description', s.orders.details)} wide>
+            <TextArea rows={2} {...bind('description')} />
+          </Field>
+          <WorkOrderFieldsEditor items={items} onChange={setItems} />
+          {forSeveralTanks(draft.type as WorkOrderType) && (
+            <CheckboxField checked={severalTanks} label={s.orders.severalTanks} onChange={(event) => setSeveralTanks(event.target.checked)} wide />
+          )}
+          <Field hint={s.orders.readingSetHint} label={s.orders.readingSet}>
+            <Select {...bind('readingSetId')}>
+              <option value="">{s.orders.noReadingSet}</option>
+              {sets.map((set) => (
+                <option key={set.id} value={set.id}>
+                  {set.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {stepChoices.length > 0 && (
+            <fieldset className={styles.measurements} data-wide>
+              <legend className={styles.legend}>{s.orders.steps}</legend>
+              {stepChoices.map((choice) => (
+                <CheckboxField
+                  checked={stepIds.includes(choice.id)}
+                  key={choice.id}
+                  label={choice.name}
+                  onChange={(event) =>
+                    setStepIds((current) => (event.target.checked ? [...current, choice.id] : current.filter((id) => id !== choice.id)))
+                  }
+                />
+              ))}
+              <small className={styles.formRowNote}>{s.orders.stepsHint}</small>
+            </fieldset>
+          )}
+        </InlineForm>
+        <div className={styles.previewColumn}>
+          <TemplatePreview
+            template={{
+              name: draft.name,
+              type: draft.type as WorkOrderType,
+              estimatedMinutes: draft.estimate.trim() && Number.isInteger(minutes) && minutes >= 0 ? minutes : undefined,
+              description: draft.description,
+              items,
+              stepTemplateIds,
+              severalTanks,
+            }}
+          />
+        </div>
+      </div>
     </div>
   )
 }

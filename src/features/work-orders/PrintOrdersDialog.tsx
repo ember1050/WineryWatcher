@@ -49,8 +49,11 @@ export function PrintOrdersDialog({ now, onClose, orders }: { now: number; onClo
   )
 }
 
-/** One order on paper, with its steps (#15) as parts of the same sheet; a step is such a part. */
-function OrderSheet({ now, order, part = false, state }: { now: number; order: WorkOrder; part?: boolean; state: WineryState }) {
+/**
+ * One order on paper, with its steps (#15) as parts of the same sheet; a step is such a part. A
+ * detail not known yet, as in a template's preview, is a line to write on.
+ */
+export function OrderSheet({ now, order, part = false, state }: { now: number; order: WorkOrder; part?: boolean; state: WineryState }) {
   const productId =
     order.operation?.kind === 'treatment' ? order.operation.input.productId : order.round?.kind === 'treatment' ? order.round.productId : undefined
   const product = productId ? state.treatmentProducts.find((item) => item.id === productId) : undefined
@@ -62,7 +65,7 @@ function OrderSheet({ now, order, part = false, state }: { now: number; order: W
     [workOrderLabel(settings, 'type', p.type), order.type],
     [workOrderLabel(settings, 'target', p.target), order.target],
     [workOrderLabel(settings, 'assignee', p.assignee), order.assignee],
-    [workOrderLabel(settings, 'scheduled', p.scheduled), formatDateTime(order.scheduledAt)],
+    [workOrderLabel(settings, 'scheduled', p.scheduled), order.scheduledAt ? formatDateTime(order.scheduledAt) : ''],
     [p.status, workOrderStatusLabel(workOrderStatus(order, now))],
   ]
   if (order.estimatedMinutes !== undefined) details.push([workOrderLabel(settings, 'estimate', p.estimate), p.minutes(order.estimatedMinutes)])
@@ -79,7 +82,7 @@ function OrderSheet({ now, order, part = false, state }: { now: number; order: W
         {details.map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{value}</dd>
+            <dd className={value ? undefined : styles.line}>{value}</dd>
           </div>
         ))}
       </dl>

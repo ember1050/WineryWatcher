@@ -32,7 +32,7 @@
   padding: var(--space-6) var(--space-7) var(--space-7);
 }
 
-/* A work-order template's editor (#15), under the list of them. */
+/* A work-order template's editor (#15): the form, and beside it an order from it as it prints. */
 .templateEditor {
   display: grid;
   gap: var(--space-4);
@@ -42,6 +42,30 @@
   color: var(--color-text-strong);
   font-size: var(--text-md);
   margin: 0;
+}
+
+.editorColumns {
+  align-items: start;
+  display: grid;
+  gap: var(--space-7);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+/* The preview stays in view beside a long form. */
+.previewColumn {
+  min-width: 0;
+  position: sticky;
+  top: var(--space-4);
+}
+
+@media (max-width: 1180px) {
+  .editorColumns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .previewColumn {
+    position: static;
+  }
 }
 
 /* A reading set's measurements, in the order they're recorded. */
