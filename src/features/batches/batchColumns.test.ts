@@ -13,7 +13,7 @@ const settings = {
     field('organic', { type: 'yes-no' }),
     field('notes', {}),
     field('old', { active: false }),
-    field('sample', { target: 'reading' }),
+    field('grade', { target: 'filtration' }),
   ],
 }
 const lists = {

@@ -395,7 +395,7 @@
   width: 7em;
 }
 
-/* A reading set's own fields, one per column (#15). */
+/* A tank's fields, one per column (#15). */
 .order-round td input:not([type]),
 .order-round td select {
   min-height: 30px;

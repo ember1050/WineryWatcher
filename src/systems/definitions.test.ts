@@ -3,7 +3,7 @@ import { winerySettings } from '../domain/domain'
 import { batchFormItems, batchFormRows, wineryForms } from '../domain/forms'
 import { formatDate } from '../domain/format'
 import { roomSize, toMeters } from '../domain/layout'
-import type { BatchFormItem, PlannedAddition, TreatmentProduct } from '../domain/types'
+import type { BatchFormItem, FieldDefinition, FormItem, PlannedAddition, TreatmentProduct } from '../domain/types'
 import { sampleWineryState, type WineryState } from '../storage/wineryData'
 import {
   canDeleteItem,
@@ -383,8 +383,8 @@ describe('reading sets (#8)', () => {
   it('offers the provided sets until an owner changes one, which keeps its place as the winery\'s copy', () => {
     expect(names()).toEqual(['Fermentation check', 'Lab panel'])
     const edited = save({ id: 'reading-lab-panel', name: 'Lab', items: [{ metricId: 'ph' }, { metricId: 'missing' }, { metricId: 'ph' }] })
-    expect(sets(edited).map((set) => [set.name, set.items.map((item) => ('metricId' in item ? item.metricId : item.fieldId))])).toEqual([
-      ['Fermentation check', ['density', 'temperature', 'field-sample-from']],
+    expect(sets(edited).map((set) => [set.name, set.items.map((item) => item.metricId)])).toEqual([
+      ['Fermentation check', ['density', 'temperature']],
       ['Lab', ['ph']],
     ])
   })
@@ -395,37 +395,13 @@ describe('reading sets (#8)', () => {
     expect(() => save({ items: [{ metricId: 'missing' }] })).toThrow('Choose at least one measurement.')
   })
 
-  // A reading field, Sample from, with its own options (#8).
-  const field = (input: Partial<FieldInput>, from = state) =>
-    apply(
-      saveField(
-        from,
-        { target: 'reading', label: 'Sample from', type: 'choice', long: false, unit: '', decimals: '', source: 'new', options: 'Top\nBottom', multiple: false, ...input },
-        context,
-      ).changes,
-      from,
-    )
-  const withField = field({})
-  const sampleFrom = winerySettings(withField.settings).fields![0]
-
-  it("keeps reading fields in the set's order, required only where ticked, and still needs a measurement", () => {
-    const saved = save({ items: [{ fieldId: sampleFrom.id, required: true }, { metricId: 'ph' }, { fieldId: 'missing' }, { fieldId: sampleFrom.id }] }, withField)
-    expect(sets(saved).at(-1)!.items).toEqual([{ fieldId: sampleFrom.id, required: true }, { metricId: 'ph' }])
-    expect(() => save({ items: [{ fieldId: sampleFrom.id }] }, withField)).toThrow('Choose at least one measurement.')
-    // A reading note holds text, a choice, or yes or no, and never takes a measurement's name.
-    expect(() => field({ label: 'Lab', type: 'number' })).toThrow('A reading note holds text, a choice, or yes or no. Numbers are measurements, under Analyses.')
-    expect(() => field({ label: 'PH', type: 'text' })).toThrow('That field name already exists.')
-  })
-
-  it('counts values given with readings as in use, and deletes an unused field from the sets that ask for it', () => {
-    const inSet = save({ items: [{ metricId: 'ph' }, { fieldId: sampleFrom.id }] }, withField)
-    const [top, bottom] = inSet.listItems
-    const [first, ...rest] = inSet.batches
-    const recorded = { ...inSet, batches: [{ ...first, events: [{ ...first.events[0], fields: { [sampleFrom.id]: top.id } }, ...first.events.slice(1)] }, ...rest] }
-    expect(() => deleteField(recorded, sampleFrom.id, context)).toThrow('Batches have values for Sample from, so it can only be turned off.')
-    expect([canDeleteItem(recorded, 'listItems', top.id), canDeleteItem(recorded, 'listItems', bottom.id)]).toEqual([false, true])
-    const deleted = apply(deleteField(inSet, sampleFrom.id, context).changes, inSet)
-    expect(sets(deleted).at(-1)!.items).toEqual([{ metricId: 'ph' }])
+  it('drops the rows an older version kept for reading fields, keeping the measurements', () => {
+    // A reading field, and a set row asking for it, as an older version saved them (#8).
+    const sampleFrom = { id: 'sample-from', target: 'reading', label: 'Sample from', type: 'text', active: true } as unknown as FieldDefinition
+    const older = { ...state, settings: [{ ...winerySettings(state.settings), fields: [sampleFrom] }] }
+    const items = [{ fieldId: 'sample-from', required: true }, { metricId: 'ph' }] as unknown as FormItem[]
+    expect(sets(save({ items }, older)).at(-1)!.items).toEqual([{ metricId: 'ph' }])
+    expect(() => save({ items: items.slice(0, 1) }, older)).toThrow('Choose at least one measurement.')
   })
 
   it("deletes a provided set until it's restored, and the winery's own for good", () => {
@@ -503,6 +479,16 @@ describe('batch fields and lists (#9)', () => {
     expect(canDeleteItem(valued, 'listItems', schmidt.id)).toBe(true)
     const listId = settingsOf(valued).lists![0].id
     expect(() => deleteList(valued, listId, context)).toThrow("Grower takes options from Grower, so it can't be deleted.")
+  })
+
+  it("counts a filtration's values kept on a move's timeline entry as in use (#16)", () => {
+    const withGrade = field({ target: 'filtration', label: 'Grade', options: 'Fine\nCoarse' })
+    const grade = settingsOf(withGrade).fields![0]
+    const [fine, coarse] = withGrade.listItems
+    const [first, ...rest] = withGrade.batches
+    const racked = { ...withGrade, batches: [{ ...first, events: [{ ...first.events[0], fields: { [grade.id]: fine.id } }, ...first.events.slice(1)] }, ...rest] }
+    expect(() => deleteField(racked, grade.id, context)).toThrow('Batches have values for Grade, so it can only be turned off.')
+    expect([canDeleteItem(racked, 'listItems', fine.id), canDeleteItem(racked, 'listItems', coarse.id)]).toEqual([false, true])
   })
 
   it('deletes a field no batch has a value for, taking it off the forms that ask for it', () => {

@@ -16,8 +16,7 @@ export const providedForms: FormTemplate[] = [
     id: 'reading-fermentation-check',
     kind: 'reading',
     name: 'Fermentation check',
-    // Where the sample was taken: a reading note new wineries start with (#8); wineries without it aren't asked.
-    items: [{ metricId: 'density' }, { metricId: 'temperature' }, { fieldId: 'field-sample-from' }],
+    items: [{ metricId: 'density' }, { metricId: 'temperature' }],
   },
   {
     id: 'reading-lab-panel',
@@ -77,25 +76,14 @@ export function batchForms(settings: Pick<WinerySettings, 'forms' | 'removedForm
   return forms.length > 0 ? forms : providedForms.filter(ofKind('batch'))
 }
 
-/** The measurements a reading set records, in its order: those the winery has and shows. */
+/**
+ * The measurements a reading set records, in its order: those the winery has and shows. Rows
+ * an older version kept for reading fields, gone since, are passed over.
+ */
 export function setMeasurements(set: ReadingSet, definitions: AnalysisDefinition[]) {
   return set.items.flatMap((item) =>
     'metricId' in item ? definitions.filter((definition) => definition.id === item.metricId && !definition.hidden) : [],
   )
-}
-
-/** A row of the reading form a set gives: a measurement, or a field and whether it must be filled in. */
-export type ReadingRow = { definition: AnalysisDefinition } | { field: FieldDefinition; required: boolean }
-
-/** What a reading set asks for, in its order: the measurements shown, and the fields that are on (#8). */
-export function readingSetRows(set: ReadingSet, definitions: AnalysisDefinition[], fields: FieldDefinition[]): ReadingRow[] {
-  return set.items.flatMap((item): ReadingRow[] => {
-    if ('metricId' in item) {
-      return definitions.filter((definition) => definition.id === item.metricId && !definition.hidden).map((definition) => ({ definition }))
-    }
-    const field = fields.find((entry) => entry.id === item.fieldId && entry.target === 'reading')
-    return field?.active ? [{ field, required: item.required === true }] : []
-  })
 }
 
 /** The app's batch fields, in the order New batch asked for them before batch forms; designation came later. */

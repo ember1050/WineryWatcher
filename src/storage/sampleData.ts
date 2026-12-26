@@ -148,17 +148,11 @@ export const initialFiltrationFields: FieldDefinition[] = [
   { id: 'field-sheet-count', target: 'filtration', label: 'Number of sheets', type: 'number', decimals: 0, active: true },
 ]
 
-/** A reading note (#8), as an example: where the sample was taken, which the provided Fermentation check asks. */
-export const initialReadingFields: FieldDefinition[] = [
-  { id: 'field-sample-from', target: 'reading', label: 'Sample taken from', type: 'choice', source: 'list:list-sample-from', multiple: false, active: true },
-]
-
-/** The Sanitizer field's options, a filtration's grades and sheets, and where a sample was taken: owners' own lists, as Settings › Forms makes them. */
+/** The Sanitizer field's options, and a filtration's grades and sheets: owners' own lists, as Settings › Forms makes them. */
 export const initialOptionLists: OptionList[] = [
   { id: 'list-sanitizer', name: 'Sanitizer' },
   { id: 'list-filtration-grade', name: 'Filtration grades' },
   { id: 'list-filter-sheets', name: 'Filter sheets' },
-  { id: 'list-sample-from', name: 'Sample taken from' },
 ]
 
 export const initialListItems: ListItem[] = [
@@ -173,16 +167,13 @@ export const initialListItems: ListItem[] = [
   { id: 'sheets-cellulose', listId: 'list-filter-sheets', name: 'Cellulose', active: true },
   { id: 'sheets-kieselguhr', listId: 'list-filter-sheets', name: 'Cellulose with kieselguhr', active: true },
   { id: 'sheets-carbon', listId: 'list-filter-sheets', name: 'Activated carbon', active: true },
-  { id: 'sample-top', listId: 'list-sample-from', name: 'Top', active: true },
-  { id: 'sample-middle', listId: 'list-sample-from', name: 'Middle', active: true },
-  { id: 'sample-bottom', listId: 'list-sample-from', name: 'Bottom', active: true },
 ]
 
 /** A new winery's settings: the defaults, with the fields and lists above. */
 export const initialSettings: WinerySettings = {
   ...defaultSettings,
   id: 'winery',
-  fields: [...initialWorkOrderFields, ...initialFiltrationFields, ...initialReadingFields],
+  fields: [...initialWorkOrderFields, ...initialFiltrationFields],
   lists: initialOptionLists,
 }
 

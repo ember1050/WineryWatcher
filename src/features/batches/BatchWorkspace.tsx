@@ -96,7 +96,8 @@ export function BatchWorkspace({
   const settings = winerySettings(state.settings)
   const label = (key: BatchBuiltIn) => batchLabel(settings, key)
   // The winery's fields this batch has values for, even those now off (#9).
-  // Values of the winery's reading fields given with readings (#8), under the names they have now.
+  // Values of the winery's fields kept on a timeline entry, under the names they have now: a filtered
+  // move's (#16), or reading fields an older version recorded with readings (#8).
   const eventAnswers = (event: TimelineEvent) =>
     (settings.fields ?? []).flatMap((field) => {
       const value = event.fields?.[field.id]

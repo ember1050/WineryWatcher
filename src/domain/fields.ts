@@ -59,13 +59,9 @@ export function choiceOptions(source: ChoiceSource | undefined, lists: ChoiceLis
   return listId ? listed(lists.listItems.filter((item) => item.listId === listId)) : []
 }
 
-/** The kinds of field each record kind can have: readings' numbers are their measurements; only work orders have steps (#15). */
+/** The kinds of field each record kind can have: only work orders have checklist steps (#15). */
 export const fieldTypesFor = (target: FieldTarget): FieldType[] =>
-  target === 'reading'
-    ? ['text', 'choice', 'yes-no']
-    : target === 'work-order'
-      ? ['step', 'text', 'number', 'choice', 'date', 'yes-no']
-      : ['text', 'number', 'choice', 'date', 'yes-no']
+  target === 'work-order' ? ['step', 'text', 'number', 'choice', 'date', 'yes-no'] : ['text', 'number', 'choice', 'date', 'yes-no']
 
 /** The filtration a move's plan records, if it filters (#16). */
 export const planFiltration = (plan: PlannedOperation | undefined) =>
@@ -75,15 +71,14 @@ export const planFiltration = (plan: PlannedOperation | undefined) =>
 type OrderValues = Pick<WorkOrder, 'fields' | 'round'> & Partial<Pick<WorkOrder, 'operation'>>
 
 /**
- * Every set of field values kept: each batch's own, those given with its readings (#8), each work
- * order's (#15), those typed for each wine or tank in a table for several, not yet booked, and a
- * planned move's filtration (#16), not yet finalized.
+ * Every set of field values kept: each batch's own, those recorded on its timeline (a move's
+ * filtration, or reading fields from an older version), each work order's (#15), those typed for
+ * each tank in a table for several, not yet booked, and a planned move's filtration (#16).
  */
 const valuesIn = (batches: Batch[], workOrders: OrderValues[]) => [
   ...batches.flatMap((batch) => [batch.fields, ...batch.events.map((event) => event.fields)]),
   ...workOrders.flatMap((order) => [
     order.fields,
-    ...(order.round?.kind === 'analysis' ? Object.values(order.round.fieldValues ?? {}) : []),
     ...(order.round?.kind === 'tanks' ? Object.values(order.round.values ?? {}) : []),
     planFiltration(order.operation)?.fields,
   ]),

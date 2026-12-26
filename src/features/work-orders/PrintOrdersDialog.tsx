@@ -3,7 +3,7 @@ import { formatDateTime, winerySettings, workOrderStatus, workOrderStatusLabel }
 import { formatNumber, formatVolume } from '../../domain/format'
 import { isLotUsable } from '../../domain/inventory'
 import { wineryFields } from '../../domain/fields'
-import { measurementHeading, roundAmount, roundDose, roundFieldRows, roundTanks, roundWines, type TanksRound } from '../../domain/rounds'
+import { measurementHeading, roundAmount, roundDose, roundTanks, roundWines, type TanksRound } from '../../domain/rounds'
 import type { FieldDefinition, FieldValue, PlannedOperation, WorkOrder, WorkOrderFieldItem, WorkOrderRound } from '../../domain/types'
 import { orderFieldRows } from '../../domain/workOrderFields'
 import { stepsOf } from '../../domain/workOrderSteps'
@@ -252,7 +252,6 @@ function RoundSheet({ items, round, state }: { items?: WorkOrderFieldItem[]; rou
   const wines = roundWines(round, state.batches, state.vessels)
   if (round.kind === 'analysis') {
     const definitions = round.metricIds.flatMap((id) => state.analysisDefinitions.filter((item) => item.id === id))
-    const fieldRows = roundFieldRows(round, winerySettings(state.settings).fields ?? [])
     return (
       <section className={styles.section}>
         <h4>{r.title.analysis}</h4>
@@ -267,11 +266,6 @@ function RoundSheet({ items, round, state }: { items?: WorkOrderFieldItem[]; rou
                     {measurementHeading(definition)}
                   </th>
                 ))}
-                {fieldRows.map(({ field }) => (
-                  <th key={field.id} scope="col">
-                    {field.label}
-                  </th>
-                ))}
               </tr>
             </thead>
             <tbody>
@@ -284,14 +278,6 @@ function RoundSheet({ items, round, state }: { items?: WorkOrderFieldItem[]; rou
                       {wine.bookable ? round.values?.[wine.batchId]?.[definition.id] : '—'}
                     </td>
                   ))}
-                  {fieldRows.map(({ field }) => {
-                    const value = round.fieldValues?.[wine.batchId]?.[field.id]
-                    return (
-                      <td className={styles.write} key={field.id}>
-                        {!wine.bookable ? '—' : value === undefined ? '' : fieldValueText(field, value, state)}
-                      </td>
-                    )
-                  })}
                 </tr>
               ))}
             </tbody>

@@ -7,7 +7,6 @@ import {
   measurementHeading,
   roundAmount,
   roundDose,
-  roundFieldRows,
   roundTanks,
   roundWines,
   type AnalysisRound,
@@ -118,20 +117,6 @@ function FieldCell({
 function AnalysisTable({ editable, name, onChange, round, wines }: { editable: boolean; name: string; onChange: (round: AnalysisRound) => void; round: AnalysisRound; wines: Wine[] }) {
   const { state } = useWinery().data
   const definitions = round.metricIds.flatMap((id) => state.analysisDefinitions.filter((item) => item.id === id))
-  const fieldRows = roundFieldRows(round, winerySettings(state.settings).fields ?? [])
-  // Fields as typed, by wine and field, so text keeps its spaces while it's typed; saved once it's a value.
-  const [drafts, setDrafts] = useState<Record<string, FieldDraft>>({})
-  const draftOf = (batchId: string, field: FieldDefinition) =>
-    drafts[`${batchId}:${field.id}`] ?? draftFromValue(field, round.fieldValues?.[batchId]?.[field.id])
-  const changeField = (batchId: string, field: FieldDefinition, draft: FieldDraft) => {
-    setDrafts((current) => ({ ...current, [`${batchId}:${field.id}`]: draft }))
-    const value = valueFromDraft(field, draft)
-    if (value === null) return
-    const mine = { ...round.fieldValues?.[batchId] }
-    if (value === undefined) delete mine[field.id]
-    else mine[field.id] = value
-    onChange({ ...round, fieldValues: { ...round.fieldValues, [batchId]: mine } })
-  }
   return (
     <table aria-label={name}>
       <thead>
@@ -141,11 +126,6 @@ function AnalysisTable({ editable, name, onChange, round, wines }: { editable: b
           {definitions.map((definition) => (
             <th key={definition.id} scope="col">
               {measurementHeading(definition)}
-            </th>
-          ))}
-          {fieldRows.map(({ field }) => (
-            <th key={field.id} scope="col">
-              {field.label}
             </th>
           ))}
         </tr>
@@ -171,18 +151,6 @@ function AnalysisTable({ editable, name, onChange, round, wines }: { editable: b
                   step="any"
                   type="number"
                   value={round.values?.[wine.batchId]?.[definition.id] ?? ''}
-                />
-              </td>
-            ))}
-            {fieldRows.map(({ field }) => (
-              <td key={field.id}>
-                <FieldCell
-                  disabled={!editable || !wine.bookable}
-                  draft={draftOf(wine.batchId, field)}
-                  field={field}
-                  label={r.reading(field.label, wine.batch?.number ?? '')}
-                  onChange={(draft) => changeField(wine.batchId, field, draft)}
-                  options={choiceOptions(field.source, state)}
                 />
               </td>
             ))}

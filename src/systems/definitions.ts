@@ -431,32 +431,25 @@ export interface ReadingSetInput {
   /** None to add a set. */
   id?: string
   name: string
-  /** Its measurements and fields, in the order they're recorded. */
+  /** Its measurements, in the order they're recorded. */
   items: FormItem[]
 }
 
 /**
- * Saves a reading set (#8): measurements, and reading fields that may have to
- * be filled in, each once. A provided one becomes the winery's own copy under
- * the same id.
+ * Saves a reading set (#8): its measurements, each once. A provided one becomes
+ * the winery's own copy under the same id. Rows an older version kept for
+ * reading fields, gone since, are dropped.
  */
 export const saveReadingSet: Command<ReadingSetInput> = (state, input) => {
   const settings = winerySettings(state.settings)
   const sets = wineryForms(settings, 'reading')
   if (input.id && !sets.some((set) => set.id === input.id)) throw new CommandError(s.forms.missing)
   const name = uniqueName(input.name, sets, input.id, s.forms.set)
-  const readingFields = wineryFields(settings, 'reading')
-  const seen = new Set<string>()
-  const items = input.items.flatMap((item): FormItem[] => {
-    const key = 'metricId' in item ? `metric:${item.metricId}` : `field:${item.fieldId}`
-    if (seen.has(key)) return []
-    seen.add(key)
-    if ('metricId' in item) return state.analysisDefinitions.some((definition) => definition.id === item.metricId) ? [{ metricId: item.metricId }] : []
-    if (!readingFields.some((field) => field.id === item.fieldId)) return []
-    return [item.required ? { fieldId: item.fieldId, required: true } : { fieldId: item.fieldId }]
-  })
-  if (!items.some((item) => 'metricId' in item)) throw new CommandError(s.forms.measurementsRequired)
-  const set: ReadingSet = { id: input.id ?? newId(name), kind: 'reading', name, items }
+  const metricIds = [...new Set(input.items.map((item) => item.metricId))].filter((id) =>
+    state.analysisDefinitions.some((definition) => definition.id === id),
+  )
+  if (metricIds.length === 0) throw new CommandError(s.forms.measurementsRequired)
+  const set: ReadingSet = { id: input.id ?? newId(name), kind: 'reading', name, items: metricIds.map((metricId) => ({ metricId })) }
   return {
     changes: { settings: [{ ...settings, forms: upsert(settings.forms ?? [], set) }] },
     notice: savedNotice(input.id, name),
@@ -534,25 +527,22 @@ export const restoreBatchForms: Command<void> = (state) => restoreForms(state, '
 
 /**
  * Every name a record kind's fields go by, so a field never takes another's:
- * a batch's or a work order's built in or not, a reading's measurements and
- * fields, and a filtration's fields.
+ * a batch's or a work order's built in or not, and a filtration's fields.
  */
-function fieldNames(state: WineryState, settings: WinerySettings, target: FieldTarget) {
+function fieldNames(settings: WinerySettings, target: FieldTarget) {
   const own =
     target === 'batch'
       ? batchBuiltIns.map((key) => ({ id: key, name: batchLabel(settings, key) }))
       : target === 'work-order'
         ? workOrderBuiltIns.map((key) => ({ id: key, name: workOrderLabel(settings, key) }))
-        : target === 'reading'
-          ? state.analysisDefinitions.map((definition) => ({ id: `metric:${definition.id}`, name: definition.name }))
-          : []
+        : []
   return [...own, ...wineryFields(settings, target).map((field) => ({ id: field.id, name: field.label }))]
 }
 
 /** Renames one of the app's batch fields for the winery; an empty name gives it back the app's. */
 export const saveBatchLabel: Command<{ key: BatchBuiltIn; label: string }> = (state, { key, label }) => {
   const settings = winerySettings(state.settings)
-  const name = uniqueName(label.trim() || strings.batches.builtIns[key], fieldNames(state, settings, 'batch'), key, s.fields.thing)
+  const name = uniqueName(label.trim() || strings.batches.builtIns[key], fieldNames(settings, 'batch'), key, s.fields.thing)
   const batchLabels = { ...settings.batchLabels }
   if (name === strings.batches.builtIns[key]) delete batchLabels[key]
   else batchLabels[key] = name
@@ -562,7 +552,7 @@ export const saveBatchLabel: Command<{ key: BatchBuiltIn; label: string }> = (st
 /** Renames one of the app's work-order fields for the winery (#15); an empty name gives it back the app's. */
 export const saveWorkOrderLabel: Command<{ key: WorkOrderBuiltIn; label: string }> = (state, { key, label }) => {
   const settings = winerySettings(state.settings)
-  const name = uniqueName(label.trim() || strings.workOrders.builtIns[key], fieldNames(state, settings, 'work-order'), key, s.fields.thing)
+  const name = uniqueName(label.trim() || strings.workOrders.builtIns[key], fieldNames(settings, 'work-order'), key, s.fields.thing)
   const workOrderLabels = { ...settings.workOrderLabels }
   if (name === strings.workOrders.builtIns[key]) delete workOrderLabels[key]
   else workOrderLabels[key] = name
@@ -611,8 +601,8 @@ export const saveField: Command<FieldInput> = (state, input) => {
   const existing = fields.find((field) => field.id === input.id)
   if (input.id && !existing) throw new CommandError(s.fields.missing)
   const target = existing?.target ?? input.target
-  if (!fieldTypesFor(target).includes(input.type)) throw new CommandError(s.readingFields.typeInvalid)
-  const label = uniqueName(input.label, fieldNames(state, settings, target), input.id, s.fields.thing)
+  if (!fieldTypesFor(target).includes(input.type)) throw new CommandError(s.fields.typeInvalid)
+  const label = uniqueName(input.label, fieldNames(settings, target), input.id, s.fields.thing)
   if (
     existing &&
     fieldInUse(existing.id, state.batches, state.workOrders) &&
@@ -674,9 +664,8 @@ export const deleteField: Command<string> = (state, id) => {
   const field = settings.fields?.find((item) => item.id === id)
   if (!field) throw new CommandError(s.fields.missing)
   if (fieldInUse(id, state.batches, state.workOrders)) throw new CommandError(s.fields.inUse(field.label))
-  const keep = (item: object) => !('fieldId' in item) || item.fieldId !== id
   const forms = settings.forms?.map((form) =>
-    form.kind === 'batch' ? { ...form, items: form.items.filter(keep) } : { ...form, items: form.items.filter(keep) },
+    form.kind === 'batch' ? { ...form, items: form.items.filter((item) => !('fieldId' in item) || item.fieldId !== id) } : form,
   )
   return {
     changes: { settings: [{ ...settings, fields: settings.fields?.filter((item) => item.id !== id), forms }] },

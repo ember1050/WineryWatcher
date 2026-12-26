@@ -149,7 +149,7 @@ export type FieldType = 'text' | 'number' | 'choice' | 'date' | 'yes-no' | 'step
 export type ChoiceSource = 'categories' | 'varieties' | 'grades' | 'cellars' | 'products' | `list:${string}`
 
 /** The records a field is on. */
-export type FieldTarget = 'batch' | 'reading' | 'filtration' | 'work-order'
+export type FieldTarget = 'batch' | 'filtration' | 'work-order'
 
 /**
  * A field an owner adds to the winery's forms. Its id never changes, so values
@@ -190,10 +190,10 @@ export interface ListItem extends Positioned {
 /** What a form is for: a reading set records measurements together (#8); a batch form is what New batch asks for (#9). */
 export type FormKind = 'reading' | 'batch'
 
-/** One row of a reading set: a measurement, recorded as a reading, or one of the winery's reading fields (#8). */
-export type FormItem = { metricId: MetricId } | { fieldId: string; required?: boolean }
+/** One row of a reading set: a measurement, recorded as a reading (#8). */
+export type FormItem = { metricId: MetricId }
 
-/** Measurements recorded together, such as a lab panel, with fields such as where the sample was taken. */
+/** Measurements recorded together, such as a lab panel. */
 export interface ReadingSet {
   id: string
   kind: 'reading'
@@ -284,7 +284,10 @@ export interface TimelineEvent {
   actor: string
   /** The batches, tanks, and lots the detail names, so it can link to them. Older entries lack it. */
   mentions?: EventMention[]
-  /** Values of the winery's reading fields given with these readings, by field id (#8). Older entries lack it. */
+  /**
+   * Values of the winery's fields kept with this entry, by field id: a filtered move's (#16), or
+   * reading fields an older version recorded with readings (#8). Older entries lack it.
+   */
   fields?: Record<string, FieldValue>
 }
 
@@ -507,10 +510,6 @@ export type WorkOrderRound =
       metricIds: MetricId[]
       /** Typed so far, by batch and then measurement, in the winery's units. */
       values?: Record<string, Record<MetricId, string>>
-      /** The reading set's own fields, such as where the sample was taken, asked for each wine. Older rounds lack them. */
-      fieldItems?: Array<{ fieldId: string; required: boolean }>
-      /** Filled in so far, by batch and then field; booked with each wine's readings. */
-      fieldValues?: Record<string, Record<string, FieldValue>>
       /** When it was booked; a reopened order isn't booked twice. */
       bookedAt?: string
     }

@@ -337,18 +337,15 @@ export const en = {
     forms: {
       title: 'Reading sets',
       description:
-        'Measurements recorded together, such as a lab panel, and notes such as where the sample was taken. When recording readings, a set lists each to fill in at once.',
+        'Measurements recorded together, such as a lab panel. When recording readings, a set lists each of its measurements to fill in at once.',
       set: 'reading set name',
       add: 'Add reading set',
-      measurements: 'Measurements and notes',
+      measurements: 'Measurements',
       addMeasurement: 'Add a measurement',
       choose: 'Choose a measurement',
-      /** Rows of a reading set or batch form that are the winery's own fields. */
+      /** Rows of a batch form or work-order template that are the winery's own fields. */
       addField: 'Add a field',
       chooseField: 'Choose a field',
-      /** A reading set's rows that are the winery's reading notes. */
-      addNote: 'Add a note',
-      chooseNote: 'Choose a note',
       /** Ticked: the field can't be left empty. */
       required: 'Required',
       requiredItem: (name: string) => `${name} required`,
@@ -416,21 +413,13 @@ export const en = {
       optionsRequired: 'Enter at least one option.',
       sourceMissing: 'Choose where its options come from.',
       decimalsInvalid: 'Decimals must be a whole number from 0 to 6.',
+      typeInvalid: 'Only work-order fields can be checklist steps.',
       locked: (name: string) => `Batches have values for ${name}, so its type and options can't change.`,
       inUse: (name: string) => `Batches have values for ${name}, so it can only be turned off.`,
       confirmDelete: (name: string) => `Delete the field ${name}? No batch has a value for it.`,
       missing: 'That field no longer exists.',
     },
 
-    /** Reading fields (#8): what readings record besides measurements. */
-    /** Reading fields (#8), called notes: what's recorded with readings besides the numbers. */
-    readingFields: {
-      title: 'Reading notes',
-      description:
-        'Notes recorded with a set of readings, besides the numbers, such as where the sample was taken. Add one to a reading set above, and it’s asked each time readings are recorded with that set.',
-      add: 'Add note',
-      typeInvalid: 'A reading note holds text, a choice, or yes or no. Numbers are measurements, under Analyses.',
-    },
     filtrationFields: {
       title: 'Filtration fields',
       description: 'What a rack or blend records when the wine is filtered on the way, such as the filter grade and the sheets used. They show when Filtered is ticked.',
@@ -964,7 +953,6 @@ export const en = {
       noProducts: 'Add a treatment product in Settings first.',
       doseInvalid: 'Enter a dose above zero.',
       notANumber: (measurement: string, batch: string) => `${measurement} for ${batch} isn't a number.`,
-      fieldsMissing: (fields: string, batch: string) => `Fill in ${fields} for ${batch} first.`,
       nothingTyped: 'Type at least one reading first.',
       nothingTicked: 'Tick at least one wine to treat.',
       productMissing: 'This product no longer exists.',
@@ -1838,7 +1826,7 @@ export const en = {
     /** Adds another measurement to those chosen, such as a lab value the set doesn't have. */
     addMeasurement: 'Add a measurement',
     chooseMeasurement: 'Choose a measurement',
-    /** A reading field's value on the timeline entry of the readings it was given with. */
+    /** A field's value on a timeline entry: a filtered move's (#16), or a reading field an older version recorded (#8). */
     fieldValue: (label: string, value: string) => `${label}: ${value}`,
   },
 

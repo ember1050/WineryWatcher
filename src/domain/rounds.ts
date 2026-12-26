@@ -6,8 +6,6 @@ import { advanceFermentationPlan } from './fermentation'
 import type {
   AnalysisDefinition,
   Batch,
-  FieldDefinition,
-  FieldValue,
   FermentationPlan,
   InventoryLot,
   InventoryMovement,
@@ -73,22 +71,8 @@ export function measurementHeading(definition: AnalysisDefinition) {
   return unit ? `${definition.name} (${unit})` : definition.name
 }
 
-/**
- * The reading set's own fields a round asks for each wine (#15), in its order: those still on, or
- * with a value typed; a field deleted since is left out.
- */
-export function roundFieldRows(round: AnalysisRound, fields: FieldDefinition[]) {
-  return (round.fieldItems ?? []).flatMap((item) => {
-    const field = fields.find((entry) => entry.id === item.fieldId && entry.target === 'reading')
-    const typed = Object.values(round.fieldValues ?? {}).some((values) => values[item.fieldId] !== undefined)
-    return field && (field.active || typed) ? [{ field, required: item.required && field.active }] : []
-  })
-}
-
 export interface ReadingRoundBooking {
   round: AnalysisRound
-  /** The winery's fields, for the reading set's own. */
-  fields?: FieldDefinition[]
   batches: Batch[]
   definitions: AnalysisDefinition[]
   plans: FermentationPlan[]
@@ -112,7 +96,6 @@ export function bookReadingRound(input: ReadingRoundBooking) {
   let batches = input.batches
   let plans = input.plans
   const createdOrders: WorkOrder[] = []
-  const fieldRows = roundFieldRows(round, input.fields ?? [])
   let booked = 0
   for (const batchId of round.batchIds) {
     const batch = batches.find((item) => item.id === batchId)
@@ -126,16 +109,7 @@ export function bookReadingRound(input: ReadingRoundBooking) {
       return [{ definition, value: keptReading(definition, entered) }]
     })
     if (readings.length === 0) continue
-    // The set's own fields go on the same timeline entry, as with one wine's readings; a wine booked needs the required ones.
-    const given: Record<string, FieldValue> = {}
-    const missing: string[] = []
-    for (const { field, required } of fieldRows) {
-      const value = round.fieldValues?.[batchId]?.[field.id]
-      if (value !== undefined) given[field.id] = value
-      else if (required) missing.push(field.label)
-    }
-    if (missing.length > 0) throw new Error(r.fieldsMissing(missing.join(', '), batch.number))
-    batches = recordReadings(batches, batchId, readings, input.observedAt, Object.keys(given).length > 0 ? given : undefined)
+    batches = recordReadings(batches, batchId, readings, input.observedAt)
     booked += 1
     const density = readings.find((reading) => reading.definition.id === 'density')
     const plan = plans.find((item) => item.batchId === batchId && item.status === 'active')

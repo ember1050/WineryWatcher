@@ -8,8 +8,8 @@ import {
   batchFormRows,
   batchItemKey,
   blankableBuiltIns,
-  readingSetRows,
   removedProvidedForms,
+  setMeasurements,
   wineryForms,
 } from '../../domain/forms'
 import type {
@@ -19,7 +19,6 @@ import type {
   FieldDefinition,
   FieldTarget,
   FieldType,
-  FormItem,
   ListItem,
   OptionList,
   ReadingSet,
@@ -72,7 +71,6 @@ export function FormsSection() {
       <BatchFormsSection />
       <FieldsSection target="batch" />
       <ReadingSetsSection />
-      <FieldsSection target="reading" />
       <FieldsSection target="filtration" />
       <FieldsSection target="work-order" />
       <ListsSection />
@@ -239,7 +237,7 @@ const appName = (builtIn: BuiltIn) => (builtIn.kind === 'batch' ? strings.batche
 /** A row of a fields panel: one of the app's fields, which can be renamed, or one of the winery's. */
 type FieldRow = { id: string; name: string; active?: boolean; builtIn?: BuiltIn; field?: FieldDefinition }
 
-/** Batch fields (#9), the app's renamed for the winery and its own, or reading fields (#8), its own only. */
+/** Batch and work-order fields (#9, #15), the app's renamed for the winery and its own, or filtration fields (#16), its own only. */
 function FieldsSection({ target }: { target: FieldTarget }) {
   const { can, data } = useWinery()
   const { state } = data
@@ -248,7 +246,7 @@ function FieldsSection({ target }: { target: FieldTarget }) {
   const toggle = useCommand(toggleField)
   const remove = useCommand(deleteField)
   const text =
-    target === 'batch' ? s.fields : target === 'reading' ? s.readingFields : target === 'filtration' ? s.filtrationFields : s.workOrderFields
+    target === 'batch' ? s.fields : target === 'filtration' ? s.filtrationFields : s.workOrderFields
   const rows: FieldRow[] = [
     ...(target === 'batch'
       ? batchBuiltIns.map((key) => ({ id: `builtIn:${key}`, name: batchLabel(settings, key), builtIn: { kind: 'batch' as const, key } }))
@@ -350,7 +348,7 @@ function FieldForm({ item, onDone, target }: FormProps<FieldDefinition> & { targ
       error={save.error}
       onCancel={item ? onDone : undefined}
       onSubmit={() => save.run(input) && onDone()}
-      submitLabel={item ? c.save : target === 'reading' ? s.readingFields.add : s.fields.add}
+      submitLabel={item ? c.save : s.fields.add}
     >
       <Field label={s.name}>
         <Input {...bind('label')} />
@@ -545,7 +543,7 @@ function OptionForm({ item, listId, onDone }: FormProps<ListItem> & { listId: st
   )
 }
 
-/** Reading sets (#8): measurements and fields recorded together. Provided ones can be changed, copied, deleted, and restored. */
+/** Reading sets (#8): measurements recorded together. Provided ones can be changed, copied, deleted, and restored. */
 function ReadingSetsSection() {
   const { can, data } = useWinery()
   const { state } = data
@@ -582,8 +580,8 @@ function ReadingSetsSection() {
         items={wineryForms(settings, 'reading')}
         label={s.forms.title}
         meta={(set) =>
-          readingSetRows(set, state.analysisDefinitions, settings.fields ?? [])
-            .map((row) => ('definition' in row ? row.definition.name : row.field.label))
+          setMeasurements(set, state.analysisDefinitions)
+            .map((definition) => definition.name)
             .join(', ') || s.forms.none
         }
         scroll={false}
@@ -600,38 +598,22 @@ function ReadingSetsSection() {
   )
 }
 
-/** Identifies a reading set row, whichever it holds. */
-const readingItemKey = (item: FormItem) => ('metricId' in item ? `metric:${item.metricId}` : `field:${item.fieldId}`)
-
 function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
   const { data } = useWinery()
   const definitions = data.state.analysisDefinitions
-  const fields = wineryFields(winerySettings(data.state.settings), 'reading')
   const save = useCommand(saveReadingSet)
   const [name, setName] = useState(item?.name ?? '')
-  // The measurements and fields the winery still has, in the set's order.
-  const [items, setItems] = useState<FormItem[]>(() =>
-    (item?.items ?? []).filter((entry) =>
-      'metricId' in entry
-        ? definitions.some((definition) => definition.id === entry.metricId)
-        : fields.some((field) => field.id === entry.fieldId),
-    ),
+  // The measurements the winery still has, in the set's order.
+  const [metricIds, setMetricIds] = useState(() =>
+    (item?.items ?? []).map((entry) => entry.metricId).filter((id) => definitions.some((definition) => definition.id === id)),
   )
-  const fieldOf = (entry: FormItem) => ('fieldId' in entry ? fields.find((field) => field.id === entry.fieldId) : undefined)
-  const nameOf = (entry: FormItem) =>
-    ('metricId' in entry ? definitions.find((definition) => definition.id === entry.metricId)?.name : fieldOf(entry)?.label) ?? ''
-  const rows = items.map((entry) => ({ id: readingItemKey(entry), entry, name: nameOf(entry) }))
-  const measurements = definitions.filter(
-    (definition) => !definition.hidden && !items.some((entry) => 'metricId' in entry && entry.metricId === definition.id),
-  )
-  const offeredFields = fields.filter((field) => field.active && !items.some((entry) => 'fieldId' in entry && entry.fieldId === field.id))
-  const change = (id: string, next: (entry: FormItem) => FormItem[]) =>
-    setItems((current) => current.flatMap((entry) => (readingItemKey(entry) === id ? next(entry) : [entry])))
+  const chosen = metricIds.flatMap((id) => definitions.filter((definition) => definition.id === id))
+  const addable = definitions.filter((definition) => !definition.hidden && !metricIds.includes(definition.id))
   return (
     <InlineForm
       error={save.error}
       onCancel={item ? onDone : undefined}
-      onSubmit={() => save.run({ id: item?.id, name, items }) && onDone()}
+      onSubmit={() => save.run({ id: item?.id, name, items: metricIds.map((metricId) => ({ metricId })) }) && onDone()}
       submitLabel={item ? c.save : s.forms.add}
     >
       <Field label={s.name}>
@@ -639,68 +621,33 @@ function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
       </Field>
       <fieldset className={styles.measurements} data-wide>
         <legend className={styles.legend}>{s.forms.measurements}</legend>
-        {rows.length > 0 && (
+        {chosen.length > 0 && (
           <SortableList
-            actions={(row) => (
+            actions={(definition) => (
               <Button
-                aria-label={s.forms.remove(row.name)}
+                aria-label={s.forms.remove(definition.name)}
                 icon="close"
-                onClick={() => change(row.id, () => [])}
+                onClick={() => setMetricIds((ids) => ids.filter((id) => id !== definition.id))}
                 size="small"
-                title={s.forms.remove(row.name)}
+                title={s.forms.remove(definition.name)}
                 variant="ghost"
               />
             )}
-            handleLabel={(row) => s.forms.drag(row.name)}
-            items={rows}
+            handleLabel={(definition) => s.forms.drag(definition.name)}
+            items={chosen}
             label={s.forms.measurements}
-            moved={(row, position, count) => s.forms.moved(row.name, position, count)}
-            onMove={(ids) => setItems((current) => ids.flatMap((id) => current.filter((entry) => readingItemKey(entry) === id)))}
-            render={(row) => {
-              const { entry } = row
-              if ('metricId' in entry) return row.name
-              return (
-                <span className={styles.formRow}>
-                  <span className={styles.formRowName}>{row.name}</span>
-                  {fieldOf(entry)?.active === false && <small className={styles.formRowNote}>{s.forms.off}</small>}
-                  <CheckboxField
-                    aria-label={s.forms.requiredItem(row.name)}
-                    checked={entry.required === true}
-                    label={s.forms.required}
-                    onChange={(event) =>
-                      change(row.id, (current) => ('fieldId' in current ? [{ ...current, required: event.target.checked }] : [current]))
-                    }
-                  />
-                </span>
-              )
-            }}
+            moved={(definition, position, count) => s.forms.moved(definition.name, position, count)}
+            onMove={setMetricIds}
+            render={(definition) => definition.name}
           />
         )}
-        {measurements.length > 0 && (
+        {addable.length > 0 && (
           <Field label={s.forms.addMeasurement}>
-            <Select
-              onChange={(event) => event.target.value && setItems((current) => [...current, { metricId: event.target.value }])}
-              value=""
-            >
+            <Select onChange={(event) => event.target.value && setMetricIds((ids) => [...ids, event.target.value])} value="">
               <option value="">{s.forms.choose}</option>
-              {measurements.map((definition) => (
+              {addable.map((definition) => (
                 <option key={definition.id} value={definition.id}>
                   {definition.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-        {offeredFields.length > 0 && (
-          <Field label={s.forms.addNote}>
-            <Select
-              onChange={(event) => event.target.value && setItems((current) => [...current, { fieldId: event.target.value }])}
-              value=""
-            >
-              <option value="">{s.forms.chooseNote}</option>
-              {offeredFields.map((field) => (
-                <option key={field.id} value={field.id}>
-                  {field.label}
                 </option>
               ))}
             </Select>

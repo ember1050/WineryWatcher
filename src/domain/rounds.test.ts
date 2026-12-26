@@ -61,31 +61,6 @@ describe('analysis rounds', () => {
     expect(stage?.reachedAt).toBe(at)
   })
 
-  it("books the reading set's own fields with each wine's readings, and asks for the required ones (#15)", () => {
-    const fields: FieldDefinition[] = [
-      { id: 'sample', target: 'reading', label: 'Sample from', type: 'choice', source: 'list:sample', active: true },
-      { id: 'note', target: 'reading', label: 'Note', type: 'text', active: true },
-    ]
-    const round: AnalysisRound = {
-      kind: 'analysis',
-      batchIds: ['batch-gamay', 'batch-riesling', 'batch-cab-franc'],
-      metricIds: ['density'],
-      fieldItems: [
-        { fieldId: 'sample', required: true },
-        { fieldId: 'note', required: false },
-      ],
-      values: { 'batch-gamay': { density: '1.050' }, 'batch-riesling': { density: '1.020' } },
-      fieldValues: { 'batch-gamay': { sample: 'top', note: 'Cloudy' }, 'batch-riesling': { sample: 'bottom' }, 'batch-cab-franc': { sample: 'top' } },
-    }
-    const entry = (batches: Batch[], batchId: string) => batches.find((batch) => batch.id === batchId)?.events.find((event) => event.occurredAt === at)
-    const result = book(round, { fields })
-    expect(entry(result.batches, 'batch-gamay')?.fields).toEqual({ sample: 'top', note: 'Cloudy' })
-    expect(entry(result.batches, 'batch-riesling')?.fields).toEqual({ sample: 'bottom' })
-    // Fields alone, with no reading, book nothing.
-    expect(sameBatch(result.batches, 'batch-cab-franc')).toBe(true)
-    expect(() => book({ ...round, fieldValues: { 'batch-gamay': { note: 'Cloudy' } } }, { fields })).toThrow('Fill in Sample from for 2026-GA-003 first.')
-  })
-
   it('refuses a reading that is not a number, or a round with nothing typed', () => {
     const round: AnalysisRound = { kind: 'analysis', batchIds: ['batch-gamay'], metricIds: ['density'], values: { 'batch-gamay': { density: '1.0x' } } }
     expect(() => book(round)).toThrow("Density for 2026-GA-003 isn't a number.")
