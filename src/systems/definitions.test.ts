@@ -384,7 +384,7 @@ describe('reading sets (#8)', () => {
     expect(names()).toEqual(['Fermentation check', 'Lab panel'])
     const edited = save({ id: 'reading-lab-panel', name: 'Lab', items: [{ metricId: 'ph' }, { metricId: 'missing' }, { metricId: 'ph' }] })
     expect(sets(edited).map((set) => [set.name, set.items.map((item) => ('metricId' in item ? item.metricId : item.fieldId))])).toEqual([
-      ['Fermentation check', ['density', 'temperature']],
+      ['Fermentation check', ['density', 'temperature', 'field-sample-from']],
       ['Lab', ['ph']],
     ])
   })

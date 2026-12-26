@@ -16,7 +16,8 @@ export const providedForms: FormTemplate[] = [
     id: 'reading-fermentation-check',
     kind: 'reading',
     name: 'Fermentation check',
-    items: [{ metricId: 'density' }, { metricId: 'temperature' }],
+    // Where the sample was taken: a reading note new wineries start with (#8); wineries without it aren't asked.
+    items: [{ metricId: 'density' }, { metricId: 'temperature' }, { fieldId: 'field-sample-from' }],
   },
   {
     id: 'reading-lab-panel',
