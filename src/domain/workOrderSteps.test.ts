@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { planFiltration } from './fields'
 import type { PlannedOperation, WinerySettings, WorkOrder, WorkOrderTemplate } from './types'
 import {
   cancelSteps,
   filteringPlan,
   openStepsOf,
-  planFiltration,
   ridesOnParent,
   stepProgress,
   stepsOf,

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { winerySettings } from './domain'
-import { choiceOptions, fieldInUse, fieldTypesFor, formValues, sourceList, valueFromDraft, wineryFields } from './fields'
+import { choiceOptions, fieldInUse, fieldTypesFor, formValues, listItemInUse, sourceList, valueFromDraft, wineryFields } from './fields'
 import { wineryForms } from './forms'
-import type { FieldDefinition, WorkOrder } from './types'
+import type { FieldDefinition, PlannedOperation, WorkOrder } from './types'
 import { orderFieldRows, unfinishedFields } from './workOrderFields'
 import { sampleWineryState, starterWineryState } from '../storage/wineryData'
 import { saveWorkOrderTemplate } from '../systems/definitions'
@@ -60,6 +60,16 @@ describe('work-order fields (#15)', () => {
     // Typed for a wine in a table for several wines, not yet booked.
     const round = { kind: 'analysis' as const, batchIds: ['b'], metricIds: ['density'], fieldValues: { b: { sample: 'top' } } }
     expect(fieldInUse('sample', [], [{ fields: undefined, round }])).toBe(true)
+  })
+
+  it("counts a planned move's filtration as its fields and options in use (#16)", () => {
+    const settings = { fields: [{ id: 'grade', target: 'filtration', label: 'Filtration grade', type: 'choice', source: 'list:grades', active: true }] satisfies FieldDefinition[] }
+    const input = { batchId: 'b', destinationVesselId: 't', lossVolumeL: 0, comment: '', occurredAt: '2026-12-24T09:00:00.000Z', confirmClean: false }
+    const operation: PlannedOperation = { kind: 'rack', input: { ...input, filtration: { fields: { grade: 'fine' } } } }
+    const planned = [{ fields: undefined, round: undefined, operation }]
+    expect(fieldInUse('grade', [], planned)).toBe(true)
+    expect(listItemInUse({ id: 'fine', listId: 'grades' }, settings, [], planned)).toBe(true)
+    expect(listItemInUse({ id: 'coarse', listId: 'grades' }, settings, [], planned)).toBe(false)
   })
 })
 

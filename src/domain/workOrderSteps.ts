@@ -90,10 +90,6 @@ export function unfilteredPlan(plan: PlannedOperation): PlannedOperation {
   }
 }
 
-/** The filtration a move's plan records, if it filters. */
-export const planFiltration = (plan: PlannedOperation | undefined) =>
-  plan?.kind === 'rack' || plan?.kind === 'split' || plan?.kind === 'blend' ? plan.input.filtration : undefined
-
 /** Why a step stays open when its order is done: it can't proceed, has fields to fill in, or work of its own to finalize or book. */
 export type StepHold =
   | { kind: 'blocked'; reason?: string }

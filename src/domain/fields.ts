@@ -8,6 +8,7 @@ import type {
   FieldType,
   FieldValue,
   ListItem,
+  PlannedOperation,
   QualityGradeDefinition,
   TreatmentProduct,
   VarietyDefinition,
@@ -66,21 +67,30 @@ export const fieldTypesFor = (target: FieldTarget): FieldType[] =>
       ? ['step', 'text', 'number', 'choice', 'date', 'yes-no']
       : ['text', 'number', 'choice', 'date', 'yes-no']
 
+/** The filtration a move's plan records, if it filters (#16). */
+export const planFiltration = (plan: PlannedOperation | undefined) =>
+  plan?.kind === 'rack' || plan?.kind === 'split' || plan?.kind === 'blend' ? plan.input.filtration : undefined
+
+/** What of a work order holds field values. */
+type OrderValues = Pick<WorkOrder, 'fields' | 'round'> & Partial<Pick<WorkOrder, 'operation'>>
+
 /**
  * Every set of field values kept: each batch's own, those given with its readings (#8), each work
- * order's (#15), and those typed for each wine or tank in a table for several, not yet booked.
+ * order's (#15), those typed for each wine or tank in a table for several, not yet booked, and a
+ * planned move's filtration (#16), not yet finalized.
  */
-const valuesIn = (batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields' | 'round'>>) => [
+const valuesIn = (batches: Batch[], workOrders: OrderValues[]) => [
   ...batches.flatMap((batch) => [batch.fields, ...batch.events.map((event) => event.fields)]),
   ...workOrders.flatMap((order) => [
     order.fields,
     ...(order.round?.kind === 'analysis' ? Object.values(order.round.fieldValues ?? {}) : []),
     ...(order.round?.kind === 'tanks' ? Object.values(order.round.values ?? {}) : []),
+    planFiltration(order.operation)?.fields,
   ]),
 ]
 
 /** True once a record has a value for the field: it can then only be turned off, and its type can't change. */
-export const fieldInUse = (fieldId: string, batches: Batch[], workOrders: Array<Pick<WorkOrder, 'fields' | 'round'>> = []) =>
+export const fieldInUse = (fieldId: string, batches: Batch[], workOrders: OrderValues[] = []) =>
   valuesIn(batches, workOrders).some((values) => values?.[fieldId] !== undefined)
 
 /** The fields that take their options from an owner's list. */
@@ -92,7 +102,7 @@ export function listItemInUse(
   item: Pick<ListItem, 'id' | 'listId'>,
   settings: Pick<WinerySettings, 'fields'>,
   batches: Batch[],
-  workOrders: Array<Pick<WorkOrder, 'fields' | 'round'>> = [],
+  workOrders: OrderValues[] = [],
 ) {
   const fieldIds = fieldsUsingList(settings, item.listId).map((field) => field.id)
   return valuesIn(batches, workOrders).some((values) =>
