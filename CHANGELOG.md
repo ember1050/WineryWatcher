@@ -6,7 +6,7 @@ Up to 261223.4.1.0, each day's releases are listed together, under the day they 
 
 ## Unreleased
 ### 2026-12-26
-- A work-order template opens under its list to edit, where new ones are made, beside a preview on paper of an order from it that follows each change.
+- A work-order template opens under its list to edit, where new ones are made, beside a preview of the window an order from it opens in, which follows each change.
 ### 2026-12-25
 - A General or Cleaning template can make one order for several tanks, a row each with its fields. Untick a tank to leave it out; a cleaning records each empty tank as cleaned.
 - Rename the app's own work-order fields, such as Assigned to, under Settings › Forms. Orders, the list, and printouts use your names.

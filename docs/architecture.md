@@ -106,8 +106,8 @@ reading `round.batchIds` don't break), the tanks left out (`skipped`), and
 `values` by tank and field. `stillToDoOf` names what each tank ticked still
 lacks; it's finished with Mark done, and a cleaning records each empty tank
 as cleaned. Settings edits a template under its list (`EditableList`'s
-`editBelow`), beside `TemplatePreview`: an order from it drawn by the
-printout's own `OrderSheet`, so the preview is what prints.
+`editBelow`), beside `TemplatePreview`: an order from it in the order
+window's own body (`WorkOrderWindow`), inert, so the preview is what's shown.
 
 An order with a `parentId` is a step of that order (#15), one level only
 (`src/domain/workOrderSteps.ts`). No step moves wine itself: a Filtration step
