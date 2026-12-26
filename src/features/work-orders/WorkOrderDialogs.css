@@ -402,9 +402,14 @@
   width: 9em;
 }
 
-/* A comment takes a few words, such as where the sample was taken. */
-.order-round td input.order-round-comment {
-  width: 16em;
+/* A wine's comment takes the room its readings leave, and at least a few words' worth. */
+.order-round td.order-round-comment {
+  width: 100%;
+}
+
+.order-round td.order-round-comment input {
+  min-width: 7em;
+  width: 100%;
 }
 
 /* A tank's tick to include it, beside its name (#15), not stacked as the form's own labels are. */
