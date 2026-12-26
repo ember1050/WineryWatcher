@@ -5,6 +5,8 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 Up to 261223.4.1.0, each day's releases are listed together, under the day they went live.
 
 ## Unreleased
+
+## 261226.6.0.0
 ### 2026-12-26
 - Work-order templates ask for your own fields and checklist steps, set up in Settings › Forms, and an order is done once the required ones are filled in. The app's own fields can be renamed, and a template is edited beside a preview of its order.
 - Add steps under a work order, such as a filtration during a rack or cleaning the tank it empties; marking the order done asks about open ones. Filtration is a work type too, and splits can be filtered.
