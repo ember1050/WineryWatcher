@@ -115,7 +115,9 @@ rides on its order's rack, split, or blend, ticking Filtered in that plan and
 keeping its details there, and finalizing the move marks it done. A template
 lists the templates whose orders become each new order's steps
 (`stepTemplateIds`); the new-order window lists those with any added there,
-and may offer a Filtration before the move is planned (`draftStepTypes`).
+and may offer a Filtration before the move is planned (`draftStepTypes`). A
+step is added in `StepDialog`, over its order's window and on the page body,
+so the order's form, if it's in one, doesn't take its Enter or its submit.
 Tables put rows under their parent with `DataTable`'s `parentKey`. Once an
 order is done, by any route, Workspace asks whether to mark its open steps
 done too (`openStepsOf`); a step that's blocked, has fields to fill in, or

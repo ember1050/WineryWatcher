@@ -76,10 +76,11 @@ Thanks for testing WineryWatcher. It runs in the browser at
   template: ticking several tanks then makes one order with a row for each.
   Untick a tank to leave it out; a cleaning records each empty tank as cleaned.
 - Choose **Add a step** in a new work order, with or without a template, or
-  in one already made: such as cleaning the tank a rack empties, or a
-  filtration during the rack. Steps show under their order and
-  print with it; **Rack and filter** brings its Filtration step itself.
-  Marking the order done asks whether its open steps are done too.
+  in one already made, such as cleaning the tank a rack empties, or a
+  filtration during the rack. The step opens in its own window over the
+  order. Steps show under their order and print with it; **Rack and
+  filter** brings its Filtration step itself. Marking the order done asks
+  whether its open steps are done too.
 - On the map, drag a box over tanks, or Ctrl- or ⌘-click them, then choose
   **New work orders**. Click or tap a section to make work orders for all its
   tanks.

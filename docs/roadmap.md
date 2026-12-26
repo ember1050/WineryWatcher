@@ -139,12 +139,12 @@ the commit that ships it, and add anything new that's found missing.
         prints with lines for the filtration details, and finalizing records
         them on the wine.
 57. [x] Steps under work orders (#15): added as an order is made or in
-        its window, or brought by its template (Rack and filter brings a
-        Filtration step), listed under their order with how many are done,
-        printed with it, and cancelled with it. A Filtration step rides on
-        its order's rack, split, or blend; splits record a loss and a
-        filtration. Finishing an order asks whether its open steps are done
-        too.
+        its window, each in a window of its own over the order's, or brought
+        by its template (Rack and filter brings a Filtration step), listed
+        under their order with how many are done, printed with it, and
+        cancelled with it. A Filtration step rides on its order's rack,
+        split, or blend; splits record a loss and a filtration. Finishing
+        an order asks whether its open steps are done too.
 58. [x] Work orders from the map (#15): a box dragged with a mouse or pen,
         or Ctrl- or ⌘-clicks, choose tanks, and only then a bar offers New
         work orders for them. A click or tap on a section asks whether to
