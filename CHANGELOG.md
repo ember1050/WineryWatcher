@@ -15,7 +15,7 @@ Up to 261223.4.1.0, each day's releases are listed together, under the day they 
 - Work-order templates ask for your own fields and checklist steps, set up in Settings › Forms. An order is done once the required ones are filled in, and prints with boxes to tick. New wineries start with some on Pump over and Clean and sanitize tank.
 - Work-order fields can be columns and filters in the Work orders list. A template can name a reading set, chosen for you when its order is finalized.
 - Filtration is a work type of its own: its plan is a rack with Filtered ticked, and its printout has lines for the filtration details. New wineries pick the grade and the sheets from lists they can add to, and count the sheets.
-- Add steps under a work order, such as a filtration during a rack or cleaning the tank it empties. Steps follow their order in the list and print with it, and a template can bring them, as Rack and filter does. Splits record a loss and a filtration too.
+- Add steps under a work order as you make it or later, with or without a template, such as a filtration during a rack or cleaning the tank it empties. Steps follow their order in the list and print with it, and a template can bring them, as Rack and filter does. Splits record a loss and a filtration too.
 - A change that couldn't be saved because WineryWatcher was updated is now kept, and you can save it after reloading.
 - Search is softer: words in any order, ä, ö, ü and ß typed as a, o, u and ss, and close matches when a word is a letter off.
 
