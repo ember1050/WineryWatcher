@@ -18,6 +18,8 @@
   border-radius: var(--radius-md);
   display: grid;
   gap: var(--space-5);
+  /* A wide table scrolls within the sheet rather than widening it. */
+  grid-template-columns: minmax(0, 1fr);
   padding: var(--space-7);
 }
 
