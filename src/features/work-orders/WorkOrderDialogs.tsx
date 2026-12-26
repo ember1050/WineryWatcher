@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import {
   availableWorkOrderActions,
   currentActor,
@@ -16,6 +16,7 @@ import {
   workOrderStatusLabel,
   winerySettings,
   workOrderTypes,
+  workOrderEyebrow,
   type WorkOrderAction,
   type WorkOrderEdit,
 } from '../../domain/domain'
@@ -675,7 +676,7 @@ const actionButtons: Record<WorkOrderAction, { label: string; className: string 
 }
 
 /** Shows a work order, edits its details, and moves it between statuses. */
-export function WorkOrderDialog({
+export function WorkOrderWindow({
   batch,
   canEdit,
   currentUserId,
@@ -683,7 +684,6 @@ export function WorkOrderDialog({
   now,
   onAction,
   onBookRound,
-  onClose,
   onCompare,
   onFinalize,
   onOpenBatch,
@@ -706,7 +706,6 @@ export function WorkOrderDialog({
   onAction: (action: WorkOrderAction, comment?: string) => string | null
   /** Records a round's rows as at one time, which finishes the order. */
   onBookRound?: (booking: { at: string; lotId?: string }) => string | null
-  onClose: () => void
   /** Shows a round's wines on one chart. */
   onCompare?: () => void
   /** Opens the operation to review and carry out, instead of only marking the order done. */
@@ -794,272 +793,279 @@ export function WorkOrderDialog({
   }
 
   return (
-    <ModalFrame eyebrow={`${order.code} · ${order.type.toUpperCase()}`} onClose={onClose} title={order.name}>
-      <div className="order-dialog">
-        <div className="order-summary">
-          <div className="order-summary-top">
-            <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
-            <Button icon="print" onClick={onPrint} size="small">
-              {strings.print.order}
-            </Button>
-          </div>
-          {order.operation && <Note title={strings.workOrders.planned}>{describeOperation(order.operation, state)}</Note>}
-          {order.planId && <span className="order-plan-tag">Fermentation plan</span>}
-          <dl>
-            <div>
-              <dt>{label('scheduled')}</dt>
-              <dd>{formatDateTime(order.scheduledAt)}</dd>
-            </div>
-            <div>
-              <dt>{label('assignee')}</dt>
-              <dd>{order.assignee}</dd>
-            </div>
-            {order.estimatedMinutes !== undefined && (
-              <div>
-                <dt>{label('estimate', 'Estimated')}</dt>
-                <dd>{order.estimatedMinutes} min</dd>
-              </div>
-            )}
-            {order.workedMinutes !== undefined && (
-              <div>
-                <dt>{label('worked', strings.workOrders.worked.summary)}</dt>
-                <dd>{strings.print.minutes(order.workedMinutes)}</dd>
-              </div>
-            )}
-            <div>
-              <dt>{label('target')}</dt>
-              <dd>
-                {batch && onOpenBatch ? (
-                  <button className="text-link" onClick={() => onOpenBatch(batch.id)} type="button">
-                    {order.target}
-                  </button>
-                ) : (
-                  order.target
-                )}
-              </dd>
-            </div>
-          </dl>
-          {order.status === 'blocked' && order.blockedReason && (
-            <p className="order-blocked-reason">
-              <Icon name="alert" size={14} />
-              {order.blockedReason}
-            </p>
-          )}
-          {order.type === 'Cleaning' && vessel && order.status !== 'done' && order.status !== 'cancelled' && (
-            <p className="order-note">Marking this order done records {vessel.name} as cleaned.</p>
-          )}
-          {!canEdit && order.comment && <p className="order-description">{order.comment}</p>}
-          <LinkList label={strings.links.title} links={order.links ?? []} />
+    <div className="order-dialog">
+      <div className="order-summary">
+        <div className="order-summary-top">
+          <span className={`order-status ${status}`}>{workOrderStatusLabel(status)}</span>
+          <Button icon="print" onClick={onPrint} size="small">
+            {strings.print.order}
+          </Button>
         </div>
+        {order.operation && <Note title={strings.workOrders.planned}>{describeOperation(order.operation, state)}</Note>}
+        {order.planId && <span className="order-plan-tag">Fermentation plan</span>}
+        <dl>
+          <div>
+            <dt>{label('scheduled')}</dt>
+            <dd>{formatDateTime(order.scheduledAt)}</dd>
+          </div>
+          <div>
+            <dt>{label('assignee')}</dt>
+            <dd>{order.assignee}</dd>
+          </div>
+          {order.estimatedMinutes !== undefined && (
+            <div>
+              <dt>{label('estimate', 'Estimated')}</dt>
+              <dd>{order.estimatedMinutes} min</dd>
+            </div>
+          )}
+          {order.workedMinutes !== undefined && (
+            <div>
+              <dt>{label('worked', strings.workOrders.worked.summary)}</dt>
+              <dd>{strings.print.minutes(order.workedMinutes)}</dd>
+            </div>
+          )}
+          <div>
+            <dt>{label('target')}</dt>
+            <dd>
+              {batch && onOpenBatch ? (
+                <button className="text-link" onClick={() => onOpenBatch(batch.id)} type="button">
+                  {order.target}
+                </button>
+              ) : (
+                order.target
+              )}
+            </dd>
+          </div>
+        </dl>
+        {order.status === 'blocked' && order.blockedReason && (
+          <p className="order-blocked-reason">
+            <Icon name="alert" size={14} />
+            {order.blockedReason}
+          </p>
+        )}
+        {order.type === 'Cleaning' && vessel && order.status !== 'done' && order.status !== 'cancelled' && (
+          <p className="order-note">Marking this order done records {vessel.name} as cleaned.</p>
+        )}
+        {!canEdit && order.comment && <p className="order-description">{order.comment}</p>}
+        <LinkList label={strings.links.title} links={order.links ?? []} />
+      </div>
 
-        {order.round && (
-          <RoundTable
-            editable={
-              canEdit &&
-              Boolean(onBookRound) &&
-              !(order.round.kind !== 'tanks' && order.round.bookedAt) &&
-              availableWorkOrderActions(order).includes('done')
+      {order.round && (
+        <RoundTable
+          editable={
+            canEdit &&
+            Boolean(onBookRound) &&
+            !(order.round.kind !== 'tanks' && order.round.bookedAt) &&
+            availableWorkOrderActions(order).includes('done')
+          }
+          items={order.items}
+          name={order.name}
+          onBook={(booking) => onBookRound?.(booking) ?? null}
+          onChange={(round) => onRoundChange?.(round)}
+          onCompare={order.round.kind === 'analysis' ? onCompare : undefined}
+          round={order.round}
+        />
+      )}
+
+      {/* Over several tanks (#15), the fields are asked for each tank, in the table. */}
+      {order.round?.kind !== 'tanks' && (
+        <OrderFields
+          editable={canEdit && Boolean(onFieldsChange) && availableWorkOrderActions(order).includes('done')}
+          key={order.id}
+          onChange={(fields) => onFieldsChange?.(fields)}
+          order={order}
+        />
+      )}
+
+      {ridesOnParent(order) && parent?.operation && (
+        <StepFiltration
+          editable={canEdit && Boolean(onParentFiltrationChange) && takesSteps(parent) && availableWorkOrderActions(order).includes('cancel')}
+          key={`filtration-${order.id}`}
+          onChange={(fields) => onParentFiltrationChange?.(fields)}
+          parent={parent}
+        />
+      )}
+
+      <OrderSteps canAdd={canEdit} now={now} onAdd={onAddStep} onOpen={onOpenOrder} order={order} orders={orders} />
+
+      {canEdit && (
+        <form
+          className="form-stack order-edit"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (minutesError || workedError) {
+              setError(minutesError ?? workedError ?? null)
+              return
             }
-            items={order.items}
-            name={order.name}
-            onBook={(booking) => onBookRound?.(booking) ?? null}
-            onChange={(round) => onRoundChange?.(round)}
-            onCompare={order.round.kind === 'analysis' ? onCompare : undefined}
-            round={order.round}
-          />
-        )}
-
-        {/* Over several tanks (#15), the fields are asked for each tank, in the table. */}
-        {order.round?.kind !== 'tanks' && (
-          <OrderFields
-            editable={canEdit && Boolean(onFieldsChange) && availableWorkOrderActions(order).includes('done')}
-            key={order.id}
-            onChange={(fields) => onFieldsChange?.(fields)}
-            order={order}
-          />
-        )}
-
-        {ridesOnParent(order) && parent?.operation && (
-          <StepFiltration
-            editable={canEdit && Boolean(onParentFiltrationChange) && takesSteps(parent) && availableWorkOrderActions(order).includes('cancel')}
-            key={`filtration-${order.id}`}
-            onChange={(fields) => onParentFiltrationChange?.(fields)}
-            parent={parent}
-          />
-        )}
-
-        <OrderSteps canAdd={canEdit} now={now} onAdd={onAddStep} onOpen={onOpenOrder} order={order} orders={orders} />
-
-        {canEdit && (
-          <form
-            className="form-stack order-edit"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (minutesError || workedError) {
-                setError(minutesError ?? workedError ?? null)
-                return
-              }
-              if (!nextScheduled) {
-                setError('Enter a valid schedule.')
-                return
-              }
-              setError(
-                onSave({
-                  name,
-                  target: order.vesselId ? order.target : target,
-                  assignee: nextAssignee,
-                  assigneeUserId: selectedMember?.userId ?? order.assigneeUserId,
-                  scheduledAt: nextScheduled,
-                  estimatedMinutes: minutes,
-                  workedMinutes,
-                  comment,
-                  links,
-                }),
-              )
-            }}
-          >
+            if (!nextScheduled) {
+              setError('Enter a valid schedule.')
+              return
+            }
+            setError(
+              onSave({
+                name,
+                target: order.vesselId ? order.target : target,
+                assignee: nextAssignee,
+                assigneeUserId: selectedMember?.userId ?? order.assigneeUserId,
+                scheduledAt: nextScheduled,
+                estimatedMinutes: minutes,
+                workedMinutes,
+                comment,
+                links,
+              }),
+            )
+          }}
+        >
+          <label>
+            <span>{label('name')}</span>
+            <input onChange={(event) => setName(event.target.value)} required value={name} />
+          </label>
+          {!order.vesselId && (
             <label>
-              <span>{label('name')}</span>
-              <input onChange={(event) => setName(event.target.value)} required value={name} />
+              <span>{label('target')}</span>
+              <input onChange={(event) => setTarget(event.target.value)} required value={target} />
             </label>
-            {!order.vesselId && (
-              <label>
-                <span>{label('target')}</span>
-                <input onChange={(event) => setTarget(event.target.value)} required value={target} />
-              </label>
-            )}
-            <AssigneeField
-              currentUserId={currentUserId}
-              extraName={members && !assignedToMember ? order.assignee : undefined}
-              label={label('assignee')}
-              members={members}
-              name={assignee}
-              onName={setAssignee}
-              onUserId={setAssigneeUserId}
-              userId={assigneeUserId}
-            />
-            <div className="form-grid">
-              <label>
-                <span>{label('scheduled')}</span>
-                <input
-                  onChange={(event) => setScheduledAt(event.target.value)}
-                  required
-                  type="datetime-local"
-                  value={scheduledAt}
-                />
-              </label>
-              <label>
-                <span>{label('estimate')}</span>
-                <input
-                  inputMode="numeric"
-                  min="0"
-                  onChange={(event) => setEstimate(event.target.value)}
-                  placeholder="Optional"
-                  step="1"
-                  type="number"
-                  value={estimate}
-                />
-              </label>
-              <label>
-                <span>{label('worked', strings.workOrders.worked.label)}</span>
-                <input
-                  inputMode="numeric"
-                  min="0"
-                  onChange={(event) => setWorked(event.target.value)}
-                  placeholder="Optional"
-                  step="1"
-                  type="number"
-                  value={worked}
-                />
-              </label>
-            </div>
+          )}
+          <AssigneeField
+            currentUserId={currentUserId}
+            extraName={members && !assignedToMember ? order.assignee : undefined}
+            label={label('assignee')}
+            members={members}
+            name={assignee}
+            onName={setAssignee}
+            onUserId={setAssigneeUserId}
+            userId={assigneeUserId}
+          />
+          <div className="form-grid">
             <label>
-              <span>{label('description')}</span>
-              <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
+              <span>{label('scheduled')}</span>
+              <input
+                onChange={(event) => setScheduledAt(event.target.value)}
+                required
+                type="datetime-local"
+                value={scheduledAt}
+              />
             </label>
-            <LinkEditor links={links} onChange={setLinks} />
-            <div className="order-save">
-              <button className="secondary-button" disabled={!dirty} type="submit">
-                <Icon name="check" size={15} />
-                Save changes
-              </button>
-            </div>
-          </form>
-        )}
+            <label>
+              <span>{label('estimate')}</span>
+              <input
+                inputMode="numeric"
+                min="0"
+                onChange={(event) => setEstimate(event.target.value)}
+                placeholder="Optional"
+                step="1"
+                type="number"
+                value={estimate}
+              />
+            </label>
+            <label>
+              <span>{label('worked', strings.workOrders.worked.label)}</span>
+              <input
+                inputMode="numeric"
+                min="0"
+                onChange={(event) => setWorked(event.target.value)}
+                placeholder="Optional"
+                step="1"
+                type="number"
+                value={worked}
+              />
+            </label>
+          </div>
+          <label>
+            <span>{label('description')}</span>
+            <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
+          </label>
+          <LinkEditor links={links} onChange={setLinks} />
+          <div className="order-save">
+            <button className="secondary-button" disabled={!dirty} type="submit">
+              <Icon name="check" size={15} />
+              Save changes
+            </button>
+          </div>
+        </form>
+      )}
 
-        {canEdit && (
-          <div className="order-actions">
-            {pending ? (
-              <div className="order-reason">
-                <label>
-                  <span>
-                    {pending === 'block' ? "Why can't the work proceed?" : 'Reason for cancelling (optional)'}
-                  </span>
-                  <textarea autoFocus onChange={(event) => setReason(event.target.value)} rows={2} value={reason} />
-                </label>
-                {pending === 'cancel' && openSteps.length > 0 && <p className="order-note">{strings.workOrders.steps.cancelsToo(openSteps.length)}</p>}
-                <div>
-                  <button className="secondary-button" onClick={() => setPending(null)} type="button">
-                    Back
-                  </button>
-                  <button
-                    className="danger-button"
-                    disabled={pending === 'block' && !reason.trim()}
-                    onClick={() => run(pending, reason)}
-                    type="button"
-                  >
-                    {pending === 'block' ? 'Mark cannot proceed' : 'Cancel order'}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              // A round is finished by booking its table; once booked, reopened, it's simply marked done.
-              // A Filtration step is done with its order's move, not on its own.
-              availableWorkOrderActions(order)
-                .filter((action) => !(order.round && order.round.kind !== 'tanks' && !order.round.bookedAt && action === 'done'))
-                .filter((action) => !(ridesOnParent(order) && (action === 'done' || action === 'reopen')))
-                .map((action) => (
+      {canEdit && (
+        <div className="order-actions">
+          {pending ? (
+            <div className="order-reason">
+              <label>
+                <span>
+                  {pending === 'block' ? "Why can't the work proceed?" : 'Reason for cancelling (optional)'}
+                </span>
+                <textarea autoFocus onChange={(event) => setReason(event.target.value)} rows={2} value={reason} />
+              </label>
+              {pending === 'cancel' && openSteps.length > 0 && <p className="order-note">{strings.workOrders.steps.cancelsToo(openSteps.length)}</p>}
+              <div>
+                <button className="secondary-button" onClick={() => setPending(null)} type="button">
+                  Back
+                </button>
                 <button
-                  className={actionButtons[action].className}
-                  disabled={action === 'done' && unfinished.length > 0}
-                  key={action}
-                  onClick={() => {
-                    if (action === 'block' || action === 'cancel') setPending(action)
-                    else if (action === 'done' && !keepWorked()) return
-                    else if (action === 'done' && onFinalize) onFinalize()
-                    else run(action)
-                  }}
+                  className="danger-button"
+                  disabled={pending === 'block' && !reason.trim()}
+                  onClick={() => run(pending, reason)}
                   type="button"
                 >
-                  {action === 'done' && <Icon name="check" size={16} />}
-                  {action === 'done' && onFinalize ? strings.workOrders.finalizeAction : actionButtons[action].label}
+                  {pending === 'block' ? 'Mark cannot proceed' : 'Cancel order'}
                 </button>
-              ))
-            )}
-          </div>
-        )}
+              </div>
+            </div>
+          ) : (
+            // A round is finished by booking its table; once booked, reopened, it's simply marked done.
+            // A Filtration step is done with its order's move, not on its own.
+            availableWorkOrderActions(order)
+              .filter((action) => !(order.round && order.round.kind !== 'tanks' && !order.round.bookedAt && action === 'done'))
+              .filter((action) => !(ridesOnParent(order) && (action === 'done' || action === 'reopen')))
+              .map((action) => (
+              <button
+                className={actionButtons[action].className}
+                disabled={action === 'done' && unfinished.length > 0}
+                key={action}
+                onClick={() => {
+                  if (action === 'block' || action === 'cancel') setPending(action)
+                  else if (action === 'done' && !keepWorked()) return
+                  else if (action === 'done' && onFinalize) onFinalize()
+                  else run(action)
+                }}
+                type="button"
+              >
+                {action === 'done' && <Icon name="check" size={16} />}
+                {action === 'done' && onFinalize ? strings.workOrders.finalizeAction : actionButtons[action].label}
+              </button>
+            ))
+          )}
+        </div>
+      )}
 
-        {error && <p className="form-error">{error}</p>}
+      {error && <p className="form-error">{error}</p>}
 
-        <section className="order-history" aria-label="History">
-          <h3>History</h3>
-          <ol>
-            {history.map((entry, index) => (
-              <li key={`${entry.at}-${index}`}>
-                <strong>{historyLabel(entry)}</strong>
-                <span>
-                  {entry.actor} · {formatDateTime(entry.at)}
-                </span>
-                {entry.comment && entry.status !== 'edited' && <p>{entry.comment}</p>}
-              </li>
-            ))}
-            <li>
-              <strong>Created</strong>
-              <span>{order.createdBy ?? (order.planId ? 'Fermentation plan' : 'Unknown')}</span>
+      <section className="order-history" aria-label="History">
+        <h3>History</h3>
+        <ol>
+          {history.map((entry, index) => (
+            <li key={`${entry.at}-${index}`}>
+              <strong>{historyLabel(entry)}</strong>
+              <span>
+                {entry.actor} · {formatDateTime(entry.at)}
+              </span>
+              {entry.comment && entry.status !== 'edited' && <p>{entry.comment}</p>}
             </li>
-          </ol>
-        </section>
-      </div>
+          ))}
+          <li>
+            <strong>Created</strong>
+            <span>{order.createdBy ?? (order.planId ? 'Fermentation plan' : 'Unknown')}</span>
+          </li>
+        </ol>
+      </section>
+    </div>
+  )
+}
+
+/** An order's window: its details, what to fill in, its steps, and what can be done with it. */
+export function WorkOrderDialog({ onClose, ...props }: ComponentProps<typeof WorkOrderWindow> & { onClose: () => void }) {
+  return (
+    <ModalFrame eyebrow={workOrderEyebrow(props.order)} onClose={onClose} title={props.order.name}>
+      <WorkOrderWindow {...props} />
     </ModalFrame>
   )
 }

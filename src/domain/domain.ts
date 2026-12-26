@@ -138,6 +138,9 @@ export function workOrderStatusLabel(status: WorkOrderStatus) {
   return orderStatusLabels[status]
 }
 
+/** What heads an order's window: its code and kind of work. */
+export const workOrderEyebrow = (order: Pick<WorkOrder, 'code' | 'type'>) => `${order.code} · ${order.type.toUpperCase()}`
+
 /** True for a currency the browser knows, such as EUR. */
 export function isCurrencyCode(code: string) {
   return Intl.supportedValuesOf('currency').includes(code)
