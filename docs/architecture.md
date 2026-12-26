@@ -77,14 +77,15 @@ off. Owners' own lists of options (`lists`) are in the settings record, and
 their options are `list-items` records, a record kind of their own so cellar
 workers can add options when an owner allows.
 
-Reading sets can also hold the winery's reading fields, called reading notes
-in the app (text, a choice, or yes or no), between their measurements. New
-wineries and the demo start with one, Sample taken from, in their copy of
-the provided Fermentation check. Their values are kept on the timeline entry
-of the readings they were given with (`fields` on the entry). A table for
-several wines copies its set's fields (`fieldItems` on the round), keeps what's
-typed for each wine (`fieldValues`), and books them the same way, so those
-values count as in use too.
+Reading sets hold measurements only. A comment given with readings follows
+what was measured in the text of their timeline entry, as an operation's
+comment does. A table for several wines keeps each wine's comment as typed
+(`comments` on the round) and books it with that wine's readings; a comment
+with no reading to go with it stops the booking rather than being lost.
+Reading fields, which an older version let sets hold, are gone: values
+recorded with them stay on their timeline entries (`fields` on the entry, as
+a filtered move's are), and a set's rows for them are dropped when it's next
+saved.
 
 Work-order templates (#15) ask for the winery's work-order fields the same
 way: `items` lists each field id and whether it's required, and a checklist

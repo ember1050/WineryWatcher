@@ -41,8 +41,8 @@ Thanks for testing WineryWatcher. It runs in the browser at
   brings one back.
 - Start a batch, record readings, and watch the chart and fermentation plan.
   Density's unit is set under **Settings → Analyses**; reading sets, for
-  several readings at once with notes such as where the sample was taken,
-  under **Settings → Forms**.
+  several readings at once, under **Settings → Forms**. Add a comment, such
+  as where the sample was taken, and it shows with the readings.
 - Choose what **New batch** asks for under **Settings → Forms**: add your own
   fields, such as the grower, with lists of options, and rename the app's.
 - Rack, split, or blend, choosing tanks on the map, or choose **Plan as work
@@ -62,8 +62,7 @@ Thanks for testing WineryWatcher. It runs in the browser at
   rims on the map show what's due.
 - Assign, print, and finish work orders. Tick tanks or batches to give each
   its own order. An analysis or treatment for several wines is one order,
-  filled in as a table and booked at once. A reading set's notes, such
-  as where the sample was taken, get a column too.
+  filled in as a table and booked at once, with a comment for each wine.
 - Add work-order fields and checklist steps under **Settings → Forms**, then
   choose which a template asks for under **Settings → Work orders**. The order
   asks for them, can't be marked done until the required ones are, and prints
