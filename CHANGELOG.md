@@ -6,20 +6,13 @@ Up to 261223.4.1.0, each day's releases are listed together, under the day they 
 
 ## Unreleased
 ### 2026-12-26
-- Recording readings takes a comment, shown with them on the timeline, and a table for several wines has a comment for each. Reading sets hold measurements only; their fields are gone. A choice field in Settings › Forms links to its list.
-- A work-order template opens under its list to edit, where new ones are made, beside a preview of the window an order from it opens in, which follows each change.
+- Work-order templates ask for your own fields and checklist steps, set up in Settings › Forms, and an order is done once the required ones are filled in. The app's own fields can be renamed, and a template is edited beside a preview of its order.
+- Add steps under a work order, such as a filtration during a rack or cleaning the tank it empties; marking the order done asks about open ones. Filtration is a work type too, and splits can be filtered.
+- Readings take a comment, kept with them on the timeline and in tables for several wines. A template can name a reading set to measure, and reading sets hold measurements only.
 ### 2026-12-25
-- A General or Cleaning template can make one order for several tanks, a row each with its fields. Untick a tank to leave it out; a cleaning records each empty tank as cleaned.
-- Rename the app's own work-order fields, such as Assigned to, under Settings › Forms. Orders, the list, and printouts use your names.
-- Marking an order done asks whether its open steps are done too, and says which stay open and why.
-- Make work orders from the map: drag a box over tanks, or Ctrl- or ⌘-click them, and choose New work orders. A click or tap on a section offers them for all its tanks.
+- Make work orders from the map: drag a box over tanks, Ctrl- or ⌘-click them, or click a section. A General or Cleaning template can make one order for several tanks, a row each.
 ### 2026-12-24
-- Work-order templates ask for your own fields and checklist steps, set up in Settings › Forms. An order is done once the required ones are filled in, and prints with boxes to tick. New wineries start with some on Pump over and Clean and sanitize tank.
-- Work-order fields can be columns and filters in the Work orders list. A template can name a reading set, chosen for you when its order is finalized.
-- Filtration is a work type of its own: its plan is a rack with Filtered ticked, and its printout has lines for the filtration details. New wineries pick the grade and the sheets from lists they can add to, and count the sheets.
-- Add steps under a work order as you make it or later, each in its own window over the order, with or without a template, such as a filtration during a rack or cleaning the tank it empties. Steps follow their order in the list and print with it, and a template can bring them, as Rack and filter does. Splits record a loss and a filtration too.
-- A change that couldn't be saved because WineryWatcher was updated is now kept, and you can save it after reloading.
-- Search is softer: words in any order, ä, ö, ü and ß typed as a, o, u and ss, and close matches when a word is a letter off.
+- A change that couldn't be saved because WineryWatcher was updated is now kept, to save after reloading. Search is softer: words in any order, ä, ö, ü and ß typed as a, o, u and ss, and close matches when a word is a letter off.
 
 ## 261224.5.0.0
 ### 2026-12-24
