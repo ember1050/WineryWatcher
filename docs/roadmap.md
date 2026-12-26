@@ -148,3 +148,7 @@ the commit that ships it, and add anything new that's found missing.
         or Ctrl- or ⌘-clicks, choose tanks, and only then a bar offers New
         work orders for them. A click or tap on a section asks whether to
         make work orders for its tanks.
+59. [x] Orders over several tanks (#15): a General or Cleaning template
+        can make one order with a row per tank and its fields as columns.
+        A tank can be left out; the order is done once each tank ticked is
+        filled in, and a cleaning records each empty tank as cleaned.

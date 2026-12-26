@@ -78,6 +78,8 @@ export class CloudError extends Error {
  * filtered rack, and orders have steps under them. Older code dropped a template's fields, reading
  * set, and steps when it saved the template, marked orders done without their fields, made
  * Filtration orders with no plan, and let a Filtration step be marked done apart from its move.
+ * It also dropped a template's "for several tanks" when it saved the template, and showed an order
+ * over several tanks as a treatment table it couldn't book.
  */
 export const CLIENT_VERSION = 6
 

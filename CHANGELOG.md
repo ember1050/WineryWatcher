@@ -6,6 +6,7 @@ Up to 261223.4.1.0, each day's releases are listed together, under the day they 
 
 ## Unreleased
 ### 2026-12-25
+- A General or Cleaning template can make one order for several tanks, a row each with its fields. Untick a tank to leave it out; a cleaning records each empty tank as cleaned.
 - Rename the app's own work-order fields, such as Assigned to, under Settings › Forms. Orders, the list, and printouts use your names.
 - A table for several wines asks a reading set's own fields, such as where the sample was taken, for each wine, and books them with its readings.
 - Marking an order done asks whether its open steps are done too, and says which stay open and why.

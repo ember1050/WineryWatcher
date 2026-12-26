@@ -98,6 +98,13 @@ with a filtration (`planSuits`), so its fields are the filtration fields.
 The app's own work-order fields can be renamed as batch fields are
 (`workOrderLabels`); `workOrderLabel` gives the winery's name, or until then
 each place's own word, such as Type for the list's column.
+A template for several tanks (`severalTanks`, General and Cleaning only)
+makes one order whose round is of kind `tanks`: its `vesselIds`, the wines in
+them when it was made (`batchIds`, so wine pages list it and older copies
+reading `round.batchIds` don't break), the tanks left out (`skipped`), and
+`values` by tank and field. `stillToDoOf` names what each tank ticked still
+lacks; it's finished with Mark done, and a cleaning records each empty tank
+as cleaned.
 
 An order with a `parentId` is a step of that order (#15), one level only
 (`src/domain/workOrderSteps.ts`). No step moves wine itself: a Filtration step
