@@ -337,15 +337,18 @@ export const en = {
     forms: {
       title: 'Reading sets',
       description:
-        'Measurements recorded together, such as a lab panel, and fields such as where the sample was taken. When recording readings, a set lists each to fill in at once.',
+        'Measurements recorded together, such as a lab panel, and notes such as where the sample was taken. When recording readings, a set lists each to fill in at once.',
       set: 'reading set name',
       add: 'Add reading set',
-      measurements: 'Measurements and fields',
+      measurements: 'Measurements and notes',
       addMeasurement: 'Add a measurement',
       choose: 'Choose a measurement',
       /** Rows of a reading set or batch form that are the winery's own fields. */
       addField: 'Add a field',
       chooseField: 'Choose a field',
+      /** A reading set's rows that are the winery's reading notes. */
+      addNote: 'Add a note',
+      chooseNote: 'Choose a note',
       /** Ticked: the field can't be left empty. */
       required: 'Required',
       requiredItem: (name: string) => `${name} required`,
@@ -420,10 +423,13 @@ export const en = {
     },
 
     /** Reading fields (#8): what readings record besides measurements. */
+    /** Reading fields (#8), called notes: what's recorded with readings besides the numbers. */
     readingFields: {
-      title: 'Reading fields',
-      description: 'What readings record besides measurements, such as where the sample was taken. Add them to a reading set to fill in with its readings.',
-      typeInvalid: 'A reading field holds text, a choice, or yes or no. Numbers are measurements, under Analyses.',
+      title: 'Reading notes',
+      description:
+        'Notes recorded with a set of readings, besides the numbers, such as where the sample was taken. Add one to a reading set above, and it’s asked each time readings are recorded with that set.',
+      add: 'Add note',
+      typeInvalid: 'A reading note holds text, a choice, or yes or no. Numbers are measurements, under Analyses.',
     },
     filtrationFields: {
       title: 'Filtration fields',

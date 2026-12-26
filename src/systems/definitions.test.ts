@@ -412,8 +412,8 @@ describe('reading sets (#8)', () => {
     const saved = save({ items: [{ fieldId: sampleFrom.id, required: true }, { metricId: 'ph' }, { fieldId: 'missing' }, { fieldId: sampleFrom.id }] }, withField)
     expect(sets(saved).at(-1)!.items).toEqual([{ fieldId: sampleFrom.id, required: true }, { metricId: 'ph' }])
     expect(() => save({ items: [{ fieldId: sampleFrom.id }] }, withField)).toThrow('Choose at least one measurement.')
-    // A reading field holds text, a choice, or yes or no, and never takes a measurement's name.
-    expect(() => field({ label: 'Lab', type: 'number' })).toThrow('A reading field holds text, a choice, or yes or no. Numbers are measurements, under Analyses.')
+    // A reading note holds text, a choice, or yes or no, and never takes a measurement's name.
+    expect(() => field({ label: 'Lab', type: 'number' })).toThrow('A reading note holds text, a choice, or yes or no. Numbers are measurements, under Analyses.')
     expect(() => field({ label: 'PH', type: 'text' })).toThrow('That field name already exists.')
   })
 

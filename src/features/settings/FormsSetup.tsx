@@ -350,7 +350,7 @@ function FieldForm({ item, onDone, target }: FormProps<FieldDefinition> & { targ
       error={save.error}
       onCancel={item ? onDone : undefined}
       onSubmit={() => save.run(input) && onDone()}
-      submitLabel={item ? c.save : s.fields.add}
+      submitLabel={item ? c.save : target === 'reading' ? s.readingFields.add : s.fields.add}
     >
       <Field label={s.name}>
         <Input {...bind('label')} />
@@ -692,12 +692,12 @@ function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
           </Field>
         )}
         {offeredFields.length > 0 && (
-          <Field label={s.forms.addField}>
+          <Field label={s.forms.addNote}>
             <Select
               onChange={(event) => event.target.value && setItems((current) => [...current, { fieldId: event.target.value }])}
               value=""
             >
-              <option value="">{s.forms.chooseField}</option>
+              <option value="">{s.forms.chooseNote}</option>
               {offeredFields.map((field) => (
                 <option key={field.id} value={field.id}>
                   {field.label}
