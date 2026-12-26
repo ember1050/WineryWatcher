@@ -153,3 +153,6 @@ the commit that ships it, and add anything new that's found missing.
         can make one order with a row per tank and its fields as columns.
         A tank can be left out; the order is done once each tank ticked is
         filled in, and a cleaning records each empty tank as cleaned.
+60. [x] Template editor (#15): a work-order template is edited under its
+        list, where new ones are made, beside a preview on paper of an order
+        from it, drawn by the printout itself.

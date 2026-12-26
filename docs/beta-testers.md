@@ -69,6 +69,9 @@ Thanks for testing WineryWatcher. It runs in the browser at
   asks for them, can't be marked done until the required ones are, and prints
   them with boxes to tick. The app's own fields, such as **Assigned to**, can
   be renamed there too.
+- Under **Settings → Work orders**, the pencil opens a template under the
+  list, beside a preview on paper of an order made from it, which follows
+  each change before it's saved.
 - Tick **One order for several tanks, a row each** on a General or Cleaning
   template: ticking several tanks then makes one order with a row for each.
   Untick a tank to leave it out; a cleaning records each empty tank as cleaned.
