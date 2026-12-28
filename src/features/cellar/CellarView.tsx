@@ -990,7 +990,10 @@ export function CellarView({
         <aside className="cellar-switcher" aria-label="Cellar sections">
           <button
             className={shownSection === 'all' ? 'active' : undefined}
-            onClick={() => setSectionFilter('all')}
+            onClick={() => {
+              setSectionFilter('all')
+              zoomBy(1)
+            }}
             type="button"
           >
             <span className="cellar-thumbnail">
@@ -1005,7 +1008,11 @@ export function CellarView({
             <button
               className={shownSection === section.id ? 'active' : undefined}
               key={section.id}
-              onClick={() => setSectionFilter(section.id)}
+              // Its tanks alone, zoomed in on (Emma 2026-12-28); All shows the whole room again.
+              onClick={() => {
+                setSectionFilter(section.id)
+                zoomTo(section)
+              }}
               title={section.name}
               type="button"
             >
