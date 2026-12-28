@@ -89,6 +89,14 @@ import { mapSpace, useMapFit, wholeFit } from './useMapFit'
 /** A cellar's room as the layout editor changes it: its size, once set, and its north side. */
 type Room = Pick<Cellar, 'widthM' | 'lengthM'> & { north: MapSide }
 
+/** Everything the layout editor keeps as drafts until Save, as Undo and Redo step through it. */
+type Drafts = {
+  layout: Record<string, CellarLayoutPosition>
+  sections: Record<string, CellarSection[]>
+  rooms: Record<string, Room>
+  tanks: TankDrafts
+}
+
 /** A tank on the map as drawn on screen: a barrel's round top, or any other tank's box. */
 function drawnShape(node: Element): DrawnShape {
   const top = node.querySelector('.map-barrel-top')
@@ -186,6 +194,24 @@ export function CellarView({
   const [draftSections, setDraftSections] = useState<Record<string, CellarSection[]>>({})
   // The room's size and north side are drafts too, kept per cellar.
   const [draftRooms, setDraftRooms] = useState<Record<string, Room>>({})
+  // Undo and Redo step through the drafts made since editing began (Emma 2026-12-28).
+  const [history, setHistory] = useState<{ past: Drafts[]; future: Drafts[] }>({ past: [], future: [] })
+  const drafts: Drafts = { layout: draftLayout, sections: draftSections, rooms: draftRooms, tanks: draftTanks }
+  // One step is one action: a whole drag, or all that one click or key changes. Arrow presses on the same
+  // tanks or section, and typing a section's name, run on as one step.
+  const step = useRef<{ open: boolean; key?: string }>({ open: false })
+  const pressing = useRef(false)
+  /** Called as the drafts change, so Undo can go back to how they stood before. */
+  const remember = (key?: string) => {
+    if (step.current.open || (key !== undefined && key === step.current.key)) return
+    step.current = { open: true, key }
+    setHistory((current) => ({ past: [...current.past, drafts], future: [] }))
+    // Outside a drag, the step ends once this event's changes are made.
+    if (pressing.current) return
+    queueMicrotask(() => {
+      step.current.open = false
+    })
+  }
   const scrollRef = useRef<HTMLDivElement>(null)
   const unit = winerySettings(settings).lengthUnit
   const storageOf = (vessel: Vessel) => barrelStorage(vessel, sanitationRecords, winerySettings(settings), now)
@@ -414,8 +440,10 @@ export function CellarView({
   const changeTanks = (
     change: (positions: Record<string, CellarLayoutPosition>) => Record<string, CellarLayoutPosition>,
     ids = selectedIds,
+    stepKey?: string,
   ) => {
     if (ids.length === 0) return
+    remember(stepKey)
     const changed = change(Object.fromEntries(ids.map((id) => [id, positionOf(id)])))
     setDraftLayout((current) => ({ ...current, ...changed }))
   }
@@ -460,7 +488,8 @@ export function CellarView({
       target.y - current.yPercent,
       bounds,
     )
-    setDraftLayout((drafts) => ({ ...drafts, ...moved }))
+    remember()
+    setDraftLayout((current) => ({ ...current, ...moved }))
     // A guide shows only where the tank really lined up; the room's edge can stop a group short.
     const landed = moved[vesselId]
     setGuides({
@@ -493,15 +522,9 @@ export function CellarView({
     if (runDraft(copyTank, { from: copiedId, id, cellarId: selectedCellarId })) setSelectedIds([id])
   }
 
-  /** Arrow keys move the chosen tanks, + and − resize them, and Ctrl or ⌘ with C and V copy one. */
+  /** Arrow keys move the chosen tanks, and + and − resize them. */
   const editFromKeyboard = (event: ReactKeyboardEvent<HTMLButtonElement>, vesselId: string) => {
     if (!isEditingLayout) return
-    if ((event.metaKey || event.ctrlKey) && ['c', 'v'].includes(event.key.toLowerCase())) {
-      event.preventDefault()
-      if (event.key.toLowerCase() === 'c') copyTankAt(vesselId)
-      else pasteTank()
-      return
-    }
     const direction = { ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1] }[event.key]
     const resize = { '+': tankSizes.step, '=': tankSizes.step, '-': -tankSizes.step }[event.key]
     if (!direction && resize === undefined) return
@@ -514,20 +537,26 @@ export function CellarView({
       (positions) =>
         direction ? moveTanks(positions, direction[0] * step, direction[1] * step, bounds) : resizeTanks(positions, resize ?? 0),
       ids,
+      `tanks ${ids.join(' ')}`,
     )
   }
 
-  const changeSections = (change: (current: CellarSection[]) => CellarSection[]) =>
-    setDraftSections((drafts) => ({
-      ...drafts,
-      [selectedCellarId]: change(drafts[selectedCellarId] ?? savedSections(selectedCellarId)),
+  const changeSections = (change: (current: CellarSection[]) => CellarSection[], stepKey?: string) => {
+    remember(stepKey)
+    setDraftSections((current) => ({
+      ...current,
+      [selectedCellarId]: change(current[selectedCellarId] ?? savedSections(selectedCellarId)),
     }))
-  const changeSection = (id: string, patch: Partial<CellarSection>) =>
-    changeSections((current) => current.map((section) => (section.id === id ? { ...section, ...patch } : section)))
+  }
+  const changeSection = (id: string, patch: Partial<CellarSection>, stepKey?: string) =>
+    changeSections((current) => current.map((section) => (section.id === id ? { ...section, ...patch } : section)), stepKey)
   /** Puts a moved section, and what it carried, where they now stand, as drafts. */
-  const placeCarried = ({ sections: moved, positions }: { sections: CellarSection[]; positions: Record<string, CellarLayoutPosition> }) => {
+  const placeCarried = (
+    { sections: moved, positions }: { sections: CellarSection[]; positions: Record<string, CellarLayoutPosition> },
+    stepKey?: string,
+  ) => {
     const byId = new Map(moved.map((item) => [item.id, item]))
-    changeSections((current) => current.map((item) => byId.get(item.id) ?? item))
+    changeSections((current) => current.map((item) => byId.get(item.id) ?? item), stepKey)
     if (Object.keys(positions).length > 0) setDraftLayout((current) => ({ ...current, ...positions }))
   }
   const chooseSection = (id: string | null) => {
@@ -749,8 +778,9 @@ export function CellarView({
     chooseSection(section.id)
     if (!direction) return
     const step = event.shiftKey ? 5 : 1
-    if (part === 'move') placeCarried(carrySection(section, sections, cellarPositions(), direction[0] * step, direction[1] * step, bounds))
-    else changeSection(section.id, resizeSection(section, direction[0] * step, direction[1] * step))
+    const stepKey = `section ${section.id}`
+    if (part === 'move') placeCarried(carrySection(section, sections, cellarPositions(), direction[0] * step, direction[1] * step, bounds), stepKey)
+    else changeSection(section.id, resizeSection(section, direction[0] * step, direction[1] * step), stepKey)
   }
 
   const layerSection = (front: boolean) => {
@@ -770,6 +800,7 @@ export function CellarView({
   }
   /** Keeps what a command changed as drafts: tanks added or deleted, and places. Nothing else is kept. */
   const keepDraft = (changes: Partial<WineryState>) => {
+    remember()
     const tanks = changes.vessels
     if (tanks) {
       const saved = new Set(savedVessels.map((vessel) => vessel.id))
@@ -823,7 +854,74 @@ export function CellarView({
     setDrafting(null)
     if (cellarId !== selectedCellarId) onSelectCellar(cellarId)
   }
-  const changeRoom = (next: Room) => setDraftRooms((drafts) => ({ ...drafts, [selectedCellarId]: next }))
+  const changeRoom = (next: Room) => {
+    remember()
+    setDraftRooms((current) => ({ ...current, [selectedCellarId]: next }))
+  }
+
+  /** Puts the drafts back as they stood at a step, letting go of what was chosen. */
+  const restore = (to: Drafts) => {
+    step.current = { open: false }
+    setDraftLayout(to.layout)
+    setDraftSections(to.sections)
+    setDraftRooms(to.rooms)
+    setDraftTanks(to.tanks)
+    setSelectedIds([])
+    setSelectedSectionId(null)
+    setDraftError(null)
+  }
+  const undo = () => {
+    const previous = history.past.at(-1)
+    if (!previous) return
+    setHistory({ past: history.past.slice(0, -1), future: [drafts, ...history.future] })
+    restore(previous)
+  }
+  const redo = () => {
+    const [next, ...later] = history.future
+    if (!next) return
+    setHistory({ past: [...history.past, drafts], future: later })
+    restore(next)
+  }
+  // While the layout is edited, Ctrl or ⌘ with Z undoes, with Shift and Z or with Y redoes, and with C and V
+  // copies the chosen tank and pastes it; not while typing, or with a dialog open.
+  useEffect(() => {
+    if (!isEditingLayout) return
+    const shortcut = (event: KeyboardEvent) => {
+      const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')
+      if (event.defaultPrevented || typing || document.querySelector('dialog[open]') || !(event.ctrlKey || event.metaKey)) return
+      const key = event.key.toLowerCase()
+      const last = selectedIds.at(-1)
+      if (key === 'z' && event.shiftKey) redo()
+      else if (key === 'z') undo()
+      else if (key === 'y') redo()
+      else if (key === 'c' && last) copyTankAt(last)
+      else if (key === 'v' && copiedId) pasteTank()
+      else return
+      event.preventDefault()
+    }
+    document.addEventListener('keydown', shortcut)
+    return () => document.removeEventListener('keydown', shortcut)
+  })
+  // A drag is one step however many moves it makes: it ends once everything the release sets off is done.
+  useEffect(() => {
+    if (!isEditingLayout) return
+    const press = () => {
+      pressing.current = true
+    }
+    const release = () =>
+      window.setTimeout(() => {
+        pressing.current = false
+        step.current.open = false
+      })
+    window.addEventListener('pointerdown', press, true)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    return () => {
+      window.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+    }
+  }, [isEditingLayout])
 
   /** Says which tanks and sections a new size would leave outside the room. */
   const roomOutside = (ids: string[]) =>
@@ -1027,6 +1125,8 @@ export function CellarView({
     setDraftTanks({ added: [], removed: [] })
     setDrafting(null)
     setDraftError(null)
+    setHistory({ past: [], future: [] })
+    step.current = { open: false }
   }
 
   const saveLayout = () => {
@@ -1056,6 +1156,7 @@ export function CellarView({
   const sampleCellar = initialCellars.find((cellar) => cellar.id === selectedCellarId)
   const canResetLayout = cellarVessels.some((vessel) => initialCellarLayout[vessel.id]) || sampleSections.length > 0
   const resetLayout = () => {
+    remember()
     const next: Record<string, CellarLayoutPosition> = {}
     cellarVessels.forEach((vessel) => {
       if (initialCellarLayout[vessel.id]) next[vessel.id] = initialCellarLayout[vessel.id]
@@ -1247,6 +1348,36 @@ export function CellarView({
                   </button>
                 ) : (
                   <>
+                    <button
+                      aria-label={strings.map.layout.undo}
+                      className="layout-reset-button"
+                      disabled={history.past.length === 0}
+                      onClick={undo}
+                      title={strings.map.layout.undoHint}
+                      type="button"
+                    >
+                      <Icon name="undo-arrow" size={15} />
+                    </button>
+                    <button
+                      aria-label={strings.map.layout.redo}
+                      className="layout-reset-button"
+                      disabled={history.future.length === 0}
+                      onClick={redo}
+                      title={strings.map.layout.redoHint}
+                      type="button"
+                    >
+                      <Icon name="redo-arrow" size={15} />
+                    </button>
+                    <button
+                      aria-label={strings.map.layout.paste}
+                      className="layout-reset-button"
+                      disabled={!copiedTank}
+                      onClick={pasteTank}
+                      title={copiedTank ? strings.map.layout.pasteHint(vesselLabel(copiedTank)) : strings.map.layout.pasteNothing}
+                      type="button"
+                    >
+                      <Icon name="clipboard" size={15} />
+                    </button>
                     <button className="layout-reset-button" onClick={cancelLayout} type="button">
                       Cancel
                     </button>
@@ -1479,7 +1610,7 @@ export function CellarView({
                     }}
                     onLayer={layerSection}
                     onNamed={() => setNamingSectionId(null)}
-                    onRename={(name) => changeSection(selectedSection.id, { name })}
+                    onRename={(name) => changeSection(selectedSection.id, { name }, `name ${selectedSection.id}`)}
                     section={selectedSection}
                   />
                 )}
