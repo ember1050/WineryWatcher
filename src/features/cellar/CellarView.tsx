@@ -12,6 +12,7 @@ import { initialCellarLayout, initialCellars, initialCellarSections } from '../.
 import { cardBatchLabel, formatVolume, getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import {
   carrySection,
+  copiesPlaces,
   lineUp,
   mapBounds,
   matchSize,
@@ -61,14 +62,13 @@ import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { saveRoom } from '../../systems/definitions'
 import { saveSections } from '../../systems/sections'
-import { copyTank, saveTankDrafts, type TankDrafts } from '../../systems/tanks'
+import { copyTank, removalPlan, saveTankDrafts, type TankDrafts } from '../../systems/tanks'
 import {
   tryCommand,
   useCommand,
   useDensityScale,
   useWinery,
   WineryContext,
-  type Command,
   type Permissions,
   type WinerySession,
 } from '../../systems/winery'
@@ -261,8 +261,8 @@ export function CellarView({
   const [snap, setSnap] = usePersistentState('winerywatcher.layout-snap', true)
   const [guides, setGuides] = useState<SnapGuides>({})
   const tanksSave = useCommand(saveTankDrafts)
-  const [copiedId, setCopiedId] = useState<string | null>(null)
-  const copiedTank = vessels.find((vessel) => vessel.id === copiedId)
+  const [copiedIds, setCopiedIds] = useState<string[]>([])
+  const copiedTanks = copiedIds.flatMap((id) => vessels.filter((vessel) => vessel.id === id))
   const cellarVessels = vessels.filter(
     (vessel) => vessel.cellarId === selectedCellarId,
   )
@@ -508,18 +508,48 @@ export function CellarView({
     setGuides({})
   }
 
-  /** Keeps a tank to paste copies of, from the Add menu or with Ctrl or ⌘ and V. */
-  const copyTankAt = (vesselId: string) => {
-    setCopiedId(vesselId)
-    const vessel = vessels.find((item) => item.id === vesselId)
-    if (vessel) onNotice(strings.map.layout.copied(vesselLabel(vessel)))
+  /** Keeps the tanks to paste copies of: with Paste, from the Add menu, or with Ctrl or ⌘ and V. */
+  const copyTanks = (ids: string[]) => {
+    const copied = ids.flatMap((id) => vessels.filter((vessel) => vessel.id === id))
+    if (copied.length === 0) return
+    setCopiedIds(copied.map((vessel) => vessel.id))
+    onNotice(copied.length === 1 ? strings.map.layout.copied(vesselLabel(copied[0])) : strings.map.layout.copiedMany(copied.length))
   }
 
-  /** Adds a copy of the copied tank to the cellar on screen, chosen so it can be moved straight away. */
-  const pasteTank = () => {
-    if (!copiedId) return
-    const id = crypto.randomUUID()
-    if (runDraft(copyTank, { from: copiedId, id, cellarId: selectedCellarId })) setSelectedIds([id])
+  /**
+   * Adds copies of the copied tanks to the cellar on screen, chosen so they can be moved straight away: one
+   * beside its original, several set out as the originals are (Emma 2026-12-28).
+   */
+  const pasteTanks = () => {
+    if (copiedTanks.length === 0) return
+    let next = draftState
+    let notice: string | undefined
+    // Where each copy's original stands, by copy.
+    const originals: Record<string, CellarLayoutPosition> = {}
+    for (const source of copiedTanks) {
+      const id = crypto.randomUUID()
+      const { outcome, refused } = tryCommand(copyTank, next, { from: source.id, id, cellarId: selectedCellarId }, session.user.name)
+      if (!outcome) {
+        setDraftError(refused ?? null)
+        return
+      }
+      next = { ...next, ...outcome.changes }
+      notice = outcome.notice
+      const { scale, xPercent, yPercent } = mapPosition(draftState.cellarLayout, source.id)
+      originals[id] = { xPercent, yPercent, ...(scale === undefined ? {} : { scale }) }
+    }
+    const ids = Object.keys(originals)
+    if (ids.length > 1) {
+      // From another cellar, they keep the originals' places; there's nothing of theirs to go beside.
+      const sameRoom = copiedTanks.every((vessel) => vessel.cellarId === selectedCellarId)
+      const places = sameRoom ? copiesPlaces(originals, sections, selectedCellarId, bounds) : originals
+      next = { ...next, cellarLayout: { ...next.cellarLayout, ...places } }
+      notice = strings.map.layout.pasted(ids.flatMap((id) => next.vessels.filter((vessel) => vessel.id === id).map(vesselLabel)))
+    }
+    keepDraft({ vessels: next.vessels, cellarLayout: next.cellarLayout })
+    setDraftError(null)
+    setSelectedIds(ids)
+    if (notice) onNotice(notice)
   }
 
   /** Arrow keys move the chosen tanks, and + and − resize them. */
@@ -834,14 +864,26 @@ export function CellarView({
     notify: onNotice,
   }
   const [draftError, setDraftError] = useState<string | null>(null)
-  /** Runs a command on the drafts, as the tank dialogs do while the layout is edited. */
-  const runDraft = <Input,>(command: Command<Input>, input: Input) => {
-    const { outcome, refused } = tryCommand(command, draftState, input, session.user.name)
-    setDraftError(refused ?? null)
-    if (!outcome) return false
-    keepDraft(outcome.changes)
-    if (outcome.notice) onNotice(outcome.notice)
-    return true
+  // Taking the chosen tanks off the map asks first, saying which are deleted and which archived (Emma 2026-12-28).
+  const [deleting, setDeleting] = useState<string[] | null>(null)
+  const deletingPlan = deleting ? removalPlan(draftState, deleting) : null
+  const deletingTanks = deletingPlan ? [...deletingPlan.deleted, ...deletingPlan.archived, ...deletingPlan.staying.map(({ vessel }) => vessel)] : []
+  const deletingCount = deletingPlan ? deletingPlan.deleted.length + deletingPlan.archived.length : 0
+  const askDelete = () => {
+    if (selectedIds.length > 0) setDeleting(selectedIds)
+  }
+  const deleteTanks = () => {
+    setDeleting(null)
+    if (!deletingPlan || deletingCount === 0) return
+    const gone = [...deletingPlan.deleted, ...deletingPlan.archived].map((vessel) => vessel.id)
+    const added = new Set(draftTanks.added.map((vessel) => vessel.id))
+    remember()
+    setDraftTanks((current) => ({
+      added: current.added.filter((vessel) => !gone.includes(vessel.id)),
+      removed: [...current.removed, ...gone.filter((id) => !added.has(id))],
+    }))
+    setDraftLayout((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !(added.has(id) && gone.includes(id)))))
+    setSelectedIds([])
   }
   // The tank dialogs, opened on the drafts while the layout is edited.
   const [drafting, setDrafting] = useState<{ kind: 'tank' | 'tanks'; vesselId?: string } | null>(null)
@@ -883,19 +925,22 @@ export function CellarView({
     restore(next)
   }
   // While the layout is edited, Ctrl or ⌘ with Z undoes, with Shift and Z or with Y redoes, and with C and V
-  // copies the chosen tank and pastes it; not while typing, or with a dialog open.
+  // copies the chosen tanks and pastes them, and Delete takes them off the map; not while typing, or with a
+  // dialog open.
   useEffect(() => {
     if (!isEditingLayout) return
     const shortcut = (event: KeyboardEvent) => {
       const typing = event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')
-      if (event.defaultPrevented || typing || document.querySelector('dialog[open]') || !(event.ctrlKey || event.metaKey)) return
+      if (event.defaultPrevented || typing || document.querySelector('dialog[open]')) return
+      const command = event.ctrlKey || event.metaKey
       const key = event.key.toLowerCase()
-      const last = selectedIds.at(-1)
-      if (key === 'z' && event.shiftKey) redo()
+      if (!command && (key === 'delete' || key === 'backspace') && selectedIds.length > 0) askDelete()
+      else if (!command) return
+      else if (key === 'z' && event.shiftKey) redo()
       else if (key === 'z') undo()
       else if (key === 'y') redo()
-      else if (key === 'c' && last) copyTankAt(last)
-      else if (key === 'v' && copiedId) pasteTank()
+      else if (key === 'c' && selectedIds.length > 0) copyTanks(selectedIds)
+      else if (key === 'v' && copiedTanks.length > 0) pasteTanks()
       else return
       event.preventDefault()
     }
@@ -1118,7 +1163,8 @@ export function CellarView({
     setIsEditingLayout(false)
     setSelectedIds([])
     setSelectedSectionId(null)
-    setCopiedId(null)
+    setCopiedIds([])
+    setDeleting(null)
     setDraftLayout({})
     setDraftSections({})
     setDraftRooms({})
@@ -1322,7 +1368,15 @@ export function CellarView({
                     { label: strings.map.add.tank, onSelect: addTank },
                     { label: strings.map.add.several, onSelect: addTanks },
                     { label: strings.map.add.section, onSelect: startSection },
-                    ...(isEditingLayout && copiedTank ? [{ label: strings.map.add.copy(vesselLabel(copiedTank)), onSelect: pasteTank }] : []),
+                    ...(isEditingLayout && copiedTanks.length > 0
+                      ? [
+                          {
+                            label:
+                              copiedTanks.length === 1 ? strings.map.add.copy(vesselLabel(copiedTanks[0])) : strings.map.add.copies(copiedTanks.length),
+                            onSelect: pasteTanks,
+                          },
+                        ]
+                      : []),
                   ]}
                   label={strings.map.add.label}
                   trigger={(props) => (
@@ -1371,9 +1425,15 @@ export function CellarView({
                     <button
                       aria-label={strings.map.layout.paste}
                       className="layout-reset-button"
-                      disabled={!copiedTank}
-                      onClick={pasteTank}
-                      title={copiedTank ? strings.map.layout.pasteHint(vesselLabel(copiedTank)) : strings.map.layout.pasteNothing}
+                      disabled={copiedTanks.length === 0}
+                      onClick={pasteTanks}
+                      title={
+                        copiedTanks.length === 0
+                          ? strings.map.layout.pasteNothing
+                          : copiedTanks.length === 1
+                            ? strings.map.layout.pasteHint(vesselLabel(copiedTanks[0]))
+                            : strings.map.layout.pasteHintMany(copiedTanks.length)
+                      }
                       type="button"
                     >
                       <Icon name="clipboard" size={15} />
@@ -1617,7 +1677,8 @@ export function CellarView({
                 {toolsFor && toolSpot && (
                   <TankTools
                     mapZoom={zoom}
-                    onCopy={copyTankAt}
+                    onCopy={() => copyTanks(selectedIds)}
+                    onDelete={askDelete}
                     onEdit={editTank}
                     onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
                     onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
@@ -1674,6 +1735,36 @@ export function CellarView({
             />
           )}
         </WineryContext.Provider>
+      )}
+      {deletingPlan && deletingTanks.length > 0 && (
+        <Dialog
+          eyebrow={strings.map.layout.removing.eyebrow}
+          onClose={() => setDeleting(null)}
+          title={strings.map.layout.removing.title(deletingTanks.length, vesselLabel(deletingTanks[0]))}
+        >
+          {/* Emma 2026-12-28: just the tanks chosen and when they go; a full one, or one archived instead, in the notice. */}
+          {deletingCount > 0 && <p className={styles.ask}>{strings.map.layout.removing.whenSaved(deletingTanks.map(vesselLabel))}</p>}
+          {(deletingPlan.staying.length > 0 || deletingPlan.archived.length > 0) && (
+            <Note>
+              {[
+                ...deletingPlan.staying.map(({ holding, orders, vessel }) =>
+                  holding === undefined
+                    ? strings.map.layout.removing.ordered(vesselLabel(vessel), orders)
+                    : strings.map.layout.removing.holding(vesselLabel(vessel), holding),
+                ),
+                ...(deletingPlan.archived.length > 0 ? [strings.map.layout.removing.archived(deletingPlan.archived.map(vesselLabel))] : []),
+              ].join('\n')}
+            </Note>
+          )}
+          <DialogFooter>
+            <Button onClick={() => setDeleting(null)}>{strings.common.cancel}</Button>
+            {deletingCount > 0 && (
+              <Button icon="trash" onClick={deleteTanks} variant="danger">
+                {strings.map.layout.removing.confirm(deletingCount, deletingCount === deletingTanks.length)}
+              </Button>
+            )}
+          </DialogFooter>
+        </Dialog>
       )}
       {askingSection && onNewWorkOrders && (
         <Dialog eyebrow={strings.map.choosing.sectionEyebrow} onClose={() => setAskingSectionId(null)} title={askingSection.name}>

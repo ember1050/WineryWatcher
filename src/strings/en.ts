@@ -1643,6 +1643,7 @@ export const en = {
       several: 'Several tanks',
       section: 'Section',
       copy: (tank: string) => `Copy of ${tank}`,
+      copies: (count: number) => `Copies of ${count} tanks`,
     },
     layout: {
       /** The tools over the chosen tanks, named for screen readers. */
@@ -1661,7 +1662,10 @@ export const en = {
       spaceNeedsThree: 'Select three or more tanks to space them evenly.',
       editTank: 'Edit tank',
       copy: 'Copy',
-      copied: (tank: string) => `${tank} copied. Paste it from Add.`,
+      delete: 'Delete',
+      copied: (tank: string) => `${tank} copied. Choose Paste to add a copy.`,
+      copiedMany: (count: number) => `${count} tanks copied. Choose Paste to add copies.`,
+      pasted: (names: string[]) => `${listOf(names)} added as copies.`,
       /** By Cancel while the layout is edited, with their keys on hover. */
       undo: 'Undo',
       undoHint: 'Undo (Ctrl or ⌘ Z)',
@@ -1669,7 +1673,21 @@ export const en = {
       redoHint: 'Redo (Ctrl or ⌘ Shift Z)',
       paste: 'Paste',
       pasteHint: (tank: string) => `Paste a copy of ${tank} (Ctrl or ⌘ V)`,
+      pasteHintMany: (count: number) => `Paste copies of ${count} tanks (Ctrl or ⌘ V)`,
       pasteNothing: 'Copy a tank to paste it here.',
+      /** Asking before the chosen tanks come off the map; Undo or Cancel brings them back until the layout is saved. */
+      removing: {
+        eyebrow: 'Cellar layout',
+        title: (count: number, tank: string) => (count === 1 ? `Delete ${tank}?` : `Delete ${count} tanks?`),
+        whenSaved: (names: string[]) => `${listOf(names)} ${names.length === 1 ? 'is' : 'are'} deleted when you save the layout.`,
+        /** In the notice: tanks that can't go yet, and those archived rather than deleted. */
+        holding: (tank: string, batch: string) => (batch ? `${tank} holds ${batch}, so it stays.` : `${tank} holds wine, so it stays.`),
+        ordered: (tank: string, codes: string[]) => `${tank} has ${listOf(codes)} open, so it stays.`,
+        archived: (names: string[]) =>
+          names.length === 1 ? `${names[0]} has held wine, so it's archived instead.` : `${listOf(names)} have held wine, so they're archived instead.`,
+        /** Says how many go when some of those chosen stay. */
+        confirm: (count: number, all: boolean) => (all ? 'Delete' : count === 1 ? 'Delete 1 tank' : `Delete ${count} tanks`),
+      },
       snap: 'Snap',
       snapHint: 'Snap: line dragged tanks up with other tanks, and sections with other sections and the walls.',
       tips: 'Tips',
@@ -1677,7 +1695,7 @@ export const en = {
         'Drag a tank to move it, or click it and use the arrow keys; hold Shift for bigger steps.',
         'Drag a box across the floor, or Shift-click, to choose several tanks.',
         'Move a section by dragging its name, or click it and then drag it.',
-        "+ and − change the chosen tanks' size; Ctrl or ⌘ with C and V copy a tank.",
+        "+ and − change the chosen tanks' size. Ctrl or ⌘ with C and V copy them, and Delete takes them off the map.",
         'Ctrl or ⌘ with Z undoes a change, and with Shift and Z redoes it. Cancel takes back every change.',
         'With Snap on, dragged tanks and sections line up with others; hold Alt (Option on a Mac) to place one freely.',
         `Drag the room's far corner to resize it; arrow keys move it one ${unit} at a time, or five with Shift. One grid square is one ${unit}.`,

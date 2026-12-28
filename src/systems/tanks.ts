@@ -205,6 +205,28 @@ export const archiveTank: Command<string> = (state, id, { at }) => {
   }
 }
 
+/**
+ * What taking tanks off the map does to each (Emma 2026-12-28): deleted where no wine has been in it,
+ * archived where it has, and left where it holds wine or has work orders open.
+ */
+export function removalPlan(state: WineryState, ids: string[]) {
+  const plan = {
+    deleted: [] as Vessel[],
+    archived: [] as Vessel[],
+    /** With the batch each holds, if any, and the codes of its open work orders. */
+    staying: [] as Array<{ vessel: Vessel; holding?: string; orders: string[] }>,
+  }
+  for (const id of ids) {
+    const vessel = state.vessels.find((item) => item.id === id)
+    if (!vessel) continue
+    const removal = tankRemoval(vessel, state)
+    if (removalProblem(removal)) plan.staying.push({ vessel, holding: removal.holding, orders: removal.openOrders.map((order) => order.code) })
+    else if (removal.deletable) plan.deleted.push(vessel)
+    else plan.archived.push(vessel)
+  }
+  return plan
+}
+
 /** Tanks added and taken off the map while the layout is edited, kept as drafts until it's saved. */
 export interface TankDrafts {
   added: Vessel[]

@@ -3,6 +3,7 @@ import { initialCellarSections, initialVessels } from '../storage/sampleData'
 import {
   arrangeInRows,
   carrySection,
+  copiesPlaces,
   fitZoom,
   lengthIn,
   lineUp,
@@ -137,6 +138,17 @@ describe('layout tools', () => {
     const byWall = { ...hall, xPercent: 0 }
     const pastMargin = { a: { xPercent: 2, yPercent: 50 } }
     expect([carrySection(byWall, [byWall], pastMargin, 0, 0, mapBounds).shift.x, carrySection(byWall, [byWall], pastMargin, 4, 0, mapBounds).shift.x]).toEqual([0, 4])
+  })
+
+  it('sets copies of several tanks out as the originals are, beside them and in their sections where they fit', () => {
+    const bay = { id: 'bay', cellarId: 'c', name: 'Bay', xPercent: 10, yPercent: 10, widthPercent: 40, heightPercent: 40, layer: 1 }
+    const pair = { a: { xPercent: 20, yPercent: 20 }, b: { xPercent: 30, yPercent: 25, scale: 1.2 } }
+    expect(copiesPlaces(pair, [bay], 'c', roomBounds)).toEqual({ a: { xPercent: 28, yPercent: 20 }, b: { xPercent: 38, yPercent: 25, scale: 1.2 } })
+    // Moved right, b would leave the bay, so they go left instead.
+    const nearEdge = { a: { xPercent: 35, yPercent: 20 }, b: { xPercent: 45, yPercent: 25 } }
+    expect(copiesPlaces(nearEdge, [bay], 'c', roomBounds)).toEqual({ a: { xPercent: 27, yPercent: 20 }, b: { xPercent: 37, yPercent: 25 } })
+    // Where no way keeps them in their sections, the first way they all fit in the room.
+    expect(copiesPlaces({ a: { xPercent: 12, yPercent: 12 }, b: { xPercent: 48, yPercent: 48 } }, [bay], 'c', roomBounds)).toEqual({ a: { xPercent: 20, yPercent: 12 }, b: { xPercent: 56, yPercent: 48 } })
   })
 
   it('lets tanks reach the walls of a room of known size', () => {

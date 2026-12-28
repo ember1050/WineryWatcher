@@ -18,11 +18,12 @@ export type ToolSpot = { side: 'above' | 'below'; x: number; y: number }
 /**
  * The tools over the tank chosen last while the layout is edited: − and + for
  * the size of every chosen tank, then for one tank Copy and Edit tank, and for
- * several an Arrange menu. A click on the floor puts them away.
+ * several an Arrange menu and Copy; Delete for any. A click on the floor puts them away.
  */
 export function TankTools({
   mapZoom,
   onCopy,
+  onDelete,
   onEdit,
   onLineUp,
   onMatchSize,
@@ -32,7 +33,10 @@ export function TankTools({
   spot,
 }: {
   mapZoom?: number
-  onCopy: (vesselId: string) => void
+  /** Copies every chosen tank. */
+  onCopy: () => void
+  /** Asks before taking every chosen tank off the map. */
+  onDelete: () => void
   onEdit: (vesselId: string) => void
   onLineUp: (direction: 'row' | 'column') => void
   onMatchSize: () => void
@@ -72,27 +76,31 @@ export function TankTools({
       </span>
       <span aria-hidden="true" className={styles.divider} />
       {several ? (
-        <Menu
-          items={[
-            { label: t.sameSize, onSelect: onMatchSize },
-            { label: t.row, onSelect: () => onLineUp('row') },
-            { label: t.column, onSelect: () => onLineUp('column') },
-            { label: t.spaceEvenly, onSelect: onSpaceEvenly, unavailable: selected.length < 3 ? t.spaceNeedsThree : undefined },
-          ]}
-          label={t.arrange}
-          trigger={(props) => (
-            <Button {...props} size="small" variant="ghost">
-              {t.arrange}
-              <Icon name="chevron-down" size={12} />
-            </Button>
-          )}
-        />
+        <>
+          <Menu
+            items={[
+              { label: t.sameSize, onSelect: onMatchSize },
+              { label: t.row, onSelect: () => onLineUp('row') },
+              { label: t.column, onSelect: () => onLineUp('column') },
+              { label: t.spaceEvenly, onSelect: onSpaceEvenly, unavailable: selected.length < 3 ? t.spaceNeedsThree : undefined },
+            ]}
+            label={t.arrange}
+            trigger={(props) => (
+              <Button {...props} size="small" variant="ghost">
+                {t.arrange}
+                <Icon name="chevron-down" size={12} />
+              </Button>
+            )}
+          />
+          <IconButton icon="copy" label={t.copy} onClick={onCopy} />
+        </>
       ) : (
         <>
-          <IconButton icon="copy" label={t.copy} onClick={() => onCopy(first.id)} />
+          <IconButton icon="copy" label={t.copy} onClick={onCopy} />
           <IconButton icon="pencil" label={t.editTank} onClick={() => onEdit(first.id)} />
         </>
       )}
+      <IconButton icon="trash" label={t.delete} onClick={onDelete} />
     </div>
   )
 }

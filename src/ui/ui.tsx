@@ -49,6 +49,7 @@ export type IconName =
   | 'split'
   | 'sulfur'
   | 'team'
+  | 'trash'
   | 'treatment'
   | 'undo'
   | 'undo-arrow'
@@ -249,6 +250,8 @@ export function Icon({
       {/* Undo and Redo while editing: an arrow turning back, or on, beside the round one of Rotate. */}
       {name === 'undo-arrow' && <path {...common} d="M9 15 4 10l5-5M4 10h10a5 5 0 0 1 0 10h-3" />}
       {name === 'redo-arrow' && <path {...common} d="m15 15 5-5-5-5M20 10H10a5 5 0 0 0 0 10h3" />}
+      {/* Delete: a bin. */}
+      {name === 'trash' && <path {...common} d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />}
       {name === 'print' && (
         <>
           <path {...common} d="M7 8V3h10v5" />

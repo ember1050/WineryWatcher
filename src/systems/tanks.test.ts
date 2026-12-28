@@ -5,7 +5,7 @@ import { sampleWineryState } from '../storage/wineryData'
 import { nextTankName, tankRun } from '../domain/domain'
 import { sectionAt } from '../domain/layout'
 import { tankRemoval } from '../domain/removal'
-import { addTanks, copyTank, deleteTank, archiveTank, saveTank, saveTankDrafts, type TankInput, type TanksInput } from './tanks'
+import { addTanks, copyTank, deleteTank, archiveTank, removalPlan, saveTank, saveTankDrafts, type TankInput, type TanksInput } from './tanks'
 import type { CommandContext } from './winery'
 
 const state = sampleWineryState()
@@ -254,6 +254,14 @@ describe('tank commands', () => {
           occurredAt: context.at,
         }),
       ).toThrow('C01 is archived.')
+    })
+
+    it('says which tanks taken off the map are deleted, which archived, and which stay', () => {
+      const unused = emptied.vessels.find((vessel) => vessel.id !== full.id && !vessel.batchId && tankRemoval(vessel, emptied).deletable)!
+      const plan = removalPlan(emptied, [unused.id, full.id, free.id, 'gone'])
+      expect(plan.deleted.map((vessel) => vessel.id)).toEqual([unused.id])
+      expect(plan.archived.map((vessel) => vessel.id)).toEqual([full.id])
+      expect(plan.staying.map(({ holding, orders, vessel }) => [vessel.id, holding, orders])).toEqual([[free.id, wine.number, []]])
     })
 
     it('saves tanks added and taken off the map while the layout was edited, all or none', () => {

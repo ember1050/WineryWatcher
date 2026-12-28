@@ -235,6 +235,20 @@ export function carrySection<S extends CellarSection>(section: S, sections: S[],
   }
 }
 
+/**
+ * Where copies of several tanks go (Emma 2026-12-28), by copy: set out as the originals are, all moved
+ * the same way beside them. The first way where all fit, each in its original's section, is taken; failing
+ * that, the first where all fit at all.
+ */
+export function copiesPlaces<S extends CellarSection>(originals: Positions, sections: S[], cellarId: string, bounds: Bounds): Positions {
+  const ways = [[8, 0], [-8, 0], [0, 8], [0, -8], [8, 8], [-8, -8], [8, -8], [-8, 8]]
+  const moved = ways.map(([dx, dy]) => map(originals, (position) => ({ ...position, xPercent: round(position.xPercent + dx), yPercent: round(position.yPercent + dy) })))
+  const fits = (places: Positions) => Object.values(places).every((place) => contains(bounds, place))
+  const sectionOf = (position: CellarLayoutPosition) => sectionAt(sections, cellarId, position)?.id
+  const keepsSections = (places: Positions) => Object.entries(places).every(([id, place]) => sectionOf(place) === sectionOf(originals[id]))
+  return moved.find((places) => fits(places) && keepsSections(places)) ?? moved.find(fits) ?? originals
+}
+
 /** A cellar's drawn sections in drawing order, and the one a new tank goes in: the chosen one, or else the first. */
 export function sectionChoice(sections: CellarSection[], cellarId: string, chosen: string) {
   const options = sections.filter((section) => section.cellarId === cellarId).sort((left, right) => left.layer - right.layer)
