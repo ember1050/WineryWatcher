@@ -1,8 +1,6 @@
 # Changelog
 
-What's in each version of WineryWatcher, newest first. A version is named for the day it went live, then its number: 261223.4.1.0 is version 4.1.0, live on December 23, 2026. Numbers follow semantic versioning, as npm packages do: a new major when older copies of the app can no longer save, a minor for new features, and a patch for fixes. Each version lists its changes by the day they were made.
-
-Up to 261223.4.1.0, each day's releases are listed together, under the day they went live.
+What's in each version of WineryWatcher, newest first. A version is named for the day it went live, and then its version following semantic versioning. 
 
 ## Unreleased
 
