@@ -106,7 +106,6 @@ describe('layout tools', () => {
     expect(sectionAt([high, low], 'c', { xPercent: 80, yPercent: 80 })).toBeUndefined()
   })
 
-
   it('lets tanks reach the walls of a room of known size', () => {
     expect(moveTanks({ a: { xPercent: 3, yPercent: 98 } }, -10, 10, roomBounds).a).toEqual({ xPercent: 0, yPercent: 100 })
   })

@@ -254,7 +254,6 @@ export function arrangeInRows(vessels: Vessel[], positions: Positions, bounds: B
   )
 }
 
-
 /** Map pixels per meter at 100% zoom, so a tank card spans about three meters. */
 export const pixelsPerMeter = 40
 export const metersPerFoot = 0.3048

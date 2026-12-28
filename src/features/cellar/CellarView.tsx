@@ -914,7 +914,6 @@ export function CellarView({
     chooseSection(null)
   }
 
-
   // Why the last change to the layout couldn't be made, shown over the map.
   const layoutError = wallError ?? roomSave.error ?? sectionsSave.error ?? copy.error
 
