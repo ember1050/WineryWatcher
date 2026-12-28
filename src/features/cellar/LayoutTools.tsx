@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { vesselLabel } from '../../domain/domain'
 import type { CellarSection, LengthUnit, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
@@ -44,12 +44,25 @@ export function TankTools({
 }) {
   const [first] = selected
   const several = selected.length > 1
+  // Over a tank by the room's side, the tools would hang off the map out of reach, as on a phone; they keep to the room.
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const shown = bar.current
+    const room = shown?.closest('[data-map-room]')
+    if (!shown || !room) return
+    shown.style.translate = ''
+    const box = shown.getBoundingClientRect()
+    const area = room.getBoundingClientRect()
+    const shift = box.left < area.left ? area.left - box.left : box.right > area.right ? area.right - box.right : 0
+    if (shift !== 0) shown.style.translate = `${shift}px 0`
+  })
   return (
     <div
       aria-label={several ? t.many(selected.length) : t.one(vesselLabel(first))}
       className={styles.bar}
       data-map-tools
       data-side={spot.side}
+      ref={bar}
       role="group"
       style={{ ...keepSize(mapZoom), left: `${spot.x}%`, top: `${spot.y}%` }}
     >
