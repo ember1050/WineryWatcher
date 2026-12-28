@@ -3,6 +3,9 @@
 What's in each version of WineryWatcher, newest first. A version is named for the day it went live, and then its version following semantic versioning. 
 
 ## Unreleased
+### 2026-12-28
+- A batch started from a tank names that tank in its title, with its room above and its section and size below.
+- While editing the layout, tanks no longer each show a pen (the chosen tank's tools keep Edit tank), and Arrange in rows is gone.
 
 ## 261226.6.0.0
 ### 2026-12-26
