@@ -9,6 +9,7 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 - Choosing a section in the side list zooms in on it as well, and All shows the whole room again. Once zoomed, a section's magnifier turns into a minus that zooms back out.
 - Moving a section, by dragging or with the arrow keys, takes along the tanks standing in it and any section drawn inside it.
 - Turning the room sets apart tanks it would draw over each other, and turning it back puts them where they stood, with no extra space.
+- While editing the layout, tanks you add or paste are drafts like your other changes: Cancel takes them back, and Save layout keeps them.
 
 ## 261226.6.0.0
 ### 2026-12-26
