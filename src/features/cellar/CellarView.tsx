@@ -140,6 +140,12 @@ export function CellarView({
   const [showDetails, setShowDetails] = useState(true)
   // The zoom as a multiple of the zoom that shows the whole room, which the controls call 100%.
   const [zoomFactor, setZoomFactor] = useState(1)
+  // The section last zoomed to, whose magnifier then shows the whole room again; zooming by hand forgets it.
+  const [zoomedSectionId, setZoomedSectionId] = useState<string | null>(null)
+  const zoomBy = (next: number) => {
+    setZoomFactor(next)
+    setZoomedSectionId(null)
+  }
   const [fullScreen, setFullScreen] = useState(false)
   const [draggingRoom, setDraggingRoom] = useState(false)
   const [isEditingLayout, setIsEditingLayout] = useState(false)
@@ -823,6 +829,7 @@ export function CellarView({
     const space = mapSpace(scroll)
     const box = shown.getBoundingClientRect()
     setZoomFactor(stepWithin(zoomSteps, factor * Math.min(space.width / box.width, space.height / box.height)))
+    setZoomedSectionId(section.id)
     requestAnimationFrame(() => shown.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
   }
 
@@ -1028,7 +1035,7 @@ export function CellarView({
                     setSectionFilter('all')
                     setSelectedIds([])
                     clearChoice()
-                    setZoomFactor(1)
+                    zoomBy(1)
                   }}
                   value={selectedCellarId}
                 >
@@ -1231,9 +1238,10 @@ export function CellarView({
                         if (section.id === selectedSectionId || event.pointerType === 'touch') startSectionDrag(event, 'move', section)
                         else if (event.button === 0) startBox(event, section)
                       }}
-                      onZoomTo={() => zoomTo(section)}
+                      onZoomTo={() => (section.id === zoomedSectionId ? zoomBy(1) : zoomTo(section))}
                       section={section}
                       selected={section.id === selectedSectionId}
+                      zoomed={section.id === zoomedSectionId}
                     />
                   ))}
                 </MapSections>
@@ -1336,7 +1344,7 @@ export function CellarView({
               factor={factor}
               fullScreen={fullScreen}
               onFullScreen={toggleFullScreen}
-              onZoom={setZoomFactor}
+              onZoom={zoomBy}
               steps={zoomSteps}
               tools={
                 isEditingLayout && (

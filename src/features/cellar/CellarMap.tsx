@@ -201,6 +201,7 @@ export function MapSection({
   onZoomTo,
   section,
   selected = false,
+  zoomed = false,
 }: {
   /** Names what a click on the section does, outside editing. */
   chooseLabel?: string
@@ -217,8 +218,11 @@ export function MapSection({
   onZoomTo?: () => void
   section: CellarSection
   selected?: boolean
+  /** Zoomed to: its magnifier becomes a minus that shows the whole room again. */
+  zoomed?: boolean
 }) {
   const s = m.sections
+  const zoomLabel = zoomed ? m.zoomReset : s.zoomTo(section.name)
   return (
     <div
       className={cx(styles.section, editing && styles.editing, selected && styles.selected, !editing && onChoose && styles.choosable)}
@@ -254,13 +258,13 @@ export function MapSection({
           )}
           {onZoomTo && (
             <Button
-              aria-label={s.zoomTo(section.name)}
+              aria-label={zoomLabel}
               className={styles.zoomTo}
-              icon="zoom-in"
+              icon={zoomed ? 'zoom-out' : 'zoom-in'}
               onClick={onZoomTo}
               size="small"
               style={keepSize(mapZoom)}
-              title={s.zoomTo(section.name)}
+              title={zoomLabel}
               variant="ghost"
             />
           )}
