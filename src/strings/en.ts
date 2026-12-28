@@ -1240,6 +1240,11 @@ export const en = {
     },
     /** New batch, filled in with a batch form. */
     start: {
+      title: 'New wine batch',
+      /** Started from a tank: the title names it, so it's clear which one was clicked. */
+      titleIn: (tank: string) => `New wine batch in ${tank}`,
+      /** When the tank's room can't be found. */
+      eyebrow: 'NEW BATCH',
       form: 'Form',
       designationHint: 'Left empty, it reads New lot.',
       noChoice: '—',

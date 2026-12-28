@@ -333,6 +333,7 @@ export function FullScreenMessage({
 export function ModalFrame({
   children,
   className,
+  detail,
   eyebrow,
   onClose,
   title,
@@ -340,6 +341,8 @@ export function ModalFrame({
 }: {
   children: ReactNode
   className?: string
+  /** A line under the title. */
+  detail?: string
   eyebrow: string
   onClose: () => void
   title: string
@@ -364,6 +367,7 @@ export function ModalFrame({
           <div>
             <p>{eyebrow}</p>
             <h2>{title}</h2>
+            {detail && <p className="modal-detail">{detail}</p>}
           </div>
           <button
             aria-label={strings.common.close}

@@ -1,5 +1,5 @@
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
-import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch } from '../../domain/domain'
+import { formatDateTime, formatVolume, isOutsideRange, localDateTimeValue, nextBatchNumber, startBatch, vesselLabel } from '../../domain/domain'
 import { densityScale, fixed, keptReading, readingUnit, shownReading, sugarToBrix, sugarUnit } from '../../domain/density'
 import { choiceOptions, formValues, valueFromDraft, type FieldDraft } from '../../domain/fields'
 import { batchFormRows, batchForms, setMeasurements } from '../../domain/forms'
@@ -22,7 +22,7 @@ import { storageText } from '../barrels/storageText'
 import { GradeOptions } from './OperationDialogs'
 import { strings } from '../../strings'
 import { batchLabel } from '../../systems/fields'
-import { useDensityScale, useWinery } from '../../systems/winery'
+import { useDensityScale, useTankSections, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { Note } from '../../ui/Note'
 import { CorrectReading } from './CorrectReading'
@@ -98,6 +98,9 @@ export function StartBatchModal({
   const sugar = densityScale(sugarUnit(densityUnit))
   const [error, setError] = useState<string | null>(null)
   const { data } = useWinery()
+  // Which tank was clicked, and where it stands: its room above the title, its section and size under it.
+  const room = vessel && data.state.cellars.find((cellar) => cellar.id === vessel.cellarId)?.name
+  const section = useTankSections().get(vessel?.id ?? '')?.name
   // What the chosen batch form asks for (#9), in its order.
   const forms = batchForms(settings)
   const [formId, setFormId] = useState(forms[0].id)
@@ -269,9 +272,15 @@ export function StartBatchModal({
 
   return (
     <ModalFrame
-      eyebrow={vessel ? `START IN ${vessel.name}` : strings.batches.waiting.startEyebrow}
+      detail={
+        vessel &&
+        [section, strings.map.emptyCaption(formatVolume(vessel.capacityL), vessel.tankType === 'barrel-group')]
+          .filter(Boolean)
+          .join(' · ')
+      }
+      eyebrow={vessel ? (room?.toLocaleUpperCase() ?? strings.batches.start.eyebrow) : strings.batches.waiting.startEyebrow}
       onClose={onClose}
-      title="New wine batch"
+      title={vessel ? strings.batches.start.titleIn(vesselLabel(vessel)) : strings.batches.start.title}
       wide
     >
       <form onSubmit={handleSubmit}>
