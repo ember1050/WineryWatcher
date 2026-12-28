@@ -196,7 +196,7 @@ From then on the server refuses saves from older tabs (`PT426`), stores
 nothing of them, and the app asks for a reload. `scripts/check-backend.mjs`
 checks that the app's version meets the minimum the migrations give.
 
-From version 5.1.0 a refused tab keeps what wasn't saved in that browser
+From version 6.0.0 a refused tab keeps what wasn't saved in that browser
 (`<storage prefix>.kept-changes`, `src/storage/cloud/keptChanges.ts`), with
 the app version that made it. Once a newer version opens the winery, it lists
 those changes and offers to save them on the latest records: values the

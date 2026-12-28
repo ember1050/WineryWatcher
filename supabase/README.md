@@ -66,7 +66,7 @@ SUPABASE_SECRET_KEY=sb_secret_... node scripts/check-backend.mjs
 
 ## Raise the app's minimum version
 
-A refused save is a change someone has to save again. Apps from version 5.1.0
+A refused save is a change someone has to save again. Apps from version 6.0.0
 keep it in that browser and offer it after the reload; older ones lose it. So
 the minimum waits for people.
 Once the new app is live, see which version each member last saved with:
