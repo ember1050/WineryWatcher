@@ -1663,8 +1663,8 @@ export const en = {
       editTank: 'Edit tank',
       copy: 'Copy',
       delete: 'Delete',
-      copied: (tank: string) => `${tank} copied. Choose Paste to add a copy.`,
-      copiedMany: (count: number) => `${count} tanks copied. Choose Paste to add copies.`,
+      copied: (tank: string) => `${tank} copied.`,
+      copiedMany: (count: number) => `${count} tanks copied.`,
       pasted: (names: string[]) => `${listOf(names)} added as copies.`,
       /** By Cancel while the layout is edited, with their keys on hover. */
       undo: 'Undo',
@@ -1677,14 +1677,10 @@ export const en = {
       pasteNothing: 'Copy a tank to paste it here.',
       /** Asking before the chosen tanks come off the map; Undo or Cancel brings them back until the layout is saved. */
       removing: {
-        eyebrow: 'Cellar layout',
-        title: (count: number, tank: string) => (count === 1 ? `Delete ${tank}?` : `Delete ${count} tanks?`),
-        whenSaved: (names: string[]) => `${listOf(names)} ${names.length === 1 ? 'is' : 'are'} deleted when you save the layout.`,
-        /** In the notice: tanks that can't go yet, and those archived rather than deleted. */
-        holding: (tank: string, batch: string) => (batch ? `${tank} holds ${batch}, so it stays.` : `${tank} holds wine, so it stays.`),
-        ordered: (tank: string, codes: string[]) => `${tank} has ${listOf(codes)} open, so it stays.`,
-        archived: (names: string[]) =>
-          names.length === 1 ? `${names[0]} has held wine, so it's archived instead.` : `${listOf(names)} have held wine, so they're archived instead.`,
+        title: (count: number, tank: string) => (count === 1 ? `Delete ${tank}` : `Delete ${count} tanks`),
+        /** In the notice: tanks that can't be deleted yet. */
+        holding: (tank: string, batch: string) => `${tank} holds ${batch || 'wine'} and can't be deleted until empty.`,
+        ordered: (tank: string, codes: string[]) => `${tank} has ${listOf(codes)} open and can't be deleted until ${codes.length === 1 ? "it's" : "they're"} done.`,
         /** Says how many go when some of those chosen stay. */
         confirm: (count: number, all: boolean) => (all ? 'Delete' : count === 1 ? 'Delete 1 tank' : `Delete ${count} tanks`),
       },

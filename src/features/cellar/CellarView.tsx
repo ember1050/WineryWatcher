@@ -1738,22 +1738,20 @@ export function CellarView({
       )}
       {deletingPlan && deletingTanks.length > 0 && (
         <Dialog
-          eyebrow={strings.map.layout.removing.eyebrow}
+          // Emma 2026-12-28: just Delete and the tanks' names, and in the notice any that can't be deleted yet.
+          eyebrow={deletingTanks.length > 1 ? deletingTanks.map(vesselLabel).join(' · ') : undefined}
           onClose={() => setDeleting(null)}
           title={strings.map.layout.removing.title(deletingTanks.length, vesselLabel(deletingTanks[0]))}
         >
-          {/* Emma 2026-12-28: just the tanks chosen and when they go; a full one, or one archived instead, in the notice. */}
-          {deletingCount > 0 && <p className={styles.ask}>{strings.map.layout.removing.whenSaved(deletingTanks.map(vesselLabel))}</p>}
-          {(deletingPlan.staying.length > 0 || deletingPlan.archived.length > 0) && (
+          {deletingPlan.staying.length > 0 && (
             <Note>
-              {[
-                ...deletingPlan.staying.map(({ holding, orders, vessel }) =>
+              {deletingPlan.staying
+                .map(({ holding, orders, vessel }) =>
                   holding === undefined
                     ? strings.map.layout.removing.ordered(vesselLabel(vessel), orders)
                     : strings.map.layout.removing.holding(vesselLabel(vessel), holding),
-                ),
-                ...(deletingPlan.archived.length > 0 ? [strings.map.layout.removing.archived(deletingPlan.archived.map(vesselLabel))] : []),
-              ].join('\n')}
+                )
+                .join('\n')}
             </Note>
           )}
           <DialogFooter>
