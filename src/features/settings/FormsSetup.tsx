@@ -44,12 +44,14 @@ import {
   toggleField,
   type FieldInput,
 } from '../../systems/definitions'
+import { sameAs } from '../../lib/search'
 import { batchLabel, fieldSummary, workOrderLabel } from '../../systems/fields'
 import { useCommand, useWinery } from '../../systems/winery'
 import { ActiveToggle, Button, EditButton } from '../../ui/Button'
 import { EditableList } from '../../ui/EditableList'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
+import { Note } from '../../ui/Note'
 import { Input, Select, TextArea } from '../../ui/Input'
 import { Panel } from '../../ui/Panel'
 import { SortableList } from '../../ui/SortableList'
@@ -527,18 +529,44 @@ function ListForm({ item, onDone }: FormProps<OptionList>) {
 }
 
 function OptionForm({ item, listId, onDone }: FormProps<ListItem> & { listId: string }) {
+  const { listItems } = useWinery().data.state
   const save = useCommand(saveListItem)
   const [name, setName] = useState(item?.name ?? '')
+  // An option the name seems to repeat, asked about before saving it (Emma 2026-12-28).
+  const [doubt, setDoubt] = useState<ListItem | null>(null)
+  const submit = (anyway = false) => {
+    const others = listItems.filter((other) => other.listId === listId && other.id !== item?.id)
+    const like = anyway ? undefined : sameAs(name, others)
+    if (like) {
+      setDoubt(like)
+      return
+    }
+    if (save.run({ id: item?.id, listId, name })) onDone()
+  }
+  // The list refuses a name that's only another's in other capitals, so that one can't be added anyway.
+  const repeats = doubt !== null && doubt.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase()
   return (
     <InlineForm
       error={save.error}
       onCancel={item ? onDone : undefined}
-      onSubmit={() => save.run({ id: item?.id, listId, name }) && onDone()}
+      onSubmit={() => submit()}
       submitLabel={item ? c.save : s.lists.addOption}
     >
       <Field label={s.name}>
-        <Input onChange={(event) => setName(event.target.value)} value={name} />
+        <Input
+          onChange={(event) => {
+            setName(event.target.value)
+            setDoubt(null)
+          }}
+          value={name}
+        />
       </Field>
+      {doubt && (
+        <div className={styles.doubt} data-wide>
+          <Note>{s.lists.sameAs(doubt.name, !doubt.active)}</Note>
+          {!repeats && <Button onClick={() => submit(true)}>{s.lists.addAnyway(name.trim())}</Button>}
+        </div>
+      )}
     </InlineForm>
   )
 }

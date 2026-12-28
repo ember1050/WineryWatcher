@@ -32,6 +32,15 @@
   padding: var(--space-6) var(--space-7) var(--space-7);
 }
 
+/* Asking whether an option already on the list was meant: a row of its own, under the name and buttons. */
+.doubt {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  order: 1;
+}
+
 /* A work-order template's editor (#15): the form, and beside it an order from it in its window. */
 .templateEditor {
   display: grid;

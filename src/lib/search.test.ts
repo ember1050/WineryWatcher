@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fold, matchesWords, search, searchWords, withinOneEdit } from './search'
+import { fold, matchesWords, sameAs, search, searchWords, withinOneEdit } from './search'
 
 describe('soft search', () => {
   it('reads ä, ö, ü, ß, and accents as plain letters, in any case', () => {
@@ -32,6 +32,22 @@ describe('soft search', () => {
     expect(matchesWords('A02', searchWords('A01'), true)).toBe(false)
     expect(matchesWords('2026-PN-007', searchWords('2026-PN-006'), true)).toBe(false)
     expect(matchesWords('Red', searchWords('rad'), true)).toBe(false)
+  })
+
+  it('finds the option a new name seems to repeat, in any case, order, or punctuation, or a letter off', () => {
+    const named = (...names: string[]) => names.map((name) => ({ name }))
+    const options = named('Neutral', 'Rosé', 'Stainless steel', 'French oak', 'Oak', 'Tank 1', 'Red')
+    const meant = (name: string) => sameAs(name, options)?.name
+    expect(['neutral', 'Rose', 'stainless-steel', 'oak french', 'Nuetral', 'Oaks'].map(meant)).toEqual([
+      'Neutral',
+      'Rosé',
+      'Stainless steel',
+      'French oak',
+      'Neutral',
+      'Oak',
+    ])
+    expect(['Rad', 'Tank 2', 'American oak', '  '].map(meant)).toEqual([undefined, undefined, undefined, undefined])
+    expect(sameAs('Oak', named('Oaks', 'Oak'))?.name).toBe('Oak')
   })
 
   it('shows close matches only when nothing matches exactly, and says so', () => {

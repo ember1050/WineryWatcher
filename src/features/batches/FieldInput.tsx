@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import type { ChoiceOption, FieldDraft } from '../../domain/fields'
 import type { FieldDefinition } from '../../domain/types'
+import { sameAs } from '../../lib/search'
 import { strings } from '../../strings'
 import { numberEntry } from '../../systems/fields'
+import { Note } from '../../ui/Note'
 import styles from './FieldInput.module.css'
 
 const t = strings.batches.start
@@ -33,18 +35,32 @@ export function FieldInput({
   required: boolean
 }) {
   const [adding, setAdding] = useState<string | null>(null)
+  // An option the name typed seems to repeat, asked about before adding it (Emma 2026-12-28).
+  const [doubt, setDoubt] = useState<ChoiceOption | null>(null)
   const chosen = Array.isArray(draft) ? draft : draft ? [draft] : []
   // Options taken out of use stay shown while chosen.
   const offered = options.filter((option) => option.active || chosen.includes(option.id))
   const text = Array.isArray(draft) ? '' : draft
   const change = (event: { target: { value: string } }) => onChange(event.target.value)
 
-  const add = () => {
-    const id = adding?.trim() ? onAddOption?.(adding) : null
-    if (!id) return
-    onChange(field.multiple ? [...chosen, id] : id)
+  const choose = (id: string) => {
+    onChange(field.multiple ? [...chosen.filter((other) => other !== id), id] : id)
     setAdding(null)
+    setDoubt(null)
   }
+  const add = (anyway = false) => {
+    const name = adding?.trim()
+    if (!name) return
+    const like = anyway ? undefined : sameAs(name, options)
+    if (like) {
+      setDoubt(like)
+      return
+    }
+    const id = onAddOption?.(name)
+    if (id) choose(id)
+  }
+  // The list refuses a name that's only another's in other capitals, so that one can't be added anyway.
+  const repeats = doubt !== null && doubt.name.toLocaleLowerCase() === adding?.trim().toLocaleLowerCase()
   const addOption = field.type === 'choice' && onAddOption && (
     <div className={styles.add}>
       {adding === null ? (
@@ -56,7 +72,10 @@ export function FieldInput({
           <input
             aria-label={t.newOption(field.label)}
             className={styles.name}
-            onChange={(event) => setAdding(event.target.value)}
+            onChange={(event) => {
+              setAdding(event.target.value)
+              setDoubt(null)
+            }}
             onKeyDown={(event) => {
               // Enter adds the option rather than sending the whole form.
               if (event.key !== 'Enter') return
@@ -65,12 +84,32 @@ export function FieldInput({
             }}
             value={adding}
           />
-          <button className="secondary-button" onClick={add} type="button">
+          <button className="secondary-button" onClick={() => add()} type="button">
             {strings.common.add}
           </button>
-          <button className="secondary-button" onClick={() => setAdding(null)} type="button">
+          <button
+            className="secondary-button"
+            onClick={() => {
+              setAdding(null)
+              setDoubt(null)
+            }}
+            type="button"
+          >
             {strings.common.cancel}
           </button>
+          {doubt && (
+            <div className={styles.doubt}>
+              <Note>{t.sameAs(doubt.name, !doubt.active)}</Note>
+              <button className="secondary-button" onClick={() => choose(doubt.id)} type="button">
+                {t.useOption(doubt.name)}
+              </button>
+              {!repeats && (
+                <button className="secondary-button" onClick={() => add(true)} type="button">
+                  {t.addAnyway(adding.trim())}
+                </button>
+              )}
+            </div>
+          )}
           {addError && <p className={`form-error ${styles.error}`}>{addError}</p>}
         </>
       )}

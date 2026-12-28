@@ -34,6 +34,33 @@ export function withinOneEdit(left: string, right: string) {
   return shorter.slice(same) === longer.slice(same + 1)
 }
 
+/** A name's words as compared: folded, and split wherever there's anything but a letter or digit. */
+const nameWords = (name: string) => fold(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+
+/** Words that seem the same: equal, or words of letters a letter off, one of them four letters or more. */
+const sameWord = (left: string, right: string) =>
+  left === right || (/^\p{L}+$/u.test(left) && /^\p{L}+$/u.test(right) && Math.max(left.length, right.length) >= 4 && withinOneEdit(left, right))
+
+/**
+ * The item a new name seems to repeat (Emma 2026-12-28): the same words in any order, but for case,
+ * accents, or punctuation, or with a word a letter off. Codes and numbers must match exactly. One that
+ * matches word for word comes before one a letter off.
+ */
+export function sameAs<T extends { name: string }>(name: string, items: T[]): T | undefined {
+  const words = nameWords(name)
+  if (words.length === 0) return undefined
+  const matches = (item: T, same: (left: string, right: string) => boolean) => {
+    const left = nameWords(item.name)
+    if (left.length !== words.length) return false
+    return words.every((word) => {
+      const at = left.findIndex((other) => same(word, other))
+      if (at >= 0) left.splice(at, 1)
+      return at >= 0
+    })
+  }
+  return items.find((item) => matches(item, (left, right) => left === right)) ?? items.find((item) => matches(item, sameWord))
+}
+
 /** Whether a forgiving word, a letter off, is a word of the text or how one starts. */
 function nearly(word: string, textWords: string[]) {
   if (!forgiving(word)) return false

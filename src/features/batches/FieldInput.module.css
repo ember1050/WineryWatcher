@@ -77,3 +77,16 @@
   flex-basis: 100%;
   margin: 0;
 }
+
+/* Asking whether an option already on the list was meant, under the option typed. */
+.add .doubt {
+  align-items: center;
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.doubt > [role='note'] {
+  flex-basis: 100%;
+}

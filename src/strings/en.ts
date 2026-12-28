@@ -441,6 +441,9 @@ export const en = {
       add: 'Add list',
       option: 'option',
       addOption: 'Add option',
+      /** Asked when a new option seems to repeat one already on the list (Emma 2026-12-28). */
+      sameAs: (name: string, off: boolean) => (off ? `Did you mean ${name}? It's turned off.` : `Did you mean ${name}?`),
+      addAnyway: (name: string) => `Add ${name} anyway`,
       options: (count: number) => (count === 1 ? '1 option' : `${count} options`),
       usedBy: (labels: string[]) => `Used by ${listOf(labels)}`,
       unused: 'Not used by a field',
@@ -1252,6 +1255,10 @@ export const en = {
       numberInvalid: (name: string) => `${name} must be a number.`,
       addOption: 'Add option',
       newOption: (list: string) => `New option for ${list}`,
+      /** Asked when a new option seems to repeat one already on the list (Emma 2026-12-28). */
+      sameAs: (name: string, off: boolean) => (off ? `Did you mean ${name}? It's turned off.` : `Did you mean ${name}?`),
+      useOption: (name: string) => `Use ${name}`,
+      addAnyway: (name: string) => `Add ${name} anyway`,
     },
     list: {
       active: 'Active',
