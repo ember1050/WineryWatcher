@@ -361,6 +361,117 @@ export function resizeRoom<S extends Section>(from: RoomSize | undefined, to: Ro
 
 const clockwise: Record<MapSide, MapSide> = { top: 'right', right: 'bottom', bottom: 'left', left: 'top' }
 
+/** A tank's picture on the map, in meters from the point it stands on, as drawn at the time. */
+export interface Footprint {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** How far apart a turn sets pictures it drew over each other, in meters: about 4 pixels at 100%. */
+const turnGap = 0.1
+/** Pictures sharing less than this, in meters, only touch. */
+const touching = 0.02
+
+type Spot = { x: number; y: number }
+
+/** How far two pictures share each way, in meters: both more than touching when one is drawn over the other. */
+const sharedBy = (a: Spot, first: Footprint, b: Spot, second: Footprint): Spot => ({
+  x: Math.min(a.x + first.right, b.x + second.right) - Math.max(a.x + first.left, b.x + second.left),
+  y: Math.min(a.y + first.bottom, b.y + second.bottom) - Math.max(a.y + first.top, b.y + second.top),
+})
+const drawnOver = (shared: Spot) => shared.x > touching && shared.y > touching
+const inMeters = (room: RoomSize, position: CellarLayoutPosition): Spot => ({
+  x: (position.xPercent / 100) * room.widthM,
+  y: (position.yPercent / 100) * room.lengthM,
+})
+
+const near = (a: Pick<CellarLayoutPosition, 'xPercent' | 'yPercent'>, b: Pick<CellarLayoutPosition, 'xPercent' | 'yPercent'>) =>
+  Math.abs(a.xPercent - b.xPercent) < 0.005 && Math.abs(a.yPercent - b.yPercent) < 0.005
+
+/** A room's tanks as drawn: where they stand, and their pictures. */
+type Drawn = { room: RoomSize; positions: Positions; footprints: Record<string, Footprint> }
+
+/**
+ * Sets apart tanks a quarter turn drew over each other (Emma 2026-12-28). Pictures stay upright as the room
+ * turns, and most are taller than wide, so a row turned into a column can overlap; a turned room may also be
+ * drawn small, as tiles, which stand differently around their points, so each side is measured as drawn.
+ * Each pair drawn over each other after the turn but not before is pushed apart the shorter way, half each,
+ * until clear; each tank stays inside the section it stands in, or the room, and tanks not drawn stay. Returns
+ * the tanks moved, each remembering where the turn put it, so the next turn can start from there.
+ */
+export function setApart<S extends CellarSection>(before: Drawn, after: Drawn & { room: { north: MapSide }; sections: S[] }): Positions {
+  const ids = Object.keys(after.positions)
+    .filter((id) => after.footprints[id] && before.positions[id])
+    .sort()
+  const prints = ids.map((id) => after.footprints[id])
+  const printsBefore = ids.map((id) => before.footprints[id] ?? after.footprints[id])
+  const was = ids.map((id) => inMeters(before.room, before.positions[id]))
+  const at = ids.map((id) => inMeters(after.room, after.positions[id]))
+  const { widthM, lengthM } = after.room
+  const areas: Array<Record<'x' | 'y', [number, number]>> = ids.map((id) => {
+    const home = after.sections
+      .filter((section) => contains(sectionBounds(section), after.positions[id]))
+      .reduce<S | undefined>((top, section) => (!top || section.layer > top.layer ? section : top), undefined)
+    const box = home ? sectionBounds(home) : roomBounds
+    return { x: [(box.left / 100) * widthM, (box.right / 100) * widthM], y: [(box.top / 100) * lengthM, (box.bottom / 100) * lengthM] }
+  })
+  // Tanks drawn over each other before the turn were left that way, so they stay so.
+  const pairs: Array<[number, number]> = []
+  for (let i = 0; i < ids.length; i += 1) {
+    for (let j = i + 1; j < ids.length; j += 1) {
+      if (!drawnOver(sharedBy(was[i], printsBefore[i], was[j], printsBefore[j]))) pairs.push([i, j])
+    }
+  }
+  /** Moves a tank along one axis within its area, and says how far it went. */
+  const shift = (index: number, axis: 'x' | 'y', by: number) => {
+    const from = at[index][axis]
+    const [low, high] = areas[index][axis]
+    at[index][axis] = clamp(from + by, low, high)
+    return at[index][axis] - from
+  }
+  for (let pass = 0; pass < 100; pass += 1) {
+    let moved = false
+    for (const [i, j] of pairs) {
+      const shared = sharedBy(at[i], prints[i], at[j], prints[j])
+      if (!drawnOver(shared)) continue
+      const axis = shared.x <= shared.y ? 'x' : 'y'
+      const need = shared[axis] + turnGap
+      // The one nearer the axis's start goes back and the other on; where one meets an edge, the other goes the rest.
+      const [back, on] = at[i][axis] <= at[j][axis] ? [i, j] : [j, i]
+      const went = shift(back, axis, -need / 2)
+      const rest = need + went
+      const gone = shift(on, axis, rest)
+      const extra = gone < rest ? shift(back, axis, gone - rest) : 0
+      if (went !== 0 || gone !== 0 || extra !== 0) moved = true
+    }
+    if (!moved) break
+  }
+  return Object.fromEntries(
+    ids.flatMap((id, index) => {
+      const exact = after.positions[id]
+      const to = { xPercent: round((at[index].x / widthM) * 100), yPercent: round((at[index].y / lengthM) * 100) }
+      if (near(to, exact)) return []
+      const spread = { north: after.room.north, from: { xPercent: exact.xPercent, yPercent: exact.yPercent }, to }
+      return [[id, { ...exact, ...to, spread }]]
+    }),
+  )
+}
+
+/**
+ * Turns a room a quarter turn clockwise with its tanks and sections. A tank the last turn set apart, and not
+ * moved since, starts from where that turn put it, so turning back leaves no extra space between tanks
+ * (Emma 2026-12-28). `start` is where each tank stood for the turn, for setApart.
+ */
+export function turnLayout<S extends Section>(room: RoomSize & { north?: MapSide }, positions: Positions, sections: S[]) {
+  const north = room.north ?? 'top'
+  const start = map(positions, ({ spread, ...position }) =>
+    spread && spread.north === north && near(spread.to, position) ? { ...position, ...spread.from } : position,
+  )
+  return { ...rotateRoom(room, start, sections), start }
+}
+
 /** Turns a room a quarter turn clockwise, taking its tanks, sections, and north side with it. */
 export function rotateRoom<S extends Section>(room: RoomSize & { north?: MapSide }, positions: Positions, sections: S[]) {
   return {

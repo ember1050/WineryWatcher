@@ -19,6 +19,7 @@ import {
   rotateRoom,
   sectionAt,
   sectionBounds,
+  setApart,
   shapeContains,
   shapesOverlap,
   sideInRange,
@@ -27,9 +28,11 @@ import {
   spaceEvenly,
   stepWithin,
   toMeters,
+  turnLayout,
   zoomStepsFor,
 } from './layout'
-import type { CellarLayoutPosition, MapSide } from './types'
+import type { Footprint } from './layout'
+import type { CellarLayoutPosition, CellarSection, MapSide } from './types'
 
 describe('layout tools', () => {
   it('moves tanks together and stops the group at the edge', () => {
@@ -242,6 +245,73 @@ describe('room shape', () => {
     const start = { room, positions: { a: { xPercent: 10, yPercent: 20 } } as Record<string, CellarLayoutPosition>, sections: [section] }
     const fourTurns = [1, 2, 3, 4].reduce((state) => rotateRoom(state.room, state.positions, state.sections), start)
     expect(fourTurns).toEqual(start)
+  })
+
+  // A standard tank's picture, 1.45 m wide and 2.15 m tall, around the point it stands on; it stays upright as the room turns.
+  const picture = { left: -0.725, right: 0.725, top: -1.075, bottom: 1.075 }
+  const pictures = (ids: string[]) => Object.fromEntries(ids.map((id) => [id, picture]))
+  const hall = { widthM: 30, lengthM: 10, north: 'top' as MapSide }
+  // Three tanks 1.9 m apart across: clear of each other, but closer than a picture is tall.
+  const row: Record<string, CellarLayoutPosition> = { a: { xPercent: 40, yPercent: 50 }, b: { xPercent: 46.33, yPercent: 50 }, c: { xPercent: 52.67, yPercent: 50 } }
+  type Turned = { room: { widthM: number; lengthM: number; north: MapSide }; positions: Record<string, CellarLayoutPosition>; sections: CellarSection[] }
+  /** A turn as the map makes it, with pictures drawn the same before and after. */
+  const turnWith = (room: Turned['room'], positions: Turned['positions'], sections: CellarSection[], footprints: Record<string, Footprint>): Turned => {
+    const turned = turnLayout(room, positions, sections)
+    const apart = setApart({ room, positions: turned.start, footprints }, { ...turned, footprints })
+    return { ...turned, positions: { ...turned.positions, ...apart } }
+  }
+  const down = (turned: Turned, id: string) => (turned.positions[id].yPercent / 100) * turned.room.lengthM
+
+  it('sets apart tanks a turn draws over each other, the shorter way, by little more than clears them', () => {
+    const turned = turnWith(hall, row, [], pictures(['a', 'b', 'c']))
+    const [a, b, c] = ['a', 'b', 'c'].map((id) => down(turned, id))
+    expect([b - a, c - b].every((gap) => gap > 2.15 && gap < 2.26)).toBe(true)
+    expect(Object.values(turned.positions).map((position) => position.xPercent)).toEqual([50, 50, 50])
+    const exact = rotateRoom(hall, row, []).positions
+    expect(['a', 'b', 'c'].every((id) => Math.abs(down(turned, id) - (exact[id].yPercent / 100) * 30) < 0.5)).toBe(true)
+    expect(turned.positions.a.spread).toEqual({ north: 'right', from: { xPercent: 50, yPercent: 40 }, to: { xPercent: 50, yPercent: turned.positions.a.yPercent } })
+  })
+
+  it('turning on puts tanks set apart back where they stood, with no extra space, and four turns as they were', () => {
+    const footprints = pictures(['a', 'b', 'c'])
+    const once = turnWith(hall, row, [], footprints)
+    const twice = turnWith(once.room, once.positions, once.sections, footprints)
+    expect(twice.positions).toEqual({ a: { xPercent: 60, yPercent: 50 }, b: { xPercent: 53.67, yPercent: 50 }, c: { xPercent: 47.33, yPercent: 50 } })
+    const fourTimes = [3, 4].reduce((state) => turnWith(state.room, state.positions, state.sections, footprints), twice)
+    expect(fourTimes.positions).toEqual(row)
+    expect(fourTimes.room).toEqual(hall)
+  })
+
+  it('turns a tank moved since the last turn, or set apart another way round, from where it stands', () => {
+    const footprints = pictures(['a', 'b', 'c'])
+    const once = turnWith(hall, row, [], footprints)
+    const across = (y: number) => Math.round((100 - y) * 100) / 100
+    const moved = { ...once.positions, a: { ...once.positions.a, xPercent: 20 } }
+    expect(turnWith(once.room, moved, [], footprints).positions.a).toEqual({ xPercent: across(once.positions.a.yPercent), yPercent: 20 })
+    const otherWay = { ...once.positions, a: { ...once.positions.a, spread: { north: 'left' as MapSide, from: { xPercent: 50, yPercent: 40 }, to: { xPercent: 50, yPercent: once.positions.a.yPercent } } } }
+    expect(turnWith(once.room, otherWay, [], footprints).positions.a).toEqual({ xPercent: across(once.positions.a.yPercent), yPercent: 50 })
+  })
+
+  it('leaves tanks drawn over each other before a turn as they were', () => {
+    const stacked = { a: { xPercent: 40, yPercent: 50 }, b: { xPercent: 41, yPercent: 50 } }
+    expect(turnWith(hall, stacked, [], pictures(['a', 'b'])).positions).toEqual(rotateRoom(hall, stacked, []).positions)
+  })
+
+  it('measures pictures as drawn before and after a turn, as tiles stand differently around their points', () => {
+    // 2.5 m apart: clear of each other turned, until a's picture is drawn lower around its point.
+    const pair = { a: { xPercent: 40, yPercent: 50 }, b: { xPercent: 48.33, yPercent: 50 } }
+    const turned = turnLayout(hall, pair, [])
+    const before = { room: hall, positions: turned.start, footprints: pictures(['a', 'b']) }
+    expect(setApart(before, { ...turned, footprints: pictures(['a', 'b']) })).toEqual({})
+    const lower = { ...pictures(['a', 'b']), a: { ...picture, top: -0.575, bottom: 1.575 } }
+    expect(Object.keys(setApart(before, { ...turned, footprints: lower }))).toEqual(['a', 'b'])
+  })
+
+  it('keeps a tank set apart in its section, the other going the rest of the way', () => {
+    const bay = { id: 'bay', cellarId: 'c', name: 'Bay', xPercent: 10, yPercent: 30, widthPercent: 20, heightPercent: 40, layer: 1 }
+    const pair = { a: { xPercent: 10, yPercent: 50 }, b: { xPercent: 16.33, yPercent: 50 } }
+    const turned = turnWith(hall, pair, [bay], pictures(['a', 'b']))
+    expect([turned.positions.a, turned.positions.b.yPercent]).toEqual([{ xPercent: 50, yPercent: 10 }, 17.5])
   })
 
   it('converts feet and checks each side against the limits in the unit used', () => {

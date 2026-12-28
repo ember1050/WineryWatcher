@@ -25,8 +25,8 @@ import {
   roomBounds,
   roomLimits,
   roomSize,
-  rotateRoom,
   sectionAt,
+  setApart,
   shapeContains,
   shapesOverlap,
   snapSection,
@@ -36,8 +36,10 @@ import {
   tankSizes,
   tileZoom,
   toMeters,
+  turnLayout,
   zoomStepsFor,
   type DrawnShape,
+  type Footprint,
   type RoomSize,
   type SnapGuides,
 } from '../../domain/layout'
@@ -69,7 +71,7 @@ import { usePersistentState } from '../../lib/usePersistentState'
 import { CareLegend, MapRoom, MapSection, MapSections, MapVessel, MapZoom, RoomHandle, SectionHandle, SnapLines } from './CellarMap'
 import styles from './CellarView.module.css'
 import { EditControls, SectionTools, TankTools, type ToolSpot } from './LayoutTools'
-import { mapSpace, useMapFit } from './useMapFit'
+import { mapSpace, useMapFit, wholeFit } from './useMapFit'
 
 /** A cellar's room as the layout editor changes it: its size, once set, and its north side. */
 type Room = Pick<Cellar, 'widthM' | 'lengthM'> & { north: MapSide }
@@ -831,13 +833,55 @@ export function CellarView({
     )
   }
 
+  /** Each drawn tank's picture, in meters from the point it stands on, as drawn now. */
+  const footprints = (): Record<string, Footprint> => {
+    const floor = roomRef.current
+    if (!floor || !size) return {}
+    const box = floor.getBoundingClientRect()
+    const perMeter = box.width / size.widthM
+    return Object.fromEntries(
+      [...floor.querySelectorAll('.map-vessel[data-vessel-id]')].map((node) => {
+        const id = node.getAttribute('data-vessel-id') ?? ''
+        const at = positionOf(id)
+        const x = box.left + (box.width * at.xPercent) / 100
+        const y = box.top + (box.height * at.yPercent) / 100
+        const shape = drawnShape(node)
+        const edges =
+          shape.kind === 'circle' ? { left: shape.x - shape.r, right: shape.x + shape.r, top: shape.y - shape.r, bottom: shape.y + shape.r } : shape
+        return [
+          id,
+          { left: (edges.left - x) / perMeter, right: (edges.right - x) / perMeter, top: (edges.top - y) / perMeter, bottom: (edges.bottom - y) / perMeter },
+        ]
+      }),
+    )
+  }
+
+  // A turn sets apart the tanks it draws over each other once the turned room is drawn at the zoom that fits
+  // it (Emma 2026-12-28): a room drawn small shows tanks as tiles, which stand differently around their points.
+  const turning = useRef<{ room: RoomSize; positions: Record<string, CellarLayoutPosition>; footprints: Record<string, Footprint> } | null>(null)
   const turnRoom = () => {
     if (!size) return
-    const turned = rotateRoom({ ...size, north: room.north }, cellarPositions(), sections)
+    const turned = turnLayout({ ...size, north: room.north }, cellarPositions(), sections)
+    turning.current = { room: size, positions: turned.start, footprints: footprints() }
     setDraftLayout((current) => ({ ...current, ...turned.positions }))
     changeSections(() => turned.sections)
     changeRoom(turned.room)
   }
+  // After every drawing, as the zoom that fits a turned room only comes with the drawing after its first.
+  useLayoutEffect(() => {
+    const before = turning.current
+    if (!before) return
+    const settle = () => {
+      const scroll = scrollRef.current
+      const fits = scroll ? wholeFit(scroll, size) : undefined
+      if (fits !== undefined && fits !== fit) return
+      turning.current = null
+      if (!size) return
+      const apart = setApart(before, { room: { ...size, north: room.north }, positions: cellarPositions(), sections, footprints: footprints() })
+      if (Object.keys(apart).length > 0) setDraftLayout((current) => ({ ...current, ...apart }))
+    }
+    settle()
+  })
 
   /** Zooms in on a section as far as it still shows whole, and brings it into view. */
   const zoomTo = (section: CellarSection) => {

@@ -91,6 +91,12 @@ export interface CellarLayoutPosition {
   xPercent: number
   yPercent: number
   scale?: number
+  /**
+   * Set when turning the room moved the tank clear of another drawn over it: where the turn itself put it
+   * (`from`), where it was moved (`to`), and the room's north side then. While it stays there, the next turn
+   * starts from `from`, so turning back leaves no extra space between tanks (Emma 2026-12-28).
+   */
+  spread?: { north: MapSide; from: { xPercent: number; yPercent: number }; to: { xPercent: number; yPercent: number } }
 }
 
 /** An item an owner can move up or down its list in Settings, as products and grape varieties. */
