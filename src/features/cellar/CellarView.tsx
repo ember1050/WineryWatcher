@@ -867,7 +867,11 @@ export function CellarView({
   // Taking the chosen tanks off the map asks first, saying which are deleted and which archived (Emma 2026-12-28).
   const [deleting, setDeleting] = useState<string[] | null>(null)
   const deletingPlan = deleting ? removalPlan(draftState, deleting) : null
-  const deletingTanks = deletingPlan ? [...deletingPlan.deleted, ...deletingPlan.archived, ...deletingPlan.staying.map(({ vessel }) => vessel)] : []
+  const byName = (left: Vessel, right: Vessel) => vesselLabel(left).localeCompare(vesselLabel(right), undefined, { numeric: true })
+  // Those that go first, then those that stay, each in name order.
+  const deletingTanks = deletingPlan
+    ? [...[...deletingPlan.deleted, ...deletingPlan.archived].sort(byName), ...deletingPlan.staying.map(({ vessel }) => vessel).sort(byName)]
+    : []
   const deletingCount = deletingPlan ? deletingPlan.deleted.length + deletingPlan.archived.length : 0
   const askDelete = () => {
     if (selectedIds.length > 0) setDeleting(selectedIds)
@@ -1738,8 +1742,18 @@ export function CellarView({
       )}
       {deletingPlan && deletingTanks.length > 0 && (
         <Dialog
-          // Emma 2026-12-28: just Delete and the tanks' names, and in the notice any that can't be deleted yet.
-          eyebrow={deletingTanks.length > 1 ? deletingTanks.map(vesselLabel).join(' · ') : undefined}
+          // Emma 2026-12-28: just Delete, the tanks' names big enough not to miss, and in the notice any that can't be deleted yet.
+          detail={
+            deletingTanks.length > 1 ? (
+              <ul className={styles.chips}>
+                {deletingTanks.map((vessel) => (
+                  <li data-staying={deletingPlan.staying.some((kept) => kept.vessel.id === vessel.id) || undefined} key={vessel.id}>
+                    {vesselLabel(vessel)}
+                  </li>
+                ))}
+              </ul>
+            ) : undefined
+          }
           onClose={() => setDeleting(null)}
           title={strings.map.layout.removing.title(deletingTanks.length, vesselLabel(deletingTanks[0]))}
         >

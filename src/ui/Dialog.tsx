@@ -11,12 +11,15 @@ import { openModal } from './focus'
  */
 export function Dialog({
   children,
+  detail,
   eyebrow,
   onClose,
   size = 'regular',
   title,
 }: {
   children: ReactNode
+  /** Under the title, across the header: what the dialog acts on, such as the tanks it deletes. */
+  detail?: ReactNode
   eyebrow?: string
   onClose: () => void
   /** Wide fits a form in two columns; full fits a cellar map. */
@@ -47,6 +50,7 @@ export function Dialog({
           </h2>
         </div>
         <Button aria-label={strings.common.close} icon="close" onClick={onClose} title={strings.common.close} variant="ghost" />
+        {detail && <div className={styles.detail}>{detail}</div>}
       </header>
       <div className={styles.body}>{children}</div>
     </dialog>
