@@ -65,6 +65,21 @@ export function useDensityScale() {
   return densityScale(wineryDensityUnit(data.state.analysisDefinitions))
 }
 
+/** Runs a command on the state given, as useCommand does on the open winery: what it would change, or why it refused. */
+export function tryCommand<Input>(
+  command: Command<Input>,
+  state: WineryState,
+  input: Input,
+  actor: string,
+): { outcome?: ReturnType<Command<Input>>; refused?: string } {
+  try {
+    return { outcome: command(state, input, { actor, at: new Date().toISOString() }) }
+  } catch (caught) {
+    if (!(caught instanceof CommandError)) throw caught
+    return { refused: caught.message }
+  }
+}
+
 /** Runs a command against the open winery and saves what it changes. `error` says why the last run was refused. */
 export function useCommand<Input>(command: Command<Input>) {
   const { data, notify, user } = useWinery()

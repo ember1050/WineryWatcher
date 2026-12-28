@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type SetStateAction,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -60,8 +61,20 @@ import { Dialog, DialogFooter } from '../../ui/Dialog'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { saveRoom } from '../../systems/definitions'
 import { saveSections } from '../../systems/sections'
-import { copyTank } from '../../systems/tanks'
-import { useCommand, useDensityScale, useWinery, type Permissions } from '../../systems/winery'
+import { copyTank, saveTankDrafts, type TankDrafts } from '../../systems/tanks'
+import {
+  tryCommand,
+  useCommand,
+  useDensityScale,
+  useWinery,
+  WineryContext,
+  type Command,
+  type Permissions,
+  type WinerySession,
+} from '../../systems/winery'
+import type { WineryKey, WinerySetters, WineryState } from '../../storage/wineryData'
+import { AddTanksDialog } from '../tanks/AddTanksDialog'
+import { TankDialog } from '../tanks/TankDialog'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { FormError } from '../../ui/Field'
@@ -111,7 +124,7 @@ export function CellarView({
   onSelectCellar,
   plans,
   selectedCellarId,
-  vessels,
+  vessels: savedVessels,
 }: {
   batches: Batch[]
   can: Permissions
@@ -163,8 +176,12 @@ export function CellarView({
     setChosenIds((current) => (current.includes(vesselId) ? current.filter((id) => id !== vesselId) : [...current, vesselId]))
   // Moves stay in a draft until Save; Cancel throws them away.
   const [draftLayout, setDraftLayout] = useState<Record<string, CellarLayoutPosition>>({})
+  // Tanks added, pasted, or deleted are drafts too (Emma 2026-12-28), so Cancel takes them back.
+  const [draftTanks, setDraftTanks] = useState<TankDrafts>({ added: [], removed: [] })
+  const vessels = [...savedVessels.filter((vessel) => !draftTanks.removed.includes(vessel.id)), ...draftTanks.added]
   // Section changes are drafts too, kept per cellar.
-  const { cellarSections, sanitationRecords, settings } = useWinery().data.state
+  const session = useWinery()
+  const { cellarSections, sanitationRecords, settings } = session.data.state
   const density = useDensityScale()
   const [draftSections, setDraftSections] = useState<Record<string, CellarSection[]>>({})
   // The room's size and north side are drafts too, kept per cellar.
@@ -194,7 +211,11 @@ export function CellarView({
   )
   const selectedSection = sections.find((section) => section.id === selectedSectionId)
   const hasUnsavedLayout =
-    Object.keys(draftLayout).length > 0 || Object.keys(draftSections).length > 0 || Object.keys(draftRooms).length > 0
+    Object.keys(draftLayout).length > 0 ||
+    Object.keys(draftSections).length > 0 ||
+    Object.keys(draftRooms).length > 0 ||
+    draftTanks.added.length > 0 ||
+    draftTanks.removed.length > 0
   const positionOf = (vesselId: string) => draftLayout[vesselId] ?? mapPosition(layoutPositions, vesselId)
   const [draggingVesselId, setDraggingVesselId] = useState<string | null>(null)
   // Tanks chosen in the layout editor, in the order they were chosen.
@@ -213,7 +234,7 @@ export function CellarView({
   // Dragged tanks and sections snap into line with others, unless turned off on this device or Alt is held.
   const [snap, setSnap] = usePersistentState('winerywatcher.layout-snap', true)
   const [guides, setGuides] = useState<SnapGuides>({})
-  const copy = useCommand(copyTank)
+  const tanksSave = useCommand(saveTankDrafts)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const copiedTank = vessels.find((vessel) => vessel.id === copiedId)
   const cellarVessels = vessels.filter(
@@ -469,7 +490,7 @@ export function CellarView({
   const pasteTank = () => {
     if (!copiedId) return
     const id = crypto.randomUUID()
-    if (copy.run({ from: copiedId, id, cellarId: selectedCellarId })) setSelectedIds([id])
+    if (runDraft(copyTank, { from: copiedId, id, cellarId: selectedCellarId })) setSelectedIds([id])
   }
 
   /** Arrow keys move the chosen tanks, + and − resize them, and Ctrl or ⌘ with C and V copy one. */
@@ -739,6 +760,69 @@ export function CellarView({
   }
 
   const cellarPositions = () => Object.fromEntries(cellarVessels.map((vessel) => [vessel.id, positionOf(vessel.id)]))
+
+  // While the layout is edited, the tank dialogs and copying work on the drafts: the winery as Save would leave it.
+  const draftState: WineryState = {
+    ...session.data.state,
+    vessels,
+    cellarLayout: { ...layoutPositions, ...draftLayout },
+    cellarSections: [...cellarSections.filter((section) => !draftSections[section.cellarId]), ...Object.values(draftSections).flat()],
+  }
+  /** Keeps what a command changed as drafts: tanks added or deleted, and places. Nothing else is kept. */
+  const keepDraft = (changes: Partial<WineryState>) => {
+    const tanks = changes.vessels
+    if (tanks) {
+      const saved = new Set(savedVessels.map((vessel) => vessel.id))
+      const gone = savedVessels.filter((vessel) => !tanks.some((item) => item.id === vessel.id)).map((vessel) => vessel.id)
+      setDraftTanks((current) => ({ added: tanks.filter((vessel) => !saved.has(vessel.id)), removed: [...new Set([...current.removed, ...gone])] }))
+    }
+    const places = changes.cellarLayout
+    if (places) {
+      setDraftLayout((current) => {
+        const kept = Object.fromEntries(Object.entries(current).filter(([id]) => id in places))
+        for (const [id, position] of Object.entries(places)) if (position !== draftState.cellarLayout[id]) kept[id] = position
+        return kept
+      })
+    }
+  }
+  const draftSession: WinerySession = {
+    ...session,
+    data: {
+      ...session.data,
+      state: draftState,
+      set: Object.fromEntries(
+        Object.keys(session.data.set).map((key) => [
+          key,
+          (action: SetStateAction<unknown>) => {
+            const current = draftState[key as WineryKey]
+            keepDraft({ [key]: typeof action === 'function' ? (action as (value: unknown) => unknown)(current) : action })
+          },
+        ]),
+      ) as unknown as WinerySetters,
+    },
+    notify: onNotice,
+  }
+  const [draftError, setDraftError] = useState<string | null>(null)
+  /** Runs a command on the drafts, as the tank dialogs do while the layout is edited. */
+  const runDraft = <Input,>(command: Command<Input>, input: Input) => {
+    const { outcome, refused } = tryCommand(command, draftState, input, session.user.name)
+    setDraftError(refused ?? null)
+    if (!outcome) return false
+    keepDraft(outcome.changes)
+    if (outcome.notice) onNotice(outcome.notice)
+    return true
+  }
+  // The tank dialogs, opened on the drafts while the layout is edited.
+  const [drafting, setDrafting] = useState<{ kind: 'tank' | 'tanks'; vesselId?: string } | null>(null)
+  const addTank = () => (isEditingLayout ? setDrafting({ kind: 'tank' }) : onAddVessel(selectedCellarId))
+  const addTanks = () => (isEditingLayout ? setDrafting({ kind: 'tanks' }) : onAddVessels(selectedCellarId))
+  /** A new tank's details are drafts too; a saved tank's are saved from its own dialog. */
+  const editTank = (vesselId: string) =>
+    draftTanks.added.some((vessel) => vessel.id === vesselId) ? setDrafting({ kind: 'tank', vesselId }) : onEditVessel(vesselId)
+  const drafted = (cellarId: string) => {
+    setDrafting(null)
+    if (cellarId !== selectedCellarId) onSelectCellar(cellarId)
+  }
   const changeRoom = (next: Room) => setDraftRooms((drafts) => ({ ...drafts, [selectedCellarId]: next }))
 
   /** Says which tanks and sections a new size would leave outside the room. */
@@ -940,6 +1024,9 @@ export function CellarView({
     setDraftLayout({})
     setDraftSections({})
     setDraftRooms({})
+    setDraftTanks({ added: [], removed: [] })
+    setDrafting(null)
+    setDraftError(null)
   }
 
   const saveLayout = () => {
@@ -950,7 +1037,10 @@ export function CellarView({
     for (const [cellarId, list] of Object.entries(draftSections)) {
       if (!sectionsSave.run({ cellarId, sections: list })) return
     }
-    const changes = draftLayout
+    // New tanks go in with their places; deleted ones take theirs with them.
+    const placed = Object.fromEntries(draftTanks.added.map((vessel) => [vessel.id, positionOf(vessel.id)]))
+    if ((draftTanks.added.length > 0 || draftTanks.removed.length > 0) && !tanksSave.run({ ...draftTanks, positions: placed })) return
+    const changes = Object.fromEntries(Object.entries(draftLayout).filter(([id]) => !(id in placed) && !draftTanks.removed.includes(id)))
     if (Object.keys(changes).length > 0) onLayoutChange((current) => ({ ...current, ...changes }))
     if (hasUnsavedLayout) onNotice('Cellar map saved.')
     finishEditing()
@@ -977,7 +1067,7 @@ export function CellarView({
   }
 
   // Why the last change to the layout couldn't be made, shown over the map.
-  const layoutError = wallError ?? roomSave.error ?? sectionsSave.error ?? copy.error
+  const layoutError = wallError ?? roomSave.error ?? sectionsSave.error ?? tanksSave.error ?? draftError
 
   return (
     <div className="screen-stack cellar-console">
@@ -1128,8 +1218,8 @@ export function CellarView({
               <div className="cellar-layout-actions">
                 <Menu
                   items={[
-                    { label: strings.map.add.tank, onSelect: () => onAddVessel(selectedCellarId) },
-                    { label: strings.map.add.several, onSelect: () => onAddVessels(selectedCellarId) },
+                    { label: strings.map.add.tank, onSelect: addTank },
+                    { label: strings.map.add.several, onSelect: addTanks },
                     { label: strings.map.add.section, onSelect: startSection },
                     ...(isEditingLayout && copiedTank ? [{ label: strings.map.add.copy(vesselLabel(copiedTank)), onSelect: pasteTank }] : []),
                   ]}
@@ -1270,10 +1360,10 @@ export function CellarView({
                         <span>{can.manage ? strings.map.emptyMap.ownerHint : strings.map.emptyMap.memberHint}</span>
                         {can.manage && (
                           <div className="empty-map-actions">
-                            <Button icon="plus" onClick={() => onAddVessels(selectedCellarId)} variant="primary">
+                            <Button icon="plus" onClick={addTanks} variant="primary">
                               {strings.tanks.bulk.open}
                             </Button>
-                            <Button icon="plus" onClick={() => onAddVessel(selectedCellarId)}>
+                            <Button icon="plus" onClick={addTank}>
                               {strings.tanks.addTitle}
                             </Button>
                           </div>
@@ -1397,7 +1487,7 @@ export function CellarView({
                   <TankTools
                     mapZoom={zoom}
                     onCopy={copyTankAt}
-                    onEdit={onEditVessel}
+                    onEdit={editTank}
                     onLineUp={(direction) => changeTanks((positions) => lineUp(positions, selectedIds[0], direction))}
                     onMatchSize={() => changeTanks((positions) => matchSize(positions, selectedIds[0]))}
                     onResize={(larger) => changeTanks((positions) => resizeTanks(positions, larger ? tankSizes.step : -tankSizes.step))}
@@ -1440,6 +1530,20 @@ export function CellarView({
 
         </section>
       </div>
+      {drafting && (
+        <WineryContext.Provider value={draftSession}>
+          {drafting.kind === 'tanks' ? (
+            <AddTanksDialog cellarId={selectedCellarId} onAdded={drafted} onClose={() => setDrafting(null)} />
+          ) : (
+            <TankDialog
+              cellarId={selectedCellarId}
+              onClose={() => setDrafting(null)}
+              onSaved={drafted}
+              vessel={vessels.find((vessel) => vessel.id === drafting.vesselId)}
+            />
+          )}
+        </WineryContext.Provider>
+      )}
       {askingSection && onNewWorkOrders && (
         <Dialog eyebrow={strings.map.choosing.sectionEyebrow} onClose={() => setAskingSectionId(null)} title={askingSection.name}>
           <p className={styles.ask}>{strings.map.choosing.sectionAsk(askingTanks.length)}</p>

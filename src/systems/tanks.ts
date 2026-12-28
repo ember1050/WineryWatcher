@@ -1,7 +1,8 @@
 import { formatVolume, mapPosition, nextTankName, tankRun, vesselLabel } from '../domain/domain'
 import { arrangeInRows, mapBounds, sectionAt, sectionBounds } from '../domain/layout'
 import { inUse, tankRemoval, type TankRemoval } from '../domain/removal'
-import type { Vessel, WebLink } from '../domain/types'
+import type { CellarLayoutPosition, Vessel, WebLink } from '../domain/types'
+import type { WineryState } from '../storage/wineryData'
 import { strings } from '../strings'
 import { cleanLinks } from './links'
 import { CommandError, type Command } from './winery'
@@ -202,4 +203,40 @@ export const archiveTank: Command<string> = (state, id, { at }) => {
     changes: { vessels: state.vessels.map((item) => (item.id === id ? { ...item, archivedAt: at } : item)) },
     notice: t.remove.archived(vesselLabel(vessel)),
   }
+}
+
+/** Tanks added and taken off the map while the layout is edited, kept as drafts until it's saved. */
+export interface TankDrafts {
+  added: Vessel[]
+  /** Saved tanks to delete, or archive where wine has been in them. */
+  removed: string[]
+}
+
+/**
+ * Saves the tanks added and taken off the map while the layout was edited (Emma 2026-12-28), all or none:
+ * the new ones where they were placed, unless a tank has taken their names meanwhile, and the others
+ * deleted, or archived where wine has been in them, unless they now hold wine or have open work orders.
+ */
+export const saveTankDrafts: Command<TankDrafts & { positions: Record<string, CellarLayoutPosition> }> = (
+  state,
+  { added, positions, removed },
+  context,
+) => {
+  let next = state
+  const changed = new Set<keyof WineryState>()
+  const apply = (changes: Partial<WineryState>) => {
+    for (const key of Object.keys(changes) as Array<keyof WineryState>) changed.add(key)
+    next = { ...next, ...changes }
+  }
+  for (const id of removed) {
+    const vessel = next.vessels.find((item) => item.id === id)
+    // Gone already, deleted by someone else meanwhile.
+    if (!vessel) continue
+    apply((tankRemoval(vessel, next).deletable ? deleteTank : archiveTank)(next, id, context).changes)
+  }
+  const names = new Set(next.vessels.filter(inUse).map((vessel) => vessel.name.toLocaleLowerCase()))
+  const taken = added.filter((vessel) => names.has(vessel.name.toLocaleLowerCase()))
+  if (taken.length > 0) throw new CommandError(t.bulk.taken(taken.map(vesselLabel).join(', ')))
+  if (added.length > 0) apply({ vessels: [...next.vessels, ...added], cellarLayout: { ...next.cellarLayout, ...positions } })
+  return { changes: Object.fromEntries([...changed].map((key) => [key, next[key]])) as Partial<WineryState> }
 }

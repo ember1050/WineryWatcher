@@ -4,7 +4,8 @@ import type { RackBatchInput, Vessel, WorkOrder } from '../domain/types'
 import { sampleWineryState } from '../storage/wineryData'
 import { nextTankName, tankRun } from '../domain/domain'
 import { sectionAt } from '../domain/layout'
-import { addTanks, copyTank, deleteTank, archiveTank, saveTank, type TankInput, type TanksInput } from './tanks'
+import { tankRemoval } from '../domain/removal'
+import { addTanks, copyTank, deleteTank, archiveTank, saveTank, saveTankDrafts, type TankInput, type TanksInput } from './tanks'
 import type { CommandContext } from './winery'
 
 const state = sampleWineryState()
@@ -253,6 +254,21 @@ describe('tank commands', () => {
           occurredAt: context.at,
         }),
       ).toThrow('C01 is archived.')
+    })
+
+    it('saves tanks added and taken off the map while the layout was edited, all or none', () => {
+      const unused = emptied.vessels.find((vessel) => vessel.id !== full.id && !vessel.batchId && tankRemoval(vessel, emptied).deletable)!
+      const added: Vessel = { ...unused, id: 'v-new', name: 'T99', prefix: undefined }
+      const drafts = { added: [added], positions: { 'v-new': { xPercent: 30, yPercent: 40 } }, removed: [unused.id, full.id, 'gone'] }
+      const { changes } = saveTankDrafts(emptied, drafts, context)
+      expect(changes.vessels?.some((vessel) => vessel.id === unused.id)).toBe(false)
+      expect(changes.cellarLayout?.[unused.id]).toBeUndefined()
+      expect(changes.vessels?.find((vessel) => vessel.id === full.id)?.archivedAt).toBe(context.at)
+      expect(changes.vessels?.at(-1)).toEqual(added)
+      expect(changes.cellarLayout?.['v-new']).toEqual({ xPercent: 30, yPercent: 40 })
+      const taken = { ...emptied, vessels: [...emptied.vessels, { ...unused, id: 'v-other', name: 'T99' }] }
+      expect(() => saveTankDrafts(taken, drafts, context)).toThrow('These tanks already exist: T99.')
+      expect(() => saveTankDrafts(emptied, { ...drafts, removed: [free.id] }, context)).toThrow(`Empty it first: it holds ${wine.number}.`)
     })
   })
 
