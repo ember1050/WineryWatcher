@@ -13,6 +13,7 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 - Undo and Redo, by Cancel or with Ctrl or ⌘ and Z (Shift and Z, or Y, to redo), step through your changes to the layout; a Paste button adds a copy of the copied tank.
 - Several chosen tanks can be copied, pasted set out as they were, and deleted with the bin or the Delete key. Deleting asks first, and tanks go when you save the layout.
 - On a phone, the tools over a tank by the side of the map no longer hang off its edge.
+- Adding an option like one already on the list asks "Did you mean …?" first, in forms and in Settings › Forms › Lists.
 
 ## 261226.6.0.0
 ### 2026-12-26
