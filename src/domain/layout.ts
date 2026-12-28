@@ -254,31 +254,6 @@ export function arrangeInRows(vessels: Vessel[], positions: Positions, bounds: B
   )
 }
 
-/**
- * Tidies a cellar's tanks into rows without moving any into another section:
- * each section's tanks inside it, and the rest across the map, or, once
- * sections are drawn, within the area those tanks already cover.
- */
-export function arrangeCellar(vessels: Vessel[], positions: Positions, sections: CellarSection[]): Positions {
-  const at = (vessel: Vessel) => mapPosition(positions, vessel.id)
-  const groups = new Map<CellarSection | undefined, Vessel[]>()
-  for (const vessel of vessels) {
-    const section = sectionAt(sections, vessel.cellarId, at(vessel))
-    groups.set(section, [...(groups.get(section) ?? []), vessel])
-  }
-  const covered = (tanks: Vessel[]): Bounds => {
-    const xs = tanks.map((vessel) => at(vessel).xPercent)
-    const ys = tanks.map((vessel) => at(vessel).yPercent)
-    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) }
-  }
-  const sectioned = vessels.some((vessel) => sections.some((section) => section.cellarId === vessel.cellarId))
-  return Object.assign(
-    {},
-    ...[...groups].map(([section, tanks]) =>
-      arrangeInRows(tanks, positions, section ? sectionBounds(section) : sectioned ? covered(tanks) : mapBounds),
-    ),
-  )
-}
 
 /** Map pixels per meter at 100% zoom, so a tank card spans about three meters. */
 export const pixelsPerMeter = 40

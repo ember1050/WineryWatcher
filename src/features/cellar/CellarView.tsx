@@ -10,7 +10,6 @@ import {
 import { initialCellarLayout, initialCellars, initialCellarSections } from '../../storage/sampleData'
 import { cardBatchLabel, formatVolume, getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import {
-  arrangeCellar,
   lineUp,
   mapBounds,
   matchSize,
@@ -908,10 +907,6 @@ export function CellarView({
     chooseSection(null)
   }
 
-  const arrangeInRows = () => {
-    changeTanks((positions) => arrangeCellar(cellarVessels, positions, sections), cellarVessels.map((vessel) => vessel.id))
-    setSelectedIds([])
-  }
 
   // Why the last change to the layout couldn't be made, shown over the map.
   const layoutError = wallError ?? roomSave.error ?? sectionsSave.error ?? copy.error
@@ -1095,14 +1090,6 @@ export function CellarView({
                         Reset
                       </button>
                     )}
-                    <button
-                      className="layout-reset-button"
-                      disabled={cellarVessels.length === 0}
-                      onClick={arrangeInRows}
-                      type="button"
-                    >
-                      Arrange in rows
-                    </button>
                     <button
                       className="layout-save-button"
                       disabled={!hasUnsavedLayout}

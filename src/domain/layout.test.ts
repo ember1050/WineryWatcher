@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { initialCellarLayout, initialCellarSections, initialVessels } from '../storage/sampleData'
+import { initialCellarSections, initialVessels } from '../storage/sampleData'
 import {
-  arrangeCellar,
   arrangeInRows,
   fitZoom,
   lengthIn,
@@ -107,12 +106,6 @@ describe('layout tools', () => {
     expect(sectionAt([high, low], 'c', { xPercent: 80, yPercent: 80 })).toBeUndefined()
   })
 
-  it('tidies each section into rows without moving a tank to another section', () => {
-    const vessels = initialVessels.filter((vessel) => vessel.cellarId === 'cellar-north')
-    const arranged = arrangeCellar(vessels, initialCellarLayout, initialCellarSections)
-    const sectionOf = (layout: typeof initialCellarLayout, id: string) => sectionAt(initialCellarSections, 'cellar-north', layout[id])?.id
-    expect(vessels.map((vessel) => sectionOf(arranged, vessel.id))).toEqual(vessels.map((vessel) => sectionOf(initialCellarLayout, vessel.id)))
-  })
 
   it('lets tanks reach the walls of a room of known size', () => {
     expect(moveTanks({ a: { xPercent: 3, yPercent: 98 } }, -10, 10, roomBounds).a).toEqual({ xPercent: 0, yPercent: 100 })

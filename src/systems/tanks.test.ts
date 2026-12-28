@@ -45,7 +45,7 @@ describe('tank commands', () => {
 
   it('says how to tidy a cellar that already has tanks', () => {
     expect(addTanks(state, { ...run, first: 'Z01', count: '2' }, context).notice).toBe(
-      '2 tanks added: Z01 to Z02. Choose Edit layout, then Arrange in rows, to tidy the map.',
+      '2 tanks added: Z01 to Z02. Choose Edit layout to move them into place.',
     )
   })
 
@@ -53,7 +53,7 @@ describe('tank commands', () => {
     const bay = addTanks(state, { ...run, first: 'Q01', count: '5', sectionId: 'section-small-lots' }, context)
     const added = bay.changes.vessels?.filter((vessel) => vessel.name.startsWith('Q')) ?? []
     expect(added.map((vessel) => sectionOf(bay.changes.cellarLayout, vessel.id))).toEqual(Array(5).fill('section-small-lots'))
-    expect(bay.notice).toContain('Arrange in rows')
+    expect(bay.notice).toContain('Choose Edit layout')
     const aisle = addTanks(state, { ...run, first: 'Q01', count: '2', sectionId: 'section-aisle' }, context)
     expect(aisle.notice).toBe('2 tanks added: Q01 to Q02.')
   })

@@ -1482,7 +1482,7 @@ export const en = {
       taken: (names: string) => `These tanks already exist: ${names}.`,
       added: (count: number, first: string, last: string, barrels: boolean) =>
         count === 1 ? `${first} added to the cellar map.` : `${count} ${barrels ? 'barrels' : 'tanks'} added: ${first} to ${last}.`,
-      tidy: 'Choose Edit layout, then Arrange in rows, to tidy the map.',
+      tidy: 'Choose Edit layout to move them into place.',
     },
   },
 
