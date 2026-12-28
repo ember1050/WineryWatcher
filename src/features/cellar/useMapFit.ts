@@ -38,6 +38,16 @@ function naturalSize(canvas: HTMLElement, size: RoomSize | undefined): MapBox {
   }
 }
 
+/** The zoom at which a map shows whole in this scrolling box, as useMapFit keeps it; none until it's laid out. */
+export function wholeFit(scroll: HTMLElement, size: RoomSize | undefined) {
+  const canvas = scroll.querySelector<HTMLElement>('.cellar-map-canvas')
+  const space = mapSpace(scroll)
+  // A map not laid out yet, as in a dialog still opening, is measured once it is.
+  if (!canvas || space.width <= 0 || space.height <= 0) return undefined
+  const whole = fitZoom(space, naturalSize(canvas, size))
+  return Math.floor((size ? whole : Math.min(1, whole)) * 1000) / 1000
+}
+
 /**
  * The zoom at which the map in `scrollRef` shows whole: 100% to the zoom
  * controls. It follows the space as the window, the room, or full screen
@@ -55,11 +65,8 @@ export function useMapFit(scrollRef: RefObject<HTMLDivElement | null>, size: Roo
     if (hold || !scroll || !canvas) return
     const room = widthM && lengthM ? { widthM, lengthM } : undefined
     const measure = () => {
-      const space = mapSpace(scroll)
-      // A map not laid out yet, as in a dialog still opening, is measured once it is.
-      if (space.width <= 0 || space.height <= 0) return
-      const whole = fitZoom(space, naturalSize(canvas, room))
-      setFit(Math.floor((room ? whole : Math.min(1, whole)) * 1000) / 1000)
+      const next = wholeFit(scroll, room)
+      if (next !== undefined) setFit(next)
     }
     measure()
     // Scrollbars come and go with the zoom; only a change in the box itself changes the fit.
