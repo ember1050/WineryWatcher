@@ -11,6 +11,8 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 - Turning the room sets apart tanks it would draw over each other, and turning it back puts them where they stood, with no extra space.
 - While editing the layout, tanks you add or paste are drafts like your other changes: Cancel takes them back, and Save layout keeps them.
 - Undo and Redo, by Cancel or with Ctrl or ⌘ and Z (Shift and Z, or Y, to redo), step through your changes to the layout; a Paste button adds a copy of the copied tank.
+- Several chosen tanks can be copied, pasted set out as they were, and deleted with the bin or the Delete key. Deleting asks first, and tanks go when you save the layout.
+- On a phone, the tools over a tank by the side of the map no longer hang off its edge.
 
 ## 261226.6.0.0
 ### 2026-12-26
