@@ -10,6 +10,7 @@ import {
 import { initialCellarLayout, initialCellars, initialCellarSections } from '../../storage/sampleData'
 import { cardBatchLabel, formatVolume, getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
 import {
+  carrySection,
   lineUp,
   mapBounds,
   matchSize,
@@ -500,6 +501,12 @@ export function CellarView({
     }))
   const changeSection = (id: string, patch: Partial<CellarSection>) =>
     changeSections((current) => current.map((section) => (section.id === id ? { ...section, ...patch } : section)))
+  /** Puts a moved section, and what it carried, where they now stand, as drafts. */
+  const placeCarried = ({ sections: moved, positions }: { sections: CellarSection[]; positions: Record<string, CellarLayoutPosition> }) => {
+    const byId = new Map(moved.map((item) => [item.id, item]))
+    changeSections((current) => current.map((item) => byId.get(item.id) ?? item))
+    if (Object.keys(positions).length > 0) setDraftLayout((current) => ({ ...current, ...positions }))
+  }
   const chooseSection = (id: string | null) => {
     setSelectedIds([])
     setSelectedSectionId(id)
@@ -546,18 +553,29 @@ export function CellarView({
     chooseSection(section.id)
     const start = pointerOnMap(event)
     const change = part === 'move' ? moveSection : resizeSection
-    const others = sections.filter((other) => other.id !== section.id)
+    // Moving takes along the sections drawn inside it and the tanks in them, from where they stood.
+    const positions = cellarPositions()
+    const carried = new Set(part === 'move' ? carrySection(section, sections, positions, 0, 0, bounds).sections.map((item) => item.id) : [section.id])
+    const others = sections.filter((other) => !carried.has(other.id))
     const follow = (move: PointerEvent) => {
       const at = pointerOnMap(move)
-      const changed = { ...section, ...change(section, at.x - start.x, at.y - start.y) }
-      if (!snap || move.altKey || !roomRef.current) {
+      let changed = { ...section, ...change(section, at.x - start.x, at.y - start.y) }
+      let lines: SnapGuides = {}
+      if (snap && !move.altKey && roomRef.current) {
+        const snapped = snapSection(changed, others, snapReach(roomRef.current.getBoundingClientRect(), move.pointerType), part)
+        changed = { ...changed, ...snapped.change }
+        lines = snapped.guides
+      }
+      if (part === 'resize') {
         changeSection(section.id, changed)
-        setGuides({})
+        setGuides(lines)
         return
       }
-      const snapped = snapSection(changed, others, snapReach(roomRef.current.getBoundingClientRect(), move.pointerType), part)
-      changeSection(section.id, { ...changed, ...snapped.change })
-      setGuides(snapped.guides)
+      const wanted = { x: changed.xPercent - section.xPercent, y: changed.yPercent - section.yPercent }
+      const moved = carrySection(section, sections, positions, wanted.x, wanted.y, bounds)
+      placeCarried(moved)
+      // A guide stays only where its tanks let the section reach it.
+      setGuides({ x: moved.shift.x === wanted.x ? lines.x : undefined, y: moved.shift.y === wanted.y ? lines.y : undefined })
     }
     const stop = () => {
       window.removeEventListener('pointermove', follow)
@@ -708,8 +726,8 @@ export function CellarView({
     chooseSection(section.id)
     if (!direction) return
     const step = event.shiftKey ? 5 : 1
-    const change = part === 'move' ? moveSection : resizeSection
-    changeSection(section.id, change(section, direction[0] * step, direction[1] * step))
+    if (part === 'move') placeCarried(carrySection(section, sections, cellarPositions(), direction[0] * step, direction[1] * step, bounds))
+    else changeSection(section.id, resizeSection(section, direction[0] * step, direction[1] * step))
   }
 
   const layerSection = (front: boolean) => {

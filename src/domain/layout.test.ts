@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { initialCellarSections, initialVessels } from '../storage/sampleData'
 import {
   arrangeInRows,
+  carrySection,
   fitZoom,
   lengthIn,
   lineUp,
+  mapBounds,
   matchSize,
   maxZoom,
   moveSection,
@@ -104,6 +106,34 @@ describe('layout tools', () => {
     expect(sectionAt([high, low], 'c', { xPercent: 10, yPercent: 10 })?.id).toBe('low')
     expect(sectionAt([high, low], 'other', { xPercent: 10, yPercent: 10 })).toBeUndefined()
     expect(sectionAt([high, low], 'c', { xPercent: 80, yPercent: 80 })).toBeUndefined()
+  })
+
+  it('moves a section with the sections drawn inside it and the tanks standing in them', () => {
+    const hall = { id: 'hall', cellarId: 'c', name: 'Hall', xPercent: 10, yPercent: 10, widthPercent: 40, heightPercent: 40, layer: 1 }
+    const nook = { ...hall, id: 'nook', xPercent: 30, yPercent: 30, widthPercent: 10, heightPercent: 10, layer: 2 }
+    // Partly over the hall and drawn on top, so the tank there stands in it, not in the hall.
+    const across = { ...hall, id: 'across', xPercent: 45, yPercent: 20, widthPercent: 20, heightPercent: 10, layer: 3 }
+    const elsewhere = { ...nook, id: 'elsewhere', cellarId: 'other' }
+    const positions = {
+      inHall: { xPercent: 20, yPercent: 20 },
+      inNook: { xPercent: 35, yPercent: 35, scale: 1.2 },
+      inAcross: { xPercent: 47, yPercent: 25 },
+      outside: { xPercent: 70, yPercent: 70 },
+    }
+    const moved = carrySection(hall, [hall, nook, across, elsewhere], positions, 5, -3, roomBounds)
+    expect(moved.sections.map((section) => [section.id, section.xPercent, section.yPercent])).toEqual([['hall', 15, 7], ['nook', 35, 27]])
+    expect(moved.positions).toEqual({ inHall: { xPercent: 25, yPercent: 17 }, inNook: { xPercent: 40, yPercent: 32, scale: 1.2 } })
+  })
+
+  it('stops a section and what it carries where the section meets a wall or a tank the bounds', () => {
+    const hall = { id: 'hall', cellarId: 'c', name: 'Hall', xPercent: 10, yPercent: 20, widthPercent: 40, heightPercent: 40, layer: 1 }
+    const tank = { a: { xPercent: 12, yPercent: 50 } }
+    expect(carrySection(hall, [hall], tank, -30, 0, roomBounds).shift).toEqual({ x: -10, y: 0 })
+    expect(carrySection(hall, [hall], tank, -30, 0, mapBounds).shift).toEqual({ x: -7, y: 0 })
+    expect(carrySection(hall, [hall], tank, 0, 90, roomBounds).positions.a).toEqual({ xPercent: 12, yPercent: 90 })
+    const byWall = { ...hall, xPercent: 0 }
+    const pastMargin = { a: { xPercent: 2, yPercent: 50 } }
+    expect([carrySection(byWall, [byWall], pastMargin, 0, 0, mapBounds).shift.x, carrySection(byWall, [byWall], pastMargin, 4, 0, mapBounds).shift.x]).toEqual([0, 4])
   })
 
   it('lets tanks reach the walls of a room of known size', () => {

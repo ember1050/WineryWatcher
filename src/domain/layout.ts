@@ -200,6 +200,41 @@ export function sectionAt<S extends CellarSection>(sections: S[], cellarId: stri
   return found
 }
 
+/**
+ * Moves a section with what stands in it (Emma 2026-12-28): the sections drawn wholly inside it, and the
+ * tanks in it or in them, all by the same distance. They stop together where the section meets a wall or one
+ * of its tanks meets the bounds tanks stay within.
+ */
+export function carrySection<S extends CellarSection>(section: S, sections: S[], positions: Positions, dx: number, dy: number, bounds: Bounds) {
+  const outer = sectionBounds(section)
+  const nested = sections.filter((other) => {
+    const inner = sectionBounds(other)
+    return (
+      other.id !== section.id &&
+      other.cellarId === section.cellarId &&
+      inner.left >= outer.left &&
+      inner.right <= outer.right &&
+      inner.top >= outer.top &&
+      inner.bottom <= outer.bottom
+    )
+  })
+  const carried = new Set([section, ...nested].map((item) => item.id))
+  const tanks = Object.entries(positions).filter(([, position]) => carried.has(sectionAt(sections, section.cellarId, position)?.id ?? ''))
+  // A tank already past the bounds never pushes the rest the other way.
+  const limit = (wanted: number, low: number, high: number) => clamp(wanted, Math.min(0, low), Math.max(0, high))
+  const xs = tanks.map(([, position]) => position.xPercent)
+  const ys = tanks.map(([, position]) => position.yPercent)
+  const x = limit(dx, Math.max(-outer.left, bounds.left - Math.min(...xs)), Math.min(100 - outer.right, bounds.right - Math.max(...xs)))
+  const y = limit(dy, Math.max(-outer.top, bounds.top - Math.min(...ys)), Math.min(100 - outer.bottom, bounds.bottom - Math.max(...ys)))
+  return {
+    sections: [section, ...nested].map((item) => ({ ...item, xPercent: round(item.xPercent + x), yPercent: round(item.yPercent + y) })),
+    positions: Object.fromEntries(
+      tanks.map(([id, position]) => [id, { ...position, xPercent: round(position.xPercent + x), yPercent: round(position.yPercent + y) }]),
+    ) as Positions,
+    shift: { x, y },
+  }
+}
+
 /** A cellar's drawn sections in drawing order, and the one a new tank goes in: the chosen one, or else the first. */
 export function sectionChoice(sections: CellarSection[], cellarId: string, chosen: string) {
   const options = sections.filter((section) => section.cellarId === cellarId).sort((left, right) => left.layer - right.layer)
