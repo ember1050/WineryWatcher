@@ -4382,20 +4382,6 @@ button {
     0 4px 12px color-mix(in srgb, var(--forest-900) 25%, transparent);
 }
 
-.map-drag-handle {
-  align-items: center;
-  background: var(--gold-400);
-  border-radius: 50%;
-  color: var(--olive-900);
-  display: flex;
-  height: 20px;
-  justify-content: center;
-  position: absolute;
-  right: 12px;
-  top: 17px;
-  width: 20px;
-}
-
 @media (max-width: 1000px) {
   .vessel-grid {
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));

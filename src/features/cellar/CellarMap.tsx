@@ -505,11 +505,6 @@ export function MapVessel({
           </small>
         </span>
       )}
-      {moving && (
-        <span className="map-drag-handle">
-          <Icon name="pencil" size={12} />
-        </span>
-      )}
     </button>
   )
 }
