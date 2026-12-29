@@ -1134,7 +1134,11 @@ export function CellarView({
     settle()
   })
 
-  /** Zooms in on a section as far as it still shows whole, and brings it into view. */
+  /**
+   * Zooms in on a section as far as it still shows whole, and brings it to the middle of the map (Emma
+   * 2026-12-29), as far as the map scrolls: the whole map in the window where it fits, then the section
+   * centred in what shows of it.
+   */
   const zoomTo = (section: CellarSection) => {
     const scroll = scrollRef.current
     const shown = roomRef.current?.querySelector(`[data-section="${section.id}"]`)
@@ -1143,7 +1147,22 @@ export function CellarView({
     const box = shown.getBoundingClientRect()
     setZoomFactor(stepWithin(zoomSteps, factor * Math.min(space.width / box.width, space.height / box.height)))
     setZoomedSectionId(section.id)
-    requestAnimationFrame(() => shown.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+    requestAnimationFrame(() => {
+      // Instant, so the centring below measures where things end up.
+      scroll.scrollIntoView({ behavior: 'instant', block: 'nearest', inline: 'nearest' })
+      const view = scroll.getBoundingClientRect()
+      const left = Math.max(view.left + scroll.clientLeft, 0)
+      const right = Math.min(view.left + scroll.clientLeft + scroll.clientWidth, window.innerWidth)
+      const top = Math.max(view.top + scroll.clientTop, 0)
+      const bottom = Math.min(view.top + scroll.clientTop + scroll.clientHeight, window.innerHeight)
+      const target = shown.getBoundingClientRect()
+      // The browser keeps a scroll within the map's extent.
+      scroll.scrollTo({
+        behavior: 'instant',
+        left: scroll.scrollLeft + (target.left + target.right) / 2 - (left + right) / 2,
+        top: scroll.scrollTop + (target.top + target.bottom) / 2 - (top + bottom) / 2,
+      })
+    })
   }
 
   /** Full screen: the sections and the map fill the window, and the browser's own full screen too, where it has one. */
