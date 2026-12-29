@@ -9,7 +9,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { initialCellarLayout, initialCellars, initialCellarSections } from '../../storage/sampleData'
-import { cardBatchLabel, formatVolume, getVesselState, mapPosition, vesselLabel, winerySettings } from '../../domain/domain'
+import { cardBatchLabel, formatVolume, getVesselState, mapPosition, vesselLabel, winerySettings, winesIn } from '../../domain/domain'
 import {
   carrySection,
   copiesPlaces,
@@ -124,6 +124,7 @@ export function CellarView({
   now,
   onAddVessel,
   onAddVessels,
+  onCompare,
   onEditVessel,
   onLayoutChange,
   onNewWorkOrders,
@@ -142,6 +143,8 @@ export function CellarView({
   onAddVessel: (cellarId: string) => void
   /** Opens the dialog that adds a numbered run of tanks. */
   onAddVessels: (cellarId: string) => void
+  /** Compares the wines in the tanks chosen on the map on one chart. */
+  onCompare?: (batchIds: string[]) => void
   onEditVessel: (vesselId: string) => void
   onLayoutChange: (
     updater: (
@@ -319,6 +322,9 @@ export function CellarView({
   // Only chosen tanks still shown count, so a filter can't leave one chosen out of sight.
   const chosenShown = chosenIds.filter((id) => filteredVessels.some((vessel) => vessel.id === id))
   const choosingSomething = chosenShown.length > 0
+  // Tanks are chosen for work orders (#15), or to compare their wines (Emma 2026-12-28).
+  const canChoose = Boolean(onNewWorkOrders || onCompare)
+  const chosenWines = winesIn(chosenShown, batches)
   // Escape lets go of them before it does anything else, such as leaving full screen.
   useEffect(() => {
     if (!choosingSomething) return
@@ -330,24 +336,26 @@ export function CellarView({
     document.addEventListener('keydown', escape, true)
     return () => document.removeEventListener('keydown', escape, true)
   }, [choosingSomething])
-  // The tanks shown in a section, in name order: what a click on it offers work orders for (#15).
+  // The tanks shown in a section, in name order: what a click on it offers work orders or a chart for.
   const shownIn = (section: CellarSection) =>
     filteredVessels
       .filter((vessel) => sectionOf(vessel)?.id === section.id)
       .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
+  const winesShownIn = (section: CellarSection) => winesIn(shownIn(section).map((vessel) => vessel.id), batches)
   const askingSection = sections.find((section) => section.id === askingSectionId)
   const askingTanks = askingSection ? shownIn(askingSection) : []
+  const askingWines = askingSection ? winesShownIn(askingSection) : []
   const toggleGroup = (tanks: Vessel[]) =>
     setChosenIds((current) =>
       tanks.every((vessel) => current.includes(vessel.id))
         ? current.filter((id) => !tanks.some((vessel) => vessel.id === id))
         : [...current, ...tanks.map((vessel) => vessel.id).filter((id) => !current.includes(id))],
     )
-  /** A click on a section (#15): with Ctrl or ⌘, its tanks join the choice or leave it; otherwise it asks about work orders for them. */
+  /** A click on a section (#15): with Ctrl or ⌘, its tanks join the choice or leave it; otherwise it offers work orders for them, or a chart of their wines. */
   const clickSection = (event: ReactMouseEvent<HTMLElement>, section: CellarSection) => {
     if (boxed.current) return
     if (event.ctrlKey || event.metaKey) toggleGroup(shownIn(section))
-    else setAskingSectionId(section.id)
+    else if (onNewWorkOrders || winesShownIn(section).length > 1) setAskingSectionId(section.id)
   }
   // Empty barrels on the map get a key to what their rims mean.
   const emptyBarrels = filteredVessels.filter((vessel) => isBarrel(vessel) && !vessel.batchId)
@@ -1493,13 +1501,20 @@ export function CellarView({
           </div>
 
           <div className={styles.frame}>
-            {onNewWorkOrders && !isEditingLayout && choosingSomething && (
+            {canChoose && !isEditingLayout && choosingSomething && (
               <div aria-label={strings.map.choosing.label} className={styles.chosen} role="region">
                 <strong aria-live="polite">{strings.map.choosing.count(chosenShown.length)}</strong>
                 <div className={styles.chosenActions}>
-                  <Button icon="plus" onClick={() => onNewWorkOrders(chosenShown)} size="small" variant="primary">
-                    {strings.tanks.list.newOrders(chosenShown.length)}
-                  </Button>
+                  {onNewWorkOrders && (
+                    <Button icon="plus" onClick={() => onNewWorkOrders(chosenShown)} size="small" variant="primary">
+                      {strings.tanks.list.newOrders(chosenShown.length)}
+                    </Button>
+                  )}
+                  {onCompare && chosenWines.length > 1 && (
+                    <Button icon="activity" onClick={() => onCompare(chosenWines)} size="small">
+                      {strings.batches.list.compare}
+                    </Button>
+                  )}
                   <Button onClick={clearChoice} size="small">
                     {strings.map.choosing.clear}
                   </Button>
@@ -1518,7 +1533,7 @@ export function CellarView({
               onContextMenu={(event) => {
                 // On a Mac, Ctrl-click is a right-click: on the map it chooses a tank, as on other computers (#15),
                 // and a Ctrl-drag draws its box without a menu.
-                if (isEditingLayout || !onNewWorkOrders || !event.ctrlKey) return
+                if (isEditingLayout || !canChoose || !event.ctrlKey) return
                 event.preventDefault()
                 const vesselId = (event.target as Element).closest('.map-vessel[data-vessel-id]')?.getAttribute('data-vessel-id')
                 if (!vesselId) return
@@ -1532,7 +1547,7 @@ export function CellarView({
                 const fromFloor = pressedFloor.current && event.target !== event.currentTarget
                 if (fromFloor && event.pointerType !== 'touch' && event.button === 0) {
                   if (isEditingLayout) startBox(event)
-                  else if (onNewWorkOrders) startChoiceBox(event)
+                  else if (canChoose) startChoiceBox(event)
                 }
               }}
               ref={scrollRef}
@@ -1578,7 +1593,7 @@ export function CellarView({
                       editing={isEditingLayout}
                       key={section.id}
                       mapZoom={zoom}
-                      onChoose={onNewWorkOrders && shownIn(section).length > 0 ? (event) => clickSection(event, section) : undefined}
+                      onChoose={canChoose && shownIn(section).length > 0 ? (event) => clickSection(event, section) : undefined}
                       onKeyDown={(event) => editSectionFromKeyboard(event, 'move', section)}
                       onNamePointerDown={(event) => startSectionDrag(event, 'move', section)}
                       onPointerDown={(event) => {
@@ -1610,7 +1625,7 @@ export function CellarView({
                     key={vessel.id}
                     onClick={(event) => {
                       // Ctrl or ⌘ chooses a tank for work orders (#15), or takes it out, unless a Mac's Ctrl-click just did.
-                      if (!isEditingLayout && onNewWorkOrders && (event.metaKey || event.ctrlKey)) {
+                      if (!isEditingLayout && canChoose && (event.metaKey || event.ctrlKey)) {
                         const viaMenu = contextChosen.current
                         if (!(viaMenu?.id === vessel.id && event.timeStamp - viaMenu.at < 1000)) toggleChosen(vessel.id)
                       }
@@ -1778,9 +1793,8 @@ export function CellarView({
           </DialogFooter>
         </Dialog>
       )}
-      {askingSection && onNewWorkOrders && (
+      {askingSection && (
         <Dialog eyebrow={strings.map.choosing.sectionEyebrow} onClose={() => setAskingSectionId(null)} title={askingSection.name}>
-          <p className={styles.ask}>{strings.map.choosing.sectionAsk(askingTanks.length)}</p>
           <Note>
             {askingTanks
               .map((vessel) => {
@@ -1791,16 +1805,29 @@ export function CellarView({
           </Note>
           <DialogFooter>
             <Button onClick={() => setAskingSectionId(null)}>{strings.common.cancel}</Button>
-            <Button
-              icon="plus"
-              onClick={() => {
-                setAskingSectionId(null)
-                onNewWorkOrders(askingTanks.map((vessel) => vessel.id))
-              }}
-              variant="primary"
-            >
-              {strings.tanks.list.newOrders(askingTanks.length)}
-            </Button>
+            {onCompare && askingWines.length > 1 && (
+              <Button
+                icon="activity"
+                onClick={() => {
+                  setAskingSectionId(null)
+                  onCompare(askingWines)
+                }}
+              >
+                {strings.batches.list.compare}
+              </Button>
+            )}
+            {onNewWorkOrders && (
+              <Button
+                icon="plus"
+                onClick={() => {
+                  setAskingSectionId(null)
+                  onNewWorkOrders(askingTanks.map((vessel) => vessel.id))
+                }}
+                variant="primary"
+              >
+                {strings.tanks.list.newOrders(askingTanks.length)}
+              </Button>
+            )}
           </DialogFooter>
         </Dialog>
       )}

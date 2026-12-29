@@ -1668,6 +1668,7 @@ export function Workspace({
               now={now}
               onAddObservation={() => setObservationBatchId(selectedBatch.id)}
               onApplyPlan={() => setApplyPlanBatchId(selectedBatch.id)}
+              onCompare={(batchIds) => setComparing({ batchIds })}
               onOpenAnalysis={(metricId) =>
                 setAnalysisHistory({
                   batchId: selectedBatch.id,
@@ -1729,6 +1730,7 @@ export function Workspace({
                     setVesselEditor({ mode: 'create', cellarId })
                   }
                   onAddVessels={setAddingTanksTo}
+                  onCompare={(batchIds) => setComparing({ batchIds })}
                   onEditVessel={(vesselId) =>
                     setVesselEditor({ mode: 'edit', vesselId })
                   }
@@ -1777,6 +1779,7 @@ export function Workspace({
                       can={can}
                       now={now}
                       onCare={can.edit ? (vesselIds, kind) => setCaring({ vesselIds, kind }) : undefined}
+                      onCompare={(batchIds) => setComparing({ batchIds })}
                       onMarkClean={(vesselId) => {
                         const error = handleMarkClean(vesselId)
                         if (error) showNotice(error)

@@ -1738,11 +1738,9 @@ export const en = {
       label: 'Chosen tanks',
       count: (count: number) => (count === 1 ? '1 tank chosen' : `${count} tanks chosen`),
       clear: 'Clear',
-      /** A click on a section, which asks about work orders for its tanks. */
-      section: (name: string) => `Work orders for ${name}`,
+      /** A click on a section, which offers work orders for its tanks, or a chart of their wines. */
+      section: (name: string) => `Tanks in ${name}`,
       sectionEyebrow: 'Section',
-      sectionAsk: (count: number) =>
-        count === 1 ? 'Make a work order for its tank?' : `Make work orders for its ${count} tanks?`,
     },
     pickGroup: (section: string, count: number) => `All of ${section} (${count})`,
     useSeveral: (count: number) => (count === 1 ? 'Use this one' : `Use these ${count}`),

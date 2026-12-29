@@ -604,6 +604,25 @@ export const partsOf = (wine: Pick<Batch, 'id'>, batches: Batch[]) =>
     .filter((batch) => batch.partOf === wine.id)
     .sort((left, right) => left.number.localeCompare(right.number, undefined, { numeric: true }))
 
+/** The wines in these tanks now, tank by tank; a tank holding part of a wine gives that part. */
+export const winesIn = (vesselIds: string[], batches: Batch[]) =>
+  vesselIds.flatMap((vesselId) => batches.filter((batch) => isWorkable(batch) && batch.vesselId === vesselId).map((batch) => batch.id))
+
+/**
+ * The wines compared for those chosen: a wine in several tanks stands for its parts, each its own
+ * curve (Emma 2026-12-28), those still holding wine if any do.
+ */
+export const comparedWines = (chosen: Batch[], batches: Batch[]) => [
+  ...new Set(
+    chosen.flatMap((batch) => {
+      if (!batch.inParts) return [batch.id]
+      const parts = partsOf(batch, batches)
+      const holding = parts.filter((part) => part.status === 'active')
+      return (holding.length > 0 ? holding : parts).map((part) => part.id)
+    }),
+  ),
+]
+
 /** The wine a batch holds now; for a wine in several tanks, what its parts hold. */
 export const wineVolume = (batch: Batch, batches: Batch[]) =>
   batch.inParts

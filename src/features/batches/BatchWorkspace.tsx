@@ -4,6 +4,7 @@ import { fixed, readingUnit, shownReading, startingSugarText } from '../../domai
 import { describePackaging, finishedAt, lastVesselId } from '../../domain/packaging'
 import { wineryFields } from '../../domain/fields'
 import {
+  comparedWines,
   formatDate,
   formatDateTime,
   formatVolume,
@@ -35,6 +36,7 @@ import type {
   WorkOrder,
 } from '../../domain/types'
 import { LinkList } from '../../ui/LinkList'
+import { Button } from '../../ui/Button'
 import { Icon } from '../../ui/ui'
 import type { BatchDialogType } from '../../app/Workspace'
 import { batchLabel, fieldValueText } from '../../systems/fields'
@@ -53,6 +55,7 @@ export function BatchWorkspace({
   now,
   onAddObservation,
   onApplyPlan,
+  onCompare,
   onOpenAnalysis,
   onOpenBatch,
   onOpenDialog,
@@ -76,6 +79,8 @@ export function BatchWorkspace({
   now: number
   onAddObservation: () => void
   onApplyPlan: () => void
+  /** Compares a wine's parts on one chart, each its own curve. */
+  onCompare: (batchIds: string[]) => void
   onOpenAnalysis: (metricId: string) => void
   onOpenBatch: (batchId: string) => void
   onOpenDialog: (type: BatchDialogType) => void
@@ -167,6 +172,7 @@ export function BatchWorkspace({
   const workable = isWorkable(batch)
   const parts = batch.inParts ? partsOf(batch, batches) : []
   const heldIn = parts.filter((part) => part.status === 'active')
+  const compared = batch.inParts ? comparedWines([batch], batches) : []
   const wine = batch.partOf ? batches.find((item) => item.id === batch.partOf) : undefined
   const w = strings.batches.waiting
   const statusLabel =
@@ -463,6 +469,11 @@ export function BatchWorkspace({
                   <p>{strings.parts.eyebrow}</p>
                   <h2>{strings.parts.inTanks(heldIn.length)}</h2>
                 </div>
+                {compared.length > 1 && (
+                  <Button icon="activity" onClick={() => onCompare(compared)} size="small">
+                    {strings.batches.list.compare}
+                  </Button>
+                )}
               </div>
               {heldIn.length === 0 && <p className="empty-list">{strings.parts.none}</p>}
               <ul className="batch-orders">

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatVolume, isWorkable, partsOf, vesselLabel, vesselSince, wineVolume, winerySettings } from '../../domain/domain'
+import { comparedWines, formatVolume, isWorkable, partsOf, vesselLabel, vesselSince, wineVolume, winerySettings } from '../../domain/domain'
 import { describePackaging, finishedAt, lastVesselId } from '../../domain/packaging'
 import type { Batch, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
@@ -155,11 +155,13 @@ export function BatchesView({
                 ),
               ),
             ]
+            // A wine in several tanks is compared as its parts, each its own curve.
+            const compared = comparedWines(chosen, batches)
             return (
               selected && (
                 <>
-                  {onCompare && chosen.length > 1 && (
-                    <Button icon="activity" onClick={() => onCompare(chosen.map((batch) => batch.id))} size="small">
+                  {onCompare && compared.length > 1 && (
+                    <Button icon="activity" onClick={() => onCompare(compared)} size="small">
                       {l.compare}
                     </Button>
                   )}

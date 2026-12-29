@@ -17,6 +17,7 @@ import {
   blendBatches,
   changeBatchVolume,
   changeWorkOrderStatus,
+  comparedWines,
   batchLocations,
   editWorkOrder,
   isBatchNumberFormat,
@@ -47,6 +48,7 @@ import {
   startBatch,
   vesselSince,
   wineVolume,
+  winesIn,
   workOrderStatus,
 } from './domain'
 import { draftFromValue, formValues, valueFromDraft } from './fields'
@@ -789,6 +791,17 @@ describe('a wine in several tanks (#10)', () => {
     // All of it into one tank is a plain rack; more than there is, none.
     expect(rack(start, pinot.id, [['v-a04', 4_700]]).parts).toEqual([])
     expect(() => rack(start, pinot.id, [['v-a04', 4_000], ['v-b04', 800]])).toThrow('more than the')
+  })
+
+  it('compares a wine in several tanks as its parts, and finds the part each tank holds', () => {
+    const result = rack(start, pinot.id, [['v-c04', 2_500], ['v-r1-8', 225]])
+    const parts = result.parts.map((part) => part.id)
+    const riesling = result.batches.find((batch) => batch.vesselId === 'v-a01')!
+    expect(comparedWines([find(result.batches, pinot.id), riesling, find(result.batches, parts[0])], result.batches)).toEqual([...parts, riesling.id])
+    expect(winesIn(['v-r1-8', 'v-b04', 'v-c04'], result.batches)).toEqual([parts[1], parts[0]])
+    // Once none of its parts hold wine, all of them are compared.
+    const emptied = result.batches.map((batch) => (batch.partOf === pinot.id ? { ...batch, status: 'finished' as const } : batch))
+    expect(comparedWines([find(emptied, pinot.id)], emptied)).toEqual(parts)
   })
 
   it('numbers a part racked again on from the wine’s highest, noting it on the wine', () => {

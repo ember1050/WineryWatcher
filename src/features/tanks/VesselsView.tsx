@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { barrelStorage, isBarrel, type BarrelStorage } from '../../domain/barrels'
-import { formatDate, formatVolume, getVesselState, vesselLabel, winerySettings } from '../../domain/domain'
+import { formatDate, formatVolume, getVesselState, vesselLabel, winerySettings, winesIn } from '../../domain/domain'
 import type { BarrelCare, Batch, Vessel, VesselState } from '../../domain/types'
 import { strings } from '../../strings'
 import { batchLabel } from '../../systems/fields'
@@ -29,6 +29,7 @@ export function VesselsView({
   now,
   onAddVessel,
   onCare,
+  onCompare,
   onEditVessel,
   onMarkClean,
   onNewWorkOrders,
@@ -45,6 +46,8 @@ export function VesselsView({
   onAddVessel: () => void
   /** Burns sulfur in the chosen empty barrels, or fills or tops up their holding water. */
   onCare?: (vesselIds: string[], kind: BarrelCare) => void
+  /** Compares the wines in the chosen tanks on one chart. */
+  onCompare: (batchIds: string[]) => void
   onEditVessel: (vesselId: string) => void
   onOpenBatch: (batchId: string) => void
   onMarkClean: (vesselId: string) => void
@@ -227,6 +230,7 @@ export function VesselsView({
           tools={(chosen, selected) => {
             if (!selected) return null
             const ids = chosen.map(({ vessel }) => vessel.id)
+            const wines = winesIn(ids, batches)
             // A whole rack of empty barrels can be cared for at once.
             const emptyBarrels = chosen.length > 0 && chosen.every(({ vessel }) => isBarrel(vessel) && !vessel.batchId)
             const allWater = emptyBarrels && chosen.every(({ storage }) => storage?.method === 'water')
@@ -246,6 +250,11 @@ export function VesselsView({
                       </Button>
                     )}
                   </>
+                )}
+                {wines.length > 1 && (
+                  <Button icon="activity" onClick={() => onCompare(wines)} size="small">
+                    {strings.batches.list.compare}
+                  </Button>
                 )}
                 {onNewWorkOrders && (
                   <Button icon="plus" onClick={() => onNewWorkOrders(ids)} size="small">

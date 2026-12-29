@@ -188,7 +188,8 @@ export function MapSections({ children }: { children: ReactNode }) {
 
 /**
  * A section drawn on a cellar map. While editing it can be chosen, and moved by its name tab or, once
- * chosen, its body. Otherwise, with `onChoose`, a click on it or its name offers work orders for its tanks (#15).
+ * chosen, its body. Otherwise, with `onChoose`, a click on it or its name offers work orders for its tanks (#15),
+ * or a chart of their wines.
  */
 export function MapSection({
   chooseLabel,
