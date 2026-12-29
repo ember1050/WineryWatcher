@@ -1251,24 +1251,9 @@ export function CellarView({
           }% tank occupancy`}
           value={activeCount}
         />
-        <SummaryCard
-          accent="sage"
-          label="Ready tanks"
-          meta="Clean and available"
-          value={readyCount}
-        />
-        <SummaryCard
-          accent="amber"
-          label="Need cleaning"
-          meta="Before the next fill"
-          value={dirtyCount}
-        />
-        <SummaryCard
-          accent="wine"
-          label="Needs review"
-          meta="Temperature or fermentation behind plan"
-          value={reviewCount}
-        />
+        <SummaryCard accent="sage" label="Ready tanks" value={readyCount} />
+        <SummaryCard accent="amber" label="Need cleaning" value={dirtyCount} />
+        <SummaryCard accent="wine" label="Needs review" meta={strings.map.tiles.review} value={reviewCount} />
       </section>
 
       {reviewVessel && (
@@ -1898,7 +1883,8 @@ function SummaryCard({
 }: {
   accent: 'forest' | 'sage' | 'amber' | 'wine'
   label: string
-  meta: string
+  /** A line under the count, where the label alone doesn't say enough. */
+  meta?: string
   value: number
 }) {
   return (
@@ -1907,7 +1893,7 @@ function SummaryCard({
         <span>{label}</span>
         <strong>{value}</strong>
       </div>
-      <p>{meta}</p>
+      {meta && <p>{meta}</p>}
     </article>
   )
 }

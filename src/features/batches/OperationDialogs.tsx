@@ -407,9 +407,7 @@ export function RackDialog({
         }}
       >
         {emptyVessels.length === 0 ? (
-          <p className="empty-modal-copy">
-            No empty destination tanks are available.
-          </p>
+          <p className="empty-modal-copy">{strings.rack.noTank}</p>
         ) : (
           <div className="form-stack">
             <TankRows
@@ -828,9 +826,7 @@ export function SplitDialog({
         }}
       >
         {emptyVessels.length === 0 ? (
-          <p className="empty-modal-copy">
-            No empty destination tanks are available.
-          </p>
+          <p className="empty-modal-copy">{strings.rack.noTank}</p>
         ) : (
           <div className="split-destination-list">
             <div className="split-choose-several">
@@ -924,7 +920,7 @@ export function SplitDialog({
                         }
                         type="checkbox"
                       />
-                      {fillCheck(destination, `Sanitation completed before filling ${destination?.name}`)}
+                      {fillCheck(destination, strings.rack.cleaned(destination?.name ?? ''))}
                     </label>
                   )}
                   {splitRows.length > 1 && (
@@ -1280,9 +1276,7 @@ export function BlendDialog({
         }}
       >
         {transferTargets.length === 0 ? (
-          <p className="empty-modal-copy">
-            No destination tank is available.
-          </p>
+          <p className="empty-modal-copy">{strings.rack.noTank}</p>
         ) : (
           <>
             <div className="form-stack">
@@ -1628,7 +1622,7 @@ export function VolumeDialog({
               <option>Unrecorded transfer</option>
               <option>Other</option>
             </select>
-            <small>Evaporation, spillage, and processing loss count as recorded loss.</small>
+            <small>{strings.batches.lossHint}</small>
           </label>
           <label>
             <span>Occurred at</span>

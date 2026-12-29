@@ -18,7 +18,7 @@ export function SectionField({
   value,
 }: {
   cellarId: string
-  hint: string
+  hint?: string
   onChange: (sectionId: string) => void
   value: string
 }) {

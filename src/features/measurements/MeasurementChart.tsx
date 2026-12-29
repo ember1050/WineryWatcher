@@ -715,10 +715,7 @@ export function MeasurementChart({
       )}
 
       {!hasData ? (
-        <p className="mc-empty">
-          No readings yet. Record a density or temperature reading to start
-          the chart.
-        </p>
+        <p className="mc-empty">{strings.chart.empty}</p>
       ) : (
         <div
           aria-describedby={isReport ? undefined : `${clipId}-tooltip`}

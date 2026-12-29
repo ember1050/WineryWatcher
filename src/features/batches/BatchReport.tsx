@@ -96,7 +96,6 @@ export function BatchReport({
   const labReadings = batch.observations
     .filter((observation) => labDefinitions.has(observation.metricId))
     .sort(byTime((observation) => observation.observedAt))
-  const measurementCount = batch.observations.length - labReadings.length
   const batchOrders = workOrders
     .filter((order) => isOrderFor(order, batch.id))
     .sort(byTime((order) => order.scheduledAt))
@@ -115,7 +114,6 @@ export function BatchReport({
       wide
     >
       <div className="report-toolbar">
-        <span>Use your browser's print dialog to print or save as PDF.</span>
         <button className="primary-button" onClick={() => window.print()} type="button">
           <Icon name="print" size={15} />
           {strings.print.button}
@@ -312,9 +310,7 @@ export function BatchReport({
         <section className="report-section">
           <h2>Blend and split history</h2>
           {sources.length === 0 && outputs.length === 0 ? (
-            <p className="report-note">
-              Not created from, and has not contributed to, another batch.
-            </p>
+            <p className="report-note">{strings.report.noLineage}</p>
           ) : (
             <table className="report-table">
               <thead>
@@ -395,10 +391,7 @@ export function BatchReport({
               </tbody>
             </table>
           )}
-          <p className="report-note">
-            {measurementCount} density and temperature readings are plotted on
-            the curve above.
-          </p>
+
         </section>
 
         {batchOrders.length > 0 && (

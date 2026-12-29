@@ -108,10 +108,7 @@ export function NotificationBell({
               ))}
             </ul>
           )}
-          <footer>
-            Shown in the app. Email and push delivery come with shared winery
-            accounts.
-          </footer>
+
         </section>
       )}
     </div>

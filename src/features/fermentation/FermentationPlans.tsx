@@ -95,11 +95,7 @@ export function FermentationPanel({
         <div>
           <p>FERMENTATION PLAN</p>
           <h2>{plan?.name ?? 'No plan'}</h2>
-          <span>
-            {plan
-              ? `Started ${formatDateTime(plan.startedAt)} at ${density.format(plan.startDensity)} · work to ${plan.assignee}`
-              : 'Stage targets, planned additions, and a behind-plan check'}
-          </span>
+          {plan && <span>{`Started ${formatDateTime(plan.startedAt)} at ${density.format(plan.startDensity)} · work to ${plan.assignee}`}</span>}
         </div>
         {canApply && onApply && (
           <button className="secondary-button plan-apply-button" onClick={onApply} type="button">
@@ -190,10 +186,7 @@ export function FermentationPanel({
           </ol>
           {plan.status === 'active' && (
             <div className="plan-footer">
-              <span>
-                Density readings move the plan forward. Work orders are created
-                when a stage is reached.
-              </span>
+              <span>{strings.plans.followHint}</span>
               {onStop && (
                 <button className="secondary-button" onClick={() => onStop(plan.id)} type="button">
                   Stop plan
@@ -205,7 +198,7 @@ export function FermentationPanel({
       ) : (
         <p className="plan-empty">
           {batch.status === 'active'
-            ? 'Apply a plan to set stage targets, create work orders for planned additions when a density reading reaches each stage, and flag a fermentation that falls behind.'
+            ? strings.plans.applyHint
             : 'This batch is finished.'}
         </p>
       )}

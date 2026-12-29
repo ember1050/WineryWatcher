@@ -34,7 +34,6 @@ export function PrintOrdersDialog({ now, onClose, orders }: { now: number; onClo
   return (
     <Dialog eyebrow={p.eyebrow} onClose={onClose} size="wide" title={p.title(orders.length)}>
       <div className={styles.toolbar} data-print="hide">
-        <span>{p.hint}</span>
         <Button icon="print" onClick={() => window.print()} variant="primary">
           {p.button}
         </Button>

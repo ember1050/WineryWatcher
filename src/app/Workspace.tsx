@@ -159,31 +159,14 @@ const navItems: Array<{ id: ViewId; label: string; icon: IconName }> = [
   { id: 'treatments', label: 'Treatments', icon: 'treatment' },
 ]
 
-const headings: Record<ViewId, { title: string; copy: string }> = {
-  cellar: {
-    title: 'Cellars',
-    copy: 'Cellar operations',
-  },
-  vessels: {
-    title: 'Tanks',
-    copy: 'Capacity, occupancy, sanitation, and current batch',
-  },
-  batches: {
-    title: 'Batches',
-    copy: 'Active and finished wine records',
-  },
-  'work-orders': {
-    title: 'Work orders',
-    copy: 'Assigned cellar work and operational status',
-  },
-  treatments: {
-    title: 'Treatments',
-    copy: 'Product lots, available stock, and recall exposure',
-  },
-  settings: {
-    title: strings.settings.page.title,
-    copy: strings.settings.page.copy(false),
-  },
+// A page's title alone says what it is; the Cellars page also names the cellar shown.
+const headings: Record<ViewId, { title: string }> = {
+  cellar: { title: 'Cellars' },
+  vessels: { title: 'Tanks' },
+  batches: { title: 'Batches' },
+  'work-orders': { title: 'Work orders' },
+  treatments: { title: 'Treatments' },
+  settings: { title: strings.settings.page.title },
 }
 
 export type WorkspaceMember = Pick<Member, 'userId' | 'displayName' | 'role' | 'email'>
@@ -758,7 +741,7 @@ export function Workspace({
       setBatches(result.batches)
       setStarting(null)
       openBatch(result.batchId)
-      showNotice('Batch started and added to the activity record.')
+      showNotice(strings.batches.start.done)
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to start batch.'
@@ -787,10 +770,7 @@ export function Workspace({
         observedAt,
         comment,
       )
-      let message =
-        readings.length === 1
-          ? 'Reading recorded in the batch timeline.'
-          : `${readings.length} readings recorded in the batch timeline.`
+      let message = strings.readings.recorded(readings.length)
       const plan = fermentationPlans.find(
         (item) =>
           item.batchId === observationBatch.id && item.status === 'active',
@@ -829,13 +809,13 @@ export function Workspace({
           Date.now(),
         ).state
         if (result.plan.status === 'completed') {
-          message = 'Density reached the plan end. Fermentation plan complete.'
+          message = strings.plans.complete
         } else if (result.createdOrders.length > 0) {
           message = `Plan stage reached: ${result.createdOrders.length} work order${
             result.createdOrders.length === 1 ? '' : 's'
           } created.`
         } else if (state === 'behind') {
-          message = 'Reading recorded. This fermentation is behind plan.'
+          message = strings.readings.behind
         }
       }
       setBatches(nextBatches)
@@ -976,7 +956,7 @@ export function Workspace({
       showNotice(
         result.parts.length > 0
           ? strings.rack.intoParts(result.parts.map((part) => part.number).join(', '))
-          : 'Batch racked with its complete history retained.',
+          : strings.rack.done,
       )
       return null
     } catch (error) {
@@ -1020,7 +1000,7 @@ export function Workspace({
       setLineage(result.lineage)
       openBatch(result.targetBatchId)
       setBatchDialog(null)
-      showNotice('Blend completed and every contribution was recorded.')
+      showNotice(strings.blend.done)
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to blend batches.'
@@ -1070,7 +1050,7 @@ export function Workspace({
     try {
       setBatches(changeBatchVolume(vessels, batches, input))
       setBatchDialog(null)
-      showNotice('Batch volume updated in the activity record.')
+      showNotice(strings.batches.volumeUpdated)
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to change volume.'
@@ -1115,7 +1095,7 @@ export function Workspace({
       setTreatmentApplications(result.applications)
       setInventoryMovements(result.movements)
       setBatchDialog(null)
-      showNotice('Treatment applied and inventory reduced.')
+      showNotice(strings.treatments.applied)
       return null
     } catch (error) {
       return error instanceof Error ? error.message : 'Unable to apply treatment.'
@@ -1452,17 +1432,11 @@ export function Workspace({
   }
 
   const resetDemoData = () => {
-    if (
-      !window.confirm(
-        'Reset every locally saved WineryWatcher record to the demo fixtures?',
-      )
-    ) {
-      return
-    }
+    if (!window.confirm(strings.settings.data.resetConfirm)) return
     data.replaceAll(sampleWineryState())
     setReadNotificationIds([])
     setChosenCellarId(sampleWineryState().cellars[0].id)
-    showNotice('Local data reset to the WineryWatcher demo.')
+    showNotice(strings.settings.data.resetDone)
   }
 
   // On a phone, one Settings section at a time has the screen, with Back to the list.
@@ -1488,12 +1462,7 @@ export function Workspace({
       : {
           ...headings[activeView],
           eyebrow: wineryName.toUpperCase(),
-          copy:
-            activeView === 'cellar'
-              ? `${cellars.find((cellar) => cellar.id === selectedCellarId)?.name ?? 'Cellar'} · Cellar operations`
-              : activeView === 'settings'
-                ? strings.settings.page.copy(mode === 'cloud')
-                : headings[activeView].copy,
+          copy: activeView === 'cellar' ? (cellars.find((cellar) => cellar.id === selectedCellarId)?.name ?? 'Cellar') : undefined,
         }
 
   /** Starts a batch action from the + menu on a chosen batch; racking a batch that isn't in a tank puts it in one. */
@@ -1616,7 +1585,7 @@ export function Workspace({
             )}
             <p>{header.eyebrow}</p>
             <h1>{header.title}</h1>
-            <span>{header.copy}</span>
+            {header.copy && <span>{header.copy}</span>}
           </div>
           <div className="context-tools" aria-label="Context tools">
             <button
@@ -1711,11 +1680,7 @@ export function Workspace({
         ) : (
           <p className="demo-banner" role="note">
             <strong>Beta</strong>
-            <span>
-              {account?.role === 'viewer'
-                ? 'You can view this winery. Ask an owner if you need to record work.'
-                : 'Shared with your winery team. Changes sync to everyone automatically.'}
-            </span>
+            {account?.role === 'viewer' && <span>{strings.sharedWinery.viewOnly}</span>}
             {syncStatus && (
               <span className={`sync-pill ${syncStatus}`} role="status">
                 {syncLabels[syncStatus]}

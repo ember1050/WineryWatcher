@@ -453,7 +453,6 @@ export function WorkOrderModal({
                   </option>
                 ))}
               </select>
-              <small>{strings.workOrders.fromTemplate.hint}</small>
             </label>
           )}
           <label>
@@ -527,7 +526,7 @@ export function WorkOrderModal({
             <Note title={strings.workOrders.perBatch.title}>{batches.map(batchTarget).join('\n')}</Note>
           ) : cleaning ? (
             <fieldset className="tank-checklist">
-              <legend>{together ? rs.cleanTogether : 'Tanks to clean · one order each'}</legend>
+              <legend>{together ? rs.cleanTogether : rs.cleanEach}</legend>
               {dirtyTanks.length === 0 ? (
                 <p>No empty tanks need cleaning right now.</p>
               ) : (

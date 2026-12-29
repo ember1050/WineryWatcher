@@ -59,8 +59,6 @@ export const en = {
     /** Settings, from the cog or the account menu: you, this winery, and its cellar setup. */
     page: {
       title: 'Settings',
-      copy: (shared: boolean) =>
-        shared ? 'Your account, this winery, and its cellar setup' : 'This winery and its cellar setup',
       nav: 'Settings sections',
       groups: { you: 'You', winery: 'This winery', setup: 'Cellar setup' },
       sections: {
@@ -89,8 +87,7 @@ export const en = {
       `You can add new ${things}. Owners manage everything else here${owners.length > 0 ? `: ${listOf(owners)}` : ''}.`,
     workerAdds: {
       title: 'What cellar workers can add',
-      description:
-        'Cellar workers record cellar work. They can also add to the lists ticked here, such as a product that has just arrived. Changing or removing items stays with owners.',
+      description: 'Cellar workers can add to the lists ticked here. Only owners change or remove items.',
       lists: { treatmentProducts: 'Treatment products', varieties: 'Varieties', analysisDefinitions: 'Analyses', listItems: 'Options in your own lists' },
       things: { treatmentProducts: 'treatment products', varieties: 'varieties', analysisDefinitions: 'analyses', listItems: 'options to your lists' },
       saved: 'Saved what cellar workers can add.',
@@ -102,7 +99,7 @@ export const en = {
 
     prices: {
       title: 'Prices',
-      description: 'The currency for lot prices and stock values, as a three-letter code such as USD or EUR.',
+      description: 'Currency for prices, such as USD or EUR.',
       currency: 'Currency',
       currencyInvalid: 'Enter a currency code such as USD or EUR.',
       save: 'Save currency',
@@ -118,7 +115,7 @@ export const en = {
 
     dates: {
       title: 'Dates and times',
-      description: 'How dates and times read for everyone in this winery, on screen and in printed reports.',
+      description: 'How dates and times show, for everyone.',
       label: 'Format',
       styles: {
         'month-first': (example: string) => `Month first, 12-hour clock: ${example}`,
@@ -130,7 +127,7 @@ export const en = {
 
     units: {
       title: 'Units',
-      description: 'The unit for room sizes on the cellar map. Sizes already entered are converted.',
+      description: 'Unit for room sizes. Sizes entered convert.',
       lengths: 'Lengths',
       save: 'Save unit',
       saved: 'Unit saved.',
@@ -138,7 +135,7 @@ export const en = {
 
     numbering: {
       title: 'Batch numbers',
-      description: 'How new batches are numbered when they start, split, or blend.',
+      description: 'How new batches are numbered.',
       format: 'Number format',
       formatHint: '{YYYY} or {YY} is the year, and {NNN} the running number, one N per digit.',
       needsRunningNumber: 'Include one running number, such as {NNN}.',
@@ -150,7 +147,7 @@ export const en = {
 
     cellars: {
       title: 'Cellars',
-      description: 'Create the physical cellar destinations used by tanks and maps.',
+      description: 'Each cellar has its own map.',
       thing: 'cellar name',
       location: 'Location',
       locationMissing: 'Location not specified',
@@ -178,7 +175,7 @@ export const en = {
 
     wine: {
       title: 'Wine definitions',
-      description: 'Maintain the category and variety choices used when starting batches.',
+      description: 'Categories and varieties for new batches.',
       categories: 'Categories',
       category: 'category',
       categoryLabel: 'Category',
@@ -192,14 +189,14 @@ export const en = {
 
     grades: {
       title: 'Quality grades',
-      description: 'The grades offered when a batch starts, when its details are edited, and for new blends.',
+      description: 'Grades for batches and blends.',
       grade: 'grade',
       add: 'Add grade',
     },
 
     analyses: {
       title: 'Analysis definitions',
-      description: 'Define every measurement shown in the batch analysis panel.',
+      description: 'What you measure.',
       thing: 'analysis definition',
       unit: 'Unit',
       unitless: 'unitless',
@@ -210,7 +207,7 @@ export const en = {
         brix: '°Bx (Brix)',
         kmw: '°KMW (Klosterneuburger Mostwaage)',
       },
-      densityUnitHint: 'Readings, plans, and the chart use this unit. Changing it converts the default and the allowed range.',
+      densityUnitHint: 'Used for readings, plans, and charts.',
       group: 'Group',
       decimals: 'Decimals',
       defaultValue: 'Default value',
@@ -230,7 +227,7 @@ export const en = {
 
     products: {
       title: 'Treatment products',
-      description: 'Treatment products define dosage units independently from supplier lots.',
+      description: 'What you add to wine, and its usual dose.',
       thing: 'treatment product',
       type: 'Type',
       producer: 'Producer',
@@ -264,7 +261,7 @@ export const en = {
       procedure: 'Procedure',
       procedureHint: 'Shown to the crew when they apply the product.',
       documents: 'Documents',
-      documentsHint: 'Links to safety data sheets, technical sheets, and other files.',
+      documentsHint: 'Such as safety data sheets.',
       documentName: 'Document name',
       addDocument: 'Add document',
       summary: (type: string, producer: string, dose: string) => [type, producer, dose].filter(Boolean).join(' · '),
@@ -281,14 +278,13 @@ export const en = {
 
     plans: {
       title: 'Fermentation plans',
-      description:
-        'Stages by density with a target temperature, planned additions, and instructions. Applying a plan to a batch copies the template.',
+      description: 'Fermentation stages by density, with targets and additions.',
       add: 'New plan template',
     },
 
     orders: {
       title: 'Work-order templates',
-      description: 'Jobs that repeat, such as a pump-over or an analysis panel. A new work order can start from one.',
+      description: 'Jobs that repeat, such as a pump-over.',
       template: 'template name',
       add: 'Add template',
       type: 'Work type',
@@ -324,7 +320,7 @@ export const en = {
       /** Beside the editor: an order made from the template, in the window it opens in. */
       preview: {
         title: 'Preview',
-        hint: 'An order made from it, in the window it opens in. Who does it, when, and what it’s for come with each order.',
+        hint: 'An order made from it.',
         untitled: 'New template',
         /** Where an order's target shows, known only once it's made. */
         target: 'The wine or tank it’s for',
@@ -336,8 +332,7 @@ export const en = {
 
     forms: {
       title: 'Reading sets',
-      description:
-        'Measurements recorded together, such as a lab panel. When recording readings, a set lists each of its measurements to fill in at once.',
+      description: 'Measurements recorded together, such as a lab panel.',
       set: 'reading set name',
       add: 'Add reading set',
       measurements: 'Measurements',
@@ -368,7 +363,7 @@ export const en = {
     /** Batch forms (#9): what New batch asks for. Copying, moving, and removing rows read as for reading sets. */
     batchForms: {
       title: 'Batch forms',
-      description: 'What New batch asks for, in order. Copy a form to make another; New batch then asks which one to use.',
+      description: 'What New batch asks for. With several forms, it asks which.',
       form: 'batch form name',
       fields: 'Fields',
       alwaysAsked: 'Always asked',
@@ -381,7 +376,7 @@ export const en = {
     /** Batch fields (#9): the app's own, which can be renamed, and the winery's. */
     fields: {
       title: 'Batch fields',
-      description: "What batches record. Rename the app's fields, or add your own, such as the grower, then add them to a batch form.",
+      description: "Rename the app's batch fields or add your own, such as the grower.",
       thing: 'field name',
       builtIn: 'Built in',
       renamed: (name: string) => `Built in: ${name}`,
@@ -422,20 +417,19 @@ export const en = {
 
     filtrationFields: {
       title: 'Filtration fields',
-      description: 'What a rack or blend records when the wine is filtered on the way, such as the filter grade and the sheets used. They show when Filtered is ticked.',
+      description: 'What a filtration records, such as the grade and sheets.',
     },
 
     /** Fields work orders ask the worker to fill in (#15). */
     workOrderFields: {
       title: 'Work-order fields',
-      description:
-        "What work orders record. Rename the app's fields, or add your own, such as checklist steps, minutes, or notes. Each work-order template lists the ones it uses.",
+      description: "Rename the app's work-order fields or add your own, such as checklist steps.",
     },
 
     /** Owners' own lists of options for choice fields. */
     lists: {
       title: 'Lists',
-      description: 'Your own lists of options for choice fields, such as growers or parcels. Turning an option off stops it being offered.',
+      description: 'Your own option lists, such as growers or parcels.',
       thing: 'list name',
       name: 'List name',
       add: 'Add list',
@@ -456,16 +450,17 @@ export const en = {
 
     data: {
       demoTitle: 'Local data',
-      demoDescription: 'All records in the demo are saved in this browser only.',
+      demoDescription: 'Saved in this browser only.',
       sharedTitle: 'Your data',
-      sharedDescription: 'Records are stored in the shared winery. Download a copy any time.',
+      sharedDescription: 'Download a copy any time.',
       backup: 'Download JSON backup',
       reset: 'Reset demo data',
+      resetConfirm: 'Reset the demo?',
+      resetDone: 'Demo reset.',
       deleteWinery: 'Delete winery',
       deleteEyebrow: 'Shared winery',
       deleteTitle: (name: string) => `Delete ${name}?`,
-      deleteWarning:
-        "This deletes the winery and every record in it, for all members. It can't be undone, so download a backup first if you might need the records.",
+      deleteWarning: "Deletes the winery and all its records, for everyone. Can't be undone; download a backup first.",
       deleteConfirm: (name: string) => `Type ${name} to confirm`,
       deleting: 'Deleting…',
       /** What goes with a deleted winery, a line each, for the things it holds. */
@@ -489,12 +484,12 @@ export const en = {
 
   members: {
     title: 'Members',
-    ownerDescription: 'Invite people, choose what they can do, and remove access.',
+    ownerDescription: 'Invite people and set their roles.',
     memberDescription: 'Everyone who can open this winery.',
     roles: { owner: 'Owner', cellar_worker: 'Cellar worker', viewer: 'Viewer' },
     roleHelp: {
       owner: 'Everything, including settings, tanks, and members.',
-      cellar_worker: 'Records cellar work, and adds to any lists owners open to them. Cannot change settings or tanks.',
+      cellar_worker: "Records cellar work. Can't change settings or tanks.",
       viewer: 'Can look at records but not change them.',
     },
     wineryName: 'Winery name',
@@ -512,8 +507,7 @@ export const en = {
     inviteNameRequired: 'Enter who the invite is for.',
     inviteRole: 'Role',
     createLink: 'Create link',
-    sendLink: (name: string) =>
-      `Send this link to ${name}. It works once and expires in 14 days. It won't be shown again.`,
+    sendLink: (name: string) => `Send this link to ${name}. It works once, for 14 days, and won't show again.`,
     inviteLink: 'Invite link',
     inviteMessageLabel: 'Message to send',
     roleWithArticle: { owner: 'an owner', cellar_worker: 'a cellar worker', viewer: 'a viewer' },
@@ -540,13 +534,13 @@ export const en = {
     choicesLabel: 'How do you want to start?',
     demo: {
       title: 'Try the demo',
-      description: 'Explore a sample winery. Changes stay in this browser, so keep real records out.',
+      description: 'A sample winery, saved only in this browser.',
     },
     team: {
       title: 'Use with your team',
-      description: 'Sign in or create an account, then set up your winery and invite your team.',
+      description: 'Sign in, set up your winery, and invite your team.',
     },
-    hint: 'Got an invite link? Open it to join your winery. You can switch between the demo and your winery any time from the account menu.',
+    hint: 'Got an invite link? Open it to join your winery.',
   },
 
   setup: {
@@ -576,27 +570,27 @@ export const en = {
     steps: {
       tanks: {
         title: 'Add your tanks',
-        description: 'Put each tank and barrel on the cellar map. Add a numbered run at once with Add several.',
+        description: 'Put your tanks and barrels on the map.',
         action: 'Add tanks',
       },
       settings: {
         title: 'Look over your setup',
-        description: "Starter varieties, analyses, products, and plans are filled in. Change anything that doesn't suit your winery.",
+        description: 'Check the starter varieties, analyses, products, and plans.',
         action: 'Open Cellar setup',
       },
       team: {
         title: 'Invite your team',
-        description: 'Send each person an invite link with their role: owner, cellar worker, or viewer.',
+        description: 'Invite people, each with a role.',
         action: 'Invite people',
       },
       batch: {
         title: 'Start your first batch',
-        description: 'Choose an empty tank and record the wine that goes into it.',
+        description: 'Start a batch in an empty tank.',
         action: 'Start a batch',
       },
       work: {
         title: 'Plan work for the team',
-        description: 'Create work orders and assign them. Each person finds theirs under Assigned to me.',
+        description: 'Assign work orders; each person finds theirs under Assigned to me.',
         action: 'New work order',
       },
       stock: {
@@ -609,7 +603,7 @@ export const en = {
 
   demoBanner: {
     label: 'Demo',
-    text: "Data is saved only in this browser. Don't enter real winery records.",
+    text: "Saved only in this browser. Don't enter real records.",
     /** Once, when a demo kept from an older sample winery starts again from the current one. */
     refreshed: 'The sample winery was updated, so the demo started afresh.',
   },
@@ -666,8 +660,7 @@ export const en = {
       title: 'Your account',
       description: 'Your name on records, the email you sign in with, and your role here.',
       demoTitle: 'Demo',
-      demoDescription:
-        'The demo has no account, and its records stay in this browser. To keep records with your team, sign in to a shared winery.',
+      demoDescription: 'The demo has no account. Sign in to a shared winery to work with your team.',
     },
     password: {
       title: 'Change password',
@@ -686,6 +679,7 @@ export const en = {
   },
 
   sharedWinery: {
+    viewOnly: 'View only.',
     eyebrow: 'WineryWatcher beta',
     opening: 'Opening WineryWatcher…',
     backToDemo: 'Back to the demo',
@@ -705,8 +699,7 @@ export const en = {
       working: 'One moment…',
       signIn: 'Sign in',
       signUp: 'Create account',
-      forgotPassword:
-        "Forgot your password? Email resets aren't switched on during the beta yet, so contact whoever runs your beta.",
+      forgotPassword: 'Forgot your password? Ask whoever runs your beta.',
       nameRequired: 'Enter your name. It appears on the records you make.',
       passwordShort: 'Choose a password of at least 8 characters.',
       confirmEmail: 'Check your email to confirm your account, then sign in.',
@@ -793,6 +786,7 @@ export const en = {
   },
 
   blend: {
+    done: 'Blend recorded.',
     receive: (tank: string, batch: string) => `${tank} · ${batch} (this batch receives the others)`,
     removeSource: 'Remove source',
     loss: 'Loss',
@@ -812,16 +806,16 @@ export const en = {
   },
 
   rack: {
+    done: 'Batch racked.',
     volume: 'Volume',
     addTank: 'Add a tank',
     removeTank: 'Remove this tank',
-    cleaned: (tank: string) => `Sanitation completed before filling ${tank}`,
+    cleaned: (tank: string) => `${tank} cleaned before filling`,
+    noTank: 'No empty tank.',
     /** When the tanks chosen can't hold all of it. */
-    full: (capacity: string, rest: string, source: string) =>
-      `The tanks hold ${capacity}, so ${rest} stays in ${source}. Add a tank for it, or leave it there.`,
+    full: (capacity: string, rest: string, source: string) => `The tanks hold ${capacity}; ${rest} stays in ${source}.`,
     over: (volume: string) => `${volume} more than there is.`,
-    moves: (source: string, destination: string) =>
-      `${source} becomes empty and needs cleaning. The same batch identity moves to ${destination}.`,
+    moves: (source: string, destination: string) => `${source} empties and needs cleaning; the batch moves to ${destination}.`,
     parts: (wine: string, list: string) => `${wine} becomes the name for the whole wine, and each tank gets a part: ${list}.`,
     newParts: (wine: string, list: string) => `Each tank gets a new part of ${wine}: ${list}.`,
     partIn: (part: string, tank: string) => `${part} in ${tank}`,
@@ -865,7 +859,7 @@ export const en = {
     states: { due: 'Due', checked: 'Checked' },
     settings: {
       title: 'Fermentation checks',
-      hint: 'A wine with an active plan, or above dry, is due a check once its last density reading is this old.',
+      hint: 'Fermenting wines are due once their last density reading is this old.',
       everyHours: 'Check every (hours)',
       dryAt: (unit: string) => `Dry at (${unit})`,
       save: 'Save fermentation checks',
@@ -900,7 +894,7 @@ export const en = {
       invalid: 'Time worked must be a whole number of minutes.',
     },
     /** New work order: fill it in from a template kept in Cellar setup. */
-    fromTemplate: { label: 'Template', none: 'None', hint: 'Fills in the type, name, time, and description.' },
+    fromTemplate: { label: 'Template', none: 'None' },
     perBatch: {
       title: 'One order for each batch',
       /** An analysis is the usual job for several batches at once, such as a lab panel. */
@@ -934,7 +928,7 @@ export const en = {
       worked: 'Minutes worked',
       description: 'Description',
     },
-    noOrders: 'No work orders yet. Use New work order to plan cellar work and assign it.',
+    noOrders: 'No work orders yet.',
     noneMine: 'Nothing is assigned to you here.',
     noneMatch: 'No work orders match this filter.',
     planInstead: 'Plan as work order',
@@ -1001,7 +995,7 @@ export const en = {
       takenBackMovement: (code: string) => `Taken back, ${code}`,
     },
     round: {
-      note: 'One order for all of them, filled in as a table',
+      note: 'One order, a row per wine',
       readingSet: 'Measure',
       noSets: 'Add a reading set with measurements in Settings › Forms first.',
       notANumber: (measurement: string, batch: string) => `${measurement} for ${batch} isn't a number.`,
@@ -1017,7 +1011,8 @@ export const en = {
       noTanks: 'at least one tank ticked',
       tankMissing: (tank: string, fields: string) => `${tank} (${fields})`,
       includeTank: (tank: string) => `Include ${tank}`,
-      cleanTogether: 'Tanks to clean · one order, a row each',
+      cleanTogether: 'Tanks to clean, one order, a row each',
+      cleanEach: 'Tanks to clean, an order each',
       cellFor: (field: string, tank: string) => `${field} for ${tank}`,
       cleaned: (code: string, cleaned: string[], holding: string[]) =>
         [
@@ -1041,7 +1036,7 @@ export const en = {
       noLots: 'No lot of this product has stock. Receive one under Treatments first.',
       book: { analysis: 'Book readings', treatment: 'Book treatments' },
       bookHint: {
-        analysis: 'Rows left empty are left out. Booking finishes the order.',
+        analysis: 'Empty rows are skipped.',
         treatment: 'Unticked wines are left out. Booking finishes the order.',
       },
       dose: (product: string, dose: string) => `${product} at ${dose}`,
@@ -1073,7 +1068,7 @@ export const en = {
       nameFirst: 'Enter a name for the step.',
       remove: (name: string) => `Remove ${name}`,
       /** In the new-order window. */
-      draftHint: 'Each becomes a work order under this one, with its person and date.',
+      draftHint: 'Each becomes an order under this one.',
       template: 'Template',
       noTemplate: 'None',
       partOf: 'Part of',
@@ -1113,7 +1108,7 @@ export const en = {
     },
     finalizeAction: 'Finalize…',
     finalize: (code: string) => `Finalize ${code}`,
-    finalized: (code: string) => `${code} finalized; the work is recorded.`,
+    finalized: (code: string) => `${code} done.`,
     finalizedComment: 'Finalized; the operation was recorded',
     alreadyFinished: 'This work order is already done or cancelled.',
     describe: {
@@ -1129,12 +1124,19 @@ export const en = {
     unknown: 'unknown',
   },
 
+  feedback: {
+    includes: 'Includes this screen and your browser.',
+  },
+
+  report: {
+    noLineage: 'No other batch in its history.',
+  },
+
   print: {
     list: 'Print list',
     loss: 'Loss',
     order: 'Print',
     button: 'Print or save PDF',
-    hint: "Use your browser's print dialog to print or save as PDF.",
     eyebrow: 'Work orders',
     title: (count: number) => (count === 1 ? 'Print 1 work order' : `Print ${count} work orders`),
     heading: (code: string, name: string) => `${code} · ${name}`,
@@ -1163,6 +1165,7 @@ export const en = {
   },
 
   chart: {
+    empty: 'No readings yet.',
     /** Worked out from the density and the batch's starting sugar, as a guide. */
     sugar: 'Sugar (estimated)',
     sugarValue: (grams: number) => `${grams} g/L`,
@@ -1269,13 +1272,15 @@ export const en = {
       title: 'Barrel care',
       sulfurWeeks: 'Burn sulfur again after (weeks)',
       topUpWeeks: 'Top up holding water after (weeks)',
-      hint: 'Purdue Extension burns sulfur every 3 to 4 weeks; Enartis tops holding water up every 2 to 4.',
+      hint: 'Usual: sulfur every 3–4 weeks, holding water every 2–4.',
       save: 'Save barrel care',
       saved: 'Barrel care saved.',
       invalid: 'Enter whole weeks from 1 to 26.',
     },
   },
   batches: {
+    volumeUpdated: 'Volume updated.',
+    lossHint: 'Evaporation, spillage, and processing count as loss.',
     /** The + buttons on a batch's analyses and on its work orders. */
     recordAnalysis: 'Record a reading',
     newOrder: 'New work order for this batch',
@@ -1294,6 +1299,7 @@ export const en = {
     },
     /** New batch, filled in with a batch form. */
     start: {
+      done: 'Batch started.',
       title: 'New wine batch',
       /** Started from a tank: the title names it, so it's clear which one was clicked. */
       titleIn: (tank: string) => `New wine batch in ${tank}`,
@@ -1320,7 +1326,7 @@ export const en = {
       count: (count: number) => `${count} records · select a batch number to open`,
       noneActive: 'No active batches.',
       noneFinished: 'No finished batches yet.',
-      noBatches: 'No batches yet. Start one by choosing an empty tank on the Cellars map.',
+      noBatches: 'No batches yet. Start one from an empty tank on the map.',
       open: (batch: string) => `Open ${batch}`,
       newOrders: (count: number) => (count === 1 ? 'New work order for 1 batch' : `New work orders for ${count} batches`),
       compare: 'Compare on a chart',
@@ -1365,7 +1371,7 @@ export const en = {
       remove: (line: number) => `Remove packaging ${line}`,
       lot: 'Bottling lot',
       lotHint: 'Optional, as on the labels or the bottling record.',
-      keepPart: 'This finishes all of the batch. To keep part of it, split it first.',
+      keepPart: 'Finishes the whole batch. To keep some, split it first.',
       packaged: (packaged: string, total: string, lost: string) => `${packaged} of ${total} packaged; ${lost} lost.`,
       nothing: (total: string) => `Nothing packaged: all ${total} is recorded as lost.`,
       over: (packaged: string, total: string) => `${packaged} is more than the ${total} in the batch.`,
@@ -1384,7 +1390,7 @@ export const en = {
       putIn: 'Put in a tank',
       putInBatch: (batch: string) => `Put ${batch} in a tank`,
       startWithout: 'Start without a tank',
-      startWithoutHint: 'Put it in a tank later, on its own or with a batch already there.',
+      startWithoutHint: 'Put it in a tank later.',
       startEyebrow: 'NOT IN A TANK YET',
       emptyTank: (tank: string) => `${tank} is empty`,
       emptyTankEyebrow: 'EMPTY TANK',
@@ -1434,6 +1440,7 @@ export const en = {
       edit: (tank: string) => `Edit ${tank}`,
       open: (tank: string) => `Open ${tank}`,
     },
+    allFull: 'Every tank is full.',
     /** A tank that needs cleaning (Emma 2026-12-29): recorded as cleaned now, or a Cleaning order for it. */
     cleaning: {
       needs: (tank: string) => `${tank} needs cleaning`,
@@ -1444,6 +1451,9 @@ export const en = {
       open: (code: string) => `Open ${code}`,
       ordered: 'Cleaning ordered',
       startAnyway: 'Start a batch anyway',
+      startWithout: 'Start without cleaning',
+      reason: 'Reason for starting without cleaning',
+      reasonShort: 'Reason',
       done: (tanks: string[]) => `${listOf(tanks)} recorded as cleaned.`,
       failed: 'The cleaning could not be recorded.',
     },
@@ -1464,7 +1474,7 @@ export const en = {
     history: 'History',
     historyItem: (name: string) => `History of ${name}`,
     historyTitle: (name: string) => `${name} history`,
-    historyEmpty: 'No batches or cleanings have been recorded for this tank yet.',
+    historyEmpty: 'No batches or cleanings yet.',
     cleaned: 'Cleaned',
     cleanedBy: (when: string, who: string) => `${when} · ${who}`,
     stay: (from: string, to: string) => `${from} to ${to}`,
@@ -1477,15 +1487,13 @@ export const en = {
     editTitle: 'Edit tank',
     cellar: 'Cellar',
     prefix: 'Prefix',
-    prefixHint: 'Optional. It goes before the name on the map: T- and 01 show as T-01.',
+    prefixHint: 'Shown before the name: T- and 01 make T-01.',
     shownAs: (label: string) => `Shown on the map as ${label}.`,
     name: 'Name',
     description: 'Description',
     /** Where on the cellar map a new tank goes: one of its drawn sections. */
     section: 'Section',
-    sectionHint: 'The tank goes inside this section of the map. Drag it there to place it exactly.',
-    noSections:
-      'No sections are drawn in this cellar yet, so new tanks go on the open floor. To group tanks into rows or bays, choose Add › Section above the map.',
+    noSections: 'No sections yet; tanks go on the open floor.',
     capacity: 'Capacity (L)',
     type: 'Tank type',
     types: {
@@ -1545,7 +1553,6 @@ export const en = {
       first: 'First tank',
       firstHint: 'The rest count up from it, such as T01, T02, T03.',
       count: 'How many',
-      sectionHint: 'The tanks go in rows inside this section of the map.',
       preview: (count: number, first: string, last: string) =>
         count === 1 ? `Adds ${first}.` : `Adds ${count} tanks: ${first} to ${last}.`,
       /** `barrels` when the run is of barrels, which are named as such. */
@@ -1569,7 +1576,7 @@ export const en = {
     placeholder: 'https://',
     add: 'Add link',
     remove: (name: string) => `Remove ${name}`,
-    hint: 'Links to documents, photos, or pages on the web, such as a calibration chart or a lab report.',
+    hint: 'Such as a lab report or calibration chart.',
     invalid: (name: string) => `Enter a web address starting with https:// for ${name}.`,
   },
 
@@ -1663,14 +1670,15 @@ export const en = {
     },
     /** Tanks drawn over each other: a note while the layout is edited, and a choice when a click lands on several. */
     overlap: {
-      note: (pairs: string[]) =>
-        `These tanks are drawn over each other: ${pairs.join('; ')}. Move them apart so each can be chosen on the map.`,
+      note: (pairs: string[]) => `Drawn over each other: ${pairs.join('; ')}. Move them apart.`,
       pair: (first: string, second: string) => `${first} and ${second}`,
       title: 'Which tank?',
       eyebrow: 'Tanks drawn over each other',
       label: 'Tanks here',
     },
     states: { active: 'Active', attention: 'Attention', ready: 'Ready', 'needs-cleaning': 'Needs cleaning' },
+    /** The counts above the map, where the label alone doesn't say enough. */
+    tiles: { review: 'Too warm or behind plan' },
     vessel: (tank: string, state: string, behindPlan: boolean, checkDue = false) =>
       [tank, state, behindPlan && 'fermentation behind plan', checkDue && 'check due'].filter(Boolean).join(', '),
     moveVessel: (tank: string, across: number, down: number) =>
@@ -1756,17 +1764,17 @@ export const en = {
         confirm: (count: number, all: boolean) => (all ? 'Delete' : count === 1 ? 'Delete 1 tank' : `Delete ${count} tanks`),
       },
       snap: 'Snap',
-      snapHint: 'Snap: line dragged tanks up with other tanks, and sections with other sections and the walls.',
+      snapHint: 'Snap to tanks, sections, and walls.',
       tips: 'Tips',
       tipList: (unit: string) => [
-        'Drag a tank to move it, or click it and use the arrow keys; hold Shift for bigger steps.',
-        'Drag a box across the floor, or Shift-click, to choose several tanks.',
-        'Move a section by dragging its name, or click it and then drag it.',
-        "+ and − change the chosen tanks' size. Ctrl or ⌘ with C and V copy them, and Delete takes them off the map.",
-        'Ctrl or ⌘ with Z undoes a change, and with Shift and Z redoes it. Cancel takes back every change.',
-        'With Snap on, dragged tanks and sections line up with others; hold Alt (Option on a Mac) to place one freely.',
-        `Drag the room's far corner to resize it; arrow keys move it one ${unit} at a time, or five with Shift. One grid square is one ${unit}.`,
-        "Click the floor to let go of what's chosen.",
+        'Drag a tank, or use the arrow keys; Shift for bigger steps.',
+        'Drag a box or Shift-click to choose several.',
+        'Drag a section by its name.',
+        '+ and − resize. Ctrl/⌘ C and V copy. Delete removes.',
+        'Ctrl/⌘ Z undoes, Shift Z redoes. Cancel drops every change.',
+        'Snap lines things up; hold Alt (Option) to place freely.',
+        `Drag the room's far corner, or use the arrow keys, to resize; a grid square is one ${unit}.`,
+        'Click the floor to deselect.',
       ],
     },
     room: {
@@ -1791,11 +1799,10 @@ export const en = {
     pickEyebrow: 'Cellar map',
     pickDestination: 'Choose the destination tank',
     pickTarget: 'Choose the target tank',
-    pickNote: "Choose a tank on the map. Tanks that can't be used here are dimmed.",
+    pickNote: 'Choose a tank.',
     pickSeveral: 'Choose several on map',
     pickSeveralTitle: 'Choose the destination tanks',
-    pickSeveralNote:
-      "Choose each tank, or a whole section at once. They fill in the order chosen, each up to its capacity. Tanks that can't be used here are dimmed.",
+    pickSeveralNote: 'Choose tanks or a section; they fill in order, each to capacity.',
     pickGroups: 'Whole sections',
     /** Choosing tanks on the map itself for work orders (#15). */
     choosing: {
@@ -1818,7 +1825,7 @@ export const en = {
   /** Settings › Activity: every save to a shared winery. */
   activityLog: {
     title: 'Who changed what',
-    description: 'Every save to this winery, newest first: who made it, when, and what it changed. Only owners see this.',
+    description: 'Every save, newest first. Only owners see this.',
     person: 'Person',
     everyone: 'Everyone',
     records: 'Records',
@@ -1868,7 +1875,7 @@ export const en = {
   targets: {
     title: 'Target temperature',
     label: 'Target (°C)',
-    hint: 'Drawn on the chart from now on. Leave it empty for no target. A fermentation plan sets its own at each stage.',
+    hint: 'Shown on the chart. A plan sets its own.',
     clear: 'Clear target',
     save: 'Save target',
     /** The target under the chart, as a button that opens the dialog. */
@@ -1888,6 +1895,8 @@ export const en = {
   },
 
   readings: {
+    recorded: (count: number) => (count === 1 ? 'Reading recorded.' : `${count} readings recorded.`),
+    behind: 'Reading recorded. Behind plan.',
     range: (min: number | null | undefined, max: number | null | undefined, unit: string) => {
       const suffix = unit ? ` ${unit}` : ''
       if (min !== null && min !== undefined && max !== null && max !== undefined) return `${min} to ${max}${suffix}`
@@ -1968,7 +1977,7 @@ export const en = {
     writeOffAmount: (unit: string) => `Amount (${unit})`,
     close: 'Close lot',
     closeLeft: (amount: string, unit: string) => `The ${amount} ${unit} left will be written off.`,
-    closeEmpty: 'The lot is empty. Closing it takes it off treatment lists and stock alerts.',
+    closeEmpty: 'Empty. Closing it takes it off lists and alerts.',
     reopen: 'Reopen lot',
     countInvalid: 'Enter the amount counted, zero or more.',
     countUnchanged: 'That matches the stock already recorded.',
@@ -2010,6 +2019,7 @@ export const en = {
   },
 
   treatments: {
+    applied: 'Treatment applied.',
     pack: 'Pack',
     procedure: 'Procedure',
     documents: 'Product documents',
@@ -2022,6 +2032,9 @@ export const en = {
   },
 
   plans: {
+    complete: 'Fermentation plan complete.',
+    applyHint: 'Apply a plan to follow its stages.',
+    followHint: 'Density readings move it on; each stage makes its work orders.',
     templates: 'Plan templates',
     empty: 'No plan templates yet.',
     /** `{place}` is where in Settings plan templates are made. */

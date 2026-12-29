@@ -7,13 +7,8 @@
   border-bottom: 1px solid var(--ink-700);
   display: flex;
   gap: 10px;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 9px 15px;
-}
-
-.report-toolbar span {
-  color: var(--ink-350);
-  font-size: var(--text-xs);
 }
 
 .report-toolbar .primary-button {

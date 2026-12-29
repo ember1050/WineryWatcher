@@ -209,11 +209,7 @@ export function StartBatchModal({
           required
           value={batchNumber}
         />
-        <small>
-          {settings.autoBatchNumbers
-            ? 'Generated automatically; you can override it.'
-            : 'Enter this batch’s number.'}
-        </small>
+        {!settings.autoBatchNumbers && <small>Enter this batch’s number.</small>}
       </label>
     ),
     volume: () => (
@@ -294,10 +290,7 @@ export function StartBatchModal({
                   <p>{rinse.detail(storage ? storageText(storage) : strings.barrels.storage.unknown)}</p>
                 </>
               ) : (
-                <>
-                  <strong>{vessel.name} needs cleaning.</strong>
-                  <p>Record the cleaning first, or start without it and say why.</p>
-                </>
+                <strong>{strings.tanks.cleaning.needs(vessel.name)}</strong>
               )}
               <button
                 className="secondary-button"
@@ -305,7 +298,7 @@ export function StartBatchModal({
                 type="button"
               >
                 <Icon name="spark" size={15} />
-                {stored ? rinse.done : 'Mark as cleaned now'}
+                {stored ? rinse.done : strings.tanks.cleaning.mark}
               </button>
               <label>
                 <input
@@ -313,14 +306,14 @@ export function StartBatchModal({
                   onChange={(event) => setStartUnclean(event.target.checked)}
                   type="checkbox"
                 />
-                {stored ? rinse.skip : 'Start without cleaning'}
+                {stored ? rinse.skip : strings.tanks.cleaning.startWithout}
               </label>
               {startUnclean && (
                 <input
-                  aria-label={stored ? rinse.reason : 'Reason for starting without cleaning'}
+                  aria-label={stored ? rinse.reason : strings.tanks.cleaning.reason}
                   className="unclean-reason"
                   onChange={(event) => setUncleanReason(event.target.value)}
-                  placeholder="Reason, kept in the batch record"
+                  placeholder={strings.tanks.cleaning.reasonShort}
                   required
                   value={uncleanReason}
                 />

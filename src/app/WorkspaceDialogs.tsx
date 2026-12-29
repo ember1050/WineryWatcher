@@ -318,7 +318,7 @@ export function ChooseTankDialog({
     <ModalFrame eyebrow="START A BATCH" onClose={onClose} title="Choose an empty tank">
       <div className="tank-chooser">
         {groups.length === 0 && (
-          <p className="search-empty">Every tank holds a batch. Rack or finish one to free a tank.</p>
+          <p className="search-empty">{strings.tanks.allFull}</p>
         )}
         {groups.map(({ cellar, tanks }) => (
           <section className="search-group" key={cellar.id}>
@@ -658,9 +658,7 @@ export function FeedbackDialog({
               value={message}
             />
           </label>
-          <p className="feedback-note">
-            The screen you're on and your browser are included to help find problems.
-          </p>
+          <p className="feedback-note">{strings.feedback.includes}</p>
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="modal-footer">

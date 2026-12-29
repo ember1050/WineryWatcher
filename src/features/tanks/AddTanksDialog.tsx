@@ -63,7 +63,7 @@ export function AddTanksDialog({
               ))}
             </Select>
           </Field>
-          <SectionField cellarId={draft.cellarId} hint={b.sectionHint} onChange={setSectionId} value={sectionId} />
+          <SectionField cellarId={draft.cellarId} onChange={setSectionId} value={sectionId} />
           <TankTypePicker {...bind('tankType')} types={tankTypes} />
           <Field hint={names ? b.preview(count, names[0], names[count - 1]) : b.firstHint} label={b.first}>
             <Input required {...bind('first')} />
