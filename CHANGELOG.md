@@ -17,6 +17,7 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 - Compare on a chart is offered wherever tanks are chosen: on the map, in a section's prompt, and in the Tanks list. A wine kept in several tanks compares as its parts, a line each, from Batches or its own page.
 - On a phone, readings for several wines are a card for each tank with large fields. Next goes across a tank's readings and on to the next tank, and a comment opens from its button.
 - Wines still fermenting, those on an active plan or above dry, are due a fermentation check once their last density reading is a day old. The home page lists them with Make the order, which opens one order measuring the check, the map flags their tanks, and the Tanks list has a column for it. Settings › Preferences sets the interval and the density counted as dry.
+- A treatment order lists its additions: a product, lot and amount for each wine, with several products at once. Ticking one adds it from the lot shown, or another of that product; unticking takes it back. Mark done waits until each is ticked or left out.
 
 ## 261226.6.0.0
 ### 2026-12-26

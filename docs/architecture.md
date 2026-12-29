@@ -126,6 +126,18 @@ order is done, by any route, Workspace asks whether to mark its open steps
 done too (`openStepsOf`); a step that's blocked, has fields to fill in, or
 has its own plan, readings, or table to finish stays open and is named.
 
+A Treatment order lists its additions (`additions`, `src/domain/additions.ts`):
+a line for each wine and product, with its lot, dose, and amount in the lot's
+unit, worked out from the wine's volume or typed when planned. Ticking a line
+adds it at once (`bookAddition`, through `applyTreatment`), from its lot or
+another of the same product, and keeps who, when, and the treatment it made
+(`done`). Unticking takes it back (`takeBackAddition`): the treatment comes off
+the wine, the amount goes back to the lot as an adjustment, and the wine's
+history says so. A line can be left out (`skipped`). `stillToDoOf` counts lines
+neither done nor left out, so Mark done waits for them; the last tick doesn't
+mark the order done itself. Orders made before, with a planned treatment
+(`operation`) or a treatment round, finish as they did.
+
 ## Addresses and Back
 
 Every screen has an address after the `#`, such as `#/demo/batches/<id>` or

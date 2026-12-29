@@ -65,10 +65,14 @@ Thanks for testing WineryWatcher. It runs in the browser at
   map flags their tanks, and the Tanks list has a column for it. Change the
   interval, and the density counted as dry, under **Settings → Preferences**.
 - Assign, print, and finish work orders. Tick tanks or batches to give each
-  its own order. An analysis or treatment for several wines is one order,
-  filled in as a table and booked at once, with a comment for each wine. On a
-  phone, an analysis is a card for each tank, and Next goes from one reading
-  to the next.
+  its own order. An analysis for several wines is one order, filled in as a
+  table and booked at once, with a comment for each wine. On a phone, an
+  analysis is a card for each tank, and Next goes from one reading to the
+  next.
+- A **Treatment** order lists its additions: choose one or more products, and
+  each wine gets a line with its lot and amount, which you can change. Tick a
+  line as it goes in, which adds it at once; unticking takes it back. **Plan
+  as work order** in a wine's treatment makes one too.
 - Add work-order fields and checklist steps under **Settings → Forms**, then
   choose which a template asks for under **Settings → Work orders**. The order
   asks for them, can't be marked done until the required ones are, and prints
