@@ -60,6 +60,10 @@ Thanks for testing WineryWatcher. It runs in the browser at
   options into the order you want; every menu offers them in that order.
 - For empty barrels, **Burn sulfur** or **Fill with holding water**; their
   rims on the map show what's due.
+- Wines still fermenting are due a fermentation check once their last density
+  reading is a day old. The home page lists them with **Make the order**, the
+  map flags their tanks, and the Tanks list has a column for it. Change the
+  interval, and the density counted as dry, under **Settings → Preferences**.
 - Assign, print, and finish work orders. Tick tanks or batches to give each
   its own order. An analysis or treatment for several wines is one order,
   filled in as a table and booked at once, with a comment for each wine. On a
