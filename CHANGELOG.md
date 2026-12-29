@@ -3,6 +3,9 @@
 What's in each version of WineryWatcher, newest first. A version is named for the day it went live, and then its version following semantic versioning. 
 
 ## Unreleased
+### 2026-12-29
+- On the map, a tank opens only from its drawing, so a click beside it reaches the section beneath. A section's magnifier is a tab at its top right, on sections with tanks.
+- Zooming to a section brings it to the middle of the map, as far as the map scrolls.
 
 ## 261229.7.0.0
 ### 2026-12-29
