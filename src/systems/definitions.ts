@@ -805,6 +805,11 @@ function keepDoses(state: WineryState, before: TreatmentProduct, after: Treatmen
       const round = keep(order.round)
       return round === order.round ? order : { ...order, round }
     }
+    // Additions still to do take the new unit; those done keep what was added.
+    if (order.additions?.some((line) => line.productId === after.id && !line.done)) {
+      const additions = mapKept(order.additions, (line) => (line.productId === after.id && !line.done ? keep(line) : line))
+      return additions === order.additions ? order : { ...order, additions }
+    }
     if (order.operation?.kind !== 'treatment' || productOf(order.operation.input) !== after.id) return order
     const input = keep(order.operation.input)
     return input === order.operation.input ? order : { ...order, operation: { kind: 'treatment' as const, input } }

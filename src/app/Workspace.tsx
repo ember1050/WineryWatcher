@@ -43,6 +43,7 @@ import {
 } from '../domain/fermentation'
 import { densityScale, wineryDensityUnit } from '../domain/density'
 import { bookReadingRound, bookTreatmentRound } from '../domain/rounds'
+import { bookAddition, takeBackAddition } from '../domain/additions'
 import { wineryForms } from '../domain/forms'
 import { stillToDoOf } from '../domain/workOrderFields'
 import {
@@ -60,6 +61,7 @@ import { NotificationBell } from '../features/notifications/NotificationBell'
 import { deriveNotifications, type AppNotification } from '../domain/notifications'
 import { StockReport } from '../features/tanks/StockReport'
 import type {
+  AdditionLine,
   BarrelCare,
   Batch,
   PackagedOutput,
@@ -646,6 +648,60 @@ export function Workspace({
         return error instanceof Error ? error.message : String(error)
       }
     })
+  /** Keeps another lot chosen for an addition, or one left out or put back, on its order (Emma 2026-12-28). */
+  const saveAdditions = (orderId: string, additions: AdditionLine[]) =>
+    setWorkOrders((current) => current.map((item) => (item.id === orderId ? { ...item, additions } : item)))
+  const changeAddition = (orderId: string, line: AdditionLine) =>
+    setWorkOrders((current) =>
+      current.map((item) =>
+        item.id === orderId ? { ...item, additions: item.additions?.map((other) => (other.id === line.id ? line : other)) } : item,
+      ),
+    )
+  /** Adds one of an order's additions to its wine now, ticked done with who and when. */
+  const bookAdditionLine = (order: WorkOrder, lineId: string) => {
+    const line = order.additions?.find((item) => item.id === lineId)
+    if (!line) return null
+    try {
+      // oxlint-disable-next-line react/purity -- runs when an addition is ticked, not while rendering
+      const at = new Date().toISOString()
+      const result = bookAddition({
+        line,
+        at,
+        code: order.code,
+        batches,
+        lots: inventoryLots,
+        products: treatmentProducts,
+        applications: treatmentApplications,
+        movements: inventoryMovements,
+      })
+      setBatches(result.batches)
+      setInventoryLots(result.lots)
+      setTreatmentApplications(result.applications)
+      setInventoryMovements(result.movements)
+      changeAddition(order.id, result.line)
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  }
+  /** Takes back an addition unticked: off the wine's record, its amount back to its lot. */
+  const takeBackAdditionLine = (order: WorkOrder, lineId: string) => {
+    const line = order.additions?.find((item) => item.id === lineId)
+    if (!line) return null
+    try {
+      // oxlint-disable-next-line react/purity -- runs when an addition is unticked, not while rendering
+      const at = new Date().toISOString()
+      const result = takeBackAddition({ line, at, code: order.code, batches, lots: inventoryLots, applications: treatmentApplications, movements: inventoryMovements })
+      setBatches(result.batches)
+      setInventoryLots(result.lots)
+      setTreatmentApplications(result.applications)
+      setInventoryMovements(result.movements)
+      changeAddition(order.id, result.line)
+      return null
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  }
 
   const changeView = (view: ViewId) => screens.show({ view })
   /**
@@ -2223,6 +2279,9 @@ export function Workspace({
           }}
           onPrint={() => setPrintingOrderIds([openOrder.id])}
           onBookRound={can.edit ? (booking) => bookRound(openOrder, booking) : undefined}
+          onBookAddition={can.edit ? (lineId) => bookAdditionLine(openOrder, lineId) : undefined}
+          onTakeBackAddition={can.edit ? (lineId) => takeBackAdditionLine(openOrder, lineId) : undefined}
+          onAdditionsChange={(additions) => saveAdditions(openOrder.id, additions)}
           onCompare={() =>
             openOrder.round &&
             setComparing({

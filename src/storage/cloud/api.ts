@@ -80,8 +80,10 @@ export class CloudError extends Error {
  * Filtration orders with no plan, and let a Filtration step be marked done apart from its move.
  * It also dropped a template's "for several tanks" when it saved the template, and showed an order
  * over several tanks as a treatment table it couldn't book.
+ * 7: treatment orders list their additions, each added as it's ticked. Older code marked such an
+ * order done without adding anything, and showed it with nothing to add.
  */
-export const CLIENT_VERSION = 6
+export const CLIENT_VERSION = 7
 
 interface ApiError {
   message?: string

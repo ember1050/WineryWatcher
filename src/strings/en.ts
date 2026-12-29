@@ -964,17 +964,46 @@ export const en = {
     /** The main button of an operation dialog planning for a work order being made. */
     addPlan: 'Add to work order',
     /** One order over several wines, filled in as a table (#15). */
+    /** A treatment order's additions (Emma 2026-12-28): each a product for a wine, booked as it's done. */
+    additions: {
+      title: 'Additions',
+      /** The order's name until it's given another. */
+      name: (products: string[]) => `Add ${listOf(products)}`,
+      products: 'What to add',
+      product: 'Product',
+      lot: 'Lot',
+      dose: 'Dose',
+      doseUnit: 'Dose unit',
+      amount: 'Amount',
+      tank: 'Tank',
+      wine: 'Wine',
+      addProduct: 'Add a product',
+      removeProduct: (product: string) => `Remove ${product}`,
+      chooseWine: 'Choose the wine',
+      noProducts: 'Add a treatment product in Settings first.',
+      noStock: (product: string) => `No stock of ${product}.`,
+      doseInvalid: 'Enter a dose above zero for each product.',
+      amountInvalid: 'Enter an amount above zero for each addition.',
+      none: 'Choose a wine and at least one product.',
+      /** A line's tick, read out: "Fermaid O for A01". */
+      doneLabel: (product: string, tank: string) => `${product} for ${tank}`,
+      leaveOut: 'Leave out',
+      include: 'Put back',
+      leftOut: 'Left out',
+      doneBy: (actor: string, at: string) => `${actor} · ${at}`,
+      /** What's left before Mark done. */
+      left: (count: number) => (count === 1 ? '1 addition' : `${count} additions`),
+      alreadyDone: 'That addition is done already.',
+      notDone: "That addition isn't done.",
+      lotMissing: 'Choose a lot of that product.',
+      takenBack: (product: string) => `${product} taken back`,
+      takenBackDetail: (amount: string, lot: string, code: string) => `${amount} back to lot ${lot}, from ${code}.`,
+      takenBackMovement: (code: string) => `Taken back, ${code}`,
+    },
     round: {
       note: 'One order for all of them, filled in as a table',
       readingSet: 'Measure',
-      product: 'Product',
-      doseLabel: 'Dose',
-      doseUnit: 'Dose unit',
-      /** A treatment round's name until it's given another. */
-      treatmentName: (product: string) => `Add ${product}`,
       noSets: 'Add a reading set with measurements in Settings › Forms first.',
-      noProducts: 'Add a treatment product in Settings first.',
-      doseInvalid: 'Enter a dose above zero.',
       notANumber: (measurement: string, batch: string) => `${measurement} for ${batch} isn't a number.`,
       nothingTyped: 'Type at least one reading first.',
       commentAlone: (batch: string) => `${batch} has a comment but no reading. Type a reading, or clear the comment.`,
@@ -1129,6 +1158,8 @@ export const en = {
     /** A round's column for ticking each treatment off on paper. */
     roundDone: 'Done',
     roundSkipped: 'Left out',
+    /** A procedure's or documents' heading on an order adding several products. */
+    forProduct: (title: string, product: string) => `${title}: ${product}`,
   },
 
   chart: {

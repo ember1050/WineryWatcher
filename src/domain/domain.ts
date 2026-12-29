@@ -267,8 +267,8 @@ export const finalizesOperation = (order: WorkOrder) =>
   Boolean(order.operation) || ((order.type === 'Analysis' || Boolean(order.readingSetId)) && Boolean(order.batchId))
 
 /** Whether an order is work on a batch: its own, or a round with the batch among its wines. */
-export const isOrderFor = (order: Pick<WorkOrder, 'batchId' | 'round'>, batchId: string) =>
-  order.batchId === batchId || Boolean(order.round?.batchIds.includes(batchId))
+export const isOrderFor = (order: Pick<WorkOrder, 'batchId' | 'round' | 'additions'>, batchId: string) =>
+  order.batchId === batchId || Boolean(order.round?.batchIds.includes(batchId)) || Boolean(order.additions?.some((line) => line.batchId === batchId))
 
 /** The kind of operation a work type can plan, if any. A filtration is a rack with Filtered ticked (#15). */
 export const plannedKindOf = (type: WorkOrderType): PlannedOperation['kind'] | undefined =>

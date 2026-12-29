@@ -1,4 +1,5 @@
 import { strings } from '../strings'
+import { additionsLeft } from './additions'
 import { wineryFields } from './fields'
 import type { FieldDefinition, Vessel, WinerySettings, WorkOrder, WorkOrderBuiltIn, WorkOrderFieldItem } from './types'
 
@@ -38,15 +39,17 @@ export function unfinishedFields(order: Pick<WorkOrder, 'items' | 'fields'>, set
 /**
  * What an order still needs before it can be done: its required fields and steps, by name; for one
  * over several tanks (#15), each tank ticked with what it lacks, as "B01 (Rinse, Drain)", and at
- * least one tank ticked.
+ * least one tank ticked; and the additions neither done nor left out (Emma 2026-12-28).
  */
 export function stillToDoOf(
-  order: Pick<WorkOrder, 'items' | 'fields' | 'round'>,
+  order: Pick<WorkOrder, 'items' | 'fields' | 'round' | 'additions'>,
   settings: Pick<WinerySettings, 'fields'>,
   vessels: Array<Pick<Vessel, 'id' | 'name'>>,
 ) {
+  const left = additionsLeft(order).length
+  const additions = left > 0 ? [strings.workOrders.additions.left(left)] : []
   const round = order.round
-  if (round?.kind !== 'tanks') return unfinishedFields(order, settings)
+  if (round?.kind !== 'tanks') return [...additions, ...unfinishedFields(order, settings)]
   const r = strings.workOrders.round
   const ticked = round.vesselIds.filter((id) => !round.skipped?.includes(id))
   if (ticked.length === 0) return [r.noTanks]

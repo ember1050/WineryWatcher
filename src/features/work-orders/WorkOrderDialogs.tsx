@@ -20,7 +20,6 @@ import {
   type WorkOrderAction,
   type WorkOrderEdit,
 } from '../../domain/domain'
-import { dosageUnitsFor } from '../../domain/dosage'
 import { checkReadingSet } from '../../domain/checks'
 import { setMeasurements, wineryForms } from '../../domain/forms'
 import { strings } from '../../strings'
@@ -32,8 +31,8 @@ import { LinkList } from '../../ui/LinkList'
 import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 import type {
+  AdditionLine,
   Batch,
-  DosageUnit,
   FieldValue,
   PlannedOperation,
   Vessel,
@@ -45,6 +44,8 @@ import type {
   WorkOrderType,
 } from '../../domain/types'
 import { describeOperation } from './describeOperation'
+import { AdditionsEditor, AdditionsList } from './Additions'
+import { additionLines, draftFromPlan, newDraftProduct, type AdditionsDraft } from './additionsDraft'
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
 import { OrderSteps, StepDialog, StepFiltration } from './OrderSteps'
@@ -209,10 +210,13 @@ export function WorkOrderModal({
   const [tankIds, setTankIds] = useState<string[]>([])
   const products = state.treatmentProducts.filter((item) => item.active)
   const [readingSetId, setReadingSetId] = useState(checkSet?.id ?? readingSets[0]?.id ?? '')
-  const [productId, setProductId] = useState(products[0]?.id ?? '')
-  const [dose, setDose] = useState(String(products[0]?.standardDosage ?? ''))
-  const [doseUnit, setDoseUnit] = useState<DosageUnit>(products[0]?.dosageUnit ?? 'g/hL')
-  const roundProduct = products.find((item) => item.id === productId)
+  // A treatment adds products to wines (Emma 2026-12-28); one planned in a wine's Treatment dialog comes first.
+  const catalog = { products: state.treatmentProducts, lots: state.inventoryLots }
+  const [additions, setAdditions] = useState<AdditionsDraft>(() => draftFromPlan(plan, catalog))
+  // The wine a new order with none adds to, chosen through its Treatment dialog.
+  const [chosenWine, setChosenWine] = useState<Batch | null>(null)
+  // A treatment is named for what it adds until a name is typed.
+  const [nameTyped, setNameTyped] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Steps made with it (#15): its template's, and any added here, with or without a template.
   const [steps, setSteps] = useState<DraftStep[]>([])
@@ -232,8 +236,14 @@ export function WorkOrderModal({
   const planNamed = (forType: WorkOrderType, next: PlannedOperation, nextBatch: Batch) =>
     forType === 'Filtration' ? strings.workOrders.filterName(nextBatch.number) : strings.workOrders.planName[next.kind](nextBatch.number)
   const attach = (next: PlannedOperation, nextBatch: Batch) => {
-    setAttached({ plan: next, batch: nextBatch })
     setError(null)
+    // A treatment planned for a wine becomes its first addition.
+    if (next.kind === 'treatment') {
+      setChosenWine(nextBatch)
+      setAdditions(draftFromPlan(next, catalog))
+      return
+    }
+    setAttached({ plan: next, batch: nextBatch })
     const named = planNamed(type, next, nextBatch)
     const fillName = !name.trim() || name === initialName || name === filled.name || name.startsWith('Work on ')
     const fillTarget = !target.trim() || target === filled.target
@@ -244,6 +254,8 @@ export function WorkOrderModal({
   const changeType = (next: WorkOrderType) => {
     setType(next)
     setError(null)
+    // A treatment starts with the first product, its first lot, and its usual dose.
+    if (next === 'Treatment' && additions.products.length === 0 && products[0]) setAdditions({ products: [newDraftProduct(products[0], state.inventoryLots)], changes: {} })
     // Steps it may no longer have, such as a Filtration once it moves no wine, go.
     setSteps((current) => fittingSteps(next, current))
     // A plan belongs to its kind of work; a filtration's has Filtered ticked.
@@ -257,11 +269,7 @@ export function WorkOrderModal({
       if (target === filled.target) setTarget(batch?.number ?? '')
     }
     if (renamed) setFilled({ ...filled, name: renamed })
-    // Several wines' order is named for its kind while it keeps the name it was given.
-    const treatName = roundProduct && strings.workOrders.round.treatmentName(roundProduct.name)
-    const named =
-      several && (nextName === initialName || nextName === treatName) ? (next === 'Treatment' && treatName ? treatName : initialName) : nextName
-    setName(next === 'Cleaning' && (!named.trim() || named.startsWith('Work on ')) ? 'Clean tank' : named)
+    setName(next === 'Cleaning' && (!nextName.trim() || nextName.startsWith('Work on ')) ? 'Clean tank' : nextName)
   }
 
   // Several orders at once can't move wine, so neither can their templates.
@@ -309,12 +317,17 @@ export function WorkOrderModal({
     return vessel ? perTank.target(vesselLabel(vessel), item.number) : item.number
   }
   const assignedMember = members?.find((member) => member.userId === assigneeUserId)
-  // Several wines measured or treated alike are one round, a row for each; tanks without wine are left out.
-  const roundKind = type === 'Analysis' ? 'analysis' : type === 'Treatment' ? 'treatment' : null
+  // Several wines measured alike are one round, a row for each; tanks without wine are left out.
   const roundBatches = (batches ?? (tanks ?? []).flatMap((vessel) => state.batches.filter((item) => item.id === vessel.batchId))).filter(
     isWorkable,
   )
-  const asRound = roundKind !== null && several && roundBatches.length > 1
+  const asRound = type === 'Analysis' && several && roundBatches.length > 1
+  // A treatment is one order of additions, for the wines chosen or the one it's for.
+  const treating = type === 'Treatment'
+  const single = batch ?? chosenWine
+  const additionWines = !treating ? [] : several ? roundBatches : single && isWorkable(single) ? [single] : []
+  const productNames = [...new Set(additions.products.flatMap((row) => state.treatmentProducts.filter((item) => item.id === row.productId).map((item) => item.name)))]
+  const shownName = treating && !nameTyped && productNames.length > 0 ? strings.workOrders.additions.name(productNames) : name
   // A template for several tanks (#15) makes one order, a row per tank: those ticked, the ticked wines' tanks, or those to clean.
   const startedFrom = templates.find((item) => item.id === templateId)
   const together = Boolean(startedFrom?.severalTanks) && forSeveralTanks(type)
@@ -376,6 +389,24 @@ export function WorkOrderModal({
             readingSetId: chosenTemplate?.readingSetId,
             steps: steps.length > 0 ? steps.map((step): StepChoice => ({ templateId: step.templateId, type: step.type, name: step.name })) : undefined,
           }
+          if (treating) {
+            const made = additionLines(additionWines, additions, catalog)
+            if ('error' in made) return setError(made.error)
+            const only = additionWines.length === 1 ? additionWines[0] : undefined
+            setError(
+              onSubmit([
+                {
+                  ...common,
+                  name: shownName,
+                  operation: undefined,
+                  batchId: only?.id,
+                  target: only ? batchTarget(only) : rs.target(additionWines.length),
+                  additions: made.lines,
+                },
+              ]),
+            )
+            return
+          }
           if (asTanks) {
             const vesselIds = rowTanks.map((vessel) => vessel.id)
             const batchIds = rowTanks.flatMap((vessel) => (vessel.batchId ? [vessel.batchId] : []))
@@ -385,21 +416,9 @@ export function WorkOrderModal({
           }
           if (asRound) {
             const set = readingSets.find((item) => item.id === readingSetId)
-            const dosage = Number(dose)
+            if (!set) return setError(rs.noSets)
             const batchIds = roundBatches.map((item) => item.id)
-            const round: WorkOrderRound | null =
-              roundKind === 'analysis'
-                ? set
-                  ? {
-                      kind: 'analysis',
-                      batchIds,
-                      metricIds: setMeasurements(set, state.analysisDefinitions).map((item) => item.id),
-                    }
-                  : null
-                : roundProduct && dosage > 0
-                  ? { kind: 'treatment', batchIds, productId: roundProduct.id, dosage, dosageUnit: doseUnit }
-                  : null
-            if (!round) return setError(roundKind === 'analysis' ? rs.noSets : roundProduct ? rs.doseInvalid : rs.noProducts)
+            const round: WorkOrderRound = { kind: 'analysis', batchIds, metricIds: setMeasurements(set, state.analysisDefinitions).map((item) => item.id) }
             setError(onSubmit([{ ...common, batchId: undefined, target: rs.target(batchIds.length), round }]))
             return
           }
@@ -446,10 +465,17 @@ export function WorkOrderModal({
           </label>
           <label>
             <span>{label('name')}</span>
-            <input onChange={(event) => setName(event.target.value)} required value={name} />
+            <input
+              onChange={(event) => {
+                setName(event.target.value)
+                setNameTyped(true)
+              }}
+              required
+              value={shownName}
+            />
           </label>
-          {planned && <Note title={strings.workOrders.planned}>{describeOperation(planned, state)}</Note>}
-          {kind && onPlanOperation && !plan && !several && (
+          {planned && planned.kind !== 'treatment' && <Note title={strings.workOrders.planned}>{describeOperation(planned, state)}</Note>}
+          {kind && onPlanOperation && !plan && !several && !treating && (
             <div className="work-order-plan">
               <Button
                 icon="calendar"
@@ -461,62 +487,32 @@ export function WorkOrderModal({
               {!attached && <small>{strings.workOrders.planHint}</small>}
             </div>
           )}
-          {asRound ? (
+          {treating ? (
+            <AdditionsEditor
+              draft={additions}
+              lots={state.inventoryLots}
+              onChange={setAdditions}
+              onChooseWine={!several && !batch && onPlanOperation ? () => onPlanOperation('treatment', undefined, attach) : undefined}
+              products={state.treatmentProducts}
+              vessels={vessels}
+              wines={additionWines}
+            />
+          ) : asRound ? (
             <>
               <Note title={rs.note}>{roundBatches.map(batchTarget).join('\n')}</Note>
-              {roundKind === 'analysis' ? (
-                readingSets.length > 0 ? (
-                  <label>
-                    <span>{rs.readingSet}</span>
-                    <select onChange={(event) => setReadingSetId(event.target.value)} value={readingSetId}>
-                      {readingSets.map((set) => (
-                        <option key={set.id} value={set.id}>
-                          {set.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : (
-                  <Note>{rs.noSets}</Note>
-                )
-              ) : roundProduct ? (
-                <div className="form-grid">
-                  <label>
-                    <span>{rs.product}</span>
-                    <select
-                      onChange={(event) => {
-                        const next = products.find((item) => item.id === event.target.value)
-                        setProductId(event.target.value)
-                        if (next) {
-                          setDose(String(next.standardDosage))
-                          setDoseUnit(next.dosageUnit)
-                          if (roundProduct && name === rs.treatmentName(roundProduct.name)) setName(rs.treatmentName(next.name))
-                        }
-                      }}
-                      value={productId}
-                    >
-                      {products.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>{rs.doseLabel}</span>
-                    <input inputMode="decimal" min="0" onChange={(event) => setDose(event.target.value)} required step="any" type="number" value={dose} />
-                  </label>
-                  <label>
-                    <span>{rs.doseUnit}</span>
-                    <select onChange={(event) => setDoseUnit(event.target.value as DosageUnit)} value={doseUnit}>
-                      {dosageUnitsFor(roundProduct).map((unit) => (
-                        <option key={unit}>{unit}</option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
+              {readingSets.length > 0 ? (
+                <label>
+                  <span>{rs.readingSet}</span>
+                  <select onChange={(event) => setReadingSetId(event.target.value)} value={readingSetId}>
+                    {readingSets.map((set) => (
+                      <option key={set.id} value={set.id}>
+                        {set.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               ) : (
-                <Note>{rs.noProducts}</Note>
+                <Note>{rs.noSets}</Note>
               )}
             </>
           ) : asTanks && !cleaning ? (
@@ -629,7 +625,7 @@ export function WorkOrderModal({
           </button>
           <button className="primary-button" disabled={cleaning && dirtyTanks.length === 0} type="submit">
             <Icon name="check" size={16} />
-            {asRound || asTanks
+            {asRound || asTanks || treating
               ? 'Create work order'
               : tanks || batches
                 ? perTank.create((tanks ?? batches ?? []).length)
@@ -695,6 +691,8 @@ export function WorkOrderWindow({
   members,
   now,
   onAction,
+  onAdditionsChange,
+  onBookAddition,
   onBookRound,
   onCompare,
   onFinalize,
@@ -706,6 +704,7 @@ export function WorkOrderWindow({
   onParentFiltrationChange,
   onRoundChange,
   onSave,
+  onTakeBackAddition,
   order,
   orders,
   vessel,
@@ -716,6 +715,12 @@ export function WorkOrderWindow({
   members?: Member[]
   now: number
   onAction: (action: WorkOrderAction, comment?: string) => string | null
+  /** Keeps another lot chosen for an addition, or one left out, as it's chosen (Emma 2026-12-28). */
+  onAdditionsChange?: (additions: AdditionLine[]) => void
+  /** Adds one of the order's additions now. */
+  onBookAddition?: (lineId: string) => string | null
+  /** Takes back an addition ticked done: the amount back to its lot, noted on the wine. */
+  onTakeBackAddition?: (lineId: string) => string | null
   /** Records a round's rows as at one time, which finishes the order. */
   onBookRound?: (booking: { at: string; lotId?: string }) => string | null
   /** Shows a round's wines on one chart. */
@@ -876,6 +881,20 @@ export function WorkOrderWindow({
           onChange={(round) => onRoundChange?.(round)}
           onCompare={order.round.kind === 'analysis' ? onCompare : undefined}
           round={order.round}
+        />
+      )}
+
+      {order.additions && order.additions.length > 0 && (
+        <AdditionsList
+          additions={order.additions}
+          batches={state.batches}
+          editable={canEdit && Boolean(onBookAddition) && availableWorkOrderActions(order).includes('done')}
+          lots={state.inventoryLots}
+          onBook={(lineId) => onBookAddition?.(lineId) ?? null}
+          onChange={(additions) => onAdditionsChange?.(additions)}
+          onTakeBack={(lineId) => onTakeBackAddition?.(lineId) ?? null}
+          products={state.treatmentProducts}
+          vessels={state.vessels}
         />
       )}
 

@@ -141,7 +141,8 @@ export function productInUse(
     records.workOrders.some(
       (order) =>
         (order.operation?.kind === 'treatment' && order.operation.input.productId === productId) ||
-        (order.round?.kind === 'treatment' && order.round.productId === productId),
+        (order.round?.kind === 'treatment' && order.round.productId === productId) ||
+        Boolean(order.additions?.some((line) => line.productId === productId)),
     )
   )
 }

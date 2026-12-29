@@ -503,6 +503,27 @@ export interface WorkOrder {
   readingSetId?: string
   /** The order this is a step of (#15). A step has no steps of its own. */
   parentId?: string
+  /** A treatment's additions, each a product for a wine, booked as it's done (Emma 2026-12-28). */
+  additions?: AdditionLine[]
+}
+
+/**
+ * One addition on a treatment order (Emma 2026-12-28): a product for a wine, from a lot, at a dose, with
+ * its amount set when the order was planned.
+ */
+export interface AdditionLine {
+  id: string
+  batchId: string
+  productId: string
+  lotId: string
+  dosage: number
+  dosageUnit: DosageUnit
+  /** What goes in, in the lot's unit: worked out from the wine's volume when planned, or typed. */
+  quantity: number
+  /** Left out: not to be added. */
+  skipped?: true
+  /** Added: when, by whom, and the treatment it recorded on the wine. */
+  done?: { at: string; actor: string; applicationId: string }
 }
 
 /**
