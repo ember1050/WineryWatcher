@@ -3,24 +3,13 @@
 What's in each version of WineryWatcher, newest first. A version is named for the day it went live, and then its version following semantic versioning. 
 
 ## Unreleased
+### 2026-12-29
+- A treatment order lists each wine's additions, with several products at once. Tick one as it goes in to add it from its lot, or untick it to take it back. Mark done waits until each is ticked or left out.
+- A tank that needs cleaning offers Mark cleaned and Order cleaning, from the map and the Tanks list. Text is shorter throughout.
 ### 2026-12-28
-- A batch started from a tank names that tank in its title, with its room above and its section and size below.
-- While editing the layout, tanks no longer each show a pen (the chosen tank's tools keep Edit tank), and Arrange in rows is gone.
-- Choosing a section in the side list zooms in on it as well, and All shows the whole room again. Once zoomed, a section's magnifier turns into a minus that zooms back out.
-- Moving a section, by dragging or with the arrow keys, takes along the tanks standing in it and any section drawn inside it.
-- Turning the room sets apart tanks it would draw over each other, and turning it back puts them where they stood, with no extra space.
-- While editing the layout, tanks you add or paste are drafts like your other changes: Cancel takes them back, and Save layout keeps them.
-- Undo and Redo, by Cancel or with Ctrl or ⌘ and Z (Shift and Z, or Y, to redo), step through your changes to the layout; a Paste button adds a copy of the copied tank.
-- Several chosen tanks can be copied, pasted set out as they were, and deleted with the bin or the Delete key. Deleting asks first, and tanks go when you save the layout.
-- On a phone, the tools over a tank by the side of the map no longer hang off its edge.
-- Adding an option like one already on the list asks "Did you mean …?" first, in forms and in Settings › Forms › Lists.
-- Compare on a chart is offered wherever tanks are chosen: on the map, in a section's prompt, and in the Tanks list. A wine kept in several tanks compares as its parts, a line each, from Batches or its own page.
-- On a phone, readings for several wines are a card for each tank with large fields. Next goes across a tank's readings and on to the next tank, and a comment opens from its button.
-- Wines still fermenting, those on an active plan or above dry, are due a fermentation check once their last density reading is a day old. The home page lists them with Make the order, which opens one order measuring the check, the map flags their tanks, and the Tanks list has a column for it. Settings › Preferences sets the interval and the density counted as dry.
-- A treatment order lists its additions: a product, lot and amount for each wine, with several products at once. Ticking one adds it from the lot shown, or another of that product; unticking takes it back. Mark done waits until each is ticked or left out.
-- Clicking a tank that needs cleaning asks what to do: Mark cleaned, Order cleaning (or open its Cleaning order, if it has one), or Start a batch anyway. The Tanks list offers the same under the tank's status, and Mark cleaned for the tanks ticked.
-- Shorter text throughout: pages show their title alone, and hints, warnings, confirmations, tiles, and Settings descriptions say only what's needed.
-- In a shared winery, a change someone saves just as you open it, or as your connection comes back, shows at once rather than up to a minute later.
+- Editing the layout has Undo, Redo, Copy, and Paste, and deletes several tanks at once. A section takes its tanks along when moved and zooms in when chosen. Arrange in rows is gone.
+- Compare on a chart wherever tanks are chosen. On a phone, readings for several wines come a tank at a time, with large fields.
+- Wines still fermenting are due a fermentation check once their last density reading is a day old. The home page lists them with Make the order, and the map and Tanks list flag them.
 
 ## 261226.6.0.0
 ### 2026-12-26
