@@ -1621,7 +1621,8 @@ export function CellarView({
                         if (section.id === selectedSectionId || event.pointerType === 'touch') startSectionDrag(event, 'move', section)
                         else if (event.button === 0) startBox(event, section)
                       }}
-                      onZoomTo={() => (section.id === zoomedSectionId ? zoomBy(1) : zoomTo(section))}
+                      // Sections with tanks, as in the side list (Emma 2026-12-29); an empty one has nothing to zoom to.
+                      onZoomTo={tanksIn(section).length > 0 ? () => (section.id === zoomedSectionId ? zoomBy(1) : zoomTo(section)) : undefined}
                       section={section}
                       selected={section.id === selectedSectionId}
                       zoomed={section.id === zoomedSectionId}
