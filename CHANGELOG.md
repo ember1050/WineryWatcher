@@ -4,7 +4,7 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 
 ## Unreleased
 
-## 261230.7.0.0
+## 261229.7.0.0
 ### 2026-12-29
 - A treatment order lists each wine's additions, with several products at once. Tick one as it goes in to add it from its lot, or untick it to take it back. Mark done waits until each is ticked or left out.
 - A tank that needs cleaning offers Mark cleaned and Order cleaning, from the map and the Tanks list. Text is shorter throughout.
