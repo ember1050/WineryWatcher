@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { BarrelStorage } from '../../domain/barrels'
 import { storageStatus } from './storageText'
 
-// Midday UTC, so the dates read the same in any time zone.
-const at = (date: string) => `${date}T12:00:00.000Z`
-const now = (date: string) => Date.parse(`${date}T18:00:00.000Z`)
+// Local midday and evening, so each date reads as written in any time zone: the app shows local dates.
+const at = (date: string) => new Date(`${date}T12:00:00`).toISOString()
+const now = (date: string) => new Date(`${date}T18:00:00`).getTime()
 
 describe('barrel storage status', () => {
   it('says how long ago sulfur was burned and when the next burn falls', () => {
