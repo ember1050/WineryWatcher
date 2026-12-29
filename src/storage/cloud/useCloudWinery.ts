@@ -285,6 +285,11 @@ export function useCloudWinery(
           if (isBehind()) requestReload()
         },
       )
+      // Live updates start a moment after the records are read, and again after each reconnect;
+      // anything saved in between is never sent, so it's fetched once they're ready.
+      .on('system', {}, (payload: { status?: string }) => {
+        if (payload.status === 'ok') void refreshIfChanged()
+      })
       .subscribe()
 
     const onVisible = () => {
