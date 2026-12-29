@@ -480,3 +480,61 @@
   font-size: var(--text-sm);
   margin: 0;
 }
+
+/* On a phone, an analysis round is a card for each tank, its readings in large fields side by side. */
+.order-round-cards {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.order-round-card {
+  border: 1px solid var(--ink-700);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-4) var(--space-5);
+}
+
+.order-round-card-name {
+  color: var(--surface-warm);
+  font-size: var(--text-base);
+  margin: 0;
+}
+
+.order-round-card-name b {
+  color: var(--white);
+  margin-right: var(--space-2);
+}
+
+.order-round-card-readings {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(8em, 1fr));
+  justify-self: stretch;
+}
+
+.order-round-card-readings label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.order-round-card-readings span {
+  color: var(--ink-350);
+  font-size: var(--text-2xs);
+}
+
+/* At least the size a phone keeps from zooming in on. */
+.order-round-card input {
+  font-size: var(--text-field-phone);
+  min-height: 44px;
+  width: 100%;
+}
+
+.order-round-card.order-round-out .order-round-card-name,
+.order-round-card.order-round-out .order-round-card-name b {
+  color: var(--ink-350);
+}

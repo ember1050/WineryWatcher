@@ -15,10 +15,12 @@ import {
 } from '../../domain/rounds'
 import type { FieldDefinition, FieldValue, InventoryLot, TreatmentProduct, WorkOrderFieldItem, WorkOrderRound } from '../../domain/types'
 import { orderFieldRows, stillToDoOf } from '../../domain/workOrderFields'
+import { phoneLayout, useMediaQuery } from '../../lib/useMediaQuery'
 import { strings } from '../../strings'
 import { numberEntry } from '../../systems/fields'
 import { useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
+import { cx } from '../../ui/cx'
 
 const r = strings.workOrders.round
 
@@ -32,6 +34,26 @@ function nextRow(event: KeyboardEvent<HTMLInputElement>) {
   const row = cell?.closest('tr')
   if (!cell || !row) return
   row.nextElementSibling?.children[[...row.children].indexOf(cell)]?.querySelector('input')?.focus()
+}
+
+/**
+ * On a phone, Enter or Next goes on to the next reading: across a wine's card, then to the next
+ * wine's, leaving comments out (Emma 2026-12-28). After the last, the keyboard closes.
+ */
+function nextReading(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key !== 'Enter') return
+  event.preventDefault()
+  const readings = [...(event.currentTarget.closest('ol')?.querySelectorAll<HTMLInputElement>('input[data-reading]:not(:disabled)') ?? [])]
+  const next = readings[readings.indexOf(event.currentTarget) + 1]
+  if (next) next.focus()
+  else event.currentTarget.blur()
+}
+
+/** Enter in a phone's comment closes the keyboard rather than sending the order's form. */
+function closeOnEnter(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key !== 'Enter') return
+  event.preventDefault()
+  event.currentTarget.blur()
 }
 
 /** The wine's number, and why it's left out when it can't be booked. */
@@ -116,7 +138,69 @@ function FieldCell({
 
 function AnalysisTable({ editable, name, onChange, round, wines }: { editable: boolean; name: string; onChange: (round: AnalysisRound) => void; round: AnalysisRound; wines: Wine[] }) {
   const { state } = useWinery().data
+  const phone = useMediaQuery(phoneLayout)
+  // Wines whose comment was opened on a phone; one already typed shows anyway.
+  const [commenting, setCommenting] = useState<string[]>([])
   const definitions = round.metricIds.flatMap((id) => state.analysisDefinitions.filter((item) => item.id === id))
+  const setReading = (wine: Wine, metricId: string, value: string) =>
+    onChange({ ...round, values: { ...round.values, [wine.batchId]: { ...round.values?.[wine.batchId], [metricId]: value } } })
+  const setComment = (wine: Wine, value: string) => onChange({ ...round, comments: { ...round.comments, [wine.batchId]: value } })
+  if (phone) {
+    // A card for each tank, its readings in large fields side by side (Emma 2026-12-28).
+    return (
+      <ol aria-label={name} className="order-round-cards">
+        {wines.map((wine) => {
+          const disabled = !editable || !wine.bookable
+          const comment = round.comments?.[wine.batchId] ?? ''
+          return (
+            <li className={cx('order-round-card', !wine.bookable && 'order-round-out')} key={wine.batchId}>
+              <p className="order-round-card-name">
+                <b>{wine.vessel?.name ?? '—'}</b> {wine.batch?.number ?? '—'}
+                {!wine.bookable && <small className="order-round-left">{r.leftOut}</small>}
+              </p>
+              <div className="order-round-card-readings">
+                {definitions.map((definition) => (
+                  <label key={definition.id}>
+                    <span>{measurementHeading(definition)}</span>
+                    <input
+                      aria-label={r.reading(definition.name, wine.batch?.number ?? '')}
+                      data-reading
+                      disabled={disabled}
+                      enterKeyHint="next"
+                      inputMode="decimal"
+                      onChange={(event) => setReading(wine, definition.id, event.target.value)}
+                      onKeyDown={nextReading}
+                      step="any"
+                      type="number"
+                      value={round.values?.[wine.batchId]?.[definition.id] ?? ''}
+                    />
+                  </label>
+                ))}
+              </div>
+              {comment || commenting.includes(wine.batchId) ? (
+                <input
+                  aria-label={r.reading(strings.common.comment, wine.batch?.number ?? '')}
+                  autoFocus={!comment}
+                  disabled={disabled}
+                  enterKeyHint="done"
+                  onChange={(event) => setComment(wine, event.target.value)}
+                  onKeyDown={closeOnEnter}
+                  placeholder={strings.common.comment}
+                  value={comment}
+                />
+              ) : (
+                !disabled && (
+                  <Button icon="plus" onClick={() => setCommenting((current) => [...current, wine.batchId])} size="small" variant="ghost">
+                    {strings.common.comment}
+                  </Button>
+                )
+              )}
+            </li>
+          )
+        })}
+      </ol>
+    )
+  }
   return (
     <table aria-label={name}>
       <thead>
@@ -142,12 +226,7 @@ function AnalysisTable({ editable, name, onChange, round, wines }: { editable: b
                   aria-label={r.reading(definition.name, wine.batch?.number ?? '')}
                   disabled={!editable || !wine.bookable}
                   inputMode="decimal"
-                  onChange={(event) =>
-                    onChange({
-                      ...round,
-                      values: { ...round.values, [wine.batchId]: { ...round.values?.[wine.batchId], [definition.id]: event.target.value } },
-                    })
-                  }
+                  onChange={(event) => setReading(wine, definition.id, event.target.value)}
                   onKeyDown={nextRow}
                   step="any"
                   type="number"
@@ -159,7 +238,7 @@ function AnalysisTable({ editable, name, onChange, round, wines }: { editable: b
               <input
                 aria-label={r.reading(strings.common.comment, wine.batch?.number ?? '')}
                 disabled={!editable || !wine.bookable}
-                onChange={(event) => onChange({ ...round, comments: { ...round.comments, [wine.batchId]: event.target.value } })}
+                onChange={(event) => setComment(wine, event.target.value)}
                 onKeyDown={nextRow}
                 value={round.comments?.[wine.batchId] ?? ''}
               />
