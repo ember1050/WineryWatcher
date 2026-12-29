@@ -15,6 +15,7 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 - On a phone, the tools over a tank by the side of the map no longer hang off its edge.
 - Adding an option like one already on the list asks "Did you mean …?" first, in forms and in Settings › Forms › Lists.
 - Compare on a chart is offered wherever tanks are chosen: on the map, in a section's prompt, and in the Tanks list. A wine kept in several tanks compares as its parts, a line each, from Batches or its own page.
+- On a phone, readings for several wines are a card for each tank with large fields. Next goes across a tank's readings and on to the next tank, and a comment opens from its button.
 
 ## 261226.6.0.0
 ### 2026-12-26
