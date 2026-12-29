@@ -175,6 +175,9 @@ export const defaultSettings: Omit<WinerySettings, 'id'> = {
   // Purdue Extension FS-57-W burns sulfur every three to four weeks; Enartis tops holding water up every two to four.
   sulfurEveryWeeks: 4,
   topUpEveryWeeks: 3,
+  // Density and temperature are checked daily while a wine ferments; the starter plans end at 0.995 and 0.996 SG.
+  checkEveryHours: 24,
+  dryAtSg: 0.996,
 }
 
 /** The winery's settings, with defaults for anything not set yet. */

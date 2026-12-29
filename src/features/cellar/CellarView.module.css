@@ -63,6 +63,34 @@
   gap: var(--space-2);
 }
 
+/* Wines due a fermentation check, over the map: something to do rather than something wrong. */
+.checks {
+  align-items: center;
+  background: var(--gold-50);
+  border: 1px solid var(--gold-100);
+  border-radius: var(--radius-md);
+  color: var(--olive-900);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-3) var(--space-5);
+}
+
+.checks > div {
+  display: grid;
+  flex: 1 1 14em;
+  gap: var(--space-1);
+}
+
+.checks strong {
+  font-size: var(--text-md);
+}
+
+.checks span {
+  color: var(--ink-600);
+  font-size: var(--text-xs);
+}
+
 /* The tanks a dialog deletes, under its title; any that can't be deleted yet in the colour of the notice saying why. */
 .chips {
   display: flex;

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { barrelStorage, isBarrel, type BarrelStorage } from '../../domain/barrels'
+import { checksDue, isFermenting } from '../../domain/checks'
 import { formatDate, formatVolume, getVesselState, vesselLabel, winerySettings, winesIn } from '../../domain/domain'
 import type { BarrelCare, Batch, Vessel, VesselState } from '../../domain/types'
 import { strings } from '../../strings'
@@ -59,8 +60,9 @@ export function VesselsView({
   vessels: Vessel[]
 }) {
   const winery = useWinery().data.state
-  const { cellars, sanitationRecords, settings } = winery
+  const { cellars, fermentationPlans, sanitationRecords, settings } = winery
   const care = winerySettings(settings)
+  const due = new Set(checksDue(batches, fermentationPlans, care, now).map((batch) => batch.id))
   const density = useDensityScale()
   const sections = useTankSections()
   const [query, setQuery] = useState('')
@@ -106,6 +108,14 @@ export function VesselsView({
       filter: 'choice',
     },
     { id: 'batch', label: c.batch, value: ({ batch }) => batch?.number },
+    {
+      id: 'check',
+      label: strings.checks.column,
+      // Due, or checked within the winery's interval, while its wine ferments (Emma 2026-12-28).
+      value: ({ batch }) =>
+        !batch ? undefined : due.has(batch.id) ? strings.checks.states.due : isFermenting(batch, batches, fermentationPlans, care.dryAtSg) ? strings.checks.states.checked : undefined,
+      filter: 'choice',
+    },
     { id: 'category', label: batchLabel(care, 'category'), value: ({ batch }) => batch?.category, filter: 'choice' },
     { id: 'variety', label: batchLabel(care, 'variety'), value: ({ batch }) => batch?.variety, filter: 'choice' },
     // The batch's grade, density, and the winery's own fields, there to choose (#13).

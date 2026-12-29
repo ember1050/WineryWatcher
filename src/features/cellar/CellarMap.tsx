@@ -354,6 +354,7 @@ export function MapVessel({
   action = 'open',
   batch,
   behindPlan = false,
+  checkDue = false,
   disabled,
   isSelected,
   onClick,
@@ -371,6 +372,8 @@ export function MapVessel({
   action?: 'open' | 'move' | 'choose'
   batch?: Batch
   behindPlan?: boolean
+  /** Its wine is due a fermentation check (Emma 2026-12-28). */
+  checkDue?: boolean
   disabled?: boolean
   /** Shown as pressed; leave out where tanks can't be selected. */
   isSelected?: boolean
@@ -421,7 +424,7 @@ export function MapVessel({
       aria-label={
         moving
           ? m.moveVessel(label, Math.round(position.xPercent), Math.round(position.yPercent))
-          : withStorage(m.vessel(label, stateLabel, behindPlan))
+          : withStorage(m.vessel(label, stateLabel, behindPlan, checkDue))
       }
       aria-pressed={isSelected}
       className={`map-vessel state-${state} size-${size} type-${vessel.tankType} ${care} ${
@@ -445,7 +448,7 @@ export function MapVessel({
       title={
         moving
           ? m.move(label)
-          : withStorage(tile ? m.vessel(label, stateLabel, behindPlan) : action === 'choose' ? m.choose(label) : m.open(label))
+          : withStorage(tile ? m.vessel(label, stateLabel, behindPlan, checkDue) : action === 'choose' ? m.choose(label) : m.open(label))
       }
       type="button"
     >
@@ -453,6 +456,7 @@ export function MapVessel({
         <span className={`state-dot ${state}`} />
         <span>{stateLabel}</span>
         {behindPlan && <b className="map-plan-flag">{m.behindPlan}</b>}
+        {checkDue && <b className="map-plan-flag map-check-flag">{strings.checks.flag}</b>}
       </span>
       {vessel.tankType === 'barrel' ? (
         // A barrel is its round top, numbered as in its row; its section names the row.

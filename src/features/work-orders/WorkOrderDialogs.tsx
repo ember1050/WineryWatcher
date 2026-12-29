@@ -21,6 +21,7 @@ import {
   type WorkOrderEdit,
 } from '../../domain/domain'
 import { dosageUnitsFor } from '../../domain/dosage'
+import { checkReadingSet } from '../../domain/checks'
 import { setMeasurements, wineryForms } from '../../domain/forms'
 import { strings } from '../../strings'
 import { workOrderLabel } from '../../systems/fields'
@@ -134,6 +135,7 @@ function AssigneeField({
 export function WorkOrderModal({
   batch,
   batches,
+  checks = false,
   currentUserId,
   members,
   onClose,
@@ -147,6 +149,8 @@ export function WorkOrderModal({
   batch?: Batch
   /** Batches chosen in the batch list; each gets its own order, an analysis unless changed. */
   batches?: Batch[]
+  /** For the wines due a fermentation check: named for, and measuring, the check's reading set. */
+  checks?: boolean
   currentUserId?: string
   /** Shared wineries assign to members; the demo uses free text. */
   members?: Member[]
@@ -175,6 +179,11 @@ export function WorkOrderModal({
   // What the winery calls the app's work-order fields, where it renamed them (#15).
   const label = (key: WorkOrderBuiltIn, own?: string) => workOrderLabel(winerySettings(state.settings), key, own)
   const sections = useTankSections()
+  // A round over the wines chosen (#15): what it measures, or the product and dose each is given.
+  const readingSets = wineryForms(winerySettings(state.settings), 'reading').filter(
+    (set) => setMeasurements(set, state.analysisDefinitions).length > 0,
+  )
+  const checkSet = checks ? checkReadingSet(readingSets) : undefined
   // What the order starts with, and goes back to once a template is taken off.
   const initialType: WorkOrderType = plan ? plannedOrderTypes[plan.kind] : batches ? 'Analysis' : 'General'
   const initialName =
@@ -183,7 +192,7 @@ export function WorkOrderModal({
       : batch
         ? `Work on ${batch.number}`
         : batches
-          ? strings.workOrders.perBatch.name
+          ? (checkSet?.name ?? strings.workOrders.perBatch.name)
           : ''
   const [type, setType] = useState<WorkOrderType>(initialType)
   const [name, setName] = useState(initialName)
@@ -198,12 +207,8 @@ export function WorkOrderModal({
   const [estimate, setEstimate] = useState('')
   const [comment, setComment] = useState('')
   const [tankIds, setTankIds] = useState<string[]>([])
-  // A round over the wines chosen (#15): what it measures, or the product and dose each is given.
-  const readingSets = wineryForms(winerySettings(state.settings), 'reading').filter(
-    (set) => setMeasurements(set, state.analysisDefinitions).length > 0,
-  )
   const products = state.treatmentProducts.filter((item) => item.active)
-  const [readingSetId, setReadingSetId] = useState(readingSets[0]?.id ?? '')
+  const [readingSetId, setReadingSetId] = useState(checkSet?.id ?? readingSets[0]?.id ?? '')
   const [productId, setProductId] = useState(products[0]?.id ?? '')
   const [dose, setDose] = useState(String(products[0]?.standardDosage ?? ''))
   const [doseUnit, setDoseUnit] = useState<DosageUnit>(products[0]?.dosageUnit ?? 'g/hL')

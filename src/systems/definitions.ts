@@ -1,3 +1,4 @@
+import { densityScale, wineryDensityUnit } from '../domain/density'
 import { isBatchNumberFormat, isCurrencyCode, winerySettings } from '../domain/domain'
 import { dosageUnitsOf, measuresIngredient, restateDose } from '../domain/dosage'
 import { builtInSources, fieldInUse, fieldsUsingList, fieldTypesFor, listItemInUse, listSource, wineryFields } from '../domain/fields'
@@ -128,6 +129,25 @@ export const saveBarrelCare: Command<{ sulfurEveryWeeks: string; topUpEveryWeeks
   return {
     changes: { settings: [{ ...winerySettings(state.settings), sulfurEveryWeeks, topUpEveryWeeks }] },
     notice: strings.barrels.settings.saved,
+  }
+}
+
+/** The densities a winery may call dry: −20 to +10 °Oe. */
+const dryRange = [0.98, 1.01] as const
+
+/** How often a fermenting wine is due a check, and the density at or below which one without a plan is dry (Emma 2026-12-28). */
+export const saveFermentationChecks: Command<{ checkEveryHours: string; dryAtSg: number }> = (state, input) => {
+  const c = strings.checks.settings
+  const checkEveryHours = Number(input.checkEveryHours)
+  if (!Number.isInteger(checkEveryHours) || checkEveryHours < 1 || checkEveryHours > 168) throw new CommandError(c.invalidHours)
+  const { dryAtSg } = input
+  if (!Number.isFinite(dryAtSg) || dryAtSg < dryRange[0] || dryAtSg > dryRange[1]) {
+    const scale = densityScale(wineryDensityUnit(state.analysisDefinitions))
+    throw new CommandError(c.invalidDry(scale.format(dryRange[0]), scale.format(dryRange[1])))
+  }
+  return {
+    changes: { settings: [{ ...winerySettings(state.settings), checkEveryHours, dryAtSg }] },
+    notice: c.saved,
   }
 }
 

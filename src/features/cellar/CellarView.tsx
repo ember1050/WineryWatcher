@@ -46,6 +46,7 @@ import {
   type SnapGuides,
 } from '../../domain/layout'
 import { barrelStorage, isBarrel } from '../../domain/barrels'
+import { checksDue } from '../../domain/checks'
 import { planProgress } from '../../domain/fermentation'
 import type {
   Batch,
@@ -124,6 +125,7 @@ export function CellarView({
   now,
   onAddVessel,
   onAddVessels,
+  onCheckDue,
   onCompare,
   onEditVessel,
   onLayoutChange,
@@ -143,6 +145,8 @@ export function CellarView({
   onAddVessel: (cellarId: string) => void
   /** Opens the dialog that adds a numbered run of tanks. */
   onAddVessels: (cellarId: string) => void
+  /** Opens New work order measuring a fermentation check of these wines; left out for those who can't make orders. */
+  onCheckDue?: (batchIds: string[]) => void
   /** Compares the wines in the tanks chosen on the map on one chart. */
   onCompare?: (batchIds: string[]) => void
   onEditVessel: (vesselId: string) => void
@@ -291,6 +295,12 @@ export function CellarView({
       })
       .filter(([, progress]) => progress?.state === 'behind'),
   )
+  // Wines due a fermentation check (Gärkontrolle, Emma 2026-12-28), across the winery, by tank.
+  const tankOf = (batch: Batch) => vessels.find((vessel) => vessel.id === batch.vesselId)
+  const due = checksDue(batches, plans, winerySettings(settings), now).sort((left, right) =>
+    vesselLabel(tankOf(left) ?? { name: '' }).localeCompare(vesselLabel(tankOf(right) ?? { name: '' }), undefined, { numeric: true }),
+  )
+  const dueIds = new Set(due.map((batch) => batch.id))
   const behindVessels = cellarVessels.filter(
     (vessel) => vessel.batchId && behindPlan.has(vessel.batchId),
   )
@@ -1296,6 +1306,21 @@ export function CellarView({
         </section>
       )}
 
+      {due.length > 0 && (
+        <section aria-label={strings.checks.due(due.length)} className={styles.checks}>
+          <Icon name="clock" />
+          <div>
+            <strong>{strings.checks.due(due.length)}</strong>
+            <span>{due.map((batch) => vesselLabel(tankOf(batch) ?? { name: batch.number })).join(' · ')}</span>
+          </div>
+          {onCheckDue && (
+            <Button icon="plus" onClick={() => onCheckDue(due.map((batch) => batch.id))} size="small" variant="primary">
+              {strings.checks.make}
+            </Button>
+          )}
+        </section>
+      )}
+
       <div className={`cellar-workbench ${fullScreen ? 'is-fullscreen' : ''}`}>
         <aside className="cellar-switcher" aria-label="Cellar sections">
           <button
@@ -1621,6 +1646,7 @@ export function CellarView({
                     behindPlan={Boolean(
                       vessel.batchId && behindPlan.has(vessel.batchId),
                     )}
+                    checkDue={Boolean(vessel.batchId && dueIds.has(vessel.batchId))}
                     isSelected={isEditingLayout ? selectedIds.includes(vessel.id) : choosingSomething ? chosenIds.includes(vessel.id) : undefined}
                     key={vessel.id}
                     onClick={(event) => {

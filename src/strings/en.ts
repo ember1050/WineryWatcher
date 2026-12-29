@@ -855,6 +855,26 @@ export const en = {
     none: 'None of its parts hold wine now.',
   },
 
+  /** Fermentation checks (Gärkontrolle, Emma 2026-12-28): the wines due their density and temperature check. */
+  checks: {
+    due: (count: number) => (count === 1 ? '1 wine is due a fermentation check' : `${count} wines are due a fermentation check`),
+    make: 'Make the order',
+    /** On the map, beside the tank's state. */
+    flag: 'Check due',
+    column: 'Fermentation check',
+    states: { due: 'Due', checked: 'Checked' },
+    settings: {
+      title: 'Fermentation checks',
+      hint: 'A wine with an active plan, or above dry, is due a check once its last density reading is this old.',
+      everyHours: 'Check every (hours)',
+      dryAt: (unit: string) => `Dry at (${unit})`,
+      save: 'Save fermentation checks',
+      saved: 'Fermentation checks saved.',
+      invalidHours: 'Enter whole hours from 1 to 168.',
+      invalidDry: (low: string, high: string) => `Enter a density from ${low} to ${high}.`,
+    },
+  },
+
   workOrders: {
     list: {
       all: 'All',
@@ -1607,8 +1627,8 @@ export const en = {
       label: 'Tanks here',
     },
     states: { active: 'Active', attention: 'Attention', ready: 'Ready', 'needs-cleaning': 'Needs cleaning' },
-    vessel: (tank: string, state: string, behindPlan: boolean) =>
-      behindPlan ? `${tank}, ${state}, fermentation behind plan` : `${tank}, ${state}`,
+    vessel: (tank: string, state: string, behindPlan: boolean, checkDue = false) =>
+      [tank, state, behindPlan && 'fermentation behind plan', checkDue && 'check due'].filter(Boolean).join(', '),
     moveVessel: (tank: string, across: number, down: number) =>
       `Move tank ${tank}. Position ${across} percent across and ${down} percent down.`,
     open: (tank: string) => `Open ${tank}`,

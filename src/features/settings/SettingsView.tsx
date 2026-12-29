@@ -5,8 +5,8 @@ import { isBatchNumberFormat, nextBatchNumber, winerySettings } from '../../doma
 import { dateStyleExample } from '../../domain/format'
 import type { Batch, DateStyle, LengthUnit, WinerySettings, WorkerAddable } from '../../domain/types'
 import { strings } from '../../strings'
-import { saveBarrelCare, saveCurrency, saveDateStyle, saveLengthUnit, saveNumbering, saveWorkerAdds } from '../../systems/definitions'
-import { useCommand, useWinery } from '../../systems/winery'
+import { saveBarrelCare, saveCurrency, saveDateStyle, saveFermentationChecks, saveLengthUnit, saveNumbering, saveWorkerAdds } from '../../systems/definitions'
+import { useCommand, useDensityScale, useWinery } from '../../systems/winery'
 import { Button } from '../../ui/Button'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
 import { InlineForm } from '../../ui/InlineForm'
@@ -153,6 +153,7 @@ export function SettingsView({
                   <UnitsSection />
                   <DatesSection />
                   <BarrelCareSection />
+                  <FermentationChecksSection />
                 </>
               ) : (
                 <WineryPreferences owners={owners} />
@@ -413,6 +414,39 @@ function BarrelCareForm({ sulfur, topUp }: { sulfur: number; topUp: number }) {
       </Field>
       <Field label={c.topUpWeeks}>
         <Input max="26" min="1" required step="1" type="number" {...bind('topUpEveryWeeks')} />
+      </Field>
+    </InlineForm>
+  )
+}
+
+function FermentationChecksSection() {
+  const { checkEveryHours, dryAtSg } = winerySettings(useWinery().data.state.settings)
+  const c = strings.checks.settings
+  return (
+    <Panel description={c.hint} eyebrow={p.sections.preferences} padded title={c.title}>
+      <FermentationChecksForm dry={dryAtSg} every={checkEveryHours} key={`${checkEveryHours}-${dryAtSg}`} />
+    </Panel>
+  )
+}
+
+function FermentationChecksForm({ dry, every }: { dry: number; every: number }) {
+  const save = useCommand(saveFermentationChecks)
+  const scale = useDensityScale()
+  const c = strings.checks.settings
+  const [draft, bind] = useDraft({ checkEveryHours: String(every), dryAt: scale.text(dry) })
+  const changed = draft.checkEveryHours !== String(every) || draft.dryAt !== scale.text(dry)
+  return (
+    <InlineForm
+      error={save.error}
+      onSubmit={() => save.run({ checkEveryHours: draft.checkEveryHours, dryAtSg: scale.read(draft.dryAt, dry) })}
+      submitDisabled={!changed}
+      submitLabel={c.save}
+    >
+      <Field label={c.everyHours}>
+        <Input max="168" min="1" required step="1" type="number" {...bind('checkEveryHours')} />
+      </Field>
+      <Field label={c.dryAt(scale.label)}>
+        <Input required step={scale.step} type="number" {...bind('dryAt')} />
       </Field>
     </InlineForm>
   )

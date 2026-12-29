@@ -23,6 +23,7 @@ import {
   saveBatchLabel,
   saveCellar,
   saveCurrency,
+  saveFermentationChecks,
   saveField,
   saveLengthUnit,
   saveListItem,
@@ -328,6 +329,8 @@ describe('definition commands', () => {
         workerAdds: [],
         sulfurEveryWeeks: 4,
         topUpEveryWeeks: 3,
+        checkEveryHours: 24,
+        dryAtSg: 0.996,
       },
     ])
   })
@@ -340,6 +343,18 @@ describe('definition commands', () => {
       expect(() => saveBarrelCare(state, { sulfurEveryWeeks: weeks, topUpEveryWeeks: '3' }, context)).toThrow(
         'whole weeks',
       )
+    }
+  })
+
+  it('saves fermentation checks in whole hours from 1 to 168, and a dry density in a plausible range', () => {
+    expect(saveFermentationChecks(state, { checkEveryHours: '12', dryAtSg: 0.995 }, context).changes.settings).toEqual([
+      expect.objectContaining({ checkEveryHours: 12, dryAtSg: 0.995 }),
+    ])
+    for (const hours of ['0', '169', '1.5', '']) {
+      expect(() => saveFermentationChecks(state, { checkEveryHours: hours, dryAtSg: 0.996 }, context)).toThrow('whole hours')
+    }
+    for (const dryAtSg of [1.05, 0.95, Number.NaN]) {
+      expect(() => saveFermentationChecks(state, { checkEveryHours: '24', dryAtSg }, context)).toThrow('Enter a density from 0.980 SG to 1.010 SG.')
     }
   })
 })

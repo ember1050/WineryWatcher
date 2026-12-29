@@ -134,6 +134,10 @@ export interface WinerySettings {
   sulfurEveryWeeks: number
   /** Weeks before a barrel's holding water is due to be topped up. */
   topUpEveryWeeks: number
+  /** Hours before a fermenting wine is due its next fermentation check (Gärkontrolle, Emma 2026-12-28). */
+  checkEveryHours: number
+  /** At or below this density, in SG, a wine without an active plan counts as fermented dry and needs no checks. */
+  dryAtSg: number
   /** The winery's own forms, and its copies of provided ones under the same id. Older records lack it. */
   forms?: FormTemplate[]
   /** Provided forms an owner deleted, until restored. */

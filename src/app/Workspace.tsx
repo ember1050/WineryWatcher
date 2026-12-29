@@ -401,6 +401,8 @@ export function Workspace({
   const [orderTankIds, setOrderTankIds] = useState<string[] | null>(null)
   const orderTanks = orderTankIds?.flatMap((id) => vessels.filter((vessel) => vessel.id === id))
   const [orderBatchIds, setOrderBatchIds] = useState<string[] | null>(null)
+  // The wines due a fermentation check, given one order measuring the check (Emma 2026-12-28).
+  const [orderForChecks, setOrderForChecks] = useState(false)
   const orderBatches = orderBatchIds?.flatMap((id) => batches.filter((batch) => batch.id === id))
   const [notice, setNotice] = useState<{ id: number; message: string } | null>(() =>
     startNotice ? { id: 1, message: startNotice } : null,
@@ -1126,6 +1128,7 @@ export function Workspace({
     setNewWorkOrderBatchId(undefined)
     setOrderTankIds(null)
     setOrderBatchIds(null)
+    setOrderForChecks(false)
     setBatchDialog(null)
     setPlannedOrder(null)
     const made = created.filter((order) => !order.parentId)
@@ -1730,6 +1733,14 @@ export function Workspace({
                     setVesselEditor({ mode: 'create', cellarId })
                   }
                   onAddVessels={setAddingTanksTo}
+                  onCheckDue={
+                    can.edit
+                      ? (batchIds) => {
+                          setOrderForChecks(true)
+                          setOrderBatchIds(batchIds)
+                        }
+                      : undefined
+                  }
                   onCompare={(batchIds) => setComparing({ batchIds })}
                   onEditVessel={(vesselId) =>
                     setVesselEditor({ mode: 'edit', vesselId })
@@ -2132,12 +2143,14 @@ export function Workspace({
               : undefined
           }
           batches={orderBatches}
+          checks={orderForChecks}
           currentUserId={account?.userId}
           members={assignableMembers}
           onClose={() => {
             setNewWorkOrderBatchId(undefined)
             setOrderTankIds(null)
             setOrderBatchIds(null)
+            setOrderForChecks(false)
           }}
           onPlanOperation={planForOrder}
           onSubmit={handleCreateWorkOrders}
