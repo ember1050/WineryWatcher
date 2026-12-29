@@ -14,6 +14,7 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 - Several chosen tanks can be copied, pasted set out as they were, and deleted with the bin or the Delete key. Deleting asks first, and tanks go when you save the layout.
 - On a phone, the tools over a tank by the side of the map no longer hang off its edge.
 - Adding an option like one already on the list asks "Did you mean …?" first, in forms and in Settings › Forms › Lists.
+- Compare on a chart is offered wherever tanks are chosen: on the map, in a section's prompt, and in the Tanks list. A wine kept in several tanks compares as its parts, a line each, from Batches or its own page.
 
 ## 261226.6.0.0
 ### 2026-12-26

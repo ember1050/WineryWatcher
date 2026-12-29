@@ -81,10 +81,11 @@ Thanks for testing WineryWatcher. It runs in the browser at
   filter** brings its Filtration step itself. Marking the order done asks
   whether its open steps are done too.
 - On the map, drag a box over tanks, or Ctrl- or ⌘-click them, then choose
-  **New work orders**. Click or tap a section to make work orders for all its
-  tanks.
-- Tick batches and choose **Compare on a chart** to see their readings
-  together, by date or by fermentation day.
+  **New work orders** or **Compare on a chart**. Click or tap a section for
+  the same, for all its tanks.
+- Tick batches or tanks and choose **Compare on a chart** to see their
+  readings together, by date or by fermentation day. A wine kept in several
+  tanks compares as its parts, a line each.
 - Finish a batch, saying where the wine went, then find it under **Batches →
   Finished**.
 - Open the winery on two devices: changes appear on both within seconds.
