@@ -141,8 +141,9 @@ export function MapRoom({
       aria-label={label}
       className={cx('cellar-map-canvas', styles.canvas, editing && 'editing', size && styles.sized)}
       role="group"
-      // Zoom scales sizes in pixels but not percentages, so a map that fills its space widens too.
-      style={size ? { zoom } : { width: `${zoom * 100}%`, zoom }}
+      // Zoom scales sizes in pixels but not percentages, so a map that fills its space widens too. Its tanks
+      // read it to keep their reach a finger's width at any zoom.
+      style={{ ...(size ? undefined : { width: `${zoom * 100}%` }), zoom, '--map-zoom': zoom } as CSSProperties}
     >
       <NorthMark side={cellar?.north ?? 'top'} />
       <div
@@ -463,9 +464,11 @@ export function MapVessel({
         <TankShape type="barrel">
           <b>{/(\d+)$/.exec(label)?.[1] ?? label}</b>
           {storage && <CareMark storage={storage} />}
+          <span aria-hidden="true" className="map-vessel-hit" />
         </TankShape>
       ) : vessel.tankType === 'barrel-group' ? (
         <span className="map-barrel-rack">
+          <span aria-hidden="true" className="map-vessel-hit" />
           <span
             aria-hidden="true"
             className="map-barrels"
@@ -502,6 +505,7 @@ export function MapVessel({
               <b>{m.empty}</b>
             )}
           </span>
+          <span aria-hidden="true" className="map-vessel-hit" />
         </TankShape>
       )}
       {showDetails && (

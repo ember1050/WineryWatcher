@@ -111,10 +111,12 @@ function drawnShape(node: Element): DrawnShape {
 
 /** The tanks drawn at a point on screen, the one on top first. */
 function tanksAt(x: number, y: number) {
-  return document
-    .elementsFromPoint(x, y)
-    .filter((node) => node.matches('.map-vessel[data-vessel-id]') && shapeContains(drawnShape(node), x, y))
-    .map((node) => node.getAttribute('data-vessel-id') ?? '')
+  // A tank is hit through its drawing's reach, as the rest of it lets clicks through (Emma 2026-12-29).
+  const hit = document.elementsFromPoint(x, y).flatMap((node) => {
+    const tank = node.closest('.map-vessel[data-vessel-id]')
+    return tank && shapeContains(drawnShape(tank), x, y) ? [tank.getAttribute('data-vessel-id') ?? ''] : []
+  })
+  return [...new Set(hit)]
 }
 
 export function CellarView({

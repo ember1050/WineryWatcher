@@ -4090,11 +4090,29 @@ button {
   display: flex;
   flex-direction: column;
   padding: 0;
+  /* Only the drawn tank takes a click or a press (Emma 2026-12-29): the space around it, its badge, and its
+     caption let it through to the section or floor beneath. */
+  pointer-events: none;
   position: absolute;
   text-align: center;
   transform: translate(-50%, -50%) scale(var(--map-scale, 1));
   width: 126px;
   z-index: 3;
+}
+
+/* The drawn tank's reach: itself, or 32px across on screen where it's drawn smaller, so a finger can tap it. */
+.map-vessel-hit {
+  --hit: calc(32px / (var(--map-zoom, 1) * var(--map-scale, 1)));
+
+  inset: min(0px, calc((100% - var(--hit)) / 2));
+  pointer-events: auto;
+  position: absolute;
+}
+
+/* While the layout is edited, a tank's whole box is its grip, as before: in Edge, a drag held by the drawing alone
+   lost its moves to the section beneath (2026-12-29). */
+.cellar-map-canvas.editing .map-vessel {
+  pointer-events: auto;
 }
 
 .map-vessel:hover {
