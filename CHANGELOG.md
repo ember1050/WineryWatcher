@@ -19,7 +19,7 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 - Wines still fermenting, those on an active plan or above dry, are due a fermentation check once their last density reading is a day old. The home page lists them with Make the order, which opens one order measuring the check, the map flags their tanks, and the Tanks list has a column for it. Settings › Preferences sets the interval and the density counted as dry.
 - A treatment order lists its additions: a product, lot and amount for each wine, with several products at once. Ticking one adds it from the lot shown, or another of that product; unticking takes it back. Mark done waits until each is ticked or left out.
 - Clicking a tank that needs cleaning asks what to do: Mark cleaned, Order cleaning (or open its Cleaning order, if it has one), or Start a batch anyway. The Tanks list offers the same under the tank's status, and Mark cleaned for the tanks ticked.
-- Shorter text throughout: pages show their title alone, and hints, confirmations, tiles, and Settings descriptions say only what's needed.
+- Shorter text throughout: pages show their title alone, and hints, warnings, confirmations, tiles, and Settings descriptions say only what's needed.
 - In a shared winery, a change someone saves just as you open it, or as your connection comes back, shows at once rather than up to a minute later.
 
 ## 261226.6.0.0

@@ -1264,19 +1264,22 @@ export function CellarView({
           <div>
             <strong>
               {attentionVessel
-                ? `A manual temperature entry for ${attentionVessel.name} is above target.`
-                : `Fermentation in ${behindVessel?.name} is behind plan.`}
+                ? strings.map.banner.warm(attentionVessel.name)
+                : strings.map.banner.behind(behindVessel?.name ?? '')}
             </strong>
             <span>
-              {attentionBatch?.variety} {attentionBatch?.number} ·{' '}
-              {attentionVessel
-                ? 'review before the next cellar operation'
-                : behindProgress?.actual !== null &&
-                    behindProgress?.actual !== undefined &&
-                    behindProgress.expected !== null
-                  ? `${density.format(behindProgress.actual)} recorded, plan ${density.format(behindProgress.expected)}`
-                  : 'review the latest density reading'}
-              {reviewCount > 1 ? ` · ${reviewCount - 1} more to review` : ''}
+              {[
+                [attentionBatch?.variety, attentionBatch?.number].filter(Boolean).join(' '),
+                !attentionVessel &&
+                  (behindProgress?.actual !== null &&
+                  behindProgress?.actual !== undefined &&
+                  behindProgress.expected !== null
+                    ? strings.map.banner.densities(density.format(behindProgress.actual), density.format(behindProgress.expected))
+                    : strings.map.banner.noDensity),
+                reviewCount > 1 && strings.map.banner.more(reviewCount - 1),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </div>
           <button

@@ -79,6 +79,8 @@ export function StartBatchModal({
   const [startUnclean, setStartUnclean] = useState(false)
   const stored = vessel?.cleanliness === 'stored'
   const rinse = strings.barrels.rinseStart
+  // How the barrel is kept, when it says more than the title's "in storage".
+  const kept = storage ? storageText(storage) : null
   const [uncleanReason, setUncleanReason] = useState('')
   const varietyOptions = varietiesFor(category)
   const [batchNumber, setBatchNumber] = useState(() =>
@@ -287,7 +289,7 @@ export function StartBatchModal({
               {stored ? (
                 <>
                   <strong>{rinse.title(vessel.name)}</strong>
-                  <p>{rinse.detail(storage ? storageText(storage) : strings.barrels.storage.unknown)}</p>
+                  {kept && kept !== strings.barrels.storage.unknown && <p>{rinse.detail(kept)}</p>}
                 </>
               ) : (
                 <strong>{strings.tanks.cleaning.needs(vessel.name)}</strong>

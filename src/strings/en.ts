@@ -1263,7 +1263,7 @@ export const en = {
     /** Starting a batch in a barrel that's in storage. */
     rinseStart: {
       title: (name: string) => `${name} is in storage.`,
-      detail: (storage: string) => `${storage}. Drain and rinse it first, or start without it and say why.`,
+      detail: (storage: string) => `${storage}.`,
       done: 'Drained and rinsed',
       skip: 'Start without rinsing',
       reason: 'Reason for starting without rinsing',
@@ -1679,6 +1679,14 @@ export const en = {
     states: { active: 'Active', attention: 'Attention', ready: 'Ready', 'needs-cleaning': 'Needs cleaning' },
     /** The counts above the map, where the label alone doesn't say enough. */
     tiles: { review: 'Too warm or behind plan' },
+    /** Over the map: the first tank needing review, its wine, and how far behind it is. */
+    banner: {
+      warm: (tank: string) => `${tank} is too warm.`,
+      behind: (tank: string) => `${tank} is behind plan.`,
+      densities: (actual: string, expected: string) => `${actual} recorded, plan ${expected}`,
+      noDensity: 'review the latest density reading',
+      more: (count: number) => `${count} more to review`,
+    },
     vessel: (tank: string, state: string, behindPlan: boolean, checkDue = false) =>
       [tank, state, behindPlan && 'fermentation behind plan', checkDue && 'check due'].filter(Boolean).join(', '),
     moveVessel: (tank: string, across: number, down: number) =>
