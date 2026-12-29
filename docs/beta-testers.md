@@ -35,7 +35,9 @@ Thanks for testing WineryWatcher. It runs in the browser at
 ## Things to try
 
 - Add a run of tanks (T01 to T12) with **Add several** on the cellar map,
-  then arrange them with **Edit layout**.
+  then arrange them with **Edit layout**. There, Undo and Redo (Ctrl or ⌘
+  and Z) step through your changes, several chosen tanks can be copied,
+  pasted, or deleted at once, and a section moves with the tanks in it.
 - Click an empty tank on the map and choose **Edit tank** to fix, delete, or
   archive it. Archived tanks are listed under **Tanks**, where **Restore tank**
   brings one back.
@@ -112,7 +114,8 @@ Thanks for testing WineryWatcher. It runs in the browser at
 - If two people change the same record at once, the first change is kept and
   the other person is told.
 - New versions load by themselves when you come back to the app. If a save is
-  refused because of an update, reload and enter it again.
+  refused because of an update, reload: the app lists what wasn't saved, under
+  **Changes not saved**, with **Save them**.
 - Password resets by email aren't on during the beta; ask whoever runs it.
 - Each account can create up to 5 wineries. Deleting one (**Settings → Data
   and backup**) removes every record for all members and can't be undone.
