@@ -131,12 +131,14 @@ a line for each wine and product, with its lot, dose, and amount in the lot's
 unit, worked out from the wine's volume or typed when planned. Ticking a line
 adds it at once (`bookAddition`, through `applyTreatment`), from its lot or
 another of the same product, and keeps who, when, and the treatment it made
-(`done`). Unticking takes it back (`takeBackAddition`): the treatment comes off
-the wine, the amount goes back to the lot as an adjustment, and the wine's
-history says so. A line can be left out (`skipped`). `stillToDoOf` counts lines
-neither done nor left out, so Mark done waits for them; the last tick doesn't
-mark the order done itself. Orders made before, with a planned treatment
-(`operation`) or a treatment round, finish as they did.
+(`done`). Unticking takes it back (`takeBackAddition`): the treatment stays on
+record marked `takenBack`, since cellar workers can't delete records, and lists,
+totals, and charts skip it (`appliedTreatments` in `Workspace.tsx`); the amount
+goes back to the lot as an adjustment, and the wine's history says so. A line
+can be left out (`skipped`). `stillToDoOf` counts lines neither done nor left
+out, so Mark done waits for them; the last tick doesn't mark the order done
+itself. Orders made before, with a planned treatment (`operation`) or a
+treatment round, finish as they did.
 
 ## Addresses and Back
 

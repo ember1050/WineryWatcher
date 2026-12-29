@@ -62,21 +62,23 @@ export function bookAddition(input: Records & { line: AdditionLine; lotId?: stri
 }
 
 /**
- * Takes back a line ticked done (Emma 2026-12-28): its treatment comes off the wine's record, the
- * amount goes back to its lot, and the wine's history and the lot's movements say so.
+ * Takes back a line ticked done (Emma 2026-12-28): its treatment is marked taken back and no longer
+ * counts on the wine, the amount goes back to its lot, and the wine's history and the lot's movements
+ * say so.
  */
 export function takeBackAddition(input: Omit<Records, 'products'> & { line: AdditionLine; at: string; code: string }) {
   const { line } = input
   if (!line.done) throw new Error(a.notDone)
   const applicationId = line.done.applicationId
-  const application = input.applications.find((item) => item.id === applicationId)
+  const application = input.applications.find((item) => item.id === applicationId && !item.takenBack)
   const lot = input.lots.find((item) => item.id === (application?.lotId ?? line.lotId))
   const undone = { ...line, done: undefined }
-  // A treatment no longer on record has nothing to give back.
+  // A treatment no longer on record, or already taken back, has nothing to give back.
   if (!application || !lot) return { batches: input.batches, lots: input.lots, applications: input.applications, movements: input.movements, line: undone }
   const actor = currentActor()
   return {
-    applications: input.applications.filter((item) => item.id !== applicationId),
+    // Marked rather than deleted, so a cellar worker's take-back saves too: only owners delete records.
+    applications: input.applications.map((item) => (item.id === applicationId ? { ...item, takenBack: { at: input.at, actor } } : item)),
     lots: input.lots.map((item) =>
       item.id === lot.id ? { ...item, currentQuantity: Number((item.currentQuantity + application.quantity).toFixed(4)) } : item,
     ),

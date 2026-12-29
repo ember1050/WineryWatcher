@@ -703,6 +703,11 @@ export interface TreatmentApplication {
   appliedAt: string
   actor: string
   comment?: string
+  /**
+   * Taken back after it was ticked on an order (2026-12-29): kept on record, as cellar workers can't
+   * delete records, but no longer on the wine, so lists and totals skip it.
+   */
+  takenBack?: { at: string; actor: string }
 }
 
 export interface StartBatchInput {

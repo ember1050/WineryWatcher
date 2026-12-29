@@ -261,6 +261,9 @@ export function Workspace({
   // The map, lists, counts, and choices show only `tanks`, those in use.
   const tanks = useMemo(() => vessels.filter(inUse), [vessels])
   const archivedTanks = useMemo(() => vessels.filter((vessel) => !inUse(vessel)), [vessels])
+  // Treatments taken back stay in `treatmentApplications` for history and for commands; lists, totals,
+  // and charts show only those still on the wine.
+  const appliedTreatments = useMemo(() => treatmentApplications.filter((item) => !item.takenBack), [treatmentApplications])
   const {
     batches: setBatches,
     cellarLayout: setCellarLayout,
@@ -1721,7 +1724,7 @@ export function Workspace({
               onStopPlan={handleStopPlan}
               plan={selectedPlan}
               products={treatmentProducts}
-              treatmentApplications={treatmentApplications}
+              treatmentApplications={appliedTreatments}
               vessel={selectedVessel}
               workOrders={workOrders}
             />
@@ -1878,7 +1881,7 @@ export function Workspace({
               )}
               {activeView === 'treatments' && (
                 <TreatmentsView
-                  applications={treatmentApplications}
+                  applications={appliedTreatments}
                   can={can}
                   batches={batches}
                   lots={inventoryLots}
@@ -2132,7 +2135,7 @@ export function Workspace({
       )}
       {selectedLotId && (
         <LotDetailModal
-          applications={treatmentApplications}
+          applications={appliedTreatments}
           batches={batches}
           lot={inventoryLots.find((item) => item.id === selectedLotId)}
           movements={inventoryMovements}
@@ -2226,7 +2229,7 @@ export function Workspace({
       )}
       {reportBatch && (
         <BatchReport
-          applications={treatmentApplications}
+          applications={appliedTreatments}
           batch={reportBatch}
           batches={batches}
           definitions={analysisDefinitions}

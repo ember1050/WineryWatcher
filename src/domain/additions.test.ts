@@ -53,16 +53,22 @@ describe('additions (Emma 2026-12-28)', () => {
     expect(() => bookAddition({ ...records, line: { ...line, quantity: 6 }, lotId: spare.id, at, code: 'WO-1' })).toThrow('Only 5 kg remains')
   })
 
-  it("taking a line back returns its amount to the lot, takes it off the wine's record, and notes both", () => {
+  it("taking a line back returns its amount to the lot, marks its treatment taken back, and notes both", () => {
     const booked = bookAddition({ ...records, line, at, code: 'WO-1' })
-    const back = takeBackAddition({ ...booked, line: booked.line, at: '2026-10-29T11:00:00.000Z', code: 'WO-1' })
+    const later = '2026-10-29T11:00:00.000Z'
+    const back = takeBackAddition({ ...booked, line: booked.line, at: later, code: 'WO-1' })
     expect(stock(back.lots, lot.id)).toBe(18.4)
-    expect(back.applications.some((item) => item.id === booked.line.done!.applicationId)).toBe(false)
+    // Kept on record rather than deleted, as a cellar worker can't delete records.
+    expect(back.applications).toHaveLength(booked.applications.length)
+    expect(back.applications.find((item) => item.id === booked.line.done!.applicationId)?.takenBack).toEqual({ at: later, actor: expect.any(String) })
     expect(back.movements[0]).toMatchObject({ lotId: lot.id, kind: 'adjustment', quantity: 0.25, batchId: wine.id, comment: 'Taken back, WO-1' })
     const [undone, added] = back.batches.find((batch) => batch.id === wine.id)!.events
     expect([undone.title, undone.detail, added.title]).toEqual(['Fermaid O taken back', '0.25 kg back to lot FO-26-188, from WO-1.', 'Fermaid O added'])
     expect(back.line.done).toBeUndefined()
     expect(() => takeBackAddition({ ...back, line: back.line, at, code: 'WO-1' })).toThrow("isn't done")
+    // A line still ticked on another device, its treatment already taken back, gives nothing back twice.
+    const again = takeBackAddition({ ...back, line: booked.line, at: later, code: 'WO-1' })
+    expect([stock(again.lots, lot.id), again.movements.length, again.line.done]).toEqual([18.4, back.movements.length, undefined])
   })
 
   it('keeps an order from being done until each addition is done or left out, and lists it on each wine', () => {
