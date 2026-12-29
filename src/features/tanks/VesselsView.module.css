@@ -1,0 +1,7 @@
+/* A tank that needs cleaning: its two ways forward under its status, so the row stays narrow. */
+.cleanActions {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-1);
+}

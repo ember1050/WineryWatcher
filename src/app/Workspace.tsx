@@ -8,6 +8,7 @@ import {
   finalizesOperation,
   finishBatch,
   formatVolume,
+  getVesselState,
   initialsFor,
   isWaiting,
   isWorkable,
@@ -16,6 +17,7 @@ import {
   editWorkOrder,
   markVesselClean,
   nextWorkOrderCode,
+  openCleaningOrder,
   rackBatch,
   recordReadings,
   splitBatch,
@@ -401,6 +403,8 @@ export function Workspace({
   >(undefined)
   // Tanks chosen in the tank list, each getting its own new work order.
   const [orderTankIds, setOrderTankIds] = useState<string[] | null>(null)
+  // Tanks a new Cleaning order is for, ordered from the tank (Emma 2026-12-29).
+  const [cleanTankIds, setCleanTankIds] = useState<string[] | null>(null)
   const orderTanks = orderTankIds?.flatMap((id) => vessels.filter((vessel) => vessel.id === id))
   const [orderBatchIds, setOrderBatchIds] = useState<string[] | null>(null)
   // The wines due a fermentation check, given one order measuring the check (Emma 2026-12-28).
@@ -500,8 +504,8 @@ export function Workspace({
       showNotice(`${vessel.name} is empty.`)
       return
     }
-    // An empty barrel also offers its care: sulfur or holding water.
-    if (isBarrel(vessel) || batches.some(isWaiting)) setEmptyTankId(vessel.id)
+    // An empty barrel also offers its care: sulfur or holding water. A tank that needs cleaning offers its cleaning.
+    if (isBarrel(vessel) || batches.some(isWaiting) || getVesselState(vessel, batches) === 'needs-cleaning') setEmptyTankId(vessel.id)
     else setStarting({ vesselId: vessel.id })
   }
 
@@ -721,17 +725,23 @@ export function Workspace({
   const setupOffered = mode === 'cloud' && can.manage && setupLeft > 0
   const showSetup = setupOffered && !setupDismissed
 
-  const handleMarkClean = (vesselId: string): string | null => {
+  /** Records tanks as cleaned now: from the map, the Tanks list, or a new batch's dialog. */
+  const handleMarkClean = (vesselIds: string[]): string | null => {
     try {
-      const vessel = vessels.find((item) => item.id === vesselId)
       // oxlint-disable-next-line react/purity -- runs when a tank is marked cleaned, not while rendering
       const at = new Date().toISOString()
-      setVessels((current) => markVesselClean(current, vesselId, at))
-      showNotice(`${vessel?.name ?? 'Tank'} recorded as cleaned.`)
+      setVessels(vesselIds.reduce((next, vesselId) => markVesselClean(next, vesselId, at), vessels))
+      showNotice(strings.tanks.cleaning.done(vesselIds.flatMap((id) => vessels.filter((item) => item.id === id).map((item) => item.name))))
       return null
     } catch (error) {
-      return error instanceof Error ? error.message : 'The cleaning could not be recorded.'
+      return error instanceof Error ? error.message : strings.tanks.cleaning.failed
     }
+  }
+  /** A tank's cleaning ordered (Emma 2026-12-29): its open Cleaning order, or a new one with it ticked. */
+  const orderCleaning = (vesselId: string) => {
+    const open = openCleaningOrder(vesselId, workOrders)
+    if (open) setOpenOrderId(open.id)
+    else setCleanTankIds([vesselId])
   }
 
   const handleStartBatch = (
@@ -1185,6 +1195,7 @@ export function Workspace({
     setOrderTankIds(null)
     setOrderBatchIds(null)
     setOrderForChecks(false)
+    setCleanTankIds(null)
     setBatchDialog(null)
     setPlannedOrder(null)
     const made = created.filter((order) => !order.parentId)
@@ -1847,11 +1858,12 @@ export function Workspace({
                       now={now}
                       onCare={can.edit ? (vesselIds, kind) => setCaring({ vesselIds, kind }) : undefined}
                       onCompare={(batchIds) => setComparing({ batchIds })}
-                      onMarkClean={(vesselId) => {
-                        const error = handleMarkClean(vesselId)
+                      onMarkClean={(vesselIds) => {
+                        const error = handleMarkClean(vesselIds)
                         if (error) showNotice(error)
                       }}
                       onNewWorkOrders={can.edit ? setOrderTankIds : undefined}
+                      onOrderCleaning={can.edit ? orderCleaning : undefined}
                       onAddVessel={() =>
                         setVesselEditor({
                           mode: 'create',
@@ -1987,7 +1999,7 @@ export function Workspace({
                 }
               : undefined
           }
-          onMarkClean={handleMarkClean}
+          onMarkClean={(vesselId) => handleMarkClean([vesselId])}
           onSubmit={handleStartBatch}
           qualityGrades={qualityGrades}
           settings={settings}
@@ -2191,7 +2203,7 @@ export function Workspace({
           onClose={() => setAddingTanksTo(null)}
         />
       )}
-      {(newWorkOrderBatchId !== undefined || orderTanks || orderBatches) && (
+      {(newWorkOrderBatchId !== undefined || orderTanks || orderBatches || cleanTankIds) && (
         <WorkOrderModal
           batch={
             newWorkOrderBatchId
@@ -2200,6 +2212,7 @@ export function Workspace({
           }
           batches={orderBatches}
           checks={orderForChecks}
+          cleanTankIds={cleanTankIds ?? undefined}
           currentUserId={account?.userId}
           members={assignableMembers}
           onClose={() => {
@@ -2207,6 +2220,7 @@ export function Workspace({
             setOrderTankIds(null)
             setOrderBatchIds(null)
             setOrderForChecks(false)
+            setCleanTankIds(null)
           }}
           onPlanOperation={planForOrder}
           onSubmit={handleCreateWorkOrders}
@@ -2345,6 +2359,7 @@ export function Workspace({
         <EmptyTankDialog
           barrelCare={isBarrel(emptyTank) ? { sulfurWeeks: settings.sulfurEveryWeeks, topUpWeeks: settings.topUpEveryWeeks } : undefined}
           batches={batches}
+          cleaningOrder={openCleaningOrder(emptyTank.id, workOrders)}
           now={now}
           onCare={(kind) => {
             setEmptyTankId(null)
@@ -2359,6 +2374,15 @@ export function Workspace({
                 }
               : undefined
           }
+          onMarkClean={() => {
+            setEmptyTankId(null)
+            const error = handleMarkClean([emptyTank.id])
+            if (error) showNotice(error)
+          }}
+          onOrderCleaning={() => {
+            setEmptyTankId(null)
+            orderCleaning(emptyTank.id)
+          }}
           onPutIn={(batchId) => {
             setEmptyTankId(null)
             setPuttingIn({ batchId, vesselId: emptyTank.id })

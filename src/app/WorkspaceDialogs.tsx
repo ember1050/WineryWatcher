@@ -366,16 +366,19 @@ export function ChooseTankDialog({
 }
 
 /**
- * An empty tank, chosen while some batches aren't in a tank: start a new
- * batch in it, or put one of them in.
+ * An empty tank, chosen while some batches aren't in a tank, or one that needs cleaning: start a new
+ * batch in it, or put one of them in. One that needs cleaning is first offered its cleaning.
  */
 export function EmptyTankDialog({
   batches,
   barrelCare,
+  cleaningOrder,
   now,
   onCare,
   onClose,
   onEditTank,
+  onMarkClean,
+  onOrderCleaning,
   onPutIn,
   onStart,
   storage,
@@ -384,6 +387,8 @@ export function EmptyTankDialog({
   batches: Batch[]
   /** Weeks between sulfur burns and between top-ups, for an empty barrel's choices. */
   barrelCare?: { sulfurWeeks: number; topUpWeeks: number }
+  /** The tank's open Cleaning order, opened rather than another made. */
+  cleaningOrder?: Pick<WorkOrder, 'code'>
   /** For an empty barrel's status: how long ago its care was done, and how overdue the next is. */
   now: number
   /** For an empty barrel: burn sulfur in it, or fill or top up its holding water. */
@@ -391,6 +396,10 @@ export function EmptyTankDialog({
   onClose: () => void
   /** Owners: leaves for the tank's own dialog, to fix or remove it. */
   onEditTank?: () => void
+  /** For a tank that needs cleaning: records it as cleaned now. */
+  onMarkClean?: () => void
+  /** For a tank that needs cleaning: a Cleaning order for it, or its open one. */
+  onOrderCleaning?: () => void
   onPutIn: (batchId: string) => void
   onStart: () => void
   storage?: BarrelStorage | null
@@ -398,7 +407,10 @@ export function EmptyTankDialog({
 }) {
   const w = strings.batches.waiting
   const b = strings.barrels
+  const c = strings.tanks.cleaning
   const waiting = batches.filter(isWaiting)
+  // A barrel in storage only needs a rinse, asked for when it's filled.
+  const dirty = Boolean(onMarkClean) && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored'
   const status = isBarrel(vessel) ? storageStatus(storage ?? null, now) : null
   // The care that's due is picked out: sulfur or a top-up, or either when it isn't known how the barrel is kept.
   const dueCare: BarrelCare[] = !storage?.due
@@ -416,7 +428,7 @@ export function EmptyTankDialog({
     flag: dueCare.includes(kind) ? b.status.flag : undefined,
   })
   return (
-    <ModalFrame eyebrow={w.emptyTankEyebrow} onClose={onClose} title={w.emptyTank(vessel.name)}>
+    <ModalFrame eyebrow={w.emptyTankEyebrow} onClose={onClose} title={dirty ? c.needs(vessel.name) : w.emptyTank(vessel.name)}>
       {status && (
         <div className={`empty-tank-storage ${status.tone}`}>
           <span aria-hidden="true" className="empty-tank-storage-mark">
@@ -428,7 +440,19 @@ export function EmptyTankDialog({
       )}
       <ChoiceList
         choices={[
-          { id: '', title: w.startNew, description: w.startNewHint(vessel.name), mark: <Icon name="plus" size={16} /> },
+          ...(dirty
+            ? [
+                { id: 'clean:mark', title: c.mark, mark: <Icon name="spark" size={16} /> },
+                ...(onOrderCleaning
+                  ? [
+                      cleaningOrder
+                        ? { id: 'clean:order', title: c.open(cleaningOrder.code), description: c.ordered, mark: <Icon name="clipboard" size={16} /> }
+                        : { id: 'clean:order', title: c.order, mark: <Icon name="clipboard" size={16} /> },
+                    ]
+                  : []),
+                { id: '', title: c.startAnyway, mark: <Icon name="plus" size={16} /> },
+              ]
+            : [{ id: '', title: w.startNew, description: w.startNewHint(vessel.name), mark: <Icon name="plus" size={16} /> }]),
           ...waiting.map((batch) => ({
             id: batch.id,
             title: w.putInHere(batch.number),
@@ -445,7 +469,9 @@ export function EmptyTankDialog({
         ]}
         label={w.choices}
         onChoose={(id) => {
-          if (id.startsWith('care:')) onCare?.(id.slice('care:'.length) as BarrelCare)
+          if (id === 'clean:mark') onMarkClean?.()
+          else if (id === 'clean:order') onOrderCleaning?.()
+          else if (id.startsWith('care:')) onCare?.(id.slice('care:'.length) as BarrelCare)
           else if (id) onPutIn(id)
           else onStart()
         }}

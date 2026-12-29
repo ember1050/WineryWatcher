@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { barrelStorage, isBarrel, type BarrelStorage } from '../../domain/barrels'
 import { checksDue, isFermenting } from '../../domain/checks'
-import { formatDate, formatVolume, getVesselState, vesselLabel, winerySettings, winesIn } from '../../domain/domain'
+import { formatDate, formatVolume, getVesselState, openCleaningOrder, vesselLabel, winerySettings, winesIn } from '../../domain/domain'
 import type { BarrelCare, Batch, Vessel, VesselState } from '../../domain/types'
 import { strings } from '../../strings'
 import { batchLabel } from '../../systems/fields'
@@ -15,6 +15,7 @@ import { storageText } from '../barrels/storageText'
 import { batchColumns } from '../batches/batchColumns'
 import { search } from '../../lib/search'
 import { TankHistoryDialog } from './TankHistoryDialog'
+import styles from './VesselsView.module.css'
 
 const l = strings.tanks.list
 const c = strings.tanks.columns
@@ -36,6 +37,7 @@ export function VesselsView({
   onNewWorkOrders,
   onOpenBatch,
   onOpenVessel,
+  onOrderCleaning,
   onRestore,
   vessels,
 }: {
@@ -51,16 +53,27 @@ export function VesselsView({
   onCompare: (batchIds: string[]) => void
   onEditVessel: (vesselId: string) => void
   onOpenBatch: (batchId: string) => void
-  onMarkClean: (vesselId: string) => void
+  /** Records the tanks as cleaned now. */
+  onMarkClean: (vesselIds: string[]) => void
   /** One work order for each chosen tank; members who can edit only. */
   onNewWorkOrders?: (vesselIds: string[]) => void
   onOpenVessel: (vessel: Vessel) => void
+  /** A Cleaning order for a tank that needs cleaning, or its open one (Emma 2026-12-29). */
+  onOrderCleaning?: (vesselId: string) => void
   /** Owners: opens an archived tank to put it back in use. */
   onRestore?: (vesselId: string) => void
   vessels: Vessel[]
 }) {
   const winery = useWinery().data.state
-  const { cellars, fermentationPlans, sanitationRecords, settings } = winery
+  const { cellars, fermentationPlans, sanitationRecords, settings, workOrders } = winery
+  const cl = strings.tanks.cleaning
+  // Empty and needing cleaning; a barrel in storage only needs a rinse, asked for when it's filled.
+  const dirty = (vessel: Vessel) => !vessel.batchId && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored'
+  // A tank's open Cleaning order opens instead of another being made.
+  const orderLabel = (vesselId: string) => {
+    const open = openCleaningOrder(vesselId, workOrders)
+    return open ? cl.open(open.code) : cl.order
+  }
   const care = winerySettings(settings)
   const due = new Set(checksDue(batches, fermentationPlans, care, now).map((batch) => batch.id))
   const density = useDensityScale()
@@ -99,11 +112,44 @@ export function VesselsView({
       id: 'status',
       label: c.status,
       value: ({ state }) => strings.map.states[state],
-      render: ({ state }) => (
-        <span className={`status-pill ${state}`}>
-          <span />
-          {strings.map.states[state]}
-        </span>
+      render: ({ state, vessel }) => (
+        <>
+          <span className={`status-pill ${state}`}>
+            <span />
+            {strings.map.states[state]}
+          </span>
+          {can.edit && dirty(vessel) && (
+            <span className={styles.cleanActions}>
+              <Button
+                aria-label={l.markClean(vessel.name)}
+                icon="spark"
+                onClick={(event) => {
+                  // The row opens the tank; this only records the cleaning.
+                  event.stopPropagation()
+                  onMarkClean([vessel.id])
+                }}
+                size="small"
+                variant="ghost"
+              >
+                {cl.mark}
+              </Button>
+              {onOrderCleaning && (
+                <Button
+                  aria-label={cl.orderFor(vessel.name)}
+                  icon="clipboard"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onOrderCleaning(vessel.id)
+                  }}
+                  size="small"
+                  variant="ghost"
+                >
+                  {orderLabel(vessel.id)}
+                </Button>
+              )}
+            </span>
+          )}
+        </>
       ),
       filter: 'choice',
     },
@@ -191,16 +237,6 @@ export function VesselsView({
         <DataTable
           actions={({ vessel }) => (
             <>
-              {can.edit && !vessel.batchId && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored' && (
-                <Button
-                  aria-label={l.markClean(vessel.name)}
-                  icon="spark"
-                  onClick={() => onMarkClean(vessel.id)}
-                  size="small"
-                  title={l.markClean(vessel.name)}
-                  variant="ghost"
-                />
-              )}
               <Button
                 aria-label={strings.tanks.historyItem(vessel.name)}
                 icon="clock"
@@ -244,8 +280,14 @@ export function VesselsView({
             // A whole rack of empty barrels can be cared for at once.
             const emptyBarrels = chosen.length > 0 && chosen.every(({ vessel }) => isBarrel(vessel) && !vessel.batchId)
             const allWater = emptyBarrels && chosen.every(({ storage }) => storage?.method === 'water')
+            const toClean = chosen.filter(({ vessel }) => dirty(vessel)).map(({ vessel }) => vessel.id)
             return (
               <>
+                {can.edit && toClean.length > 0 && (
+                  <Button icon="spark" onClick={() => onMarkClean(toClean)} size="small">
+                    {cl.mark}
+                  </Button>
+                )}
                 {onCare && emptyBarrels && (
                   <>
                     <Button icon="sulfur" onClick={() => onCare(ids, 'sulfured')} size="small">

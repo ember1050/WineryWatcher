@@ -270,6 +270,17 @@ export const finalizesOperation = (order: WorkOrder) =>
 export const isOrderFor = (order: Pick<WorkOrder, 'batchId' | 'round' | 'additions'>, batchId: string) =>
   order.batchId === batchId || Boolean(order.round?.batchIds.includes(batchId)) || Boolean(order.additions?.some((line) => line.batchId === batchId))
 
+/** A tank's open Cleaning order, if it has one: its own, or one over several tanks with it ticked (Emma 2026-12-29). */
+export const openCleaningOrder = (vesselId: string, orders: WorkOrder[]) =>
+  orders.find(
+    (order) =>
+      order.type === 'Cleaning' &&
+      order.status !== 'done' &&
+      order.status !== 'cancelled' &&
+      (order.vesselId === vesselId ||
+        (order.round?.kind === 'tanks' && order.round.vesselIds.includes(vesselId) && !order.round.skipped?.includes(vesselId))),
+  )
+
 /** The kind of operation a work type can plan, if any. A filtration is a rack with Filtered ticked (#15). */
 export const plannedKindOf = (type: WorkOrderType): PlannedOperation['kind'] | undefined =>
   type === 'Filtration'

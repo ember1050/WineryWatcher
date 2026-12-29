@@ -137,6 +137,7 @@ export function WorkOrderModal({
   batch,
   batches,
   checks = false,
+  cleanTankIds,
   currentUserId,
   members,
   onClose,
@@ -152,6 +153,8 @@ export function WorkOrderModal({
   batches?: Batch[]
   /** For the wines due a fermentation check: named for, and measuring, the check's reading set. */
   checks?: boolean
+  /** Tanks whose cleaning was ordered from the tank (Emma 2026-12-29): a Cleaning order, with them ticked. */
+  cleanTankIds?: string[]
   currentUserId?: string
   /** Shared wineries assign to members; the demo uses free text. */
   members?: Member[]
@@ -186,9 +189,10 @@ export function WorkOrderModal({
   )
   const checkSet = checks ? checkReadingSet(readingSets) : undefined
   // What the order starts with, and goes back to once a template is taken off.
-  const initialType: WorkOrderType = plan ? plannedOrderTypes[plan.kind] : batches ? 'Analysis' : 'General'
-  const initialName =
-    plan && batch
+  const initialType: WorkOrderType = plan ? plannedOrderTypes[plan.kind] : cleanTankIds ? 'Cleaning' : batches ? 'Analysis' : 'General'
+  const initialName = cleanTankIds
+    ? strings.workOrders.steps.cleanName
+    : plan && batch
       ? strings.workOrders.planName[plan.kind](batch.number)
       : batch
         ? `Work on ${batch.number}`
@@ -207,7 +211,7 @@ export function WorkOrderModal({
   )
   const [estimate, setEstimate] = useState('')
   const [comment, setComment] = useState('')
-  const [tankIds, setTankIds] = useState<string[]>([])
+  const [tankIds, setTankIds] = useState<string[]>(cleanTankIds ?? [])
   const products = state.treatmentProducts.filter((item) => item.active)
   const [readingSetId, setReadingSetId] = useState(checkSet?.id ?? readingSets[0]?.id ?? '')
   // A treatment adds products to wines (Emma 2026-12-28); one planned in a wine's Treatment dialog comes first.
@@ -269,7 +273,7 @@ export function WorkOrderModal({
       if (target === filled.target) setTarget(batch?.number ?? '')
     }
     if (renamed) setFilled({ ...filled, name: renamed })
-    setName(next === 'Cleaning' && (!nextName.trim() || nextName.startsWith('Work on ')) ? 'Clean tank' : nextName)
+    setName(next === 'Cleaning' && (!nextName.trim() || nextName.startsWith('Work on ')) ? strings.workOrders.steps.cleanName : nextName)
   }
 
   // Several orders at once can't move wine, so neither can their templates.

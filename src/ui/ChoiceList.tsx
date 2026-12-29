@@ -6,7 +6,7 @@ import { Icon } from './ui'
 export interface Choice {
   id: string
   title: string
-  description: string
+  description?: string
   /** Shown in the round mark: initials or an icon. */
   mark: ReactNode
   /** A short word beside the choice, such as Due, which also picks it out. */
@@ -33,7 +33,7 @@ export function ChoiceList({
             </span>
             <span className={styles.text}>
               <strong>{choice.title}</strong>
-              <small>{choice.description}</small>
+              {choice.description && <small>{choice.description}</small>}
             </span>
             {choice.flag && <span className={styles.flag}>{choice.flag}</span>}
             <Icon name="chevron-right" size={16} />

@@ -1434,6 +1434,19 @@ export const en = {
       edit: (tank: string) => `Edit ${tank}`,
       open: (tank: string) => `Open ${tank}`,
     },
+    /** A tank that needs cleaning (Emma 2026-12-29): recorded as cleaned now, or a Cleaning order for it. */
+    cleaning: {
+      needs: (tank: string) => `${tank} needs cleaning`,
+      mark: 'Mark cleaned',
+      order: 'Order cleaning',
+      orderFor: (tank: string) => `Order cleaning for ${tank}`,
+      /** The tank's Cleaning order, already made, opens instead of another. */
+      open: (code: string) => `Open ${code}`,
+      ordered: 'Cleaning ordered',
+      startAnyway: 'Start a batch anyway',
+      done: (tanks: string[]) => `${listOf(tanks)} recorded as cleaned.`,
+      failed: 'The cleaning could not be recorded.',
+    },
     columns: {
       tank: 'Tank',
       prefix: 'Prefix',

@@ -24,6 +24,7 @@ import {
   markVesselClean,
   needsPlan,
   nextBatchNumbers,
+  openCleaningOrder,
   nextPartNumbers,
   partsOf,
   placeBatch,
@@ -1158,6 +1159,18 @@ describe('markVesselClean', () => {
     expect(() => markVesselClean(initialVessels, occupiedVessel.id, '2026-10-30T07:30:00.000Z')).toThrow(
       "A01 holds a batch, so it can't be cleaned now.",
     )
+  })
+})
+
+describe('openCleaningOrder (Emma 2026-12-29)', () => {
+  it("finds a tank's open Cleaning order: its own, or one over several tanks with it ticked", () => {
+    const base: WorkOrder = { ...initialWorkOrders[0], type: 'Cleaning', status: 'open', vesselId: undefined, round: undefined }
+    const own = { ...base, id: 'own', vesselId: 'v-b03' }
+    const rows = { ...base, id: 'rows', round: { kind: 'tanks' as const, vesselIds: ['v-b03', 'v-c03'], batchIds: [], skipped: ['v-c03'] } }
+    expect(openCleaningOrder('v-b03', [own])?.id).toBe('own')
+    expect(openCleaningOrder('v-b03', [rows])?.id).toBe('rows')
+    expect(openCleaningOrder('v-c03', [rows])).toBeUndefined()
+    expect(openCleaningOrder('v-b03', [{ ...own, status: 'done' }, { ...own, status: 'cancelled' }, { ...own, type: 'General' }])).toBeUndefined()
   })
 })
 
