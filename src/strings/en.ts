@@ -492,6 +492,34 @@ export const en = {
       deleteWait: (seconds: number) => `Delete winery (${seconds})`,
       deletePasswordWrong: "That password isn't right.",
     },
+
+    /** Settings › Data and backup: another winery's setup copied in, for owners (Emma 2026-12-29, 4B). */
+    copySetup: {
+      title: 'Copy setup from another winery',
+      description: "Products, measurements, plans, templates, forms, and lists from a winery you're in. Names already here are skipped.",
+      from: 'From',
+      choose: 'Choose a winery',
+      loading: 'Loading its setup…',
+      kinds: {
+        products: 'Treatment products',
+        measurements: 'Measurements',
+        varieties: 'Categories and varieties',
+        grades: 'Quality grades',
+        plans: 'Fermentation plans',
+        templates: 'Work-order templates',
+        forms: 'Forms and lists',
+      },
+      /** Beside each kind: how many are new here, and how many are here already. */
+      counts: (fresh: number, here: number) =>
+        [fresh > 0 ? `${fresh} new` : '', here > 0 ? `${here} already here` : ''].filter(Boolean).join(' · ') || 'none',
+      /** Names, a few then how many more. */
+      names: (names: string[]) => (names.length > 8 ? `${names.slice(0, 8).join(', ')}, and ${names.length - 8} more` : listOf(names)),
+      also: (names: string) => `Also copied, as what you chose uses them: ${names}.`,
+      skipped: (names: string) => `Already here, so skipped: ${names}.`,
+      copy: 'Copy setup',
+      copied: (count: number, winery: string) => `Copied ${count === 1 ? '1 item' : `${count} items`} from ${winery}.`,
+      nothing: 'Everything chosen is already here.',
+    },
   },
 
   members: {
@@ -771,7 +799,14 @@ export const en = {
           title: 'A backup file',
           copy: 'Records from a JSON backup, such as one downloaded from the demo.',
         },
+        /** Another of your wineries' setup (Emma 2026-12-29, 4B). */
+        setup: {
+          title: 'Setup from one of your wineries',
+          copy: 'Its products, measurements, plans, templates, forms, and lists. No tanks, wine, or stock.',
+        },
       },
+      copyFrom: 'Copy from',
+      setupSummary: (name: string) => `Copied setup from ${name}`,
       backupFile: 'Backup file',
       backupSummary: (tanks: number, batches: number, orders: number) =>
         `${tanks} tanks, ${batches} batches, ${orders} work orders`,

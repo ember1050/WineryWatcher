@@ -1,0 +1,36 @@
+.copy {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 560px;
+}
+
+/* The kinds, a line each, with what each would bring beside it. */
+.kinds {
+  border: 0;
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+}
+
+/* The panel's title already names the choice: read out, not shown. */
+.legend {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.count,
+.waiting,
+.skipped {
+  color: var(--color-hint);
+  font-size: var(--text-xs);
+}
+
+.waiting,
+.skipped {
+  margin: 0;
+}

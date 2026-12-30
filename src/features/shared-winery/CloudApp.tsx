@@ -21,6 +21,7 @@ import {
   applyChanges,
   createWinery,
   deleteWinery,
+  getSnapshot,
   JOIN_TOKEN_KEY,
   listMyWineries,
   previewInvitation,
@@ -33,11 +34,13 @@ import {
 import { getClient } from '../../storage/cloud/client'
 import { AccountPanel } from './AccountPanel'
 import { ActivityPanel } from './ActivityPanel'
+import { CopySetupPanel } from './CopySetupPanel'
 import { MembersPanel } from './MembersPanel'
 import { newPasswordRules, passwordMinLength } from './passwordRules'
 import { WineryNamePanel } from './WineryNamePanel'
-import { diffState, type RecordChange } from '../../storage/cloud/records'
+import { diffState, stateFromRecords, type RecordChange } from '../../storage/cloud/records'
 import { useCloudWinery } from '../../storage/cloud/useCloudWinery'
+import { setupStart } from '../../systems/setupCopy'
 import { strings } from '../../strings'
 import './cloud.css'
 
@@ -463,9 +466,10 @@ function JoinScreen({
   )
 }
 
-type StartingPoint = 'sample' | 'starter' | 'backup'
+type StartingPoint = 'sample' | 'starter' | 'backup' | 'setup'
 
-const startingPoints: StartingPoint[] = ['starter', 'backup', 'sample']
+/** Setup from another winery shows only to someone in one already. */
+const startingPoints: StartingPoint[] = ['starter', 'setup', 'backup', 'sample']
 
 const SEED_CHUNK_CHANGES = 250
 const SEED_CHUNK_BYTES = 900_000
@@ -566,6 +570,7 @@ function WineryPicker({
           onCancel={wineries.length > 0 ? () => setCreating(false) : undefined}
           onCreated={onOpen}
           userName={userName}
+          wineries={wineries}
         />
       </ScreenCard>
     )
@@ -596,18 +601,23 @@ function CreateWineryForm({
   onCancel,
   onCreated,
   userName,
+  wineries,
 }: {
   client: SupabaseClient
   onCancel?: () => void
   onCreated: (wineryId: string) => void
   userName: string
+  /** The wineries the person is in, whose setup a new one can start from. */
+  wineries: MyWinery[]
 }) {
   const [name, setName] = useState('')
   const [displayName, setDisplayName] = useState(userName)
   const [start, setStart] = useState<StartingPoint>('starter')
   const [backup, setBackup] = useState<{ fileName: string; state: WineryState } | null>(null)
+  const [setupFrom, setSetupFrom] = useState(wineries[0]?.wineryId ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const offered = startingPoints.filter((option) => option !== 'setup' || wineries.length > 0)
 
   const readBackup = async (file: File | undefined) => {
     setBackup(null)
@@ -636,14 +646,21 @@ function CreateWineryForm({
     setError(null)
     let wineryId: string | null = null
     try {
+      // Another winery's setup is read first, so a winery isn't made when it can't be.
+      const setupSource = start === 'setup' ? wineries.find((winery) => winery.wineryId === setupFrom) : undefined
+      const setup = setupSource ? setupStart(stateFromRecords((await getSnapshot(client, setupSource.wineryId)).records)) : undefined
       wineryId = await createWinery(client, name.trim(), displayName.trim())
       const state =
-        start === 'sample' ? sampleWineryState() : start === 'starter' ? starterWineryState() : backup!.state
+        setup ?? (start === 'sample' ? sampleWineryState() : start === 'backup' ? backup!.state : starterWineryState())
       await seedWinery(
         client,
         wineryId,
         state,
-        start === 'backup' ? s.create.importedSummary(backup!.fileName) : s.create.seededSummary[start],
+        setupSource
+          ? s.create.setupSummary(setupSource.name)
+          : start === 'backup'
+            ? s.create.importedSummary(backup!.fileName)
+            : s.create.seededSummary[start === 'sample' ? 'sample' : 'starter'],
       )
       onCreated(wineryId)
     } catch (caught) {
@@ -685,7 +702,7 @@ function CreateWineryForm({
       </label>
       <fieldset className="cloud-choices">
         <legend>{s.create.startWith}</legend>
-        {startingPoints.map((option) => (
+        {offered.map((option) => (
           <label className={start === option ? 'active' : undefined} key={option}>
             <input
               checked={start === option}
@@ -701,6 +718,18 @@ function CreateWineryForm({
           </label>
         ))}
       </fieldset>
+      {start === 'setup' && (
+        <label>
+          <span>{s.create.copyFrom}</span>
+          <select onChange={(event) => setSetupFrom(event.target.value)} value={setupFrom}>
+            {wineries.map((winery) => (
+              <option key={winery.wineryId} value={winery.wineryId}>
+                {winery.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {start === 'backup' && (
         <label>
           <span>{s.create.backupFile}</span>
@@ -883,6 +912,7 @@ function CloudWorkspace({
           cloud.role === 'owner' ? (
             <WineryNamePanel client={client} onChanged={cloud.refresh} wineryId={wineryId} wineryName={cloud.wineryName} />
           ) : undefined,
+        copySetup: cloud.role === 'owner' ? <CopySetupPanel client={client} wineryId={wineryId} /> : undefined,
       }}
       screen={screen}
       screens={screens}

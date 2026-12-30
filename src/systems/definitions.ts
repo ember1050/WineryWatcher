@@ -58,7 +58,7 @@ const slugify = (value: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 
-const newId = (name: string) => `${slugify(name) || 'item'}-${crypto.randomUUID().slice(0, 8)}`
+export const newId = (name: string) => `${slugify(name) || 'item'}-${crypto.randomUUID().slice(0, 8)}`
 
 /** The trimmed name, provided no other item in the list uses it. */
 function uniqueName(name: string, items: Array<{ id: string; name: string }>, id: string | undefined, thing: string) {
@@ -360,7 +360,7 @@ export const deleteSetupItem: Command<{ collection: Switchable; id: string }> = 
 }
 
 /** Charts, fermentation plans, and alerts are built on these, so they can only be hidden. */
-const coreAnalyses = ['density', 'temperature']
+export const coreAnalyses = ['density', 'temperature']
 
 /** An analysis can be deleted while no reading uses it. */
 export function canDeleteAnalysis(state: WineryState, id: string) {

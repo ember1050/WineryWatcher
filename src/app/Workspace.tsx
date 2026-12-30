@@ -204,7 +204,7 @@ export interface WorkspaceProps {
   /** Shown once as the workspace opens, such as the demo starting again from a newer sample. */
   startNotice?: string
   /** Shared wineries: the account, team, and (owners) winery name panels of Settings. */
-  settingsPanels?: { account: ReactNode; team: ReactNode; activity?: ReactNode; wineryName?: ReactNode }
+  settingsPanels?: { account: ReactNode; team: ReactNode; activity?: ReactNode; wineryName?: ReactNode; copySetup?: ReactNode }
   /** Shared wineries, owners only: deletes the open winery, then leaves it. */
   onDeleteWinery?: (deletion: WineryDeletion) => Promise<void>
   /** Leaves the shared winery for the demo; the session and chosen winery stay for coming back. */
@@ -1894,6 +1894,7 @@ export function Workspace({
                 <SettingsView
                   accountPanel={settingsPanels?.account}
                   activityPanel={settingsPanels?.activity}
+                  copySetupPanel={settingsPanels?.copySetup}
                   lastSection={settingsSection}
                   members={account?.members.length}
                   onDeleteWinery={onDeleteWinery}

@@ -33,6 +33,7 @@ const p = s.page
 export function SettingsView({
   accountPanel,
   activityPanel,
+  copySetupPanel,
   lastSection,
   members = 1,
   onDeleteWinery,
@@ -51,6 +52,8 @@ export function SettingsView({
   accountPanel?: ReactNode
   /** Every save to a shared winery; owners only. */
   activityPanel?: ReactNode
+  /** Copies another of the owner's wineries' setup into this one; shared wineries, owners only. */
+  copySetupPanel?: ReactNode
   /** The section a computer shows when the address names none. */
   lastSection: SettingsSection
   /** How many are in a shared winery, the owner included. */
@@ -161,7 +164,10 @@ export function SettingsView({
             </>
           )}
           {current === 'data' && (
-            <DataSection members={members} onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />
+            <>
+              <DataSection members={members} onDeleteWinery={onDeleteWinery} onReset={onReset} wineryName={wineryName} />
+              {copySetupPanel}
+            </>
           )}
           {isSetupSection(current) && (
             <CellarSetupSection onEditPlanTemplate={onEditPlanTemplate} owners={owners} section={current} />
