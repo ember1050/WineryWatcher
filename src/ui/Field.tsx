@@ -40,7 +40,7 @@ export function CheckboxField({
   wide?: boolean
 }) {
   return (
-    <label className={styles.check} data-wide={wide || undefined}>
+    <label className={styles.check} data-check data-wide={wide || undefined}>
       <input type="checkbox" {...input} />
       {label}
     </label>
