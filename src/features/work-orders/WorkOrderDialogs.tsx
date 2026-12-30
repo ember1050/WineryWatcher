@@ -44,14 +44,17 @@ import type {
   WorkOrderBuiltIn,
   WorkOrderType,
 } from '../../domain/types'
+import { AssigneeField } from './AssigneeField'
+import { WorkMenu } from './WorkMenu'
 import { describeOperation } from './describeOperation'
+import { parseMinutes, type Member } from './orderForm'
 import { AdditionsList, PlannedTreatments } from './Additions'
 import { additionLines, asPlan, plannedFrom, plannedTreatment, sameFor, type PlannedTreatment } from './additionsDraft'
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
 import { OrderSteps, StepDialog, StepFiltration } from './OrderSteps'
 import { ChooseTargetDialog, TargetField } from './TargetPicker'
-import { targetsOf, targetText, tankKey, wineKey, type TargetKey } from './targets'
+import { targetsOf, targetText, tankKey, wineKey, type TargetKey } from '../../domain/targets'
 import { stillToDoOf } from '../../domain/workOrderFields'
 import { forSeveralTanks } from '../../domain/rounds'
 import {
@@ -75,61 +78,6 @@ export type WorkOrderDraft = Omit<WorkOrder, 'id' | 'code' | 'status'> & {
 interface DraftStep extends StepChoice {
   key: string
   brought?: boolean
-}
-
-interface Member {
-  userId: string
-  displayName: string
-}
-
-function parseMinutes(value: string, invalid = 'Estimated time must be a whole number of minutes.') {
-  if (!value.trim()) return { minutes: undefined }
-  const minutes = Number(value)
-  if (!Number.isFinite(minutes) || minutes < 0 || !Number.isInteger(minutes)) {
-    return { error: invalid }
-  }
-  return { minutes }
-}
-
-function AssigneeField({
-  currentUserId,
-  extraName,
-  label,
-  members,
-  name,
-  onName,
-  onUserId,
-  userId,
-}: {
-  currentUserId?: string
-  /** A name already on the order that isn't a member, kept as an option. */
-  extraName?: string
-  /** What the winery calls the field (#15). */
-  label: string
-  members?: Member[]
-  name: string
-  onName: (value: string) => void
-  onUserId: (value: string) => void
-  userId: string
-}) {
-  return (
-    <label>
-      <span>{label}</span>
-      {members ? (
-        <select onChange={(event) => onUserId(event.target.value)} required value={userId}>
-          {extraName && <option value="">{extraName} (not a member)</option>}
-          {members.map((member) => (
-            <option key={member.userId} value={member.userId}>
-              {member.displayName}
-              {member.userId === currentUserId ? ' (you)' : ''}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <input onChange={(event) => onName(event.target.value)} required value={name} />
-      )}
-    </label>
-  )
 }
 
 /**
@@ -365,8 +313,6 @@ export function WorkOrderModal({
     treating && !nameTyped ? (productNames.length > 0 ? strings.workOrders.additions.name(productNames) : name === initialName ? '' : name) : name
   // A template for several tanks (#15) makes one order, a row per tank: those chosen, or those to clean.
   const startedFrom = templates.find((item) => item.id === templateId)
-  // In the work menu, a template named like its kind of work says it's the template.
-  const namedLikeType = (template: WorkOrderTemplate) => template.name.trim().toLowerCase() === template.type.toLowerCase()
   const together = Boolean(startedFrom?.severalTanks) && forSeveralTanks(type)
   const rowTanks = cleaning ? dirtyTanks.filter((vessel) => tankIds.includes(vessel.id)) : targets.flatMap((item) => (item.vessel ? [item.vessel] : []))
   const asTanks = together && rowTanks.length > 1
@@ -484,29 +430,16 @@ export function WorkOrderModal({
         }}
       >
         <div className="form-stack">
-          {/* What the order is: a kind of work, or one of its templates under it (Emma 2026-12-30, 2A). */}
-          <label>
-            <span>{label('type')}</span>
-            <select disabled={Boolean(plan)} onChange={(event) => choose(event.target.value)} value={templateId || type}>
-              {/* Wine is moved one order at a time, each with its own plan. */}
-              {workOrderTypes
-                .filter((item) => !several || !needsPlan(item))
-                .map((item) => (
-                  <optgroup key={item} label={item}>
-                    <option value={item}>{item}</option>
-                    {!plan &&
-                      templates
-                        .filter((template) => template.type === item)
-                        .map((template) => (
-                          <option key={template.id} value={template.id}>
-                            {namedLikeType(template) ? strings.workOrders.fromTemplate.typeOf(item) : template.name}
-                          </option>
-                        ))}
-                  </optgroup>
-                ))}
-            </select>
-            {startedFrom && !namedLikeType(startedFrom) && <small>{strings.workOrders.fromTemplate.typeOf(type)}</small>}
-          </label>
+          {/* What the order is: a kind of work, or one of its templates under it (Emma 2026-12-30, 2A). Wine is moved one
+              order at a time, each with its own plan. */}
+          <WorkMenu
+            disabled={Boolean(plan)}
+            label={label('type')}
+            onChoose={choose}
+            templates={plan ? [] : templates}
+            types={workOrderTypes.filter((item) => !several || !needsPlan(item))}
+            value={templateId || type}
+          />
           <label>
             <span>{label('name')}</span>
             <input

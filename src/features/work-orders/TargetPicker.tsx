@@ -8,7 +8,8 @@ import { Button } from '../../ui/Button'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { emptyTankState } from '../tanks/fillCheck'
 import styles from './TargetPicker.module.css'
-import { chooseText, tankKey, targetText, wineKey, type Choosing, type Target, type TargetKey } from './targets'
+import { tankKey, targetText, wineKey, type Target, type TargetKey } from '../../domain/targets'
+import { chooseText, type Choosing } from './targets'
 
 /** The order's target as chosen: each tank or wine with ✕, and a button to choose them. */
 export function TargetField({
