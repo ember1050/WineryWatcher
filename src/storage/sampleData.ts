@@ -200,6 +200,16 @@ export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
     active: true,
   },
   {
+    // The check a fermenting wine is due each day, ready made (Emma 2026-12-30, 1A).
+    id: 'template-fermentation-check',
+    name: 'Fermentation check',
+    type: 'Analysis',
+    estimatedMinutes: 10,
+    description: 'Take a sample from each wine and record its density and temperature.',
+    readingSetId: 'reading-fermentation-check',
+    active: true,
+  },
+  {
     id: 'template-clean-tank',
     name: 'Clean and sanitize tank',
     type: 'Cleaning',

@@ -121,7 +121,7 @@ describe('the work-order fields a winery starts with (#15)', () => {
     expect(asked.filter((id) => !fieldIds.includes(id))).toEqual([])
     const setIds = wineryForms(settings, 'reading').map((set) => set.id)
     const sets = state.workOrderTemplates.flatMap((template) => (template.readingSetId ? [template.readingSetId] : []))
-    expect(sets).toEqual(['reading-lab-panel'])
+    expect(sets).toEqual(['reading-lab-panel', 'reading-fermentation-check'])
     expect(sets.filter((id) => !setIds.includes(id))).toEqual([])
     const steps = state.workOrderTemplates.flatMap((template) => template.stepTemplateIds ?? [])
     expect(steps).toEqual(['template-filtration'])

@@ -342,6 +342,8 @@ export const en = {
         /** For work that moves wine, planned for each order. */
         planned: 'Once its move is planned, the plan shows in it too.',
         tanks: (count: number) => (count === 1 ? 'Shown with one of your tanks.' : `Shown with ${count} of your tanks.`),
+        /** An analysis, shown for the wine in the winery's first tank (1A). */
+        wine: 'Shown with one of your wines.',
       },
     },
 
