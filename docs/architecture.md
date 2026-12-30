@@ -89,15 +89,20 @@ saved.
 
 Work-order templates (#15) ask for the winery's work-order fields the same
 way: `items` lists each field id and whether it's required, and a checklist
-step (type `step`, on work orders only) is a field ticked once done. A
-template can also name a reading set (`readingSetId`), chosen in the readings
-form when its order is finalized. A new order copies both, so changing the
+step (type `step`, on work orders only) is a field ticked once done. A step
+can be typed into a template (`NewStepItem`): `saveWorkOrderTemplate` makes
+it a step field when the template is saved, or uses the step of that name. A
+template can also name a reading set (`readingSetId`): an Analysis order
+measures it in its own table (below), and an order of another kind for one
+wine is finalized in the readings form with it chosen. A new order copies
+both, so changing the
 template later leaves it as it was. Values live on the order as `fields`, and
 it can't be marked done until its required fields and steps are. New wineries
 and the demo start with some, and with filtration fields (the grade and the
 sheets drawn from lists), in their settings record
 (`src/storage/sampleData.ts`); unlike provided forms they're stored, so
-wineries made before them don't get them. A Filtration order's plan is a rack
+wineries made before them don't get them, nor the Fermentation check and Add
+nutrients templates. A Filtration order's plan is a rack
 with a filtration (`planSuits`), so its fields are the filtration fields.
 The app's own work-order fields can be renamed as batch fields are
 (`workOrderLabels`); `workOrderLabel` gives the winery's name, or until then
@@ -111,6 +116,17 @@ lacks; it's finished with Mark done, and a cleaning records each empty tank
 as cleaned. Settings edits a template under its list (`EditableList`'s
 `editBelow`), beside `TemplatePreview`: an order from it in the order
 window's own body (`WorkOrderWindow`), inert, so the preview is what's shown.
+An analysis or treatment is shown for the wine in the first tank that has one.
+
+A new order's Target is chosen, not typed (`TargetField`,
+`src/domain/targets.ts`): tanks and wines, keyed `tank:<id>` and `wine:<id>`.
+Each makes its own order, with its `vesselId`, `batchId`, and `target` as text
+for lists, print, and search, and a general job may have none (`target` is
+empty). An analysis, a treatment, or a template for several tanks makes one
+order for all of them. An Analysis
+order for wines is always a round of kind `analysis`, even for one wine, typed
+into and finished by saving its table (`awaitsBooking`) rather than marked
+done.
 
 An order with a `parentId` is a step of that order (#15), one level only
 (`src/domain/workOrderSteps.ts`). No step moves wine itself: a Filtration step
@@ -121,6 +137,8 @@ lists the templates whose orders become each new order's steps
 and may offer a Filtration before the move is planned (`draftStepTypes`). A
 step is added in `StepDialog`, over its order's window and on the page body,
 so the order's form, if it's in one, doesn't take its Enter or its submit.
+It has the order's form: what its window changed the step keeps
+(`StepChoice`), and the rest it has from its order when made (`newStep`).
 Tables put rows under their parent with `DataTable`'s `parentKey`. Once an
 order is done, by any route, Workspace asks whether to mark its open steps
 done too (`openStepsOf`); a step that's blocked, has fields to fill in, or
@@ -128,7 +146,13 @@ has its own plan, readings, or table to finish stays open and is named.
 
 A Treatment order lists its additions (`additions`, `src/domain/additions.ts`):
 a line for each wine and product, with its lot, dose, and amount in the lot's
-unit, worked out from the wine's volume or typed when planned. Ticking a line
+unit, worked out from the wine's volume or typed when planned. A new order
+plans them in a list (`PlannedTreatments`, `additionsDraft.ts`), each in its
+wine's Treatment dialog and given to every wine chosen by its volume
+(`sameFor`). A Treatment template's `products` are planned for each wine
+chosen (`templateTreatments`, from the oldest lot in stock), marked `brought`
+so they go when the template does unless changed, and a product a template
+adds counts as in use (`productInUse`). Ticking a line
 adds it at once (`bookAddition`, through `applyTreatment`), from its lot or
 another of the same product, and keeps who, when, and the treatment it made
 (`done`). Unticking takes it back (`takeBackAddition`): the treatment stays on

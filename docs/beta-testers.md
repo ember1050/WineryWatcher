@@ -67,35 +67,43 @@ Thanks for testing WineryWatcher. It runs in the browser at
   rims on the map show what's due.
 - Click a tank marked **Needs cleaning**: **Mark cleaned**, **Order
   cleaning**, or **Start a batch anyway**. The Tanks list has both under the
-  tank's status.
+  tank's status. On the map, a barrel in storage offers **Mark drained and
+  rinsed** and **Order rinsing**.
 - Wines still fermenting are due a fermentation check once their last density
   reading is a day old. The home page lists them with **Make the order**, the
   map flags their tanks, and the Tanks list has a column for it. Change the
   interval, and the density counted as dry, under **Settings → Preferences**.
-- Assign, print, and finish work orders. Tick tanks or batches to give each
-  its own order. An analysis for several wines is one order, filled in as a
-  table and booked at once, with a comment for each wine. On a phone, an
-  analysis is a card for each tank, and Next goes from one reading to the
-  next.
-- A **Treatment** order lists its additions: choose one or more products, and
-  each wine gets a line with its lot and amount, which you can change. Tick a
-  line as it goes in, which adds it at once; unticking takes it back. **Plan
-  as work order** in a wine's treatment makes one too.
-- Add work-order fields and checklist steps under **Settings → Forms**, then
-  choose which a template asks for under **Settings → Work orders**. The order
-  asks for them, can't be marked done until the required ones are, and prints
-  them with boxes to tick. The app's own fields, such as **Assigned to**, can
-  be renamed there too.
+- Assign, print, and finish work orders. In **New work order**, **Work type**
+  lists each kind of work with its templates under it, and **Target** picks
+  tanks and wines from a list, or none for a general job. Tick tanks or
+  batches first to give each its own order. An analysis is one order with a
+  row of readings for each wine, typed in and saved with **Save readings**,
+  with a comment for each. On a phone, it's a card for each tank, and Next
+  goes from one reading to the next.
+- A **Treatment** order lists its planned treatments: **Add a treatment**
+  plans one in a wine's treatment window and gives it to each wine chosen, by
+  its volume; ✏ changes one and ✕ removes it. In the order, tick a line as it
+  goes in, which adds it at once; unticking takes it back. **Plan as work
+  order** in a wine's treatment makes one too.
+- Add work-order fields under **Settings → Forms**, where the app's own, such
+  as **Assigned to**, can be renamed too. Choose which a template asks for
+  under **Settings → Work orders**, where a checklist step can also be typed
+  straight in. The order asks for them, can't be marked done until the
+  required ones are, and prints them with boxes to tick.
 - Under **Settings → Work orders**, the pencil opens a template under the
   list, beside a preview of the window an order made from it opens in, which
   follows each change before it's saved.
+- A **Treatment** template can list products at their doses: an order from it
+  plans them for each wine chosen. New wineries start with **Fermentation
+  check** and **Add nutrients** templates.
 - Tick **One order for several tanks, a row each** on a General or Cleaning
   template: ticking several tanks then makes one order with a row for each.
   Untick a tank to leave it out; a cleaning records each empty tank as cleaned.
 - Choose **Add a step** in a new work order, with or without a template, or
   in one already made, such as cleaning the tank a rack empties, or a
   filtration during the rack. The step opens in its own window over the
-  order. Steps show under their order and print with it; **Rack and
+  order, with the order's form: its own tanks or wines, person, and date, or
+  the order's. Steps show under their order and print with it; **Rack and
   filter** brings its Filtration step itself. Marking the order done asks
   whether its open steps are done too.
 - On the map, drag a box over tanks, or Ctrl- or ⌘-click them, then choose

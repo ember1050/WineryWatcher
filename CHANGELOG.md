@@ -3,11 +3,13 @@
 What's in each version of WineryWatcher, newest first. A version is named for the day it went live, and then its version following semantic versioning. 
 
 ## Unreleased
+### 2026-12-30
+- New work order has one Work type menu, each type with its templates, and Target picks tanks and wines from a list. A step has the order's form, with its own tanks, person, and date.
+- An analysis order takes its readings itself, a row for each wine, and Save readings finishes it. A treatment order lists its planned treatments, each to change or remove.
+- Templates take checklist steps typed in, and a Treatment template products at their doses. New wineries get Fermentation check and Add nutrients. A barrel in storage offers Mark drained and rinsed and Order rinsing.
 ### 2026-12-29
-- On the map, a tank opens only from its drawing, so a click beside it reaches the section beneath. A section's magnifier is a tab at its top right, on sections with tanks.
-- Zooming to a section brings it to the middle of the map, as far as the map scrolls.
-- Settings reads more clearly. Analyses are now Measurements, each saying where it's used. Under Forms, each add form opens from its button and each list has a box of its own. Boxes in a row line up, such as Current password.
-- Owners can copy products, measurements, plans, templates, forms, and lists from another winery they're in, under Settings › Data and backup, or start a new winery from one's setup.
+- On the map, a tank opens only from its drawing, a section's magnifier is a tab at its top right, and zooming brings the section to the middle.
+- Analyses are now Measurements, Forms opens each add form from a button, and boxes in a row line up. Owners can copy setup from another winery they're in, under Settings › Data and backup.
 
 ## 261229.7.0.0
 ### 2026-12-29
