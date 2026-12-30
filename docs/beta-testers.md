@@ -60,6 +60,9 @@ Thanks for testing WineryWatcher. It runs in the browser at
   by the day it came.
 - In **Settings**, drag products, varieties, grades, and your own lists'
   options into the order you want; every menu offers them in that order.
+- As an owner, copy products, measurements, plans, templates, forms, and
+  lists from another winery you're in under **Settings → Data and backup**, or
+  start a new winery from one's setup. Names already there are skipped.
 - For empty barrels, **Burn sulfur** or **Fill with holding water**; their
   rims on the map show what's due.
 - Click a tank marked **Needs cleaning**: **Mark cleaned**, **Order

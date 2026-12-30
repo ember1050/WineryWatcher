@@ -6,6 +6,8 @@ What's in each version of WineryWatcher, newest first. A version is named for th
 ### 2026-12-29
 - On the map, a tank opens only from its drawing, so a click beside it reaches the section beneath. A section's magnifier is a tab at its top right, on sections with tanks.
 - Zooming to a section brings it to the middle of the map, as far as the map scrolls.
+- Settings reads more clearly. Analyses are now Measurements, each saying where it's used. Under Forms, each add form opens from its button and each list has a box of its own. Boxes in a row line up, such as Current password.
+- Owners can copy products, measurements, plans, templates, forms, and lists from another winery they're in, under Settings › Data and backup, or start a new winery from one's setup.
 
 ## 261229.7.0.0
 ### 2026-12-29
