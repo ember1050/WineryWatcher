@@ -165,3 +165,14 @@
 .optionListAdd {
   padding: var(--space-5) var(--space-7);
 }
+
+/* A checklist step typed into a template (Emma 2026-12-30, 1A): its name, with Add beside it. */
+.typedStep {
+  align-items: end;
+  display: flex;
+  gap: var(--space-3);
+}
+
+.typedStep > :first-child {
+  flex: 1;
+}

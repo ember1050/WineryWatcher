@@ -313,7 +313,12 @@ export const en = {
           .join(' · '),
       /** What the worker fills in on an order from the template (#15). */
       fields: 'Fields to fill in',
-      fieldsHint: 'Work-order fields are set up under Forms, then listed here.',
+      fieldsHint: 'Fields other than checklist steps are set up under Forms.',
+      /** A checklist step typed into the template (Emma 2026-12-30, 1A), made a work-order field when it's saved. */
+      newStep: 'New checklist step',
+      addStep: 'Add step',
+      stepAdded: 'Checklist step · added when saved',
+      stepTaken: (name: string) => (name ? `A work-order field is already called ${name}.` : 'Enter a name for the step.'),
       optional: 'Optional',
       optionalItem: (name: string) => `${name} optional`,
       readingSet: 'Measurements',

@@ -386,6 +386,21 @@ describe('work-order templates', () => {
     expect(general?.stepTemplateIds).toEqual(['template-clean-tank'])
     expect(save({ stepTemplateIds: [] }, withRack).changes.workOrderTemplates!.at(-1)?.stepTemplateIds).toBeUndefined()
   })
+
+  it("makes a checklist step typed in one of the winery's when saved, once (Emma 2026-12-30, 1A)", () => {
+    const typed = save({ items: [{ newStep: 'Check the bung', required: true }, { newStep: 'check the bung', required: false }] })
+    const fields = winerySettings(typed.changes.settings ?? []).fields ?? []
+    expect(fields.map((field) => [field.label, field.type, field.target])).toEqual([['Check the bung', 'step', 'work-order']])
+    expect(typed.changes.workOrderTemplates!.at(-1)?.items).toEqual([{ fieldId: fields[0].id, required: true }])
+    // Typed again later, the step of that name is the same field.
+    const again = save({ name: 'Top up again', items: [{ newStep: 'CHECK THE BUNG', required: true }] }, { ...state, ...typed.changes })
+    expect(again.changes.settings).toBeUndefined()
+    expect(again.changes.workOrderTemplates!.at(-1)?.items).toEqual([{ fieldId: fields[0].id, required: true }])
+    // Another kind of field of that name can't be one.
+    expect(() => save({ items: [{ newStep: 'pumping time', required: true }] }, { ...state, settings: sampleWineryState().settings })).toThrow(
+      'A work-order field is already called Pumping time.',
+    )
+  })
 })
 
 describe('reading sets (#8)', () => {

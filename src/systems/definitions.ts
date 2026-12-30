@@ -245,8 +245,8 @@ export interface TemplateInput {
   /** As typed; empty for none. */
   estimate: string
   description: string
-  /** What the worker fills in (#15); left out, the template keeps its own. */
-  items?: WorkOrderFieldItem[]
+  /** What the worker fills in (#15), checklist steps typed into it among them (1A); left out, the template keeps its own. */
+  items?: TemplateItem[]
   /** The reading set to measure; empty for none, left out to keep the template's. */
   readingSetId?: string
   /** Templates whose orders become each order's steps (#15); left out, the template keeps its own. */
@@ -254,6 +254,14 @@ export interface TemplateInput {
   /** One order for several tanks, a row each (#15), for general work or a cleaning; left out, the template keeps its own. */
   severalTanks?: boolean
 }
+
+/** A checklist step typed into a template (Emma 2026-12-30, 1A): a work-order field once the template is saved. */
+export interface NewStepItem {
+  newStep: string
+  required: boolean
+}
+
+export type TemplateItem = WorkOrderFieldItem | NewStepItem
 
 export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
   const name = uniqueName(input.name, state.workOrderTemplates, input.id, s.orders.template)
@@ -263,8 +271,25 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
     throw new CommandError(s.orders.estimateInvalid)
   }
   const existing = state.workOrderTemplates.find((item) => item.id === input.id)
-  const fieldIds = new Set(wineryFields(winerySettings(state.settings), 'work-order').map((field) => field.id))
-  const items = input.items?.filter((item, index, all) => fieldIds.has(item.fieldId) && all.findIndex((other) => other.fieldId === item.fieldId) === index)
+  const settings = winerySettings(state.settings)
+  // A step typed in is the winery's step of that name, or a new one.
+  const fields = [...(settings.fields ?? [])]
+  const resolved = input.items?.map((item): WorkOrderFieldItem => {
+    if (!('newStep' in item)) return item
+    const label = item.newStep.trim()
+    const lower = label.toLocaleLowerCase()
+    const known = fields.find((field) => field.target === 'work-order' && field.type === 'step' && field.label.toLocaleLowerCase() === lower)
+    if (known) return { fieldId: known.id, required: item.required }
+    if (!label) throw new CommandError(s.orders.stepTaken(''))
+    const taken = fields.find((field) => field.target === 'work-order' && field.label.toLocaleLowerCase() === lower)
+    if (taken) throw new CommandError(s.orders.stepTaken(taken.label))
+    const made = { id: newId(label), target: 'work-order' as const, label, type: 'step' as const, active: true }
+    fields.push(made)
+    return { fieldId: made.id, required: item.required }
+  })
+  const madeFields = fields.length > (settings.fields ?? []).length
+  const fieldIds = new Set(wineryFields({ ...settings, fields }, 'work-order').map((field) => field.id))
+  const items = resolved?.filter((item, index, all) => fieldIds.has(item.fieldId) && all.findIndex((other) => other.fieldId === item.fieldId) === index)
   const id = input.id ?? newId(name)
   // Only templates that may be steps of this one's orders, each once.
   const allowed = new Set(stepTemplateChoices({ id, type: input.type }, state.workOrderTemplates).map((item) => item.id))
@@ -285,7 +310,10 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
     ...keptPlace(existing),
   }
   return {
-    changes: { workOrderTemplates: upsert(state.workOrderTemplates, template) },
+    changes: {
+      workOrderTemplates: upsert(state.workOrderTemplates, template),
+      ...(madeFields ? { settings: [{ ...settings, fields }] } : {}),
+    },
     notice: savedNotice(input.id, name),
   }
 }

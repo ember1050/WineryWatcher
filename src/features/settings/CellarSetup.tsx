@@ -7,7 +7,6 @@ import type {
   TreatmentProduct,
   VarietyDefinition,
   WorkerAddable,
-  WorkOrderFieldItem,
   WorkOrderTemplate,
   WorkOrderType,
 } from '../../domain/types'
@@ -33,6 +32,7 @@ import {
   saveWorkOrderTemplate,
   toggleActive,
   toggleAnalysisHidden,
+  type TemplateItem,
 } from '../../systems/definitions'
 import { useCommand, useWinery } from '../../systems/winery'
 import { ActiveToggle, Button, EditButton } from '../../ui/Button'
@@ -324,11 +324,13 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
     description: item?.description ?? '',
     readingSetId: item?.readingSetId ?? '',
   })
-  const [items, setItems] = useState<WorkOrderFieldItem[]>(item?.items ?? [])
+  const [items, setItems] = useState<TemplateItem[]>(item?.items ?? [])
   // The templates whose orders become its orders' steps (#15), as many as its type may have.
   const [stepIds, setStepIds] = useState<string[]>(item?.stepTemplateIds ?? [])
   // One order for several tanks, a row each (#15), for general work or a cleaning.
   const [severalTanks, setSeveralTanks] = useState(item?.severalTanks === true)
+  // What's saved and shown: steps typed in become fields once saved, so the preview has the fields there already.
+  const savedItems = items.flatMap((row) => ('newStep' in row ? [] : [row]))
   const stepChoices = stepTemplateChoices({ id: item?.id ?? '', type: draft.type as WorkOrderType }, state.workOrderTemplates)
   const stepTemplateIds = stepIds.filter((id) => stepChoices.some((choice) => choice.id === id))
   const minutes = Number(draft.estimate)
@@ -405,7 +407,7 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
               type: draft.type as WorkOrderType,
               estimatedMinutes: draft.estimate.trim() && Number.isInteger(minutes) && minutes >= 0 ? minutes : undefined,
               description: draft.description,
-              items,
+              items: savedItems,
               readingSetId: draft.readingSetId || undefined,
               stepTemplateIds,
               severalTanks,
