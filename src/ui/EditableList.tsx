@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { EditButton } from './Button'
+import { Button, EditButton } from './Button'
 import styles from './EditableList.module.css'
 import { focusFirstField } from './focus'
 import { List, ListItem } from './List'
@@ -19,10 +19,12 @@ export interface ListMoves<T> {
  * saved; the add form then starts over empty. Read-only, it shows only the
  * items in use, with no buttons or form. With `move`, rows can be dragged into order.
  * With `editBelow`, an item is edited in the form underneath instead, for forms too big for a row.
+ * With `addButton`, the add form waits behind a button of that name, and `form` gets a `cancel` to close it.
  */
 export function EditableList<T extends { id: string; name: string; active?: boolean }>({
   actions,
   addable,
+  addButton,
   editBelow = false,
   editable = true,
   form,
@@ -36,11 +38,13 @@ export function EditableList<T extends { id: string; name: string; active?: bool
   actions?: (item: T) => ReactNode
   /** Shows the add form; by default, when the list is editable. */
   addable?: boolean
+  /** Opens the add form from a button with this name, rather than always showing it (Emma 2026-12-29). */
+  addButton?: string
   /** Edits an item in the form underneath, where new ones are added, marking its row, rather than in the row. */
   editBelow?: boolean
   /** False shows the list read-only. */
   editable?: boolean
-  form: (item: T | undefined, done: () => void) => ReactNode
+  form: (item: T | undefined, done: () => void, cancel?: () => void) => ReactNode
   items: T[]
   label: string
   meta?: (item: T) => ReactNode
@@ -50,6 +54,7 @@ export function EditableList<T extends { id: string; name: string; active?: bool
 }) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [added, setAdded] = useState(0)
+  const [adding, setAdding] = useState(false)
   const shown = editable ? items : items.filter((item) => item.active !== false)
   const movable = editable && move !== undefined && shown.length > 1
   const editing = editBelow ? shown.find((item) => item.id === editingId) : undefined
@@ -60,6 +65,14 @@ export function EditableList<T extends { id: string; name: string; active?: bool
     formRef.current?.scrollIntoView({ block: 'start' })
     focusFirstField(formRef.current, { preventScroll: true })
   }, [editBelow, editingId])
+  // An add form opened from its button takes focus, again after each one added; closed, the button does.
+  const wasAdding = useRef(false)
+  useEffect(() => {
+    if (!addButton) return
+    if (adding) focusFirstField(formRef.current)
+    else if (wasAdding.current) formRef.current?.querySelector('button')?.focus()
+    wasAdding.current = adding
+  }, [addButton, adding, added])
   const { announcement, dragging, listRef, moveWithKeys, startDrag } = useRowMoves<T>({
     count: shown.length,
     moved: move?.moved ?? (() => ''),
@@ -105,7 +118,15 @@ export function EditableList<T extends { id: string; name: string; active?: bool
       {movable && <MoveAnnouncement>{announcement}</MoveAnnouncement>}
       {((addable ?? editable) || editing) && (
         <div className={styles.add} key={editing ? `edit-${editing.id}` : `add-${added}`} ref={formRef}>
-          {editing ? form(editing, () => setEditingId(null)) : form(undefined, () => setAdded((count) => count + 1))}
+          {editing ? (
+            form(editing, () => setEditingId(null))
+          ) : addButton && !adding ? (
+            <Button icon="plus" onClick={() => setAdding(true)}>
+              {addButton}
+            </Button>
+          ) : (
+            form(undefined, () => setAdded((count) => count + 1), addButton ? () => setAdding(false) : undefined)
+          )}
         </div>
       )}
     </>

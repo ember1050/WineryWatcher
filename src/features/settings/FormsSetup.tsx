@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { winerySettings } from '../../domain/domain'
 import { builtInSources, fieldInUse, fieldsUsingList, fieldTypesFor, listSource, sourceList, wineryFields } from '../../domain/fields'
 import {
@@ -50,6 +50,7 @@ import { useCommand, useWinery } from '../../systems/winery'
 import { ActiveToggle, Button, EditButton } from '../../ui/Button'
 import { EditableList } from '../../ui/EditableList'
 import { CheckboxField, Field, FormError } from '../../ui/Field'
+import { focusFirstField } from '../../ui/focus'
 import { InlineForm } from '../../ui/InlineForm'
 import { Note } from '../../ui/Note'
 import { Input, Select, TextArea } from '../../ui/Input'
@@ -63,8 +64,8 @@ import { DeleteItem } from './DeleteItem'
 const s = strings.settings
 const c = strings.common
 
-/** An item's form: empty to add one, filled in to edit it. */
-type FormProps<T> = { item?: T; onDone: () => void }
+/** An item's form: empty to add one, filled in to edit it. `onCancel` closes an add form opened from its button. */
+type FormProps<T> = { item?: T; onCancel?: () => void; onDone: () => void }
 
 /** Settings › Forms: what New batch asks for, reading sets, and the fields and lists forms are made of. */
 export function FormsSection() {
@@ -278,9 +279,14 @@ function FieldsSection({ target }: { target: FieldTarget }) {
             </>
           )
         }
+        addButton={s.fields.add}
         editable={can.manage}
-        form={(row, done) =>
-          row?.builtIn ? <LabelForm builtIn={row.builtIn} onDone={done} /> : <FieldForm item={row?.field} onDone={done} target={target} />
+        form={(row, done, cancel) =>
+          row?.builtIn ? (
+            <LabelForm builtIn={row.builtIn} onDone={done} />
+          ) : (
+            <FieldForm item={row?.field} onCancel={cancel} onDone={done} target={target} />
+          )
         }
         items={rows}
         label={text.title}
@@ -320,7 +326,7 @@ function LabelForm({ builtIn, onDone }: { builtIn: BuiltIn; onDone: () => void }
   )
 }
 
-function FieldForm({ item, onDone, target }: FormProps<FieldDefinition> & { target: FieldTarget }) {
+function FieldForm({ item, onCancel, onDone, target }: FormProps<FieldDefinition> & { target: FieldTarget }) {
   const { state } = useWinery().data
   const lists = winerySettings(state.settings).lists ?? []
   const save = useCommand(saveField)
@@ -348,7 +354,7 @@ function FieldForm({ item, onDone, target }: FormProps<FieldDefinition> & { targ
   return (
     <InlineForm
       error={save.error}
-      onCancel={item ? onDone : undefined}
+      onCancel={item ? onDone : onCancel}
       onSubmit={() => save.run(input) && onDone()}
       submitLabel={item ? c.save : s.fields.add}
     >
@@ -445,7 +451,15 @@ function ListsSection() {
   // Each list moves only its own options.
   const move = useListMoves('listItems')
   const [renaming, setRenaming] = useState<string | null>(null)
-  const [added, setAdded] = useState(0)
+  // A new list's form waits behind its button (Emma 2026-12-29); it takes focus, and gives it back when closed.
+  const [addingList, setAddingList] = useState(false)
+  const addList = useRef<HTMLDivElement>(null)
+  const wasAddingList = useRef(false)
+  useEffect(() => {
+    if (addingList) focusFirstField(addList.current)
+    else if (wasAddingList.current) addList.current?.querySelector('button')?.focus()
+    wasAddingList.current = addingList
+  }, [addingList])
   return (
     <Panel description={s.lists.description} eyebrow={s.eyebrow} title={s.lists.title}>
       {lists.map((list) => {
@@ -491,8 +505,9 @@ function ListsSection() {
                 </>
               )}
               addable={can.add('listItems')}
+              addButton={s.lists.addOption}
               editable={can.manage}
-              form={(option, done) => <OptionForm item={option} listId={list.id} onDone={done} />}
+              form={(option, done, cancel) => <OptionForm item={option} listId={list.id} onCancel={cancel} onDone={done} />}
               items={options}
               label={list.name}
               move={move}
@@ -503,21 +518,27 @@ function ListsSection() {
       })}
       {(remove.error ?? toggle.error) && <FormError>{remove.error ?? toggle.error}</FormError>}
       {can.manage && (
-        <div className={styles.optionListAdd}>
-          <ListForm key={added} onDone={() => setAdded((count) => count + 1)} />
+        <div className={styles.optionListAdd} ref={addList}>
+          {addingList ? (
+            <ListForm onCancel={() => setAddingList(false)} onDone={() => setAddingList(false)} />
+          ) : (
+            <Button icon="plus" onClick={() => setAddingList(true)}>
+              {s.lists.add}
+            </Button>
+          )}
         </div>
       )}
     </Panel>
   )
 }
 
-function ListForm({ item, onDone }: FormProps<OptionList>) {
+function ListForm({ item, onCancel, onDone }: FormProps<OptionList>) {
   const save = useCommand(saveList)
   const [name, setName] = useState(item?.name ?? '')
   return (
     <InlineForm
       error={save.error}
-      onCancel={item ? onDone : undefined}
+      onCancel={item ? onDone : onCancel}
       onSubmit={() => save.run({ id: item?.id, name }) && onDone()}
       submitLabel={item ? c.save : s.lists.add}
     >
@@ -528,7 +549,7 @@ function ListForm({ item, onDone }: FormProps<OptionList>) {
   )
 }
 
-function OptionForm({ item, listId, onDone }: FormProps<ListItem> & { listId: string }) {
+function OptionForm({ item, listId, onCancel, onDone }: FormProps<ListItem> & { listId: string }) {
   const { listItems } = useWinery().data.state
   const save = useCommand(saveListItem)
   const [name, setName] = useState(item?.name ?? '')
@@ -548,11 +569,11 @@ function OptionForm({ item, listId, onDone }: FormProps<ListItem> & { listId: st
   return (
     <InlineForm
       error={save.error}
-      onCancel={item ? onDone : undefined}
+      onCancel={item ? onDone : onCancel}
       onSubmit={() => submit()}
       submitLabel={item ? c.save : s.lists.addOption}
     >
-      <Field label={s.name}>
+      <Field label={s.lists.optionName}>
         <Input
           onChange={(event) => {
             setName(event.target.value)
@@ -603,8 +624,9 @@ function ReadingSetsSection() {
             </Button>
           </>
         )}
+        addButton={s.forms.add}
         editable={can.manage}
-        form={(set, done) => <ReadingSetForm item={set} onDone={done} />}
+        form={(set, done, cancel) => <ReadingSetForm item={set} onCancel={cancel} onDone={done} />}
         items={wineryForms(settings, 'reading')}
         label={s.forms.title}
         meta={(set) =>
@@ -626,7 +648,7 @@ function ReadingSetsSection() {
   )
 }
 
-function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
+function ReadingSetForm({ item, onCancel, onDone }: FormProps<ReadingSet>) {
   const { data } = useWinery()
   const definitions = data.state.analysisDefinitions
   const save = useCommand(saveReadingSet)
@@ -640,7 +662,7 @@ function ReadingSetForm({ item, onDone }: FormProps<ReadingSet>) {
   return (
     <InlineForm
       error={save.error}
-      onCancel={item ? onDone : undefined}
+      onCancel={item ? onDone : onCancel}
       onSubmit={() => save.run({ id: item?.id, name, items: metricIds.map((metricId) => ({ metricId })) }) && onDone()}
       submitLabel={item ? c.save : s.forms.add}
     >

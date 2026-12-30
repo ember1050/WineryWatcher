@@ -118,9 +118,13 @@
   font-size: var(--text-xs);
 }
 
-/* One of the winery's lists, with its options under it. */
+/* One of the winery's lists: a box of its own, headed by its name, with its options inside (Emma 2026-12-29). */
 /* Shown from a field that draws on it, just below the bar across the top, and outlined until left. */
 .optionList {
+  border: 1px solid var(--color-panel-border);
+  border-radius: var(--radius-lg);
+  margin: var(--space-5) var(--space-7) 0;
+  overflow: hidden;
   scroll-margin-top: calc(var(--topbar-height) + var(--space-4));
 }
 
@@ -129,22 +133,24 @@
   outline-offset: -2px;
 }
 
-.optionList + .optionList,
 .optionListAdd {
   border-top: 1px solid var(--color-panel-border);
+  margin-top: var(--space-5);
 }
 
 .optionListHeading {
   align-items: center;
+  background: var(--color-panel-muted);
+  border-bottom: 1px solid var(--color-panel-border);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-5);
-  padding: var(--space-5) var(--space-7);
+  padding: var(--space-4) var(--space-6);
 }
 
 .optionListTitle {
   color: var(--color-text-strong);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   margin: 0;
   overflow-wrap: anywhere;
 }

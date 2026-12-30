@@ -444,6 +444,8 @@ export const en = {
       name: 'List name',
       add: 'Add list',
       option: 'option',
+      /** The box for an option's name, adding or renaming it. */
+      optionName: 'Option',
       addOption: 'Add option',
       /** Asked when a new option seems to repeat one already on the list (Emma 2026-12-28). */
       sameAs: (name: string, off: boolean) => (off ? `Did you mean ${name}? It's turned off.` : `Did you mean ${name}?`),
