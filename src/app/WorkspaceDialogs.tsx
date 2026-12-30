@@ -367,7 +367,8 @@ export function ChooseTankDialog({
 
 /**
  * An empty tank, chosen while some batches aren't in a tank, or one that needs cleaning: start a new
- * batch in it, or put one of them in. One that needs cleaning is first offered its cleaning.
+ * batch in it, or put one of them in. One that needs cleaning is first offered its cleaning, and a
+ * barrel in storage its drain and rinse.
  */
 export function EmptyTankDialog({
   batches,
@@ -396,9 +397,9 @@ export function EmptyTankDialog({
   onClose: () => void
   /** Owners: leaves for the tank's own dialog, to fix or remove it. */
   onEditTank?: () => void
-  /** For a tank that needs cleaning: records it as cleaned now. */
+  /** For a tank that needs cleaning, or a barrel in storage: records it as cleaned, or drained and rinsed, now. */
   onMarkClean?: () => void
-  /** For a tank that needs cleaning: a Cleaning order for it, or its open one. */
+  /** For a tank that needs cleaning, or a barrel in storage: a Cleaning order for it, or its open one. */
   onOrderCleaning?: () => void
   onPutIn: (batchId: string) => void
   onStart: () => void
@@ -408,9 +409,11 @@ export function EmptyTankDialog({
   const w = strings.batches.waiting
   const b = strings.barrels
   const c = strings.tanks.cleaning
+  const r = b.rinsing
   const waiting = batches.filter(isWaiting)
-  // A barrel in storage only needs a rinse, asked for when it's filled.
-  const dirty = Boolean(onMarkClean) && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored'
+  // A barrel in storage is drained and rinsed rather than cleaned (Emma 2026-12-30, 5A).
+  const stored = Boolean(onMarkClean) && vessel.cleanliness === 'stored'
+  const dirty = Boolean(onMarkClean) && vessel.cleanliness !== 'clean' && !stored
   const status = isBarrel(vessel) ? storageStatus(storage ?? null, now) : null
   // The care that's due is picked out: sulfur or a top-up, or either when it isn't known how the barrel is kept.
   const dueCare: BarrelCare[] = !storage?.due
@@ -428,7 +431,7 @@ export function EmptyTankDialog({
     flag: dueCare.includes(kind) ? b.status.flag : undefined,
   })
   return (
-    <ModalFrame eyebrow={w.emptyTankEyebrow} onClose={onClose} title={dirty ? c.needs(vessel.name) : w.emptyTank(vessel.name)}>
+    <ModalFrame eyebrow={w.emptyTankEyebrow} onClose={onClose} title={dirty ? c.needs(vessel.name) : stored ? r.title(vessel.name) : w.emptyTank(vessel.name)}>
       {status && (
         <div className={`empty-tank-storage ${status.tone}`}>
           <span aria-hidden="true" className="empty-tank-storage-mark">
@@ -440,14 +443,14 @@ export function EmptyTankDialog({
       )}
       <ChoiceList
         choices={[
-          ...(dirty
+          ...(dirty || stored
             ? [
-                { id: 'clean:mark', title: c.mark, mark: <Icon name="spark" size={16} /> },
+                { id: 'clean:mark', title: stored ? r.mark : c.mark, mark: <Icon name="spark" size={16} /> },
                 ...(onOrderCleaning
                   ? [
                       cleaningOrder
-                        ? { id: 'clean:order', title: c.open(cleaningOrder.code), description: c.ordered, mark: <Icon name="clipboard" size={16} /> }
-                        : { id: 'clean:order', title: c.order, mark: <Icon name="clipboard" size={16} /> },
+                        ? { id: 'clean:order', title: c.open(cleaningOrder.code), description: stored ? r.ordered : c.ordered, mark: <Icon name="clipboard" size={16} /> }
+                        : { id: 'clean:order', title: stored ? r.order : c.order, mark: <Icon name="clipboard" size={16} /> },
                     ]
                   : []),
                 { id: '', title: c.startAnyway, mark: <Icon name="plus" size={16} /> },

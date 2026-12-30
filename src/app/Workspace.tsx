@@ -713,13 +713,15 @@ export function Workspace({
   const setupOffered = mode === 'cloud' && can.manage && setupLeft > 0
   const showSetup = setupOffered && !setupDismissed
 
-  /** Records tanks as cleaned now: from the map, the Tanks list, or a new batch's dialog. */
+  /** Records tanks as cleaned now: from the map, the Tanks list, or a new batch's dialog; barrels in storage as drained and rinsed. */
   const handleMarkClean = (vesselIds: string[]): string | null => {
     try {
       // oxlint-disable-next-line react/purity -- runs when a tank is marked cleaned, not while rendering
       const at = new Date().toISOString()
+      const marked = vesselIds.flatMap((id) => vessels.filter((item) => item.id === id))
       setVessels(vesselIds.reduce((next, vesselId) => markVesselClean(next, vesselId, at), vessels))
-      showNotice(strings.tanks.cleaning.done(vesselIds.flatMap((id) => vessels.filter((item) => item.id === id).map((item) => item.name))))
+      const names = marked.map((item) => item.name)
+      showNotice(marked.every((item) => item.cleanliness === 'stored') ? strings.barrels.rinsing.done(names) : strings.tanks.cleaning.done(names))
       return null
     } catch (error) {
       return error instanceof Error ? error.message : strings.tanks.cleaning.failed
@@ -1316,7 +1318,11 @@ export function Workspace({
           message = `${order.code} done. ${vessel.name} holds a batch, so it wasn't marked as cleaned.`
         } else if (vessel.cleanliness !== 'clean') {
           setVessels((current) => markVesselClean(current, vessel.id, at))
-          message = `${order.code} done, and ${vessel.name} is recorded as cleaned.`
+          // A barrel in storage was drained and rinsed (5A).
+          message =
+            vessel.cleanliness === 'stored'
+              ? strings.barrels.rinsing.orderDone(order.code, vessel.name)
+              : `${order.code} done, and ${vessel.name} is recorded as cleaned.`
         }
       }
       if (action === 'done') afterDone(order, message)

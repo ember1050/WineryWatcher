@@ -1342,6 +1342,19 @@ export const en = {
       skip: 'Start without rinsing',
       reason: 'Reason for starting without rinsing',
     },
+    /** An empty barrel in storage (Emma 2026-12-30, 5A): drained and rinsed now, or an order for it, as a tank is cleaned. */
+    rinsing: {
+      title: (name: string) => `${name} is in storage`,
+      mark: 'Mark drained and rinsed',
+      order: 'Order rinsing',
+      ordered: 'Rinsing ordered',
+      /** The order's name. */
+      name: 'Drain and rinse',
+      done: (barrels: string[]) => `${listOf(barrels)} recorded as drained and rinsed.`,
+      /** In its order's window, until it's done. */
+      note: (barrel: string) => `Marking this order done records ${barrel} as drained and rinsed.`,
+      orderDone: (code: string, barrel: string) => `${code} done, and ${barrel} is recorded as drained and rinsed.`,
+    },
     settings: {
       title: 'Barrel care',
       sulfurWeeks: 'Burn sulfur again after (weeks)',

@@ -139,10 +139,14 @@ export function WorkOrderModal({
     (set) => setMeasurements(set, state.analysisDefinitions).length > 0,
   )
   const checkSet = checks ? checkReadingSet(readingSets) : undefined
+  // A barrel in storage is drained and rinsed (Emma 2026-12-30, 5A): its order is for it, not among the tanks to clean.
+  const rinsing = (cleanTankIds ?? []).flatMap((id) => vessels.filter((vessel) => vessel.id === id && vessel.cleanliness === 'stored'))
   // What the order starts with, and goes back to once a template is taken off.
   const initialType: WorkOrderType = plan ? plannedOrderTypes[plan.kind] : cleanTankIds ? 'Cleaning' : batches ? 'Analysis' : 'General'
   const initialName = cleanTankIds
-    ? strings.workOrders.steps.cleanName
+    ? rinsing.length > 0
+      ? strings.barrels.rinsing.name
+      : strings.workOrders.steps.cleanName
     : plan && batch
       ? strings.workOrders.planName[plan.kind](batch.number)
       : batch
@@ -153,7 +157,7 @@ export function WorkOrderModal({
   const [type, setType] = useState<WorkOrderType>(initialType)
   const [name, setName] = useState(initialName)
   // What it's for (Emma 2026-12-30, 7A): the tanks or wines it opened with, changed here; none for a general job.
-  const initialTargets: TargetKey[] = tanks ? tanks.map(tankKey) : batches ? batches.map(wineKey) : batch ? [wineKey(batch)] : []
+  const initialTargets: TargetKey[] = tanks ? tanks.map(tankKey) : batches ? batches.map(wineKey) : batch ? [wineKey(batch)] : rinsing.map(tankKey)
   const [targetKeys, setTargetKeys] = useState<TargetKey[]>(initialTargets)
   const [choosingTargets, setChoosingTargets] = useState(false)
   const targets = targetsOf(targetKeys, vessels, state.batches)
@@ -166,7 +170,7 @@ export function WorkOrderModal({
   )
   const [estimate, setEstimate] = useState('')
   const [comment, setComment] = useState('')
-  const [tankIds, setTankIds] = useState<string[]>(cleanTankIds ?? [])
+  const [tankIds, setTankIds] = useState<string[]>(() => (cleanTankIds ?? []).filter((id) => !rinsing.some((vessel) => vessel.id === id)))
   const [readingSetId, setReadingSetId] = useState(checkSet?.id ?? readingSets[0]?.id ?? '')
   // A treatment adds products to wines (Emma 2026-12-28), each planned in its wine's Treatment dialog (2026-12-30, 3A).
   const catalog = { products: state.treatmentProducts, lots: state.inventoryLots }
@@ -883,7 +887,9 @@ export function WorkOrderWindow({
           </p>
         )}
         {order.type === 'Cleaning' && vessel && order.status !== 'done' && order.status !== 'cancelled' && (
-          <p className="order-note">Marking this order done records {vessel.name} as cleaned.</p>
+          <p className="order-note">
+            {vessel.cleanliness === 'stored' ? strings.barrels.rinsing.note(vessel.name) : `Marking this order done records ${vessel.name} as cleaned.`}
+          </p>
         )}
         {!canEdit && order.comment && <p className="order-description">{order.comment}</p>}
         <LinkList label={strings.links.title} links={order.links ?? []} />
