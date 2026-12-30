@@ -24,6 +24,7 @@ export function PlannedTreatments({
   onChange,
   onRemove,
   products,
+  unstocked = [],
   vessels,
   wines,
 }: {
@@ -36,6 +37,8 @@ export function PlannedTreatments({
   onChange?: (line: PlannedTreatment) => void
   onRemove: (key: string) => void
   products: TreatmentProduct[]
+  /** A template's products with no lot in stock, planned for no wine (1A). */
+  unstocked?: string[]
   vessels: Vessel[]
   /** How many wines the order is for: a treatment added goes to each. */
   wines: number
@@ -91,6 +94,7 @@ export function PlannedTreatments({
           ))}
         </ol>
       )}
+      {unstocked.length > 0 && <Note>{a.noStock(unstocked)}</Note>}
       {onAdd && (
         <div className={styles.add}>
           <Button icon="plus" onClick={onAdd} size="small">

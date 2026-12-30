@@ -176,3 +176,20 @@
 .typedStep > :first-child {
   flex: 1;
 }
+
+/* A Treatment template's product (1A): the product, its dose and unit, and ✕, wrapping on a narrow screen. */
+.productRow {
+  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.productRow > :first-child {
+  flex: 2 1 12em;
+}
+
+.productRow > :nth-child(2),
+.productRow > :nth-child(3) {
+  flex: 1 1 6em;
+}

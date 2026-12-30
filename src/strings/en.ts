@@ -301,11 +301,12 @@ export const en = {
       estimate: 'Estimated minutes',
       estimateInvalid: 'Estimated minutes must be a whole number, 0 or more.',
       details: 'Description',
-      summary: (type: string, minutes?: number, fields = 0, steps = 0, severalTanks = false) =>
+      summary: (type: string, minutes?: number, fields = 0, steps = 0, severalTanks = false, products = 0) =>
         [
           type,
           minutes === undefined ? '' : `${minutes} min`,
           fields === 0 ? '' : fields === 1 ? '1 field' : `${fields} fields`,
+          products === 0 ? '' : products === 1 ? '1 product' : `${products} products`,
           steps === 0 ? '' : steps === 1 ? '1 step' : `${steps} steps`,
           severalTanks ? 'for several tanks' : '',
         ]
@@ -319,6 +320,15 @@ export const en = {
       addStep: 'Add step',
       stepAdded: 'Checklist step · added when saved',
       stepTaken: (name: string) => (name ? `A work-order field is already called ${name}.` : 'Enter a name for the step.'),
+      /** A Treatment's products, each wine an order from it is for gets (1A). */
+      products: 'Products',
+      productsHint: 'Each wine the order is for gets these.',
+      noProducts: 'Add a product under Products first.',
+      product: 'Product',
+      dose: 'Dose',
+      doseUnit: 'Unit',
+      addProduct: 'Add a product',
+      removeProduct: (product: string) => `Remove ${product}`,
       optional: 'Optional',
       optionalItem: (name: string) => `${name} optional`,
       readingSet: 'Measurements',
@@ -342,7 +352,7 @@ export const en = {
         /** For work that moves wine, planned for each order. */
         planned: 'Once its move is planned, the plan shows in it too.',
         tanks: (count: number) => (count === 1 ? 'Shown with one of your tanks.' : `Shown with ${count} of your tanks.`),
-        /** An analysis, shown for the wine in the winery's first tank (1A). */
+        /** An analysis or a treatment, shown for the wine in the winery's first tank (1A). */
         wine: 'Shown with one of your wines.',
       },
     },
@@ -1056,6 +1066,8 @@ export const en = {
       amount: 'Amount',
       dose: 'Dose',
       noProducts: 'Add a treatment product in Settings first.',
+      /** A treatment template's products with no lot in stock (1A). */
+      noStock: (products: string[]) => `No stock of ${listOf(products)}, so ${products.length === 1 ? "it isn't" : "they aren't"} planned.`,
       doseInvalid: 'Enter a dose above zero for each product.',
       amountInvalid: 'Enter an amount above zero for each addition.',
       none: 'Add a treatment first.',

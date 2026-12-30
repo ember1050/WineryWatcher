@@ -84,6 +84,15 @@ describe('copying setup from another winery (Emma 2026-12-29, 4B)', () => {
     ])
   })
 
+  it("points a treatment template's products at this winery's of those names (Emma 2026-12-30, 1A)", () => {
+    const source = sampleWineryState()
+    source.workOrderTemplates = source.workOrderTemplates.filter((item) => item.id === 'template-add-nutrients')
+    const target = emptyWineryState()
+    target.treatmentProducts = [product('fermaid-here', 'Fermaid O', { inventoryUnit: 'kg' })]
+    const copy = copySetup(source, target, ['templates'], counter())
+    expect(copy.changes.workOrderTemplates?.[0]?.products).toEqual([{ productId: 'fermaid-here', dosage: 25, dosageUnit: 'g/hL' }])
+  })
+
   it("leaves out the app's own forms when both have them unchanged, and copies one deleted here as this winery's", () => {
     const source = sampleWineryState()
     const kept = copySetup(source, starterWineryState(), ['forms'], counter())

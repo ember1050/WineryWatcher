@@ -3,6 +3,7 @@ import type {
   AnalysisDefinition,
   CategoryDefinition,
   Cellar,
+  DosageUnit,
   QualityGradeDefinition,
   TreatmentProduct,
   VarietyDefinition,
@@ -15,7 +16,7 @@ import { winerySettings, workOrderTypes } from '../../domain/domain'
 import { wineryForms } from '../../domain/forms'
 import { stepTemplateChoices } from '../../domain/workOrderSteps'
 import { forSeveralTanks } from '../../domain/rounds'
-import { standardDoseText } from '../../domain/dosage'
+import { dosageUnitsFor, standardDoseText } from '../../domain/dosage'
 import { cellarRemoval } from '../../domain/removal'
 import { strings } from '../../strings'
 import { workOrderLabel } from '../../systems/fields'
@@ -306,7 +307,7 @@ function OrderTemplatesSection() {
         items={data.state.workOrderTemplates}
         move={move}
         label={s.orders.title}
-        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes, item.items?.length, item.stepTemplateIds?.length, item.severalTanks)}
+        meta={(item) => s.orders.summary(item.type, item.estimatedMinutes, item.items?.length, item.stepTemplateIds?.length, item.severalTanks, item.type === 'Treatment' ? item.products?.length : 0)}
       />
     </Panel>
   )
@@ -329,8 +330,21 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
   const [stepIds, setStepIds] = useState<string[]>(item?.stepTemplateIds ?? [])
   // One order for several tanks, a row each (#15), for general work or a cleaning.
   const [severalTanks, setSeveralTanks] = useState(item?.severalTanks === true)
+  // A Treatment's products at their doses (Emma 2026-12-30, 1A), doses as typed.
+  const activeProducts = state.treatmentProducts.filter((product) => product.active)
+  const [products, setProducts] = useState(() =>
+    (item?.products ?? []).map((row) => ({ key: crypto.randomUUID(), productId: row.productId, dosage: String(row.dosage), dosageUnit: row.dosageUnit })),
+  )
+  const addProduct = () => {
+    const first = activeProducts.find((product) => !products.some((row) => row.productId === product.id)) ?? activeProducts[0]
+    if (first) setProducts((current) => [...current, { key: crypto.randomUUID(), productId: first.id, dosage: String(first.standardDosage), dosageUnit: first.dosageUnit }])
+  }
+  const changeProduct = (key: string, changes: Partial<(typeof products)[number]>) =>
+    setProducts((current) => current.map((row) => (row.key === key ? { ...row, ...changes } : row)))
+  const treating = draft.type === 'Treatment'
   // What's saved and shown: steps typed in become fields once saved, so the preview has the fields there already.
   const savedItems = items.flatMap((row) => ('newStep' in row ? [] : [row]))
+  const productDoses = products.flatMap((row) => (Number(row.dosage) > 0 ? [{ productId: row.productId, dosage: Number(row.dosage), dosageUnit: row.dosageUnit }] : []))
   const stepChoices = stepTemplateChoices({ id: item?.id ?? '', type: draft.type as WorkOrderType }, state.workOrderTemplates)
   const stepTemplateIds = stepIds.filter((id) => stepChoices.some((choice) => choice.id === id))
   const minutes = Number(draft.estimate)
@@ -349,6 +363,7 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
               items,
               stepTemplateIds,
               severalTanks,
+              products: treating ? products.map(({ productId, dosage, dosageUnit }) => ({ productId, dosage, dosageUnit })) : undefined,
             }) && onDone()
           }
           submitLabel={item ? c.save : s.orders.add}
@@ -370,6 +385,69 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
             <TextArea rows={2} {...bind('description')} />
           </Field>
           <WorkOrderFieldsEditor items={items} onChange={setItems} />
+          {treating && (
+            <fieldset className={styles.measurements} data-wide>
+              <legend className={styles.legend}>{s.orders.products}</legend>
+              {products.map((row) => {
+                const product = state.treatmentProducts.find((candidate) => candidate.id === row.productId)
+                const name = product?.name ?? ''
+                return (
+                  <div className={styles.productRow} key={row.key}>
+                    <Field label={s.orders.product}>
+                      <Select
+                        aria-label={`${s.orders.product}: ${name}`}
+                        onChange={(event) => {
+                          const next = state.treatmentProducts.find((candidate) => candidate.id === event.target.value)
+                          if (next) changeProduct(row.key, { productId: next.id, dosage: String(next.standardDosage), dosageUnit: next.dosageUnit })
+                        }}
+                        value={row.productId}
+                      >
+                        {[...activeProducts, ...(product && !product.active ? [product] : [])].map((candidate) => (
+                          <option key={candidate.id} value={candidate.id}>
+                            {candidate.name}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label={s.orders.dose}>
+                      <Input
+                        aria-label={`${s.orders.dose}: ${name}`}
+                        inputMode="decimal"
+                        min="0"
+                        onChange={(event) => changeProduct(row.key, { dosage: event.target.value })}
+                        step="any"
+                        type="number"
+                        value={row.dosage}
+                      />
+                    </Field>
+                    <Field label={s.orders.doseUnit}>
+                      <Select aria-label={`${s.orders.doseUnit}: ${name}`} onChange={(event) => changeProduct(row.key, { dosageUnit: event.target.value as DosageUnit })} value={row.dosageUnit}>
+                        {(product ? dosageUnitsFor(product) : [row.dosageUnit]).map((unit) => (
+                          <option key={unit}>{unit}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Button
+                      aria-label={s.orders.removeProduct(name)}
+                      icon="close"
+                      onClick={() => setProducts((current) => current.filter((other) => other.key !== row.key))}
+                      size="small"
+                      title={s.orders.removeProduct(name)}
+                      variant="ghost"
+                    />
+                  </div>
+                )
+              })}
+              {activeProducts.length > 0 && (
+                <div>
+                  <Button icon="plus" onClick={addProduct} size="small">
+                    {s.orders.addProduct}
+                  </Button>
+                </div>
+              )}
+              <small className={styles.formRowNote}>{activeProducts.length > 0 || products.length > 0 ? s.orders.productsHint : s.orders.noProducts}</small>
+            </fieldset>
+          )}
           {forSeveralTanks(draft.type as WorkOrderType) && (
             <CheckboxField checked={severalTanks} label={s.orders.severalTanks} onChange={(event) => setSeveralTanks(event.target.checked)} wide />
           )}
@@ -411,6 +489,7 @@ function OrderTemplateForm({ item, onDone }: FormProps<WorkOrderTemplate>) {
               readingSetId: draft.readingSetId || undefined,
               stepTemplateIds,
               severalTanks,
+              products: treating ? productDoses : undefined,
             }}
           />
         </div>

@@ -7,6 +7,7 @@ import { templateSteps } from '../../domain/workOrderSteps'
 import { strings } from '../../strings'
 import { useWinery } from '../../systems/winery'
 import { Icon } from '../../ui/ui'
+import { additionLines, templateTreatments } from './additionsDraft'
 import styles from './TemplatePreview.module.css'
 import { WorkOrderWindow } from './WorkOrderDialogs'
 
@@ -25,7 +26,7 @@ const nothing = () => null
 export function TemplatePreview({
   template,
 }: {
-  template: Pick<WorkOrderTemplate, 'name' | 'type' | 'estimatedMinutes' | 'description' | 'items' | 'readingSetId' | 'stepTemplateIds' | 'severalTanks'>
+  template: Pick<WorkOrderTemplate, 'name' | 'type' | 'estimatedMinutes' | 'description' | 'items' | 'readingSetId' | 'stepTemplateIds' | 'severalTanks' | 'products'>
 }) {
   const { state } = useWinery().data
   // As if made now by whoever is looking; what it's for comes with each order.
@@ -42,14 +43,19 @@ export function TemplatePreview({
   const byName = [...state.vessels].sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
   // Over several tanks, a row each: shown with the first of the winery's tanks.
   const tanks = template.severalTanks && forSeveralTanks(template.type) ? byName.slice(0, sampleTanks) : []
-  // An analysis is for wines (Emma 2026-12-30, 1A): shown with the wine in the first tank that has one.
+  // An analysis or a treatment is for wines (Emma 2026-12-30, 1A): shown with the wine in the first tank that has one.
   const sampleTank = byName.find((vessel) => state.batches.some((batch) => batch.id === vessel.batchId && isWorkable(batch)))
   const sample = sampleTank && state.batches.find((batch) => batch.id === sampleTank.batchId)
   // What an analysis measures: its template's reading set, or the first, as a new order has.
   const readingSets = wineryForms(winerySettings(state.settings), 'reading').filter((set) => setMeasurements(set, state.analysisDefinitions).length > 0)
   const set = template.type === 'Analysis' ? (readingSets.find((item) => item.id === template.readingSetId) ?? readingSets[0]) : undefined
   const measured = sample && set ? { batchIds: [sample.id], metricIds: setMeasurements(set, state.analysisDefinitions).map((item) => item.id) } : undefined
-  const forSample = sampleTank && sample && measured ? strings.workOrders.perTank.target(vesselLabel(sampleTank), sample.number) : undefined
+  // A treatment's products, at their doses for that wine.
+  const catalog = { products: state.treatmentProducts, lots: state.inventoryLots }
+  const treated = template.type === 'Treatment' && sample ? additionLines(templateTreatments(template.products ?? [], [sample], catalog), catalog) : undefined
+  // Numbered rather than random, so the window isn't drawn afresh each time.
+  const additions = treated && 'lines' in treated ? treated.lines.map((line, index) => ({ ...line, id: `template-preview-addition-${index}` })) : undefined
+  const forSample = sampleTank && sample && (measured || additions) ? strings.workOrders.perTank.target(vesselLabel(sampleTank), sample.number) : undefined
   const order: WorkOrder = {
     ...made,
     id: 'template-preview',
@@ -57,6 +63,7 @@ export function TemplatePreview({
     type: template.type,
     name: template.name.trim() || t.untitled,
     target: forSample ?? made.target,
+    batchId: additions ? sample?.id : undefined,
     estimatedMinutes: template.estimatedMinutes,
     comment: template.description.trim() || undefined,
     items: template.items?.length ? template.items : undefined,
@@ -67,6 +74,7 @@ export function TemplatePreview({
         : measured
           ? { kind: 'analysis', ...measured }
           : undefined,
+    additions,
   }
   // Each step as an order made from its template.
   const steps = templateSteps(template, state.workOrderTemplates).reduce<WorkOrder[]>((before, choice) => {
@@ -111,7 +119,9 @@ export function TemplatePreview({
           key={JSON.stringify([order, steps])}
           now={now}
           onAction={nothing}
+          onAdditionsChange={nothing}
           onAddStep={nothing}
+          onBookAddition={additions ? nothing : undefined}
           onBookRound={order.round ? nothing : undefined}
           onFieldsChange={nothing}
           onFinalize={finalizes ? nothing : undefined}

@@ -13,6 +13,7 @@ import type {
   VarietyDefinition,
   Vessel,
   WorkOrder,
+  WorkOrderTemplate,
 } from './types'
 
 // What can be removed: delete what nothing uses; archive what history needs.
@@ -122,7 +123,7 @@ export const varietyInUse = (variety: Pick<VarietyDefinition, 'name'>, batches: 
 export const gradeInUse = (grade: Pick<QualityGradeDefinition, 'name'>, batches: Batch[]) =>
   batches.some((batch) => sameName(batch.qualityGrade, grade.name))
 
-/** A product is in use while stock was received of it, a plan adds it, or a work order applies it. */
+/** A product is in use while stock was received of it, a plan or a work-order template adds it, or a work order applies it. */
 export function productInUse(
   productId: string,
   records: {
@@ -130,6 +131,7 @@ export function productInUse(
     planTemplates: FermentationPlanTemplate[]
     fermentationPlans: FermentationPlan[]
     workOrders: WorkOrder[]
+    workOrderTemplates: WorkOrderTemplate[]
   },
 ) {
   const planned = (stages: Array<{ additions: PlannedAddition[] }>) =>
@@ -138,6 +140,7 @@ export function productInUse(
     records.inventoryLots.some((lot) => lot.productId === productId) ||
     records.planTemplates.some((template) => planned(template.stages)) ||
     records.fermentationPlans.some((plan) => planned(plan.stages)) ||
+    records.workOrderTemplates.some((template) => Boolean(template.products?.some((row) => row.productId === productId))) ||
     records.workOrders.some(
       (order) =>
         (order.operation?.kind === 'treatment' && order.operation.input.productId === productId) ||

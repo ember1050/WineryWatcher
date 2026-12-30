@@ -401,6 +401,14 @@ describe('work-order templates', () => {
       'A work-order field is already called Pumping time.',
     )
   })
+
+  it("keeps a treatment's products, each at a dose above zero (Emma 2026-12-30, 1A)", () => {
+    const treatment = save({ type: 'Treatment', products: [{ productId: 'product-fermaid-o', dosage: '25', dosageUnit: 'g/hL' }] })
+    expect(treatment.changes.workOrderTemplates!.at(-1)?.products).toEqual([{ productId: 'product-fermaid-o', dosage: 25, dosageUnit: 'g/hL' }])
+    expect(save({ products: [{ productId: 'product-fermaid-o', dosage: '25', dosageUnit: 'g/hL' }] }).changes.workOrderTemplates!.at(-1)?.products).toBeUndefined()
+    expect(() => save({ type: 'Treatment', products: [{ productId: 'product-fermaid-o', dosage: '0', dosageUnit: 'g/hL' }] })).toThrow('Enter a dose above zero')
+    expect(() => save({ type: 'Treatment', products: [{ productId: 'gone', dosage: '25', dosageUnit: 'g/hL' }] })).toThrow('This product no longer exists.')
+  })
 })
 
 describe('reading sets (#8)', () => {
@@ -658,7 +666,7 @@ describe('deleting setup items', () => {
     )
   })
 
-  it('deletes a product until stock, a plan, or a work order or round uses it', () => {
+  it('deletes a product until stock, a plan, a work-order template, or a work order or round uses it', () => {
     const product = { ...state.treatmentProducts[0], id: 'product-new', name: 'Tannin X' }
     const added = { ...state, treatmentProducts: [...state.treatmentProducts, product] }
     const additions: PlannedAddition[] = [{ productId: product.id, dosage: 10 }]
@@ -676,6 +684,9 @@ describe('deleting setup items', () => {
     expect(canDeleteItem({ ...added, workOrders: [order] }, 'treatmentProducts', product.id)).toBe(false)
     const round = { ...state.workOrders[0], operation: undefined, round: { kind: 'treatment' as const, batchIds: ['batch'], productId: product.id, dosage: 1, dosageUnit: 'g/hL' as const } }
     expect(canDeleteItem({ ...added, workOrders: [round] }, 'treatmentProducts', product.id)).toBe(false)
+    // A work-order template that adds it (Emma 2026-12-30, 1A), as a plan template does.
+    const adds = { ...state.workOrderTemplates[0], type: 'Treatment' as const, products: [{ productId: product.id, dosage: 1, dosageUnit: 'g/hL' as const }] }
+    expect(canDeleteItem({ ...added, workOrderTemplates: [adds] }, 'treatmentProducts', product.id)).toBe(false)
   })
 
   it('deletes templates, as plans and orders made from them keep their own copy', () => {

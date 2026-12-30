@@ -231,6 +231,8 @@ export function copySetup(
       if (item.items) made.items = item.items.map((row) => ({ ...row, fieldId: field(row.fieldId) }))
       if (item.readingSetId) made.readingSetId = readingSet(item.readingSetId)
       if (item.stepTemplateIds) made.stepTemplateIds = item.stepTemplateIds.map(template)
+      // A treatment's products are this winery's of those names (1A).
+      if (item.products) made.products = item.products.map((row) => ({ ...row, productId: product(row.productId) }))
       out.workOrderTemplates.push(made)
     })
   }

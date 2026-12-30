@@ -1,6 +1,6 @@
 import { additionQuantity } from '../../domain/additions'
 import { isLotUsable } from '../../domain/inventory'
-import type { AdditionLine, Batch, DosageUnit, InventoryLot, PlannedOperation, TreatmentApplicationInput, TreatmentProduct } from '../../domain/types'
+import type { AdditionLine, Batch, DosageUnit, InventoryLot, PlannedOperation, TemplateProduct, TreatmentApplicationInput, TreatmentProduct } from '../../domain/types'
 import { strings } from '../../strings'
 
 const a = strings.workOrders.additions
@@ -14,6 +14,8 @@ export interface PlannedTreatment {
   dosage: number
   dosageUnit: DosageUnit
   quantity: number
+  /** Brought by the template chosen (1A): it goes when the template does, unless changed since. */
+  brought?: true
 }
 
 export interface Catalog {
@@ -52,6 +54,21 @@ export function sameFor(line: PlannedTreatment, wine: Pick<Batch, 'id' | 'curren
   const lot = catalog.lots.find((item) => item.id === line.lotId)
   const quantity = product && lot ? additionQuantity(wine.currentVolumeL, line, product, lot.unit) : undefined
   return quantity !== undefined && quantity > 0 ? { ...line, key: crypto.randomUUID(), batchId: wine.id, quantity } : undefined
+}
+
+/**
+ * A Treatment template's products for each wine (Emma 2026-12-30, 1A): from the product's oldest lot with stock, the
+ * amount for the wine's volume. A product with no lot in stock is left out.
+ */
+export function templateTreatments(products: TemplateProduct[], wines: Array<Pick<Batch, 'id' | 'currentVolumeL'>>, catalog: Catalog): PlannedTreatment[] {
+  return wines.flatMap((wine) =>
+    products.flatMap((row): PlannedTreatment[] => {
+      const lot = lotsOf(catalog.lots, row.productId)[0]
+      if (!lot) return []
+      const line = sameFor({ key: '', batchId: wine.id, productId: row.productId, lotId: lot.id, dosage: row.dosage, dosageUnit: row.dosageUnit, quantity: 0 }, wine, catalog)
+      return line ? [{ ...line, brought: true }] : []
+    }),
+  )
 }
 
 /** A planned treatment as its Treatment dialog opens it again, to change. */

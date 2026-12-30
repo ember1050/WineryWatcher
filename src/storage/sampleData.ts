@@ -210,6 +210,16 @@ export const initialWorkOrderTemplates: WorkOrderTemplate[] = [
     active: true,
   },
   {
+    // Its products are planned for each wine an order from it is for (1A).
+    id: 'template-add-nutrients',
+    name: 'Add nutrients',
+    type: 'Treatment',
+    estimatedMinutes: 15,
+    description: 'Dissolve the nutrient in a little of the wine, then stir it in.',
+    products: [{ productId: 'product-fermaid-o', dosage: 25, dosageUnit: 'g/hL' }],
+    active: true,
+  },
+  {
     id: 'template-clean-tank',
     name: 'Clean and sanitize tank',
     type: 'Cleaning',

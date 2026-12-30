@@ -30,6 +30,7 @@ import type {
   Positioned,
   QualityGradeDefinition,
   ReadingSet,
+  TemplateProduct,
   TreatmentApplicationInput,
   TreatmentProduct,
   VarietyDefinition,
@@ -253,6 +254,8 @@ export interface TemplateInput {
   stepTemplateIds?: string[]
   /** One order for several tanks, a row each (#15), for general work or a cleaning; left out, the template keeps its own. */
   severalTanks?: boolean
+  /** A Treatment's products, doses as typed (Emma 2026-12-30, 1A); left out, the template keeps its own. */
+  products?: Array<{ productId: string; dosage: string; dosageUnit: DosageUnit }>
 }
 
 /** A checklist step typed into a template (Emma 2026-12-30, 1A): a work-order field once the template is saved. */
@@ -294,6 +297,14 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
   // Only templates that may be steps of this one's orders, each once.
   const allowed = new Set(stepTemplateChoices({ id, type: input.type }, state.workOrderTemplates).map((item) => item.id))
   const stepTemplateIds = input.stepTemplateIds?.filter((stepId, index, all) => allowed.has(stepId) && all.indexOf(stepId) === index)
+  // A treatment's products, each a product of the winery's at a dose above zero.
+  const products = input.products?.map((row): TemplateProduct => {
+    const product = state.treatmentProducts.find((item) => item.id === row.productId)
+    const dosage = Number(row.dosage)
+    if (!product) throw new CommandError(strings.workOrders.round.productMissing)
+    if (!(dosage > 0)) throw new CommandError(strings.workOrders.additions.doseInvalid)
+    return { productId: product.id, dosage, dosageUnit: row.dosageUnit }
+  })
   const template: WorkOrderTemplate = {
     // What a later version of the app adds to a template stays when this one saves it.
     ...existing,
@@ -307,6 +318,7 @@ export const saveWorkOrderTemplate: Command<TemplateInput> = (state, input) => {
     readingSetId: input.readingSetId === undefined ? existing?.readingSetId : input.readingSetId || undefined,
     stepTemplateIds: stepTemplateIds === undefined ? existing?.stepTemplateIds : stepTemplateIds.length > 0 ? stepTemplateIds : undefined,
     severalTanks: forSeveralTanks(input.type) && (input.severalTanks ?? existing?.severalTanks) ? true : undefined,
+    products: input.type !== 'Treatment' ? undefined : products === undefined ? existing?.products : products.length > 0 ? products : undefined,
     ...keptPlace(existing),
   }
   return {

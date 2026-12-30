@@ -422,6 +422,15 @@ export interface WorkOrderTemplate extends Positioned {
   stepTemplateIds?: string[]
   /** For several tanks, one order with a row each, for general work or a cleaning (#15). Older records lack it. */
   severalTanks?: boolean
+  /** A Treatment's products (Emma 2026-12-30, 1A): each wine an order from it is for gets them, at these doses. Older records lack it. */
+  products?: TemplateProduct[]
+}
+
+/** A product a Treatment template adds, at its dose. */
+export interface TemplateProduct {
+  productId: string
+  dosage: number
+  dosageUnit: DosageUnit
 }
 
 /** The app's own work-order fields, which a winery can rename (#15). */

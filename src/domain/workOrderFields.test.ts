@@ -113,7 +113,7 @@ describe('the work-order fields a winery starts with (#15)', () => {
   it.each([
     ['the demo', sampleWineryState()],
     ['a new winery', starterWineryState()],
-  ])('%s has every field, list, reading set, and step template its templates ask for', (_, state) => {
+  ])('%s has every field, list, reading set, product, and step template its templates ask for', (_, state) => {
     const settings = winerySettings(state.settings)
     const fieldIds = wineryFields(settings, 'work-order').map((field) => field.id)
     const asked = state.workOrderTemplates.flatMap((template) => (template.items ?? []).map((item) => item.fieldId))
@@ -123,6 +123,10 @@ describe('the work-order fields a winery starts with (#15)', () => {
     const sets = state.workOrderTemplates.flatMap((template) => (template.readingSetId ? [template.readingSetId] : []))
     expect(sets).toEqual(['reading-lab-panel', 'reading-fermentation-check'])
     expect(sets.filter((id) => !setIds.includes(id))).toEqual([])
+    // A treatment's products (Emma 2026-12-30, 1A).
+    const products = state.workOrderTemplates.flatMap((template) => (template.products ?? []).map((row) => row.productId))
+    expect(products).toEqual(['product-fermaid-o'])
+    expect(products.filter((id) => !state.treatmentProducts.some((product) => product.id === id && product.active))).toEqual([])
     const steps = state.workOrderTemplates.flatMap((template) => template.stepTemplateIds ?? [])
     expect(steps).toEqual(['template-filtration'])
     expect(steps.filter((id) => !state.workOrderTemplates.some((template) => template.id === id))).toEqual([])
