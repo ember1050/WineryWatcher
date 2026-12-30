@@ -1,184 +1,102 @@
 import { useState } from 'react'
 import { formatDateTime, vesselLabel } from '../../domain/domain'
-import { dosageUnitsFor, doseText, measuresIngredient } from '../../domain/dosage'
+import { doseText, measuresIngredient } from '../../domain/dosage'
 import { formatNumber } from '../../domain/format'
 import { lotLabel } from '../../domain/inventory'
-import type { AdditionLine, Batch, DosageUnit, InventoryLot, TreatmentProduct, Vessel } from '../../domain/types'
+import type { AdditionLine, Batch, InventoryLot, TreatmentProduct, Vessel } from '../../domain/types'
 import { strings } from '../../strings'
 import { Button } from '../../ui/Button'
 import { Note } from '../../ui/Note'
-import { draftLines, lotsOf, newDraftProduct, type AdditionsDraft, type DraftProduct } from './additionsDraft'
+import styles from './PlannedTreatments.module.css'
+import { lotsOf, type PlannedTreatment } from './additionsDraft'
 
 const a = strings.workOrders.additions
 
-/** What a new treatment order adds (Emma 2026-12-28): its products, then each wine's addition, its lot and amount to change. */
-export function AdditionsEditor({
-  draft,
-  onChange,
-  onChooseWine,
-  products,
+/**
+ * A new treatment order's planned treatments (Emma 2026-12-30, 3A), by wine: each product's dose, lot and amount,
+ * to change in its Treatment dialog or take out; then Add another treatment.
+ */
+export function PlannedTreatments({
+  batches,
+  lines,
   lots,
+  onAdd,
+  onChange,
+  onRemove,
+  products,
   vessels,
   wines,
 }: {
-  draft: AdditionsDraft
-  onChange: (draft: AdditionsDraft) => void
-  /** With no wine yet, picks one, through its Treatment dialog. */
-  onChooseWine?: () => void
-  products: TreatmentProduct[]
+  batches: Batch[]
+  lines: PlannedTreatment[]
   lots: InventoryLot[]
+  /** Opens the Treatment dialog for a treatment to add. */
+  onAdd?: () => void
+  /** Opens a planned treatment's dialog again, to change it. */
+  onChange?: (line: PlannedTreatment) => void
+  onRemove: (key: string) => void
+  products: TreatmentProduct[]
   vessels: Vessel[]
-  wines: Batch[]
+  /** How many wines the order is for: a treatment added goes to each. */
+  wines: number
 }) {
-  const active = products.filter((item) => item.active)
-  const catalog = { products, lots }
-  const lines = draftLines(wines, draft, catalog)
-  const setRow = (key: string, changes: Partial<DraftProduct>) =>
-    onChange({ ...draft, products: draft.products.map((row) => (row.key === key ? { ...row, ...changes } : row)) })
-  const setLine = (key: string, changes: { lotId?: string; amount?: string }) =>
-    onChange({ ...draft, changes: { ...draft.changes, [key]: { ...draft.changes[key], ...changes } } })
-  // A product changed starts its wines over, with its lot and dose.
-  const forgetRow = (key: string) => Object.fromEntries(Object.entries(draft.changes).filter(([line]) => !line.endsWith(`:${key}`)))
-  if (wines.length === 0 && onChooseWine) {
-    return (
-      <div className="work-order-plan">
-        <Button icon="calendar" onClick={onChooseWine} size="small">
-          {a.chooseWine}
-        </Button>
-      </div>
-    )
+  const wineOf = (line: PlannedTreatment) => batches.find((batch) => batch.id === line.batchId)
+  const tankName = (line: PlannedTreatment) => {
+    const tank = vessels.find((vessel) => vessel.id === wineOf(line)?.vesselId)
+    return tank ? vesselLabel(tank) : '—'
   }
-  if (active.length === 0) return <Note>{a.noProducts}</Note>
+  // By tank, in name order; each tank's treatments as planned.
+  const groups = [...new Set(lines.map((line) => line.batchId))]
+    .map((batchId) => lines.filter((line) => line.batchId === batchId))
+    .sort((left, right) => tankName(left[0]).localeCompare(tankName(right[0]), undefined, { numeric: true }))
+  if (!products.some((item) => item.active)) return <Note>{a.noProducts}</Note>
   return (
-    <section aria-label={a.title} className="order-round order-additions-edit form-stack">
-      <h3>{a.products}</h3>
-      {draft.products.map((row) => {
-        const product = products.find((item) => item.id === row.productId)
-        const stock = lotsOf(lots, row.productId, row.lotId)
-        return (
-          <div className="order-addition-product" key={row.key}>
-            <label>
-              <span>{a.product}</span>
-              <select
-                onChange={(event) => {
-                  const next = products.find((item) => item.id === event.target.value)
-                  if (!next) return
-                  onChange({
-                    products: draft.products.map((item) => (item.key === row.key ? { ...newDraftProduct(next, lots), key: row.key } : item)),
-                    changes: forgetRow(row.key),
-                  })
-                }}
-                value={row.productId}
-              >
-                {active.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>{a.lot}</span>
-              {stock.length > 0 ? (
-                <select onChange={(event) => setRow(row.key, { lotId: event.target.value })} value={row.lotId}>
-                  {stock.map((lot) => (
-                    <option key={lot.id} value={lot.id}>
-                      {lotLabel(lot)} · {formatNumber(lot.currentQuantity)} {lot.unit}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <small>{a.noStock(product?.name ?? '')}</small>
-              )}
-            </label>
-            <label className="order-addition-narrow">
-              <span>{a.dose}</span>
-              <input
-                inputMode="decimal"
-                min="0"
-                onChange={(event) => onChange({ products: draft.products.map((item) => (item.key === row.key ? { ...item, dosage: event.target.value } : item)), changes: forgetRow(row.key) })}
-                required
-                step="any"
-                type="number"
-                value={row.dosage}
-              />
-            </label>
-            <label className="order-addition-narrow">
-              <span>{a.doseUnit}</span>
-              <select
-                onChange={(event) => onChange({ products: draft.products.map((item) => (item.key === row.key ? { ...item, dosageUnit: event.target.value as DosageUnit } : item)), changes: forgetRow(row.key) })}
-                value={row.dosageUnit}
-              >
-                {(product ? dosageUnitsFor(product) : [row.dosageUnit]).map((unit) => (
-                  <option key={unit}>{unit}</option>
-                ))}
-              </select>
-            </label>
-            <Button
-              aria-label={a.removeProduct(product?.name ?? '')}
-              icon="close"
-              onClick={() => onChange({ products: draft.products.filter((item) => item.key !== row.key), changes: forgetRow(row.key) })}
-              size="small"
-              title={a.removeProduct(product?.name ?? '')}
-              variant="ghost"
-            />
-          </div>
-        )
-      })}
-      <div>
-        <Button icon="plus" onClick={() => onChange({ ...draft, products: [...draft.products, newDraftProduct(active[0], lots)] })} size="small">
-          {a.addProduct}
-        </Button>
+    <section aria-label={a.planned} className="order-round form-stack">
+      <div className="order-round-heading">
+        <h3>{a.planned}</h3>
       </div>
-      {lines.length > 0 && (
-        <div className="order-round-scroll">
-          <table aria-label={a.title}>
-            <thead>
-              <tr>
-                <th scope="col">{a.tank}</th>
-                <th scope="col">{a.wine}</th>
-                <th scope="col">{a.product}</th>
-                <th scope="col">{a.lot}</th>
-                <th scope="col">{a.amount}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line) => {
-                const tank = vessels.find((vessel) => vessel.id === line.wine.vesselId)
-                const named = `${line.product?.name ?? ''} · ${line.wine.number}`
-                return (
-                  <tr key={line.key}>
-                    <td>{tank ? vesselLabel(tank) : '—'}</td>
-                    <td>{line.wine.number}</td>
-                    <td>{line.product?.name ?? '—'}</td>
-                    <td>
-                      <select aria-label={`${a.lot}: ${named}`} onChange={(event) => setLine(line.key, { lotId: event.target.value })} value={line.lot?.id ?? ''}>
-                        {lotsOf(lots, line.row.productId, line.lot?.id).map((lot) => (
-                          <option key={lot.id} value={lot.id}>
-                            {lotLabel(lot)}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <div className="input-suffix">
-                        <input
-                          aria-label={`${a.amount}: ${named}`}
-                          inputMode="decimal"
-                          min="0"
-                          onChange={(event) => setLine(line.key, { amount: event.target.value })}
-                          step="any"
-                          type="number"
-                          value={line.amount}
-                        />
-                        <b>{line.lot?.unit ?? line.product?.inventoryUnit}</b>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+      {groups.length > 0 && (
+        <ol className={styles.wines}>
+          {groups.map((group) => (
+            <li key={group[0].batchId}>
+              <p className={styles.wine}>
+                <b>{tankName(group[0])}</b> {wineOf(group[0])?.number ?? '—'}
+              </p>
+              <ul>
+                {group.map((line) => {
+                  const product = products.find((item) => item.id === line.productId)
+                  const lot = lots.find((item) => item.id === line.lotId)
+                  const name = product?.name ?? '—'
+                  const said = a.lineLabel(name, wineOf(line)?.number ?? '')
+                  return (
+                    <li key={line.key}>
+                      <strong>{name}</strong>
+                      <span className={styles.amount}>
+                        {formatNumber(line.quantity)} {lot?.unit ?? product?.inventoryUnit}
+                      </span>
+                      <span className={styles.dose}>
+                        {[doseText(line.dosage, line.dosageUnit, product && measuresIngredient(product) ? product.ingredient : null), lot ? lotLabel(lot) : null]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      <span className={styles.actions}>
+                        {onChange && <Button aria-label={a.change(said)} icon="pencil" onClick={() => onChange(line)} size="small" title={a.change(said)} variant="ghost" />}
+                        <Button aria-label={a.remove(said)} icon="close" onClick={() => onRemove(line.key)} size="small" title={a.remove(said)} variant="ghost" />
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      )}
+      {onAdd && (
+        <div className={styles.add}>
+          <Button icon="plus" onClick={onAdd} size="small">
+            {lines.length > 0 ? a.addAnother : a.add}
+          </Button>
+          {wines > 1 && <small>{a.toEach(wines)}</small>}
         </div>
       )}
     </section>

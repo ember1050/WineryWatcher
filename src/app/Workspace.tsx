@@ -2075,6 +2075,7 @@ export function Workspace({
           currentUserId={account?.userId}
           members={assignableMembers}
           onClose={() => setPlannedOrder(null)}
+          onPlanOperation={planForOrder}
           onSubmit={handleCreateWorkOrders}
           orders={workOrders}
           plan={plannedOrder.operation}

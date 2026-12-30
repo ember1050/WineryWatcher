@@ -1031,22 +1031,27 @@ export const en = {
       title: 'Additions',
       /** The order's name until it's given another. */
       name: (products: string[]) => `Add ${listOf(products)}`,
-      products: 'What to add',
-      product: 'Product',
+      /** A new order's treatments, each planned in its wine's Treatment dialog (Emma 2026-12-30, 3A). */
+      planned: 'Planned treatments',
+      add: 'Add a treatment',
+      addAnother: 'Add another treatment',
+      /** Under Add with several wines chosen. */
+      toEach: (count: number) => (count === 2 ? 'Each goes to both wines.' : `Each goes to all ${count} wines.`),
+      /** A planned treatment, read out: "Fermaid O for 2026-GA-003". */
+      lineLabel: (product: string, wine: string) => `${product} for ${wine}`,
+      change: (line: string) => `Change ${line}`,
+      remove: (line: string) => `Remove ${line}`,
       lot: 'Lot',
-      dose: 'Dose',
-      doseUnit: 'Dose unit',
-      amount: 'Amount',
+      /** The paper's columns for an order's additions. */
       tank: 'Tank',
       wine: 'Wine',
-      addProduct: 'Add a product',
-      removeProduct: (product: string) => `Remove ${product}`,
-      chooseWine: 'Choose the wine',
+      product: 'Product',
+      amount: 'Amount',
+      dose: 'Dose',
       noProducts: 'Add a treatment product in Settings first.',
-      noStock: (product: string) => `No stock of ${product}.`,
       doseInvalid: 'Enter a dose above zero for each product.',
       amountInvalid: 'Enter an amount above zero for each addition.',
-      none: 'Choose a wine and at least one product.',
+      none: 'Add a treatment first.',
       /** A line's tick, read out: "Fermaid O for A01". */
       doneLabel: (product: string, tank: string) => `${product} for ${tank}`,
       leaveOut: 'Leave out',

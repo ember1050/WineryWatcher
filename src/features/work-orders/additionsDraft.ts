@@ -1,24 +1,19 @@
 import { additionQuantity } from '../../domain/additions'
-import { dosageFromQuantity } from '../../domain/dosage'
 import { isLotUsable } from '../../domain/inventory'
-import type { AdditionLine, Batch, DosageUnit, InventoryLot, PlannedOperation, TreatmentProduct } from '../../domain/types'
+import type { AdditionLine, Batch, DosageUnit, InventoryLot, PlannedOperation, TreatmentApplicationInput, TreatmentProduct } from '../../domain/types'
 import { strings } from '../../strings'
 
 const a = strings.workOrders.additions
 
-/** A product every wine on a new order gets: from a lot, at a dose, as typed. */
-export interface DraftProduct {
+/** A treatment planned on a new order (Emma 2026-12-30, 3A): a product for a wine, from a lot, at a dose, as its Treatment dialog planned it. */
+export interface PlannedTreatment {
   key: string
+  batchId: string
   productId: string
   lotId: string
-  dosage: string
+  dosage: number
   dosageUnit: DosageUnit
-}
-
-/** What a new order adds: its products, and for each wine's addition another lot or amount, by `wine:product` key. */
-export interface AdditionsDraft {
-  products: DraftProduct[]
-  changes: Record<string, { lotId?: string; amount?: string }>
+  quantity: number
 }
 
 export interface Catalog {
@@ -32,69 +27,51 @@ export const lotsOf = (lots: InventoryLot[], productId: string, chosen?: string)
     .filter((lot) => lot.productId === productId && (isLotUsable(lot) || lot.id === chosen))
     .sort((left, right) => left.receivedAt.localeCompare(right.receivedAt))
 
-/** A product added with its first lot and its usual dose. */
-export function newDraftProduct(product: TreatmentProduct, lots: InventoryLot[]): DraftProduct {
-  return {
-    key: crypto.randomUUID(),
-    productId: product.id,
-    lotId: lotsOf(lots, product.id)[0]?.id ?? '',
-    dosage: String(product.standardDosage),
-    dosageUnit: product.dosageUnit,
-  }
-}
-
-/** A new order's additions: none yet, or what a wine's Treatment dialog planned, its amount as planned. */
-export function draftFromPlan(plan: PlannedOperation | undefined, catalog: Catalog): AdditionsDraft {
-  if (plan?.kind !== 'treatment') return { products: [], changes: {} }
-  const { input } = plan
+/** What a wine's Treatment dialog planned, kept as a line of the order; changed, it keeps its key. */
+export function plannedTreatment(input: TreatmentApplicationInput, catalog: Catalog, key: string = crypto.randomUUID()): PlannedTreatment {
   const lot = catalog.lots.find((item) => item.id === input.lotId)
   const productId = input.productId ?? lot?.productId ?? ''
   const product = catalog.products.find((item) => item.id === productId)
-  const key = crypto.randomUUID()
   return {
-    products: [{ key, productId, lotId: input.lotId, dosage: String(input.dosage), dosageUnit: input.dosageUnit ?? product?.dosageUnit ?? 'g/hL' }],
-    changes: { [`${input.batchId}:${key}`]: { amount: String(input.quantity) } },
+    key,
+    batchId: input.batchId,
+    productId,
+    lotId: input.lotId,
+    dosage: input.dosage,
+    dosageUnit: input.dosageUnit ?? product?.dosageUnit ?? 'g/hL',
+    quantity: input.quantity,
   }
 }
 
-/** Each wine's addition of each product, with its lot and amount: as changed, or worked out from its volume. */
-export function draftLines(wines: Batch[], draft: AdditionsDraft, catalog: Catalog) {
-  return wines.flatMap((wine) =>
-    draft.products.map((row) => {
-      const key = `${wine.id}:${row.key}`
-      const product = catalog.products.find((item) => item.id === row.productId)
-      const lotId = draft.changes[key]?.lotId ?? row.lotId
-      const lot = catalog.lots.find((item) => item.id === lotId)
-      const dosage = Number(row.dosage)
-      const worked = product && lot && dosage > 0 ? additionQuantity(wine.currentVolumeL, { dosage, dosageUnit: row.dosageUnit }, product, lot.unit) : undefined
-      const amount = draft.changes[key]?.amount ?? (worked === undefined ? '' : String(worked))
-      return { key, wine, row, product, lot, worked, amount }
-    }),
-  )
+/** A new order's planned treatments: none yet, or the one a wine's Treatment dialog planned as a work order. */
+export const plannedFrom = (plan: PlannedOperation | undefined, catalog: Catalog) => (plan?.kind === 'treatment' ? [plannedTreatment(plan.input, catalog)] : [])
+
+/** The same treatment for another wine: its product, lot and dose, the amount for that wine's volume. None when it can't be worked out. */
+export function sameFor(line: PlannedTreatment, wine: Pick<Batch, 'id' | 'currentVolumeL'>, catalog: Catalog): PlannedTreatment | undefined {
+  const product = catalog.products.find((item) => item.id === line.productId)
+  const lot = catalog.lots.find((item) => item.id === line.lotId)
+  const quantity = product && lot ? additionQuantity(wine.currentVolumeL, line, product, lot.unit) : undefined
+  return quantity !== undefined && quantity > 0 ? { ...line, key: crypto.randomUUID(), batchId: wine.id, quantity } : undefined
 }
 
-/** The order's additions, or why it can't be made yet. A typed amount restates the dose it gives. */
-export function additionLines(wines: Batch[], draft: AdditionsDraft, catalog: Catalog): { lines: AdditionLine[] } | { error: string } {
-  if (wines.length === 0 || draft.products.length === 0) return { error: a.none }
-  for (const row of draft.products) {
-    const lot = catalog.lots.find((item) => item.id === row.lotId)
-    if (!lot || lot.productId !== row.productId) return { error: a.lotMissing }
-    if (!(Number(row.dosage) > 0)) return { error: a.doseInvalid }
-  }
+/** A planned treatment as its Treatment dialog opens it again, to change. */
+export const asPlan = (line: PlannedTreatment): PlannedOperation => ({
+  kind: 'treatment',
+  input: { batchId: line.batchId, lotId: line.lotId, productId: line.productId, dosage: line.dosage, dosageUnit: line.dosageUnit, quantity: line.quantity, appliedAt: '', comment: '' },
+})
+
+/** The order's additions, by wine as an order lists them, or why it can't be made yet. */
+export function additionLines(planned: PlannedTreatment[], catalog: Catalog): { lines: AdditionLine[] } | { error: string } {
+  if (planned.length === 0) return { error: a.none }
+  const byWine = [...new Set(planned.map((line) => line.batchId))].flatMap((batchId) => planned.filter((line) => line.batchId === batchId))
   const lines: AdditionLine[] = []
-  for (const line of draftLines(wines, draft, catalog)) {
-    const quantity = Number(line.amount)
-    if (!line.product || !line.lot || line.lot.productId !== line.row.productId) return { error: a.lotMissing }
-    if (!(quantity > 0)) return { error: a.amountInvalid }
-    let dosage = Number(line.row.dosage)
-    if (line.worked === undefined || quantity !== line.worked) {
-      try {
-        dosage = Math.round(dosageFromQuantity(line.wine.currentVolumeL, quantity, line.row.dosageUnit, { ...line.product, inventoryUnit: line.lot.unit }) * 1000) / 1000
-      } catch {
-        return { error: a.doseInvalid }
-      }
-    }
-    lines.push({ id: crypto.randomUUID(), batchId: line.wine.id, productId: line.row.productId, lotId: line.lot.id, dosage, dosageUnit: line.row.dosageUnit, quantity })
+  for (const line of byWine) {
+    const lot = catalog.lots.find((item) => item.id === line.lotId)
+    if (!lot || lot.productId !== line.productId) return { error: a.lotMissing }
+    if (!(line.dosage > 0)) return { error: a.doseInvalid }
+    if (!(line.quantity > 0)) return { error: a.amountInvalid }
+    const { batchId, productId, lotId, dosage, dosageUnit, quantity } = line
+    lines.push({ id: crypto.randomUUID(), batchId, productId, lotId, dosage, dosageUnit, quantity })
   }
   return { lines }
 }

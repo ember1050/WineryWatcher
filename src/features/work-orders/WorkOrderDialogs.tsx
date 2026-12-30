@@ -45,8 +45,8 @@ import type {
   WorkOrderType,
 } from '../../domain/types'
 import { describeOperation } from './describeOperation'
-import { AdditionsEditor, AdditionsList } from './Additions'
-import { additionLines, draftFromPlan, newDraftProduct, type AdditionsDraft } from './additionsDraft'
+import { AdditionsList, PlannedTreatments } from './Additions'
+import { additionLines, asPlan, plannedFrom, plannedTreatment, sameFor, type PlannedTreatment } from './additionsDraft'
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
 import { OrderSteps, StepDialog, StepFiltration } from './OrderSteps'
@@ -219,11 +219,10 @@ export function WorkOrderModal({
   const [estimate, setEstimate] = useState('')
   const [comment, setComment] = useState('')
   const [tankIds, setTankIds] = useState<string[]>(cleanTankIds ?? [])
-  const products = state.treatmentProducts.filter((item) => item.active)
   const [readingSetId, setReadingSetId] = useState(checkSet?.id ?? readingSets[0]?.id ?? '')
-  // A treatment adds products to wines (Emma 2026-12-28); one planned in a wine's Treatment dialog comes first.
+  // A treatment adds products to wines (Emma 2026-12-28), each planned in its wine's Treatment dialog (2026-12-30, 3A).
   const catalog = { products: state.treatmentProducts, lots: state.inventoryLots }
-  const [additions, setAdditions] = useState<AdditionsDraft>(() => draftFromPlan(plan, catalog))
+  const [treatments, setTreatments] = useState<PlannedTreatment[]>(() => plannedFrom(plan, catalog))
   // A treatment is named for what it adds until a name is typed.
   const [nameTyped, setNameTyped] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -248,12 +247,6 @@ export function WorkOrderModal({
   const attach = (next: PlannedOperation, nextBatch: Batch) => {
     setError(null)
     const key = wineKey(nextBatch)
-    // A treatment planned for a wine becomes its first addition.
-    if (next.kind === 'treatment') {
-      setTargetKeys([key])
-      setAdditions(draftFromPlan(next, catalog))
-      return
-    }
     setAttached({ plan: next, batch: nextBatch })
     const named = planNamed(type, next, nextBatch)
     const fillName = !name.trim() || name === initialName || name === filled.name || name.startsWith('Work on ')
@@ -262,21 +255,45 @@ export function WorkOrderModal({
     setTargetKeys([key])
     setFilled({ name: fillName ? named : undefined, target: fillTarget ? key : undefined })
   }
-  /** Chooses what the order is for; a plan made for another wine goes, with the name it gave. */
+  /** Chooses what the order is for; a plan made for another wine goes, with the name it gave, as do treatments for wines taken out. */
   const changeTargets = (keys: TargetKey[]) => {
     setError(null)
     setTargetKeys(keys)
+    const wineIds = targetsOf(keys, vessels, state.batches).flatMap((item) => (item.wine ? [item.wine.id] : []))
+    setTreatments((current) => current.filter((line) => wineIds.includes(line.batchId)))
     if (attached && !keys.includes(wineKey(attached.batch))) {
       setAttached(null)
       if (name === filled.name) setName(initialName)
       setFilled({})
     }
   }
+  /**
+   * Plans a treatment in its wine's dialog (3A): for the order's wines, the first's dialog, and it goes to each, its
+   * amount for that wine's volume; for an order with none, the wine asked for, which joins it.
+   */
+  const addTreatment = () =>
+    onPlanOperation?.('treatment', roundBatches[0], (next, wine) => {
+      if (next.kind !== 'treatment') return
+      const line = plannedTreatment(next.input, catalog)
+      const forOrder = roundBatches.some((item) => item.id === wine.id)
+      const others = forOrder ? roundBatches.filter((item) => item.id !== wine.id).flatMap((item) => sameFor(line, item, catalog) ?? []) : []
+      if (!forOrder) setTargetKeys((current) => [...current, wineKey(wine)])
+      setTreatments((current) => [...current, line, ...others])
+      setError(null)
+    })
+  /** Opens a planned treatment's dialog again; what's planned there takes its place. */
+  const changeTreatment = (line: PlannedTreatment) =>
+    onPlanOperation?.(
+      'treatment',
+      state.batches.find((item) => item.id === line.batchId),
+      (next) => {
+        if (next.kind === 'treatment') setTreatments((current) => current.map((item) => (item.key === line.key ? plannedTreatment(next.input, catalog, line.key) : item)))
+      },
+      asPlan(line),
+    )
   const changeType = (next: WorkOrderType, fromName = name) => {
     setType(next)
     setError(null)
-    // A treatment starts with the first product, its first lot, and its usual dose.
-    if (next === 'Treatment' && additions.products.length === 0 && products[0]) setAdditions({ products: [newDraftProduct(products[0], state.inventoryLots)], changes: {} })
     // Steps it may no longer have, such as a Filtration once it moves no wine, go.
     setSteps((current) => fittingSteps(next, current))
     // A plan belongs to its kind of work; a filtration's has Filtered ticked.
@@ -342,9 +359,10 @@ export function WorkOrderModal({
   const asRound = type === 'Analysis' && roundBatches.length > 0
   // A treatment is one order of additions, for the wines chosen.
   const treating = type === 'Treatment'
-  const additionWines = treating ? roundBatches : []
-  const productNames = [...new Set(additions.products.flatMap((row) => state.treatmentProducts.filter((item) => item.id === row.productId).map((item) => item.name)))]
-  const shownName = treating && !nameTyped && productNames.length > 0 ? strings.workOrders.additions.name(productNames) : name
+  const productNames = [...new Set(treatments.flatMap((line) => state.treatmentProducts.filter((item) => item.id === line.productId).map((item) => item.name)))]
+  // Named for what it adds; with nothing planned yet, not for the work it opened as.
+  const shownName =
+    treating && !nameTyped ? (productNames.length > 0 ? strings.workOrders.additions.name(productNames) : name === initialName ? '' : name) : name
   // A template for several tanks (#15) makes one order, a row per tank: those chosen, or those to clean.
   const startedFrom = templates.find((item) => item.id === templateId)
   // In the work menu, a template named like its kind of work says it's the template.
@@ -355,10 +373,10 @@ export function WorkOrderModal({
   const rs = strings.workOrders.round
   const tt = strings.workOrders.targets
   // Tanks chosen for an analysis with no wine to measure.
-  const noWine = type === 'Analysis' ? targets.filter((item) => !item.wine || !isWorkable(item.wine)) : []
+  const noWine = type === 'Analysis' || treating ? targets.filter((item) => !item.wine || !isWorkable(item.wine)) : []
   // Under several chosen, the orders they make; and any left out.
   const targetHint =
-    [!several ? undefined : asRound ? rs.note : asTanks ? tt.rowPerTank : tt.each, noWine.length > 0 ? tt.leftOut(noWine.map(targetText).join(', ')) : undefined]
+    [!several || treating ? undefined : asRound ? rs.note : asTanks ? tt.rowPerTank : tt.each, noWine.length > 0 ? tt.leftOut(noWine.map(targetText).join(', ')) : undefined]
       .filter(Boolean)
       .join(' · ') || undefined
   // Work that moves wine is for one wine; an analysis or a treatment, for wines.
@@ -417,9 +435,11 @@ export function WorkOrderModal({
             steps: steps.length > 0 ? steps.map((step): StepChoice => ({ templateId: step.templateId, type: step.type, name: step.name })) : undefined,
           }
           if (treating) {
-            const made = additionLines(additionWines, additions, catalog)
+            const made = additionLines(treatments, catalog)
             if ('error' in made) return setError(made.error)
-            const only = additionWines.length === 1 ? additionWines[0] : undefined
+            // One order, for the wine it treats or, over several, for how many.
+            const wines = [...new Set(made.lines.map((line) => line.batchId))].flatMap((id) => state.batches.filter((item) => item.id === id))
+            const only = wines.length === 1 ? wines[0] : undefined
             setError(
               onSubmit([
                 {
@@ -427,7 +447,7 @@ export function WorkOrderModal({
                   name: shownName,
                   operation: undefined,
                   batchId: only?.id,
-                  target: only ? batchTarget(only) : rs.target(additionWines.length),
+                  target: only ? batchTarget(only) : rs.target(wines.length),
                   additions: made.lines,
                 },
               ]),
@@ -498,18 +518,8 @@ export function WorkOrderModal({
               value={shownName}
             />
           </label>
-          {/* What it's for (Emma 2026-12-30, 7A); a treatment's wines are its additions', a cleaning's the tanks ticked. */}
-          {treating ? (
-            <AdditionsEditor
-              draft={additions}
-              lots={state.inventoryLots}
-              onChange={setAdditions}
-              onChooseWine={additionWines.length === 0 && onPlanOperation ? () => onPlanOperation('treatment', undefined, attach) : undefined}
-              products={state.treatmentProducts}
-              vessels={vessels}
-              wines={additionWines}
-            />
-          ) : cleaning ? (
+          {/* What it's for (Emma 2026-12-30, 7A); a cleaning with none chosen lists the tanks to clean. */}
+          {cleaning ? (
             <fieldset className="tank-checklist">
               <legend>{together ? rs.cleanTogether : rs.cleanEach}</legend>
               {dirtyTanks.length === 0 ? (
@@ -544,6 +554,19 @@ export function WorkOrderModal({
               onChoose={() => setChoosingTargets(true)}
               targets={targets}
               winesOnly={winesOnly}
+            />
+          )}
+          {treating && (
+            <PlannedTreatments
+              batches={state.batches}
+              lines={treatments}
+              lots={state.inventoryLots}
+              onAdd={onPlanOperation ? addTreatment : undefined}
+              onChange={onPlanOperation ? changeTreatment : undefined}
+              onRemove={(key) => setTreatments((current) => current.filter((line) => line.key !== key))}
+              products={state.treatmentProducts}
+              vessels={vessels}
+              wines={roundBatches.length}
             />
           )}
           {type === 'Analysis' &&
