@@ -940,8 +940,8 @@ export const en = {
       summary: 'Worked',
       invalid: 'Time worked must be a whole number of minutes.',
     },
-    /** New work order: fill it in from a template kept in Cellar setup. */
-    fromTemplate: { label: 'Template', none: 'None' },
+    /** Under the work menu once one of its templates is chosen: the kind of work it is (Emma 2026-12-30, 2A). */
+    fromTemplate: { typeOf: (type: string) => `${type} · template` },
     perBatch: {
       title: 'One order for each batch',
       /** An analysis is the usual job for several batches at once, such as a lab panel. */

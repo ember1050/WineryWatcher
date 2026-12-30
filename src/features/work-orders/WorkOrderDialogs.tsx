@@ -255,7 +255,7 @@ export function WorkOrderModal({
     if (fillTarget) setTarget(nextBatch.number)
     setFilled({ name: fillName ? named : undefined, target: fillTarget ? nextBatch.number : undefined })
   }
-  const changeType = (next: WorkOrderType) => {
+  const changeType = (next: WorkOrderType, fromName = name) => {
     setType(next)
     setError(null)
     // A treatment starts with the first product, its first lot, and its usual dose.
@@ -265,8 +265,8 @@ export function WorkOrderModal({
     // A plan belongs to its kind of work; a filtration's has Filtered ticked.
     const dropped = attached !== null && !planSuits(next, attached.plan)
     // A plan kept, from Racking to Filtration or back, renames the order it named.
-    const renamed = attached !== null && !dropped && name === filled.name ? planNamed(next, attached.plan, attached.batch) : undefined
-    const nextName = dropped && name === filled.name ? initialName : (renamed ?? name)
+    const renamed = attached !== null && !dropped && fromName === filled.name ? planNamed(next, attached.plan, attached.batch) : undefined
+    const nextName = dropped && fromName === filled.name ? initialName : (renamed ?? fromName)
     if (dropped) {
       setAttached(null)
       setFilled({})
@@ -282,28 +282,27 @@ export function WorkOrderModal({
   const minutesOf = (template: WorkOrderTemplate) =>
     template.estimatedMinutes === undefined ? '' : String(template.estimatedMinutes)
   /**
-   * Fills in the order from a template. Going back to None takes out what
-   * the template filled in, keeping anything changed since.
+   * The work menu (Emma 2026-12-30, 2A): a template fills in the order; a kind of work on its own takes out what
+   * the last template filled in, keeping anything changed since, so nothing of one kind of work is left in another.
    */
-  const startFrom = (id: string) => {
+  const choose = (value: string) => {
     const previous = templates.find((item) => item.id === templateId)
-    const template = templates.find((item) => item.id === id)
-    setTemplateId(id)
+    const template = templates.find((item) => item.id === value)
+    const nextType = template?.type ?? (value as WorkOrderType)
+    setTemplateId(template?.id ?? '')
     if (template) {
-      changeType(template.type)
+      changeType(nextType)
       setName(template.name)
       setEstimate(minutesOf(template))
       setComment(template.description)
       // A table for several wines measures what the template does (#15).
       if (template.readingSetId && readingSets.some((set) => set.id === template.readingSetId)) setReadingSetId(template.readingSetId)
-    } else if (previous) {
-      if (type === previous.type) changeType(initialType)
-      if (name === previous.name) setName(initialName)
-      if (estimate === minutesOf(previous)) setEstimate('')
-      if (comment === previous.description) setComment('')
+    } else {
+      if (previous && estimate === minutesOf(previous)) setEstimate('')
+      if (previous && comment === previous.description) setComment('')
+      changeType(nextType, previous && name === previous.name ? initialName : name)
     }
     // The template's steps come in place of the last one's; those added here stay, where they fit.
-    const nextType = template?.type ?? (previous && type === previous.type ? initialType : type)
     const brought = template ? templateSteps(template, state.workOrderTemplates).map((step) => ({ ...step, key: crypto.randomUUID(), brought: true })) : []
     setSteps((current) => fittingSteps(nextType, [...current.filter((step) => !step.brought), ...brought]))
   }
@@ -334,6 +333,8 @@ export function WorkOrderModal({
   const shownName = treating && !nameTyped && productNames.length > 0 ? strings.workOrders.additions.name(productNames) : name
   // A template for several tanks (#15) makes one order, a row per tank: those ticked, the ticked wines' tanks, or those to clean.
   const startedFrom = templates.find((item) => item.id === templateId)
+  // In the work menu, a template named like its kind of work says it's the template.
+  const namedLikeType = (template: WorkOrderTemplate) => template.name.trim().toLowerCase() === template.type.toLowerCase()
   const together = Boolean(startedFrom?.severalTanks) && forSeveralTanks(type)
   const rowTanks =
     tanks ??
@@ -442,29 +443,28 @@ export function WorkOrderModal({
         }}
       >
         <div className="form-stack">
-          {!plan && templates.length > 0 && (
-            <label>
-              <span>{strings.workOrders.fromTemplate.label}</span>
-              <select onChange={(event) => startFrom(event.target.value)} value={templateId}>
-                <option value="">{strings.workOrders.fromTemplate.none}</option>
-                {templates.map((template) => (
-                  <option key={template.id} value={template.id}>
-                    {template.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {/* What the order is: a kind of work, or one of its templates under it (Emma 2026-12-30, 2A). */}
           <label>
             <span>{label('type')}</span>
-            <select disabled={Boolean(plan)} onChange={(event) => changeType(event.target.value as WorkOrderType)} value={type}>
+            <select disabled={Boolean(plan)} onChange={(event) => choose(event.target.value)} value={templateId || type}>
               {/* Wine is moved one order at a time, each with its own plan. */}
               {workOrderTypes
                 .filter((item) => !several || !needsPlan(item))
                 .map((item) => (
-                  <option key={item}>{item}</option>
+                  <optgroup key={item} label={item}>
+                    <option value={item}>{item}</option>
+                    {!plan &&
+                      templates
+                        .filter((template) => template.type === item)
+                        .map((template) => (
+                          <option key={template.id} value={template.id}>
+                            {namedLikeType(template) ? strings.workOrders.fromTemplate.typeOf(item) : template.name}
+                          </option>
+                        ))}
+                  </optgroup>
                 ))}
             </select>
+            {startedFrom && !namedLikeType(startedFrom) && <small>{strings.workOrders.fromTemplate.typeOf(type)}</small>}
           </label>
           <label>
             <span>{label('name')}</span>
