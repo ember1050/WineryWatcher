@@ -210,7 +210,7 @@ export function WorkOrdersView({
                     {order.name}
                   </button>
                   {stepsNote(order)}
-                  <p>{order.target}</p>
+                  {order.target && <p>{order.target}</p>}
                   {order.status === 'blocked' && order.blockedReason && <p className="order-blocked">{order.blockedReason}</p>}
                   {order.comment && <p className="order-comment">{order.comment}</p>}
                 </div>

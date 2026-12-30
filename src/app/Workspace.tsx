@@ -1152,7 +1152,6 @@ export function Workspace({
   const handleCreateWorkOrders = (drafts: WorkOrderDraft[]): string | null => {
     if (drafts.length === 0) return 'Nothing to create.'
     if (drafts.some((draft) => !draft.name.trim())) return 'Enter a work-order name.'
-    if (drafts.some((draft) => !draft.target.trim())) return 'Enter a target.'
     const created: WorkOrder[] = []
     for (const { steps: choices, ...draft } of drafts) {
       const order: WorkOrder = {

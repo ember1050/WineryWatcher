@@ -1086,7 +1086,11 @@ describe('work-order lifecycle', () => {
     expect(edited).toMatchObject({ assignee: 'Sam Ortiz', assigneeInitials: 'SO', estimatedMinutes: 45 })
     expect(edited.history?.at(-1)).toMatchObject({ status: 'edited', comment: 'Changed assignee, estimated time' })
     expect(editWorkOrder(order, { name: order.name }, at)).toBe(order)
-    expect(() => editWorkOrder(order, { target: ' ' }, at)).toThrow('Enter a target.')
+    // 7A: another tank is one change of target; a general job may be for none.
+    const moved = editWorkOrder(order, { target: 'B03', batchId: undefined, vesselId: 'v-b03' }, at)
+    expect(moved).toMatchObject({ target: 'B03', batchId: undefined, vesselId: 'v-b03' })
+    expect(moved.history?.at(-1)?.comment).toBe('Changed target')
+    expect(editWorkOrder(order, { target: ' ' }, at).target).toBe('')
   })
 
   it('records changed links, and treats no links as none', () => {

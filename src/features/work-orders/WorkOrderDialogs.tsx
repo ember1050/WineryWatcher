@@ -49,6 +49,8 @@ import { additionLines, draftFromPlan, newDraftProduct, type AdditionsDraft } fr
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
 import { OrderSteps, StepDialog, StepFiltration } from './OrderSteps'
+import { ChooseTargetDialog, TargetField } from './TargetPicker'
+import { targetsOf, targetText, tankKey, wineKey, type TargetKey } from './targets'
 import { stillToDoOf } from '../../domain/workOrderFields'
 import { forSeveralTanks } from '../../domain/rounds'
 import {
@@ -201,7 +203,11 @@ export function WorkOrderModal({
           : ''
   const [type, setType] = useState<WorkOrderType>(initialType)
   const [name, setName] = useState(initialName)
-  const [target, setTarget] = useState(batch?.number ?? '')
+  // What it's for (Emma 2026-12-30, 7A): the tanks or wines it opened with, changed here; none for a general job.
+  const initialTargets: TargetKey[] = tanks ? tanks.map(tankKey) : batches ? batches.map(wineKey) : batch ? [wineKey(batch)] : []
+  const [targetKeys, setTargetKeys] = useState<TargetKey[]>(initialTargets)
+  const [choosingTargets, setChoosingTargets] = useState(false)
+  const targets = targetsOf(targetKeys, vessels, state.batches)
   const [assignee, setAssignee] = useState(currentActor())
   const [assigneeUserId, setAssigneeUserId] = useState(
     () => members?.find((member) => member.userId === currentUserId)?.userId ?? members?.[0]?.userId ?? '',
@@ -217,8 +223,6 @@ export function WorkOrderModal({
   // A treatment adds products to wines (Emma 2026-12-28); one planned in a wine's Treatment dialog comes first.
   const catalog = { products: state.treatmentProducts, lots: state.inventoryLots }
   const [additions, setAdditions] = useState<AdditionsDraft>(() => draftFromPlan(plan, catalog))
-  // The wine a new order with none adds to, chosen through its Treatment dialog.
-  const [chosenWine, setChosenWine] = useState<Batch | null>(null)
   // A treatment is named for what it adds until a name is typed.
   const [nameTyped, setNameTyped] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -231,29 +235,41 @@ export function WorkOrderModal({
   // A plan made from an operation's dialog, or here for an order of a type that can carry one out.
   const [attached, setAttached] = useState<{ plan: PlannedOperation; batch: Batch } | null>(null)
   // The name and target the plan filled in, which go with it unless changed since.
-  const [filled, setFilled] = useState<{ name?: string; target?: string }>({})
+  const [filled, setFilled] = useState<{ name?: string; target?: TargetKey }>({})
   const planned = plan ?? attached?.plan
-  const forBatch = batch ?? attached?.batch
-  const several = Boolean(tanks || batches)
+  // A plan is for the one wine chosen, or asks for one.
+  const forBatch = attached?.batch ?? (targets.length === 1 ? targets[0].wine : undefined)
+  const several = targets.length > 1
   const kind = plannedKindOf(type)
   /** What a plan names the order: a filtration is named as one, though its plan is a rack. */
   const planNamed = (forType: WorkOrderType, next: PlannedOperation, nextBatch: Batch) =>
     forType === 'Filtration' ? strings.workOrders.filterName(nextBatch.number) : strings.workOrders.planName[next.kind](nextBatch.number)
   const attach = (next: PlannedOperation, nextBatch: Batch) => {
     setError(null)
+    const key = wineKey(nextBatch)
     // A treatment planned for a wine becomes its first addition.
     if (next.kind === 'treatment') {
-      setChosenWine(nextBatch)
+      setTargetKeys([key])
       setAdditions(draftFromPlan(next, catalog))
       return
     }
     setAttached({ plan: next, batch: nextBatch })
     const named = planNamed(type, next, nextBatch)
     const fillName = !name.trim() || name === initialName || name === filled.name || name.startsWith('Work on ')
-    const fillTarget = !target.trim() || target === filled.target
+    const fillTarget = targetKeys.length === 0 || (targetKeys.length === 1 && targetKeys[0] === filled.target)
     if (fillName) setName(named)
-    if (fillTarget) setTarget(nextBatch.number)
-    setFilled({ name: fillName ? named : undefined, target: fillTarget ? nextBatch.number : undefined })
+    setTargetKeys([key])
+    setFilled({ name: fillName ? named : undefined, target: fillTarget ? key : undefined })
+  }
+  /** Chooses what the order is for; a plan made for another wine goes, with the name it gave. */
+  const changeTargets = (keys: TargetKey[]) => {
+    setError(null)
+    setTargetKeys(keys)
+    if (attached && !keys.includes(wineKey(attached.batch))) {
+      setAttached(null)
+      if (name === filled.name) setName(initialName)
+      setFilled({})
+    }
   }
   const changeType = (next: WorkOrderType, fromName = name) => {
     setType(next)
@@ -270,7 +286,7 @@ export function WorkOrderModal({
     if (dropped) {
       setAttached(null)
       setFilled({})
-      if (target === filled.target) setTarget(batch?.number ?? '')
+      if (filled.target && targetKeys.length === 1 && targetKeys[0] === filled.target) setTargetKeys(initialTargets)
     }
     if (renamed) setFilled({ ...filled, name: renamed })
     setName(next === 'Cleaning' && (!nextName.trim() || nextName.startsWith('Work on ')) ? strings.workOrders.steps.cleanName : nextName)
@@ -311,40 +327,36 @@ export function WorkOrderModal({
   const dirtyTanks = vessels
     .filter((vessel) => !vessel.batchId && vessel.cleanliness !== 'clean' && vessel.cleanliness !== 'stored')
     .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true }))
-  const cleaning = type === 'Cleaning' && !tanks && !batches
+  // A cleaning with no tank chosen lists those to clean.
+  const cleaning = type === 'Cleaning' && targets.length === 0
   const perTank = strings.workOrders.perTank
-  const tankTarget = (vessel: Vessel) =>
-    perTank.target(vesselLabel(vessel), state.batches.find((item) => item.id === vessel.batchId)?.number)
   const batchTarget = (item: Batch) => {
     const vessel = vessels.find((candidate) => candidate.id === item.vesselId)
     return vessel ? perTank.target(vesselLabel(vessel), item.number) : item.number
   }
   const assignedMember = members?.find((member) => member.userId === assigneeUserId)
-  // Several wines measured alike are one round, a row for each; tanks without wine are left out.
-  const roundBatches = (batches ?? (tanks ?? []).flatMap((vessel) => state.batches.filter((item) => item.id === vessel.batchId))).filter(
-    isWorkable,
-  )
+  // The wines chosen, alone or in their tanks; tanks without wine are left out.
+  const roundBatches = targets.flatMap((item) => (item.wine && isWorkable(item.wine) ? [item.wine] : []))
+  // Several wines measured alike are one round, a row for each.
   const asRound = type === 'Analysis' && several && roundBatches.length > 1
-  // A treatment is one order of additions, for the wines chosen or the one it's for.
+  // A treatment is one order of additions, for the wines chosen.
   const treating = type === 'Treatment'
-  const single = batch ?? chosenWine
-  const additionWines = !treating ? [] : several ? roundBatches : single && isWorkable(single) ? [single] : []
+  const additionWines = treating ? roundBatches : []
   const productNames = [...new Set(additions.products.flatMap((row) => state.treatmentProducts.filter((item) => item.id === row.productId).map((item) => item.name)))]
   const shownName = treating && !nameTyped && productNames.length > 0 ? strings.workOrders.additions.name(productNames) : name
-  // A template for several tanks (#15) makes one order, a row per tank: those ticked, the ticked wines' tanks, or those to clean.
+  // A template for several tanks (#15) makes one order, a row per tank: those chosen, or those to clean.
   const startedFrom = templates.find((item) => item.id === templateId)
   // In the work menu, a template named like its kind of work says it's the template.
   const namedLikeType = (template: WorkOrderTemplate) => template.name.trim().toLowerCase() === template.type.toLowerCase()
   const together = Boolean(startedFrom?.severalTanks) && forSeveralTanks(type)
-  const rowTanks =
-    tanks ??
-    (batches
-      ? batches.flatMap((item) => vessels.filter((vessel) => vessel.id === item.vesselId))
-      : cleaning
-        ? dirtyTanks.filter((vessel) => tankIds.includes(vessel.id))
-        : [])
+  const rowTanks = cleaning ? dirtyTanks.filter((vessel) => tankIds.includes(vessel.id)) : targets.flatMap((item) => (item.vessel ? [item.vessel] : []))
   const asTanks = together && rowTanks.length > 1
   const rs = strings.workOrders.round
+  const tt = strings.workOrders.targets
+  // Under several chosen, the orders they make.
+  const targetHint = !several ? undefined : asRound ? rs.note : asTanks ? tt.rowPerTank : tt.each
+  // Work that moves wine is for one wine; an analysis or a treatment, for wines.
+  const winesOnly = needsPlan(type) || type === 'Analysis' || treating
   // A Filtration step (#15), from the template or added here, plans its move with Filtered ticked.
   const bringsFiltration = steps.some((step) => step.type === 'Filtration')
   // What the step in the window may be, beside the order's other steps.
@@ -389,9 +401,9 @@ export function WorkOrderModal({
             estimatedMinutes: minutes,
             comment: comment.trim() || undefined,
             operation: planned,
-            // What the template asks the worker to fill in, and to measure (#15).
+            // What the template asks the worker to fill in (#15); what an analysis measures, as chosen.
             items: chosenTemplate?.items?.length ? chosenTemplate.items : undefined,
-            readingSetId: chosenTemplate?.readingSetId,
+            readingSetId: type === 'Analysis' ? readingSetId || undefined : chosenTemplate?.readingSetId,
             steps: steps.length > 0 ? steps.map((step): StepChoice => ({ templateId: step.templateId, type: step.type, name: step.name })) : undefined,
           }
           if (treating) {
@@ -429,15 +441,13 @@ export function WorkOrderModal({
           }
           setError(
             onSubmit(
-              tanks
-                ? tanks.map((vessel) => ({ ...common, batchId: vessel.batchId, target: tankTarget(vessel), vesselId: vessel.id }))
-                : batches
-                  ? batches.map((item) => ({ ...common, batchId: item.id, target: batchTarget(item), vesselId: item.vesselId ?? undefined }))
-                  : cleaning
-                    ? dirtyTanks
-                        .filter((vessel) => tankIds.includes(vessel.id))
-                        .map((vessel) => ({ ...common, target: vessel.name, vesselId: vessel.id }))
-                    : [{ ...common, target }],
+              targets.length > 0
+                ? targets.map((item) => ({ ...common, batchId: item.wine?.id, vesselId: item.vessel?.id, target: targetText(item) }))
+                : cleaning
+                  ? dirtyTanks
+                      .filter((vessel) => tankIds.includes(vessel.id))
+                      .map((vessel) => ({ ...common, target: vessel.name, vesselId: vessel.id }))
+                  : [{ ...common, target: '' }],
             ),
           )
         }}
@@ -477,53 +487,17 @@ export function WorkOrderModal({
               value={shownName}
             />
           </label>
-          {planned && planned.kind !== 'treatment' && <Note title={strings.workOrders.planned}>{describeOperation(planned, state)}</Note>}
-          {kind && onPlanOperation && !plan && !several && !treating && (
-            <div className="work-order-plan">
-              <Button
-                icon="calendar"
-                onClick={() => onPlanOperation(kind, forBatch, attach, attached?.plan, type === 'Filtration' || bringsFiltration)}
-                size="small"
-              >
-                {attached ? strings.workOrders.changePlan : type === 'Filtration' ? strings.workOrders.planFiltration : strings.workOrders.planIt[kind]}
-              </Button>
-              {!attached && <small>{strings.workOrders.planHint}</small>}
-            </div>
-          )}
+          {/* What it's for (Emma 2026-12-30, 7A); a treatment's wines are its additions', a cleaning's the tanks ticked. */}
           {treating ? (
             <AdditionsEditor
               draft={additions}
               lots={state.inventoryLots}
               onChange={setAdditions}
-              onChooseWine={!several && !batch && onPlanOperation ? () => onPlanOperation('treatment', undefined, attach) : undefined}
+              onChooseWine={additionWines.length === 0 && onPlanOperation ? () => onPlanOperation('treatment', undefined, attach) : undefined}
               products={state.treatmentProducts}
               vessels={vessels}
               wines={additionWines}
             />
-          ) : asRound ? (
-            <>
-              <Note title={rs.note}>{roundBatches.map(batchTarget).join('\n')}</Note>
-              {readingSets.length > 0 ? (
-                <label>
-                  <span>{rs.readingSet}</span>
-                  <select onChange={(event) => setReadingSetId(event.target.value)} value={readingSetId}>
-                    {readingSets.map((set) => (
-                      <option key={set.id} value={set.id}>
-                        {set.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ) : (
-                <Note>{rs.noSets}</Note>
-              )}
-            </>
-          ) : asTanks && !cleaning ? (
-            <Note title={rs.note}>{rowTanks.map(tankTarget).join('\n')}</Note>
-          ) : tanks ? (
-            <Note title={perTank.title}>{tanks.map(tankTarget).join('\n')}</Note>
-          ) : batches ? (
-            <Note title={strings.workOrders.perBatch.title}>{batches.map(batchTarget).join('\n')}</Note>
           ) : cleaning ? (
             <fieldset className="tank-checklist">
               <legend>{together ? rs.cleanTogether : rs.cleanEach}</legend>
@@ -550,10 +524,44 @@ export function WorkOrderModal({
               )}
             </fieldset>
           ) : (
-            <label>
-              <span>{label('target')}</span>
-              <input onChange={(event) => setTarget(event.target.value)} required value={target} />
-            </label>
+            <TargetField
+              hint={targetHint}
+              label={label('target')}
+              locked={Boolean(plan)}
+              one={needsPlan(type)}
+              onChange={changeTargets}
+              onChoose={() => setChoosingTargets(true)}
+              targets={targets}
+              winesOnly={winesOnly}
+            />
+          )}
+          {type === 'Analysis' &&
+            (readingSets.length > 0 ? (
+              <label>
+                <span>{rs.readingSet}</span>
+                <select onChange={(event) => setReadingSetId(event.target.value)} value={readingSetId}>
+                  {readingSets.map((set) => (
+                    <option key={set.id} value={set.id}>
+                      {set.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <Note>{rs.noSets}</Note>
+            ))}
+          {planned && planned.kind !== 'treatment' && <Note title={strings.workOrders.planned}>{describeOperation(planned, state)}</Note>}
+          {kind && onPlanOperation && !plan && !several && !treating && (
+            <div className="work-order-plan">
+              <Button
+                icon="calendar"
+                onClick={() => onPlanOperation(kind, forBatch, attach, attached?.plan, type === 'Filtration' || bringsFiltration)}
+                size="small"
+              >
+                {attached ? strings.workOrders.changePlan : type === 'Filtration' ? strings.workOrders.planFiltration : strings.workOrders.planIt[kind]}
+              </Button>
+              {!attached && <small>{strings.workOrders.planHint}</small>}
+            </div>
           )}
           <AssigneeField
             currentUserId={currentUserId}
@@ -630,11 +638,11 @@ export function WorkOrderModal({
             <Icon name="check" size={16} />
             {asRound || asTanks || treating
               ? 'Create work order'
-              : tanks || batches
-                ? perTank.create((tanks ?? batches ?? []).length)
-              : cleaning && tankIds.length > 1
-                ? `Create ${tankIds.length} work orders`
-                : 'Create work order'}
+              : several
+                ? perTank.create(targets.length)
+                : cleaning && tankIds.length > 1
+                  ? `Create ${tankIds.length} work orders`
+                  : 'Create work order'}
           </button>
         </div>
       </form>
@@ -656,6 +664,21 @@ export function WorkOrderModal({
           }}
           templates={templatesForStep(stepTypes, state.workOrderTemplates)}
           types={stepTypes}
+        />
+      )}
+      {choosingTargets && (
+        <ChooseTargetDialog
+          batches={state.batches}
+          cellars={state.cellars}
+          chosen={targetKeys}
+          one={needsPlan(type)}
+          onChoose={(keys) => {
+            changeTargets(keys)
+            setChoosingTargets(false)
+          }}
+          onClose={() => setChoosingTargets(false)}
+          vessels={vessels}
+          winesOnly={winesOnly}
         />
       )}
     </ModalFrame>
@@ -757,7 +780,6 @@ export function WorkOrderWindow({
   const memberIds = new Set(members?.map((member) => member.userId))
   const assignedToMember = order.assigneeUserId && memberIds.has(order.assigneeUserId)
   const [name, setName] = useState(order.name)
-  const [target, setTarget] = useState(order.target)
   const [assignee, setAssignee] = useState(order.assignee)
   const [assigneeUserId, setAssigneeUserId] = useState(assignedToMember ? order.assigneeUserId! : '')
   const [scheduledAt, setScheduledAt] = useState(() => localDateTimeValue(new Date(order.scheduledAt)))
@@ -780,9 +802,22 @@ export function WorkOrderWindow({
   const { minutes, error: minutesError } = parseMinutes(estimate)
   const { minutes: workedMinutes, error: workedError } = parseMinutes(worked, strings.workOrders.worked.invalid)
   const workedChanged = workedMinutes !== order.workedMinutes
+  // What it's for (Emma 2026-12-30, 7A): one tank or wine, or none, changed by choosing. An order over several wines
+  // or tanks, a plan's, a treatment's, or a filtration riding on its order's plan is for what it was made for.
+  const retargets = !order.round && !order.additions?.length && !order.operation && !order.planId && !ridesOnParent(order)
+  const startKeys: TargetKey[] = order.vesselId ? [`tank:${order.vesselId}`] : order.batchId ? [`wine:${order.batchId}`] : []
+  const startText = startKeys.length === 0 ? order.target : ''
+  const [targetKeys, setTargetKeys] = useState<TargetKey[]>(startKeys)
+  const [typedTarget, setTypedTarget] = useState(startText)
+  const [choosingTarget, setChoosingTarget] = useState(false)
+  const targets = targetsOf(targetKeys, state.vessels, state.batches)
+  const targetChanged = retargets && (targetKeys.join() !== startKeys.join() || typedTarget !== startText)
+  const targetEdit: WorkOrderEdit = !targetChanged
+    ? {}
+    : { target: targets[0] ? targetText(targets[0]) : typedTarget, batchId: targets[0]?.wine?.id, vesselId: targets[0]?.vessel?.id }
   const dirty =
     name.trim() !== order.name ||
-    (!order.vesselId && target.trim() !== order.target) ||
+    targetChanged ||
     nextAssignee !== order.assignee ||
     (selectedMember?.userId ?? order.assigneeUserId) !== order.assigneeUserId ||
     nextScheduled !== new Date(order.scheduledAt).toISOString() ||
@@ -844,18 +879,20 @@ export function WorkOrderWindow({
               <dd>{strings.print.minutes(order.workedMinutes)}</dd>
             </div>
           )}
-          <div>
-            <dt>{label('target')}</dt>
-            <dd>
-              {batch && onOpenBatch ? (
-                <button className="text-link" onClick={() => onOpenBatch(batch.id)} type="button">
-                  {order.target}
-                </button>
-              ) : (
-                order.target
-              )}
-            </dd>
-          </div>
+          {order.target && (
+            <div>
+              <dt>{label('target')}</dt>
+              <dd>
+                {batch && onOpenBatch ? (
+                  <button className="text-link" onClick={() => onOpenBatch(batch.id)} type="button">
+                    {order.target}
+                  </button>
+                ) : (
+                  order.target
+                )}
+              </dd>
+            </div>
+          )}
         </dl>
         {order.status === 'blocked' && order.blockedReason && (
           <p className="order-blocked-reason">
@@ -938,7 +975,7 @@ export function WorkOrderWindow({
             setError(
               onSave({
                 name,
-                target: order.vesselId ? order.target : target,
+                ...targetEdit,
                 assignee: nextAssignee,
                 assigneeUserId: selectedMember?.userId ?? order.assigneeUserId,
                 scheduledAt: nextScheduled,
@@ -954,11 +991,17 @@ export function WorkOrderWindow({
             <span>{label('name')}</span>
             <input onChange={(event) => setName(event.target.value)} required value={name} />
           </label>
-          {!order.vesselId && (
-            <label>
-              <span>{label('target')}</span>
-              <input onChange={(event) => setTarget(event.target.value)} required value={target} />
-            </label>
+          {retargets && (
+            <TargetField
+              label={label('target')}
+              one
+              onChange={setTargetKeys}
+              onChoose={() => setChoosingTarget(true)}
+              onText={setTypedTarget}
+              targets={targets}
+              text={typedTarget}
+              winesOnly={order.type === 'Analysis'}
+            />
           )}
           <AssigneeField
             currentUserId={currentUserId}
@@ -1091,6 +1134,21 @@ export function WorkOrderWindow({
           </li>
         </ol>
       </section>
+      {choosingTarget && (
+        <ChooseTargetDialog
+          batches={state.batches}
+          cellars={state.cellars}
+          chosen={targetKeys}
+          one
+          onChoose={(keys) => {
+            setTargetKeys(keys)
+            setChoosingTarget(false)
+          }}
+          onClose={() => setChoosingTarget(false)}
+          vessels={state.vessels}
+          winesOnly={order.type === 'Analysis'}
+        />
+      )}
     </div>
   )
 }

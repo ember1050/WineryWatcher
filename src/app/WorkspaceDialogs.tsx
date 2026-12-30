@@ -130,7 +130,7 @@ export function SearchDialog({
             key: `order-${order.id}`,
             icon: 'clipboard' as const,
             title: `${order.code} · ${order.name}`,
-            detail: `${order.target} · ${order.assignee} · ${workOrderStatusLabel(workOrderStatus(order, now)).toLocaleLowerCase()}`,
+            detail: [order.target, order.assignee, workOrderStatusLabel(workOrderStatus(order, now)).toLocaleLowerCase()].filter(Boolean).join(' · '),
             open: go(() => onOpenWorkOrder(order.id)),
           })),
       },

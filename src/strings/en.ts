@@ -943,14 +943,33 @@ export const en = {
     /** Under the work menu once one of its templates is chosen: the kind of work it is (Emma 2026-12-30, 2A). */
     fromTemplate: { typeOf: (type: string) => `${type} · template` },
     perBatch: {
-      title: 'One order for each batch',
       /** An analysis is the usual job for several batches at once, such as a lab panel. */
       name: 'Analysis panel',
     },
     perTank: {
-      title: 'One order for each tank',
       target: (tank: string, batch?: string) => (batch ? `${batch} · ${tank}` : tank),
       create: (count: number) => (count === 1 ? 'Create work order' : `Create ${count} work orders`),
+    },
+    /** What an order is for (Emma 2026-12-30, 7A): tanks and wines chosen, or none for a general job. */
+    targets: {
+      /** The button and the window choosing them: several or one, tanks too or only wines. */
+      choose: {
+        any: 'Choose tanks or wines',
+        wines: 'Choose wines',
+        one: 'Choose a tank or wine',
+        wine: 'Choose the wine',
+      },
+      change: 'Change',
+      eyebrow: 'WORK ORDER',
+      search: 'Search tanks and wines',
+      notInTank: 'Not in a tank',
+      empty: 'Empty',
+      none: 'Nothing matches.',
+      done: 'Done',
+      remove: (name: string) => `Remove ${name}`,
+      /** Under several chosen: how many orders they make. */
+      each: 'One order each',
+      rowPerTank: 'One order, a row per tank',
     },
     /** The app's work-order fields, as Settings names them until a winery renames them (#15). */
     builtIns: {

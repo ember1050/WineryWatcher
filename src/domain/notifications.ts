@@ -132,7 +132,7 @@ export function deriveNotifications(input: {
         kind: 'overdue',
         severity: 'warning',
         title: `${order.code} is overdue`,
-        detail: `${order.name} · ${order.target} · ${order.assignee}`,
+        detail: [order.name, order.target, order.assignee].filter(Boolean).join(' · '),
         at: order.scheduledAt,
         target: { type: 'work-orders', orderId: order.id },
       })
@@ -146,9 +146,7 @@ export function deriveNotifications(input: {
         kind: 'assigned',
         severity: 'info',
         title: `Assigned to you: ${order.code}`,
-        detail: `${order.name} · ${order.target} · ${formatDateTime(
-          order.scheduledAt,
-        )}`,
+        detail: [order.name, order.target, formatDateTime(order.scheduledAt)].filter(Boolean).join(' · '),
         at: order.scheduledAt,
         target: { type: 'work-orders', orderId: order.id },
       })

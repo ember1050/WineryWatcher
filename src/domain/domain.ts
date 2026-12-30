@@ -352,6 +352,8 @@ export type WorkOrderEdit = Partial<
     | 'type'
     | 'name'
     | 'target'
+    | 'batchId'
+    | 'vesselId'
     | 'assignee'
     | 'assigneeUserId'
     | 'scheduledAt'
@@ -362,7 +364,7 @@ export type WorkOrderEdit = Partial<
   >
 >
 
-/** Changes an order's details and records what changed. */
+/** Changes an order's details and records what changed. A general job may be for no tank or wine (Emma 2026-12-30, 7A). */
 export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: string): WorkOrder {
   const next: WorkOrder = { ...order, ...changes }
   next.name = next.name.trim()
@@ -371,7 +373,6 @@ export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: stri
   next.comment = next.comment?.trim() || undefined
   if (!next.links?.length) next.links = undefined
   if (!next.name) throw new Error('Enter a work-order name.')
-  if (!next.target) throw new Error('Enter a target.')
   if (!next.assignee) throw new Error('Choose who the work is assigned to.')
   if (!Number.isFinite(Date.parse(next.scheduledAt))) throw new Error('Enter a valid schedule.')
   if (
@@ -388,6 +389,8 @@ export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: stri
     type: 'type',
     name: 'name',
     target: 'target',
+    batchId: 'target',
+    vesselId: 'target',
     assignee: 'assignee',
     scheduledAt: 'schedule',
     estimatedMinutes: 'estimated time',
@@ -407,7 +410,7 @@ export function editWorkOrder(order: WorkOrder, changes: WorkOrderEdit, at: stri
         at,
         actor: ACTOR,
         status: 'edited',
-        comment: `Changed ${changed.map((key) => labels[key]).join(', ')}`,
+        comment: `Changed ${[...new Set(changed.map((key) => labels[key]))].join(', ')}`,
       },
     ],
   }
