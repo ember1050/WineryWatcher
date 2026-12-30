@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode, type SetStateAction } from 'react'
 import {
   applyTreatment,
+  awaitsBooking,
   blendBatches,
   changeBatchVolume,
   cleaningsBetween,
@@ -1332,8 +1333,8 @@ export function Workspace({
   const toggleWorkOrder = (orderId: string) => {
     const order = workOrders.find((item) => item.id === orderId)
     if (!order) return
-    // An order with something still to fill in opens, to fill it in, as does a Filtration step, done with its order.
-    if (order.status !== 'done' && (stillToDo(order) || ridesOnParent(order))) return setOpenOrderId(order.id)
+    // An order with something still to fill in opens, to fill it in, as do a round to save and a Filtration step, done with its order.
+    if (order.status !== 'done' && (stillToDo(order) || awaitsBooking(order) || ridesOnParent(order))) return setOpenOrderId(order.id)
     if (order.status !== 'done' && finalizesOperation(order)) return startFinalizing(order)
     const error = handleWorkOrderAction(orderId, order.status === 'done' ? 'reopen' : 'done')
     if (error) showNotice(error)

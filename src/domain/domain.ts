@@ -266,6 +266,9 @@ export const plannedOrderTypes: Record<PlannedOperation['kind'], WorkOrderType> 
 export const finalizesOperation = (order: WorkOrder) =>
   Boolean(order.operation) || ((order.type === 'Analysis' || Boolean(order.readingSetId)) && Boolean(order.batchId))
 
+/** A round of readings or treatments not yet saved: it's finished by saving its table, not marked done (Emma 2026-12-30, 4A). */
+export const awaitsBooking = (order: Pick<WorkOrder, 'round'>) => Boolean(order.round && order.round.kind !== 'tanks' && !order.round.bookedAt)
+
 /** Whether an order is work on a batch: its own, or a round with the batch among its wines. */
 export const isOrderFor = (order: Pick<WorkOrder, 'batchId' | 'round' | 'additions'>, batchId: string) =>
   order.batchId === batchId || Boolean(order.round?.batchIds.includes(batchId)) || Boolean(order.additions?.some((line) => line.batchId === batchId))

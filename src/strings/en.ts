@@ -970,6 +970,8 @@ export const en = {
       /** Under several chosen: how many orders they make. */
       each: 'One order each',
       rowPerTank: 'One order, a row per tank',
+      /** Tanks chosen for an analysis that hold no wine to measure. */
+      leftOut: (names: string) => `${names}: no wine, so left out`,
     },
     /** The app's work-order fields, as Settings names them until a winery renames them (#15). */
     builtIns: {
@@ -1064,6 +1066,8 @@ export const en = {
       note: 'One order, a row per wine',
       readingSet: 'Measure',
       noSets: 'Add a reading set with measurements in Settings › Forms first.',
+      /** An analysis measures wines (Emma 2026-12-30, 4A). */
+      chooseWines: 'Choose the wines to measure.',
       notANumber: (measurement: string, batch: string) => `${measurement} for ${batch} isn't a number.`,
       nothingTyped: 'Type at least one reading first.',
       commentAlone: (batch: string) => `${batch} has a comment but no reading. Type a reading, or clear the comment.`,
@@ -1100,9 +1104,9 @@ export const en = {
       at: { analysis: 'Measured at', treatment: 'Treated at' },
       lot: 'Supplier lot',
       noLots: 'No lot of this product has stock. Receive one under Treatments first.',
-      book: { analysis: 'Book readings', treatment: 'Book treatments' },
+      book: { analysis: 'Save readings', treatment: 'Book treatments' },
       bookHint: {
-        analysis: 'Empty rows are skipped.',
+        analysis: 'Empty rows are skipped. Saving finishes the order.',
         treatment: 'Unticked wines are left out. Booking finishes the order.',
       },
       dose: (product: string, dose: string) => `${product} at ${dose}`,

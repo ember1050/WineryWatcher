@@ -1,6 +1,7 @@
 import { useState, type ComponentProps } from 'react'
 import {
   availableWorkOrderActions,
+  awaitsBooking,
   currentActor,
   formatDateTime,
   initialsFor,
@@ -337,8 +338,8 @@ export function WorkOrderModal({
   const assignedMember = members?.find((member) => member.userId === assigneeUserId)
   // The wines chosen, alone or in their tanks; tanks without wine are left out.
   const roundBatches = targets.flatMap((item) => (item.wine && isWorkable(item.wine) ? [item.wine] : []))
-  // Several wines measured alike are one round, a row for each.
-  const asRound = type === 'Analysis' && several && roundBatches.length > 1
+  // An analysis is one order, a row per wine, its readings typed into it (Emma 2026-12-30, 4A).
+  const asRound = type === 'Analysis' && roundBatches.length > 0
   // A treatment is one order of additions, for the wines chosen.
   const treating = type === 'Treatment'
   const additionWines = treating ? roundBatches : []
@@ -353,8 +354,13 @@ export function WorkOrderModal({
   const asTanks = together && rowTanks.length > 1
   const rs = strings.workOrders.round
   const tt = strings.workOrders.targets
-  // Under several chosen, the orders they make.
-  const targetHint = !several ? undefined : asRound ? rs.note : asTanks ? tt.rowPerTank : tt.each
+  // Tanks chosen for an analysis with no wine to measure.
+  const noWine = type === 'Analysis' ? targets.filter((item) => !item.wine || !isWorkable(item.wine)) : []
+  // Under several chosen, the orders they make; and any left out.
+  const targetHint =
+    [!several ? undefined : asRound ? rs.note : asTanks ? tt.rowPerTank : tt.each, noWine.length > 0 ? tt.leftOut(noWine.map(targetText).join(', ')) : undefined]
+      .filter(Boolean)
+      .join(' · ') || undefined
   // Work that moves wine is for one wine; an analysis or a treatment, for wines.
   const winesOnly = needsPlan(type) || type === 'Analysis' || treating
   // A Filtration step (#15), from the template or added here, plans its move with Filtered ticked.
@@ -386,6 +392,10 @@ export function WorkOrderModal({
           }
           if (planned && needsPlan(type) && !planSuits(type, planned)) {
             setError(strings.workOrders.filteredFirst)
+            return
+          }
+          if (type === 'Analysis' && roundBatches.length === 0) {
+            setError(rs.chooseWines)
             return
           }
           const assigneeName = assignedMember?.displayName ?? assignee
@@ -436,7 +446,8 @@ export function WorkOrderModal({
             if (!set) return setError(rs.noSets)
             const batchIds = roundBatches.map((item) => item.id)
             const round: WorkOrderRound = { kind: 'analysis', batchIds, metricIds: setMeasurements(set, state.analysisDefinitions).map((item) => item.id) }
-            setError(onSubmit([{ ...common, batchId: undefined, target: rs.target(batchIds.length), round }]))
+            const target = roundBatches.length === 1 ? batchTarget(roundBatches[0]) : rs.target(batchIds.length)
+            setError(onSubmit([{ ...common, batchId: undefined, target, round }]))
             return
           }
           setError(
@@ -919,7 +930,7 @@ export function WorkOrderWindow({
           name={order.name}
           onBook={(booking) => onBookRound?.(booking) ?? null}
           onChange={(round) => onRoundChange?.(round)}
-          onCompare={order.round.kind === 'analysis' ? onCompare : undefined}
+          onCompare={order.round.kind === 'analysis' && order.round.batchIds.length > 1 ? onCompare : undefined}
           round={order.round}
         />
       )}
@@ -1091,7 +1102,7 @@ export function WorkOrderWindow({
             // A round is finished by booking its table; once booked, reopened, it's simply marked done.
             // A Filtration step is done with its order's move, not on its own.
             availableWorkOrderActions(order)
-              .filter((action) => !(order.round && order.round.kind !== 'tanks' && !order.round.bookedAt && action === 'done'))
+              .filter((action) => !(awaitsBooking(order) && action === 'done'))
               .filter((action) => !(ridesOnParent(order) && (action === 'done' || action === 'reopen')))
               .map((action) => (
               <button

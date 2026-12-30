@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+  awaitsBooking,
   finalizesOperation,
   formatDateTime,
   isAssignedTo,
@@ -88,8 +89,8 @@ export function WorkOrdersView({
   const toggle = (order: WorkOrder) => {
     if (!can.edit || order.status === 'cancelled') return null
     const done = order.status === 'done'
-    // Orders that plan work open it to carry out, as in the order dialog.
-    const finalizes = !done && finalizesOperation(order)
+    // Orders that plan work open it to carry out, as in the order dialog; a round to save opens to fill in its table.
+    const finalizes = !done && (finalizesOperation(order) || awaitsBooking(order))
     return (
       <button
         aria-label={done ? w.reopenLabel(order.name) : finalizes ? strings.workOrders.finalize(order.name) : w.complete(order.name)}
