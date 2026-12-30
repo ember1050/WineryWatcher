@@ -70,7 +70,7 @@ export const en = {
         cellars: 'Cellars',
         wine: 'Wine',
         grades: 'Grades',
-        analyses: 'Analyses',
+        analyses: 'Measurements',
         products: 'Products',
         plans: 'Plans',
         orders: 'Work orders',
@@ -88,8 +88,8 @@ export const en = {
     workerAdds: {
       title: 'What cellar workers can add',
       description: 'Cellar workers can add to the lists ticked here. Only owners change or remove items.',
-      lists: { treatmentProducts: 'Treatment products', varieties: 'Varieties', analysisDefinitions: 'Analyses', listItems: 'Options in your own lists' },
-      things: { treatmentProducts: 'treatment products', varieties: 'varieties', analysisDefinitions: 'analyses', listItems: 'options to your lists' },
+      lists: { treatmentProducts: 'Treatment products', varieties: 'Varieties', analysisDefinitions: 'Measurements', listItems: 'Options in your own lists' },
+      things: { treatmentProducts: 'treatment products', varieties: 'varieties', analysisDefinitions: 'measurements', listItems: 'options to your lists' },
       saved: 'Saved what cellar workers can add.',
     },
     nameRequired: (thing: string) => `Enter a ${thing}.`,
@@ -195,9 +195,9 @@ export const en = {
     },
 
     analyses: {
-      title: 'Analysis definitions',
-      description: 'What you measure.',
-      thing: 'analysis definition',
+      title: 'Measurements',
+      description: 'What you measure, for readings, reading sets, charts, and plans.',
+      thing: 'measurement',
       unit: 'Unit',
       unitless: 'unitless',
       /** Density's unit is a choice: readings, plans, and the chart all use it (#6). */
@@ -209,20 +209,30 @@ export const en = {
       },
       densityUnitHint: 'Used for readings, plans, and charts.',
       group: 'Group',
+      /** What each field does, under it (Emma 2026-12-29). */
+      groupHint: 'Lab analyses show in the batch report.',
       decimals: 'Decimals',
       defaultValue: 'Default value',
+      defaultHint: 'Filled in when recorded alone.',
       min: 'Lowest allowed',
+      minHint: 'Lower readings are flagged.',
       max: 'Highest allowed',
+      maxHint: 'Higher readings are flagged.',
       rangeInvalid: 'The lowest allowed value must be below the highest.',
-      missing: 'This analysis no longer exists.',
+      missing: 'This measurement no longer exists.',
       inUse: (name: string) => `Readings or charts use ${name}, so it can only be hidden.`,
       confirmDelete: (name: string) => `Delete ${name}? No readings use it yet.`,
       deleted: (name: string) => `${name} deleted.`,
       numberInvalid: 'Enter numbers for the allowed range, or leave them empty.',
-      groups: { measurement: 'Measurement', analysis: 'Analysis' },
-      summary: (abbreviation: string, group: string, unit: string, decimals: number, range: string) =>
-        [abbreviation, group, unit, decimals === 1 ? '1 decimal' : `${decimals} decimals`, range].filter(Boolean).join(' · '),
-      add: 'Add analysis',
+      groups: { measurement: 'Cellar measurement', analysis: 'Lab analysis' },
+      /** Where it's used: the reading sets that ask for it, and the readings taken. */
+      usage: (sets: number, readings: number) =>
+        [sets === 0 ? '' : sets === 1 ? 'in 1 reading set' : `in ${sets} reading sets`, readings === 0 ? '' : readings === 1 ? '1 reading' : `${readings} readings`]
+          .filter(Boolean)
+          .join(' · ') || 'not used yet',
+      summary: (abbreviation: string, group: string, unit: string, decimals: number, range: string, usage: string) =>
+        [abbreviation, group, unit, decimals === 1 ? '1 decimal' : `${decimals} decimals`, range, usage].filter(Boolean).join(' · '),
+      add: 'Add measurement',
     },
 
     products: {
@@ -575,7 +585,7 @@ export const en = {
       },
       settings: {
         title: 'Look over your setup',
-        description: 'Check the starter varieties, analyses, products, and plans.',
+        description: 'Check the starter varieties, measurements, products, and plans.',
         action: 'Open Cellar setup',
       },
       team: {
@@ -1856,7 +1866,7 @@ export const en = {
       'cellar-sections': ['cellar section', 'cellar sections'],
       categories: ['category', 'categories'],
       varieties: ['variety', 'varieties'],
-      'analysis-definitions': ['analysis definition', 'analysis definitions'],
+      'analysis-definitions': ['measurement', 'measurements'],
       batches: ['batch', 'batches'],
       lineage: ['lineage link', 'lineage links'],
       'work-orders': ['work order', 'work orders'],

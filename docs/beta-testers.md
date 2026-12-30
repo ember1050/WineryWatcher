@@ -29,7 +29,7 @@ Thanks for testing WineryWatcher. It runs in the browser at
   deleting the winery. Sees every change under **Settings → Activity**.
 - **Cellar worker**: batch work, readings, treatments, stock, cleaning, and
   work orders; not settings or tank setup. Owners can let workers add
-  products, varieties, or analyses.
+  products, varieties, or measurements.
 - **Viewer**: sees everything and changes nothing.
 
 ## Things to try
@@ -42,7 +42,7 @@ Thanks for testing WineryWatcher. It runs in the browser at
   archive it. Archived tanks are listed under **Tanks**, where **Restore tank**
   brings one back.
 - Start a batch, record readings, and watch the chart and fermentation plan.
-  Density's unit is set under **Settings → Analyses**; reading sets, for
+  Density's unit is set under **Settings → Measurements**; reading sets, for
   several readings at once, under **Settings → Forms**. Add a comment, such
   as where the sample was taken, and it shows with the readings.
 - Choose what **New batch** asks for under **Settings → Forms**: add your own

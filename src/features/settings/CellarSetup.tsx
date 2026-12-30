@@ -467,6 +467,14 @@ function AnalysesSection() {
   const { state } = data
   const toggleHidden = useCommand(toggleAnalysisHidden)
   const remove = useCommand(deleteAnalysisDefinition)
+  // Where each is used, shown with it (Emma 2026-12-29): the reading sets that ask for it, and its readings.
+  const sets = wineryForms(winerySettings(state.settings), 'reading')
+  const readings = new Map<string, number>()
+  for (const batch of state.batches) {
+    for (const reading of batch.observations) readings.set(reading.metricId, (readings.get(reading.metricId) ?? 0) + 1)
+  }
+  const usage = (id: string) =>
+    s.analyses.usage(sets.filter((set) => set.items.some((item) => 'metricId' in item && item.metricId === id)).length, readings.get(id) ?? 0)
   return (
     <Panel description={s.analyses.description} eyebrow={s.eyebrow} title={s.analyses.title}>
       <EditableList
@@ -505,6 +513,7 @@ function AnalysesSection() {
             unit || s.analyses.unitless,
             item.decimals,
             range && strings.readings.allowed(range),
+            usage(item.id),
           )
         }}
       />
@@ -570,7 +579,7 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
           <Input {...bind('unit')} />
         </Field>
       )}
-      <Field label={s.analyses.group}>
+      <Field hint={s.analyses.groupHint} label={s.analyses.group}>
         <Select {...bind('group')}>
           {(['measurement', 'analysis'] as const).map((group) => (
             <option key={group} value={group}>
@@ -582,13 +591,13 @@ function AnalysisForm({ item, onDone }: FormProps<AnalysisDefinition>) {
       <Field label={s.analyses.decimals}>
         <Input min="0" step="1" type="number" {...bind('decimals')} />
       </Field>
-      <Field label={s.analyses.defaultValue}>
+      <Field hint={s.analyses.defaultHint} label={s.analyses.defaultValue}>
         <Input step="any" type="number" {...bind('defaultValue')} />
       </Field>
-      <Field label={s.analyses.min}>
+      <Field hint={s.analyses.minHint} label={s.analyses.min}>
         <Input step="any" type="number" {...bind('min')} />
       </Field>
-      <Field label={s.analyses.max}>
+      <Field hint={s.analyses.maxHint} label={s.analyses.max}>
         <Input step="any" type="number" {...bind('max')} />
       </Field>
     </InlineForm>
