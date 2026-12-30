@@ -1139,13 +1139,12 @@ export const en = {
       changeTitle: 'Change step',
       save: 'Save step',
       stepOfNew: 'Step of the new order',
-      inherits: 'It starts with the order’s person, date, and wine.',
+      /** A step's target while its order makes one for each tank or wine (Emma 2026-12-30, 6A). */
+      eachOwn: 'Each order’s own',
       nameFirst: 'Enter a name for the step.',
       remove: (name: string) => `Remove ${name}`,
       /** In the new-order window. */
       draftHint: 'Each becomes an order under this one.',
-      template: 'Template',
-      noTemplate: 'None',
       partOf: 'Part of',
       cleanName: 'Clean tank',
       added: (code: string, parent: string) => `${code} added as a step of ${parent}.`,

@@ -47,7 +47,8 @@ import {
 import { densityScale, wineryDensityUnit } from '../domain/density'
 import { bookReadingRound, bookTreatmentRound } from '../domain/rounds'
 import { bookAddition, takeBackAddition } from '../domain/additions'
-import { wineryForms } from '../domain/forms'
+import { setMeasurements, wineryForms } from '../domain/forms'
+import { targetsOf, targetText } from '../domain/targets'
 import { stillToDoOf } from '../domain/workOrderFields'
 import {
   cancelSteps,
@@ -1212,30 +1213,41 @@ export function Workspace({
     return null
   }
 
-  /** A step under an order (#15): with its template's fields, and the order's person, date, and wine; a cleaning step cleans the wine's tank. */
+  /**
+   * A step under an order (#15), as its window set it (Emma 2026-12-30, 6A); otherwise with its template's fields and
+   * the order's person, date, and wine, a cleaning step cleaning the tank the order's wine is in. An analysis of a
+   * wine has its readings typed into it (4A).
+   */
   const newStep = (parent: WorkOrder, choice: StepChoice, existing: WorkOrder[]): WorkOrder => {
     const template = choice.templateId ? state.workOrderTemplates.find((item) => item.id === choice.templateId) : undefined
     // A cleaning step cleans the tank the order's wine is in now, such as the one a rack empties.
     const wine = batches.find((item) => item.id === parent.batchId)
-    const tank = choice.type === 'Cleaning' && wine?.vesselId ? vessels.find((item) => item.id === wine.vesselId) : undefined
+    const tank = !choice.targets && choice.type === 'Cleaning' && wine?.vesselId ? vessels.find((item) => item.id === wine.vesselId) : undefined
+    const chosen = choice.targets ? targetsOf(choice.targets, vessels, batches)[0] : undefined
+    const target = choice.targets
+      ? { target: chosen ? targetText(chosen) : '', batchId: chosen?.wine?.id, vesselId: chosen?.vessel?.id }
+      : { target: tank?.name ?? parent.target, batchId: tank ? undefined : parent.batchId, vesselId: tank?.id ?? parent.vesselId }
+    const readingSetId = 'readingSetId' in choice ? choice.readingSetId : template?.readingSetId
+    const set = choice.type === 'Analysis' && target.batchId ? wineryForms(settings, 'reading').find((item) => item.id === readingSetId) : undefined
+    const metricIds = set ? setMeasurements(set, analysisDefinitions).map((item) => item.id) : []
+    const assignee = choice.assignee ?? parent.assignee
     return {
       id: crypto.randomUUID(),
       code: nextWorkOrderCode(existing),
       type: choice.type,
       name: choice.name.trim(),
-      target: tank?.name ?? parent.target,
-      batchId: tank ? undefined : parent.batchId,
-      vesselId: tank?.id,
-      assignee: parent.assignee,
-      assigneeUserId: parent.assigneeUserId,
-      assigneeInitials: parent.assigneeInitials,
-      scheduledAt: parent.scheduledAt,
+      ...target,
+      ...(metricIds.length > 0 && target.batchId ? { batchId: undefined, round: { kind: 'analysis', batchIds: [target.batchId], metricIds } } : {}),
+      assignee,
+      assigneeUserId: choice.assignee !== undefined ? choice.assigneeUserId : parent.assigneeUserId,
+      assigneeInitials: initialsFor(assignee),
+      scheduledAt: choice.scheduledAt ?? parent.scheduledAt,
       status: 'open',
       createdBy: currentActor(),
-      estimatedMinutes: template?.estimatedMinutes,
-      comment: template?.description || undefined,
+      estimatedMinutes: 'estimatedMinutes' in choice ? choice.estimatedMinutes : template?.estimatedMinutes,
+      comment: ('comment' in choice ? choice.comment : template?.description) || undefined,
       items: template?.items?.length ? template.items : undefined,
-      readingSetId: template?.readingSetId,
+      readingSetId,
       parentId: parent.id,
     }
   }

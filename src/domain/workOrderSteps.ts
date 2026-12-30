@@ -1,5 +1,6 @@
 import { changeWorkOrderStatus, finalizesOperation, needsPlan, workOrderTypes } from './domain'
 import type { FieldValue, PlannedOperation, WinerySettings, WorkOrder, WorkOrderTemplate, WorkOrderType } from './types'
+import type { TargetKey } from './targets'
 import { unfinishedFields } from './workOrderFields'
 
 /*
@@ -8,11 +9,22 @@ import { unfinishedFields } from './workOrderFields'
  * rack, split, or blend.
  */
 
-/** A step to add: from a template, or of a type, named. */
+/**
+ * A step to add: from a template, or of a type, named. What its window set (Emma 2026-12-30, 6A) it keeps; what it
+ * left alone the step has from its order when it's made: its tank or wine (a cleaning, the tank its wine is in),
+ * person, and date, and its template's minutes, description, and measurements.
+ */
 export interface StepChoice {
   templateId?: string
   type: WorkOrderType
   name: string
+  targets?: TargetKey[]
+  assignee?: string
+  assigneeUserId?: string
+  scheduledAt?: string
+  estimatedMinutes?: number
+  comment?: string
+  readingSetId?: string
 }
 
 /** Work types that move wine on their own, so whose orders may have a Filtration step. */

@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { winerySettings, workOrderStatus, workOrderStatusLabel } from '../../domain/domain'
+import { localDateTimeValue, winerySettings, workOrderStatus, workOrderStatusLabel } from '../../domain/domain'
 import { choiceOptions, draftFromValue, planFiltration, valueFromDraft, wineryFields, type FieldDraft } from '../../domain/fields'
-import type { FieldDefinition, FieldValue, WorkOrder, WorkOrderTemplate, WorkOrderType } from '../../domain/types'
+import { setMeasurements, wineryForms } from '../../domain/forms'
+import { tankKey, targetsOf, wineKey, type TargetKey } from '../../domain/targets'
+import type { FieldDefinition, FieldValue, WorkOrder, WorkOrderBuiltIn, WorkOrderTemplate, WorkOrderType } from '../../domain/types'
 import { stepProgress, stepsOf, stepTemplates, stepTypes, takesSteps, type StepChoice, type StepHold } from '../../domain/workOrderSteps'
 import { strings } from '../../strings'
 import { fieldValueText, workOrderLabel } from '../../systems/fields'
@@ -13,6 +15,10 @@ import { Note } from '../../ui/Note'
 import { Icon, ModalFrame } from '../../ui/ui'
 import { FieldInput } from '../batches/FieldInput'
 import { useOptionAdder } from '../batches/useOptionAdder'
+import { AssigneeField } from './AssigneeField'
+import { parseMinutes, type Member } from './orderForm'
+import { ChooseTargetDialog, TargetField } from './TargetPicker'
+import { WorkMenu } from './WorkMenu'
 
 const s = strings.workOrders.steps
 
@@ -25,6 +31,8 @@ const defaultName = (type: WorkOrderType) => (type === 'Cleaning' ? s.cleanName 
  */
 export function OrderSteps({
   canAdd,
+  currentUserId,
+  members,
   now,
   onAdd,
   onOpen,
@@ -32,6 +40,8 @@ export function OrderSteps({
   orders,
 }: {
   canAdd: boolean
+  currentUserId?: string
+  members?: Member[]
   now: number
   onAdd?: (choice: StepChoice) => string | null
   onOpen: (orderId: string) => void
@@ -40,6 +50,17 @@ export function OrderSteps({
 }) {
   const { state } = useWinery().data
   const [adding, setAdding] = useState(false)
+  // A step starts with the order's tank or wine, person, and date; a cleaning, with the tank its wine is in (6A).
+  const wine = state.batches.find((item) => item.id === order.batchId)
+  const tank = wine?.vesselId ?? order.vesselId
+  const from: StepStart = {
+    targets: order.vesselId ? [tankKey({ id: order.vesselId })] : wine ? [wineKey(wine)] : [],
+    cleanTargets: tank ? [tankKey({ id: tank })] : [],
+    text: order.target,
+    assignee: order.assignee,
+    assigneeUserId: order.assigneeUserId,
+    scheduledAt: order.scheduledAt,
+  }
 
   const parent = order.parentId ? orders.find((item) => item.id === order.parentId) : undefined
   if (parent) {
@@ -85,7 +106,10 @@ export function OrderSteps({
       )}
       {canAddHere && adding && (
         <StepDialog
+          currentUserId={currentUserId}
           eyebrow={s.stepOf(order.code)}
+          from={from}
+          members={members}
           onClose={() => setAdding(false)}
           onSave={onAdd!}
           templates={stepTemplates(order, orders, state.workOrderTemplates)}
@@ -97,48 +121,100 @@ export function OrderSteps({
 }
 
 /**
- * A step's own window (#15), popped out over its order's: from a template, or of a type, named. On
- * the page body, so the order's form, if it's in one, doesn't take its Enter or its submit.
+ * What a step starts with from its order (Emma 2026-12-30, 6A): its tanks or wines, several when the order makes one
+ * for each; for a cleaning, the tank its wine is in; and its person and date.
+ */
+export interface StepStart {
+  targets: TargetKey[]
+  cleanTargets: TargetKey[]
+  /** The order's target as it reads, shown when it names no tank or wine. */
+  text?: string
+  assignee: string
+  assigneeUserId?: string
+  /** ISO time. */
+  scheduledAt: string
+}
+
+/**
+ * A step's own window (#15), popped out over its order's: the order's form (Emma 2026-12-30, 6A), filled in from the
+ * order, with what it's for, who does it, and when, each to change. On the page body, so the order's form, if it's in
+ * one, doesn't take its Enter or its submit.
  */
 export function StepDialog({
+  currentUserId,
   eyebrow,
+  from,
   initial,
+  members,
   onClose,
   onSave,
   templates,
   types,
 }: {
+  currentUserId?: string
   eyebrow: string
+  from: StepStart
   /** A step being changed, rather than added. */
   initial?: StepChoice
+  members?: Member[]
   onClose: () => void
   /** Adds or changes the step, or says why it can't be. */
   onSave: (choice: StepChoice) => string | null
   templates: WorkOrderTemplate[]
   types: WorkOrderType[]
 }) {
-  const settings = winerySettings(useWinery().data.state.settings)
+  const { state } = useWinery().data
+  const settings = winerySettings(state.settings)
+  const label = (key: WorkOrderBuiltIn) => workOrderLabel(settings, key)
+  const readingSets = wineryForms(settings, 'reading').filter((set) => setMeasurements(set, state.analysisDefinitions).length > 0)
+  const templateOf = (id?: string) => templates.find((item) => item.id === id)
+  const minutesText = (minutes?: number) => (minutes === undefined ? '' : String(minutes))
   const first = initial?.type ?? types[0] ?? 'General'
   const [templateId, setTemplateId] = useState(initial?.templateId ?? '')
   const [chosenType, setType] = useState<WorkOrderType>(first)
   const [name, setName] = useState(initial?.name ?? defaultName(first))
-  const [error, setError] = useState<string | null>(null)
-  const template = templates.find((item) => item.id === templateId)
+  const template = templateOf(templateId)
   const type = template?.type ?? (types.includes(chosenType) ? chosenType : (types[0] ?? 'General'))
+  // What it's for: as chosen here, or its order's.
+  const [targetKeys, setTargetKeys] = useState<TargetKey[] | undefined>(initial?.targets)
+  const inherited = type === 'Cleaning' ? from.cleanTargets : from.targets
+  // Over several, each step has its own order's.
+  const eachOwn = targetKeys === undefined && inherited.length > 1
+  const targets = eachOwn ? [] : targetsOf(targetKeys ?? inherited, state.vessels, state.batches)
+  const [choosing, setChoosing] = useState(false)
+  const [assignee, setAssignee] = useState(initial?.assignee ?? from.assignee)
+  const [assigneeUserId, setAssigneeUserId] = useState(
+    () => (initial?.assignee !== undefined ? initial.assigneeUserId : from.assigneeUserId) ?? members?.find((member) => member.userId === currentUserId)?.userId ?? '',
+  )
+  const startAt = initial?.scheduledAt ?? from.scheduledAt
+  const [scheduledAt, setScheduledAt] = useState(() => localDateTimeValue(startAt ? new Date(startAt) : undefined))
+  const [estimate, setEstimate] = useState(() =>
+    minutesText(initial && 'estimatedMinutes' in initial ? initial.estimatedMinutes : templateOf(initial?.templateId)?.estimatedMinutes),
+  )
+  const [comment, setComment] = useState(() => (initial && 'comment' in initial ? initial.comment : templateOf(initial?.templateId)?.description) ?? '')
+  const [readingSetId, setReadingSetId] = useState(
+    () => initial?.readingSetId ?? templateOf(initial?.templateId)?.readingSetId ?? readingSets[0]?.id ?? '',
+  )
+  const [error, setError] = useState<string | null>(null)
 
-  const chooseTemplate = (id: string) => {
-    const next = templates.find((item) => item.id === id)
-    setTemplateId(id)
+  /** A template fills in the step; a kind of work on its own takes out what the last one filled in (2A). */
+  const choose = (value: string) => {
+    const previous = template
+    const next = templateOf(value)
+    setTemplateId(next?.id ?? '')
     if (next) {
       setType(next.type)
       setName(next.name)
-    } else {
-      setName(defaultName(type))
+      setEstimate(minutesText(next.estimatedMinutes))
+      setComment(next.description)
+      if (next.readingSetId && readingSets.some((set) => set.id === next.readingSetId)) setReadingSetId(next.readingSetId)
+      return
     }
-  }
-  const chooseType = (next: WorkOrderType) => {
-    if (!name.trim() || name === defaultName(type)) setName(defaultName(next))
-    setType(next)
+    const nextType = value as WorkOrderType
+    if (!name.trim() || name === defaultName(type) || name === previous?.name) setName(defaultName(nextType))
+    if (previous && estimate === minutesText(previous.estimatedMinutes)) setEstimate('')
+    if (previous && comment === previous.description) setComment('')
+    setType(nextType)
   }
 
   return createPortal(
@@ -149,38 +225,91 @@ export function StepDialog({
           // Only this form: the order's, if it's in one, isn't sent with it.
           event.stopPropagation()
           if (!name.trim()) return setError(s.nameFirst)
-          const result = onSave({ templateId: template?.id, type, name: name.trim() })
+          const { minutes, error: minutesError } = parseMinutes(estimate)
+          if (minutesError) return setError(minutesError)
+          const when = Date.parse(scheduledAt)
+          if (!Number.isFinite(when)) return setError('Enter a valid schedule.')
+          const member = members?.find((item) => item.userId === assigneeUserId)
+          const person = member?.displayName ?? assignee.trim()
+          const at = new Date(when).toISOString()
+          // What's left as the order has it isn't kept, so a step of each order made has its own order's.
+          const result = onSave({
+            templateId: template?.id,
+            type,
+            name: name.trim(),
+            ...(targetKeys !== undefined && type !== 'Filtration' ? { targets: targetKeys } : {}),
+            ...(person !== from.assignee || member?.userId !== from.assigneeUserId ? { assignee: person, assigneeUserId: member?.userId } : {}),
+            ...(scheduledAt !== (from.scheduledAt ? localDateTimeValue(new Date(from.scheduledAt)) : '') ? { scheduledAt: at } : {}),
+            estimatedMinutes: minutes,
+            comment: comment.trim() || undefined,
+            ...(type === 'Analysis' ? { readingSetId: readingSetId || undefined } : {}),
+          })
           setError(result)
           if (!result) onClose()
         }}
       >
         <div className="form-stack">
-          {templates.length > 0 && (
+          <WorkMenu label={label('type')} onChoose={choose} templates={templates} types={types} value={template?.id ?? type} />
+          <label>
+            <span>{label('name')}</span>
+            <input onChange={(event) => setName(event.target.value)} required value={name} />
+          </label>
+          {/* A Filtration step is for its order's move. */}
+          {type !== 'Filtration' && (
+            <TargetField
+              label={label('target')}
+              one
+              onChange={setTargetKeys}
+              onChoose={() => setChoosing(true)}
+              onText={() => setTargetKeys([])}
+              targets={targets}
+              text={eachOwn ? s.eachOwn : targetKeys === undefined && inherited.length === 0 ? from.text : undefined}
+              winesOnly={type === 'Analysis' || type === 'Treatment'}
+            />
+          )}
+          {type === 'Analysis' && readingSets.length > 0 && (
             <label>
-              <span>{s.template}</span>
-              <select onChange={(event) => chooseTemplate(event.target.value)} value={template?.id ?? ''}>
-                <option value="">{s.noTemplate}</option>
-                {templates.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
+              <span>{strings.workOrders.round.readingSet}</span>
+              <select onChange={(event) => setReadingSetId(event.target.value)} value={readingSetId}>
+                {readingSets.map((set) => (
+                  <option key={set.id} value={set.id}>
+                    {set.name}
                   </option>
                 ))}
               </select>
             </label>
           )}
+          <AssigneeField
+            currentUserId={currentUserId}
+            label={label('assignee')}
+            members={members}
+            name={assignee}
+            onName={setAssignee}
+            onUserId={setAssigneeUserId}
+            userId={assigneeUserId}
+          />
+          <div className="form-grid">
+            <label>
+              <span>{label('scheduled')}</span>
+              <input onChange={(event) => setScheduledAt(event.target.value)} required type="datetime-local" value={scheduledAt} />
+            </label>
+            <label>
+              <span>{label('estimate')}</span>
+              <input
+                inputMode="numeric"
+                min="0"
+                onChange={(event) => setEstimate(event.target.value)}
+                placeholder="Optional"
+                step="1"
+                type="number"
+                value={estimate}
+              />
+            </label>
+          </div>
           <label>
-            <span>{workOrderLabel(settings, 'type')}</span>
-            <select disabled={Boolean(template)} onChange={(event) => chooseType(event.target.value as WorkOrderType)} value={type}>
-              {types.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
+            <span>{label('description')}</span>
+            <textarea onChange={(event) => setComment(event.target.value)} rows={3} value={comment} />
           </label>
-          <label>
-            <span>{workOrderLabel(settings, 'name')}</span>
-            <input onChange={(event) => setName(event.target.value)} required value={name} />
-          </label>
-          <p className="order-note">{s.inherits}</p>
         </div>
         {error && <p className="form-error">{error}</p>}
         <div className="modal-footer">
@@ -193,10 +322,26 @@ export function StepDialog({
           </button>
         </div>
       </form>
+      {choosing && (
+        <ChooseTargetDialog
+          batches={state.batches}
+          cellars={state.cellars}
+          chosen={targetKeys ?? inherited}
+          one
+          onChoose={(keys) => {
+            setTargetKeys(keys)
+            setChoosing(false)
+          }}
+          onClose={() => setChoosing(false)}
+          vessels={state.vessels}
+          winesOnly={type === 'Analysis' || type === 'Treatment'}
+        />
+      )}
     </ModalFrame>,
     document.body,
   )
 }
+
 
 /** Why a step stays open, in words. */
 const holdText = (hold: StepHold) =>

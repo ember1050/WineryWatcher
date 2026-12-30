@@ -52,7 +52,7 @@ import { AdditionsList, PlannedTreatments } from './Additions'
 import { additionLines, asPlan, plannedFrom, plannedTreatment, sameFor, type PlannedTreatment } from './additionsDraft'
 import { RoundTable } from './RoundTable'
 import { OrderFields } from './OrderFields'
-import { OrderSteps, StepDialog, StepFiltration } from './OrderSteps'
+import { OrderSteps, StepDialog, StepFiltration, type StepStart } from './OrderSteps'
 import { ChooseTargetDialog, TargetField } from './TargetPicker'
 import { targetsOf, targetText, tankKey, wineKey, type TargetKey } from '../../domain/targets'
 import { stillToDoOf } from '../../domain/workOrderFields'
@@ -335,6 +335,17 @@ export function WorkOrderModal({
     type,
     steps.filter((step) => step !== changingStep),
   )
+  // What a step starts with (6A): the order's tanks or wines (a cleaning, the tanks they're in), person, and date.
+  const scheduledMs = Date.parse(scheduledAt)
+  const stepStart: StepStart = {
+    targets: cleaning ? rowTanks.map(tankKey) : targetKeys,
+    cleanTargets: cleaning
+      ? rowTanks.map(tankKey)
+      : targets.flatMap((item) => (item.wine?.vesselId ? [tankKey({ id: item.wine.vesselId })] : item.vessel ? [item.key] : [])),
+    assignee: assignedMember?.displayName ?? assignee,
+    assigneeUserId: assignedMember?.userId,
+    scheduledAt: Number.isFinite(scheduledMs) ? new Date(scheduledMs).toISOString() : '',
+  }
 
   return (
     <ModalFrame eyebrow={batch?.number ?? nextWorkOrderCode(orders)} onClose={onClose} title="New work order">
@@ -378,7 +389,8 @@ export function WorkOrderModal({
             // What the template asks the worker to fill in (#15); what an analysis measures, as chosen.
             items: chosenTemplate?.items?.length ? chosenTemplate.items : undefined,
             readingSetId: type === 'Analysis' ? readingSetId || undefined : chosenTemplate?.readingSetId,
-            steps: steps.length > 0 ? steps.map((step): StepChoice => ({ templateId: step.templateId, type: step.type, name: step.name })) : undefined,
+            // What each step's window set; the rest it has from the order it's under (6A).
+            steps: steps.length > 0 ? steps.map(({ key: _key, brought: _brought, ...choice }): StepChoice => choice) : undefined,
           }
           if (treating) {
             const made = additionLines(treatments, catalog)
@@ -615,9 +627,12 @@ export function WorkOrderModal({
       </form>
       {stepWindow && (
         <StepDialog
+          currentUserId={currentUserId}
           eyebrow={st.stepOfNew}
+          from={stepStart}
           initial={changingStep}
           key={stepWindow.key ?? 'new'}
+          members={members}
           onClose={() => setStepWindow(null)}
           onSave={(choice) => {
             if (!stepTypes.includes(choice.type)) return st.cantAdd
@@ -924,7 +939,16 @@ export function WorkOrderWindow({
         />
       )}
 
-      <OrderSteps canAdd={canEdit} now={now} onAdd={onAddStep} onOpen={onOpenOrder} order={order} orders={orders} />
+      <OrderSteps
+        canAdd={canEdit}
+        currentUserId={currentUserId}
+        members={members}
+        now={now}
+        onAdd={onAddStep}
+        onOpen={onOpenOrder}
+        order={order}
+        orders={orders}
+      />
 
       {canEdit && (
         <form
