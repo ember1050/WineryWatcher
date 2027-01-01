@@ -3,6 +3,8 @@
 What's in each version of WineryWatcher, newest first. A version is named for the day it went live, and then its version following semantic versioning. 
 
 ## Unreleased
+
+## 270101.7.1.0
 ### 2026-12-30
 - New work order has one Work type menu, each type with its templates, and Target picks tanks and wines from a list. A step has the order's form, with its own tanks, person, and date.
 - An analysis order takes its readings itself, a row for each wine, and Save readings finishes it. A treatment order lists its planned treatments, each to change or remove.
